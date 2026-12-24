@@ -1,19 +1,6 @@
-Blasto OS License
-
-Blasto OS is a derivative Linux distribution. It is built from Ubuntu 24.04 LTS
-(Noble) and adds original Blasto OS material on top of it. Different parts are
-covered by different licenses, as described below. No single license applies to
-the whole of Blasto OS.
-
-
-1. Original Blasto OS material: MIT License
+MIT License
 
 Copyright (c) 2026 Blasto Inc.
-
-The original material in this repository is licensed under the MIT License
-below. This includes the Blasto sources in src/, the build, provisioning and
-test scripts in scripts/, vm/, tests/ and desktop/install, the desktop artwork
-in desktop/, the cloud-init configuration, and the project documentation.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -32,42 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-
-2. Ubuntu and other upstream software: upstream licenses apply
-
-The MIT License in section 1 does not apply to Ubuntu or to any other upstream
-software, and it does not replace, modify or reduce the rights or obligations
-of any upstream license.
-
-Blasto OS images are built from the Ubuntu 24.04 LTS minimal cloud images and
-from packages in the Ubuntu archive (main and universe). Ubuntu is an
-aggregate of many works, and each package keeps its own license and its own
-copyright notices. The Linux kernel is licensed under GPL-2.0-only. Other
-packages are licensed under GPL-2.0, GPL-3.0, LGPL, MIT, BSD, Apache-2.0,
-Creative Commons and other licenses, and firmware packages carry their own
-redistribution terms. See THIRD_PARTY_LICENSES.md for a summary.
-
-When a Blasto OS image, disk or package bundle is distributed, every upstream
-component remains under its own license. Copyright notices, license texts and
-attribution files shipped by upstream packages, including the files under
-/usr/share/doc/*/copyright, must be kept intact. Nothing in this repository
-relicenses any upstream component.
-
-
-3. Source code for distributed images
-
-Anyone who distributes Blasto OS images or binaries must meet the source code
-requirements of the licenses of the components in them. For GPL and LGPL
-components this means providing the complete corresponding source code, or a
-valid written offer for it, together with the scripts used to build and
-install the distributed version. The matching Ubuntu source packages are
-published in the Ubuntu archive. scripts/manifest records the exact package
-versions installed in an image so the matching sources can be identified.
-
-
-4. Trademarks
-
-Ubuntu and Canonical are trademarks of Canonical Ltd. Blasto OS is an
-independent derivative and is not affiliated with, sponsored by or endorsed by
-Canonical Ltd. See NOTICE for the trademark and attribution notice.

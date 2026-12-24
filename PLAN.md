@@ -2,20 +2,21 @@
 
 ## Progress
 
-See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only after recording its evidence.
+See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only after recording its evidence. Earlier Ubuntu guest results do not establish Debian compatibility.
 
 - [x] Define architecture, budgets and release criteria.
 - [x] Build and test the native Blasto adviser on amd64 and arm64 ([test instructions](BUILD.md), ARM64 via QEMU user mode).
-- [x] Boot both Core images through UEFI and run the adviser as an ordinary user ([VM tests](BUILD.md#two-boots-from-disk)).
-- [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot.
+- [ ] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
+- [ ] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot.
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [ ] Exercise a desktop session and installer on disposable disks.
 - [ ] Measure idle resources and publish physical device results.
-- [ ] Validate recovery, redistribution terms and release signing.
+- [ ] Verify system rollback with [Btrfs snapshots](RECOVERY.md) on both architectures.
+- [ ] Validate redistribution terms and release signing.
 
 ## 1. Prove the Blasto toolchain on Linux
 
-Pin a Blasto revision, Rust toolchain and Ubuntu LTS release. Build the same proposed tool, `blasto-hw`, on amd64 and arm64. Run its native binaries on clean target systems without the compiler. Record their dependencies and compare outputs for identical fixtures. If only one architecture works, resolve the toolchain gap before building a desktop around it.
+Pin a Blasto revision, Rust toolchain and Debian 13 (Trixie) image revision. Build the same proposed tool, `blasto-hw`, on amd64 and arm64. Run its native binaries on clean target systems without the compiler. Record their dependencies and compare outputs for identical fixtures. If only one architecture works, resolve the toolchain gap before building a desktop around it.
 
 The first version takes observations from a collector and returns advice. It performs no package operations and needs no root access. A device driver being loaded is weaker evidence than a successful functional test.
 
@@ -31,7 +32,7 @@ Cover each row with Blasto tests. Include a fixture where a driver binds but the
 
 ## 2. Boot Core twice
 
-Build separate UEFI disk images from one shared package list with architecture-specific boot packages. Use Ubuntu's supported kernel and initramfs. Record package versions, source repositories and checksums for each artifact.
+Build separate UEFI disk images from one shared package list with architecture-specific boot packages. Use Debian's standard linux-image-amd64 and linux-image-arm64 kernel families with matching initramfs images. Use signed trixie, trixie-updates and trixie-security repositories. Review each non-free-firmware package before including it. Record package versions, source repositories and checksums for each artifact. Rebuild the test environment from Debian packages. Do not reuse previous Ubuntu VM disks or package caches.
 
 - Boot QEMU q35 with OVMF on x86-64 and QEMU virt with AAVMF on ARM64. Exercise the bootloader from disk.
 - Reach an unprivileged console, run the Blasto adviser, obtain a network lease, resolve a host and install a small package from a trusted repository.
@@ -55,19 +56,19 @@ Integrate an established installer. Display the target drive, proposed partition
 
 Record exact model, firmware, kernel, image digest, test date and pass/fail/untested per feature. Do not infer support for other ARM boards, phones or Apple Silicon from an ARM64 VM.
 
-Measure on matching machines with the same RAM, storage, resolution and network conditions. For five cold boots, record power-on to usable console or desktop, then wait 120 seconds with no apps open. Report median and range for boot time and RAM used (MemTotal minus MemAvailable from /proc/meminfo). Record swap, disk usage across installed filesystems excluding swap, and background CPU. Compare Desktop with the matching stock Ubuntu Desktop release and Core with a minimal server install. List omissions alongside savings.
+Measure on matching machines with the same RAM, storage, resolution and network conditions. For five cold boots, record power-on to usable console or desktop, then wait 120 seconds with no apps open. Report median and range for boot time and RAM used (MemTotal minus MemAvailable from /proc/meminfo). Record swap, disk usage across installed filesystems excluding swap, and background CPU. Compare Desktop with the stock Debian 13 LXQt and Core with a minimal Debian 13 install. List omissions alongside savings.
 
 ## 5. Release and recovery checks
 
-Keep signed package verification, security updates and AppArmor enabled. Validate Secure Boot on each advertised configuration. Test low disk space before updates and recovery after an interrupted package transaction. Verify the previous kernel remains bootable. Evaluate full system snapshots separately, including free space, boot partition consistency and preservation of user data.
+Keep signed package verification, security updates and AppArmor enabled. Validate Secure Boot on each advertised configuration. Test low disk space before updates and recovery after an interrupted package transaction. Verify the previous kernel remains bootable. Require a [Btrfs system rollback](RECOVERY.md) that restores the kernel, initramfs, system files and package state together. Test it separately from kernel fallback. Verify the EFI recovery path and preservation of user files and container data.
 
-Before distribution, review Ubuntu redistribution and trademark requirements, firmware licenses and source obligations. Publish signed image checksums, package manifests, build instructions, known issues, a support window and a security contact. Release only images with documented test results.
+Before distribution, complete the [license, attribution and source review](LICENSING.md). Publish signed image checksums, package manifests, build instructions, known issues, a support window and a security contact. Release only images with documented test results.
 
 ## 6. Mac and Windows VM release gate
 
 - [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
 - [ ] Provide CLI and GUI setup. Verify they use the same installation policy, never replace an existing disk silently and can cancel without modifying the target.
 - [ ] Validate disk exports independently of the hypervisor. Check virtual sizes and logical contents after conversion.
-- [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
+- [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
 - [ ] Test Docker Engine, Compose and Buildx separately from the base system with a local test image. Check failure messages where a daemon or permission is unavailable.
 - [ ] Document optional VM hosting and hardware acceleration separately from running Blasto OS as a guest.
