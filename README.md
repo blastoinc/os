@@ -4,6 +4,8 @@ A proposed lightweight Linux distribution for 64-bit Intel and AMD PCs and selec
 
 **Planning stage.** There are no bootable images yet. All numbers below are design targets.
 
+[Goals](GOALS.md) · [Plan and progress](PLAN.md) · [Open questions](QUESTIONS.md)
+
 ## The first five minutes
 
 Imagine booting a laptop with no Ethernet port. Before asking you to install, the live desktop shows which devices work, which need attention, and what it could not test. If Wi-Fi needs a redistributable firmware package already on the USB, setup offers to install it offline. If there is no known fix, it says so while your original system is still intact.

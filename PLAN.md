@@ -1,5 +1,17 @@
 # Build and validation plan
 
+## Progress
+
+See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only after recording its evidence.
+
+- [x] Define architecture, budgets and release criteria.
+- [ ] Build and test the native Blasto adviser on amd64 and arm64.
+- [ ] Boot both Core images through UEFI and run the adviser as an ordinary user.
+- [ ] Verify networking, package persistence and offline recovery after reboot.
+- [ ] Exercise a desktop session and installer on disposable disks.
+- [ ] Measure idle resources and publish physical device results.
+- [ ] Validate recovery, redistribution terms and release signing.
+
 ## 1. Prove the Blasto toolchain on Linux
 
 Pin a Blasto revision, Rust toolchain and Ubuntu LTS release. Build the same proposed tool, `blasto-hw`, on amd64 and arm64. Run its native binaries on clean target systems without the compiler. Record their dependencies and compare outputs for identical fixtures. If only one architecture works, resolve the toolchain gap before building a desktop around it.
