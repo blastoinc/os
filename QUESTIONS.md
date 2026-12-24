@@ -12,4 +12,4 @@ These working assumptions allow development to continue. Record the answer and e
 | Who maintains security updates and receives reports? | Keep previews for testing only. | Publish a contact and support dates before a public release. |
 | Should Core ship with remote login and Snap applications? | Omit the SSH server and Snap daemon from disposable local VMs. The first offline shutdown waited on snapd even without a Snap application in use. | Confirm before shipping a server profile or choosing a desktop browser. |
 | What should trigger a low-space warning? | Display a warning under 512 MiB free on root or 128 MiB on boot. Never approve an update based only on these numbers. | Compare against actual download, unpack and initramfs sizes on both targets. |
-| Should a VM be usable without a password? | Allow local serial login only for the unprivileged preview user. No forwarded ports. | Require account setup before shipping persistent hardware images. |
+| Should a VM be usable without a password? | Allow local console login only for the unprivileged preview user. No forwarded ports. | Require account setup before shipping persistent hardware images. |

@@ -36,7 +36,7 @@ Run `blasto-status` in the guest. The Blasto budget tool compares one sample aga
 
 These disposable VMs automatically sign in an unprivileged user on the local serial console. Do not put sensitive files on them, expose their consoles or deploy them to hardware. For the host install `qemu-system-x86 qemu-system-arm qemu-utils ovmf qemu-efi-aarch64 dosfstools mtools`. Debian's default firmware paths are used. Set `QEMU_SHARE` to an alternate directory containing `OVMF/`, `AAVMF/` and `qemu/` if necessary.
 
-After building both tools, run from the repo root.
+After building the native tools, run from the repo root.
 
 ```sh
 scripts/fetch
@@ -50,10 +50,31 @@ The download step checks SHA-256 pins for Ubuntu's [minimal 24.04 VM images](htt
 2. The guest removes the cloud metapackage, Snap daemon and SSH server packages to reduce background work. The system retains APT. Cloud-init runs only during provisioning. The VM shuts down.
 3. The test boots that same disk offline with the setup drive detached. It checks the console account, architecture, network isolation, package persistence, native diagnostics and absence of the compilers. The host uses QEMU's control channel to press the virtual power button.
 
-Logs stay under `out/<arch>/`. Use `--offline-only` to rerun the second boot. To provision again, move the existing output directory aside first. A slow emulated host can use `--timeout 900` (seconds per boot).
+Logs stay under `out/<arch>/`. Use `--offline-only` to rerun the second boot. To provision again, move the existing output directory aside first. A slow emulated host can use `--timeout 3600` (seconds per boot).
 
 For interactive use run `scripts/vm amd64 offline` or `scripts/vm arm64 offline` after provisioning. Use `blasto-hw` and `blasto-status` in the console. The `isolated` mode adds a restricted virtual NIC. No mode forwards host ports. These are development disks with per-VM identity and state. Rebuild them locally instead of redistributing initialized copies.
 
 ## Recovery check
 
 `blasto-recovery` is read-only. It uses Blasto's inline Rust support to read the running kernel name, look for kernel and initramfs pairs in `/boot`, and request available space from `/usr/bin/df`. The warning thresholds are 512 MiB on root and 128 MiB on boot. On a single filesystem both readings refer to the same free space, so never add them together. These thresholds are early warnings. The package manager must still estimate the space needed for an update. An alternate pair of files does not establish that a bootloader entry works.
+
+## Measure Core
+
+After both smoke tests, run `python3 tests/measure.py amd64` or `python3 tests/measure.py arm64`. Each run powers on an existing disk five times. It records wall time from VM launch to a checked serial session, waits 120 seconds in the guest, and collects memory, disk, swap and aggregate guest CPU utilization. The CPU interval is the final ten seconds, with idle and I/O wait excluded from busy time. The raw serial transcripts and `measurements.json` stay beside the disk. A failed boot stops the series. Compare times only on an otherwise idle host with identical emulation settings.
+
+## Desktop development
+
+The experimental desktop adds Xorg, LXQt, Openbox, PCManFM-Qt and QTerminal. It signs in the same preview user on the first virtual terminal. The local application menu includes **Blasto System Report**. A browser, a graphical installer, physical hardware support and a complete audio stack are still pending.
+
+Use Debian 13 with the Core prerequisites plus `apt e2fsprogs inkscape`. Allow 8 GiB of working space per target. Run as a regular user from a checkout with no spaces in its path. Replace `amd64` with `arm64` for the second target.
+
+```sh
+scripts/desktop-cache amd64
+python3 tests/boot.py amd64 --profile desktop
+```
+
+The cache step reads the package status and Ubuntu archive keyring from the pinned disk image with debugfs. APT resolves [the desktop list](vm/desktop.packages) using its own temporary state and signed Ubuntu repositories. It only downloads packages on the host. Package versions can change with updates. Each build records SHA-256 sums beside `apps.img`. The guest checks the manifest from its seed drive before installing packages. Always regenerate the cache from trusted sources. Keep it private to the build user.
+
+The second boot runs without either setup drive, checks the window manager, panel and desktop process, and saves the QEMU framebuffer in `out/desktop-amd64/offline.ppm`. Emulation without KVM can take many minutes. Increase `--timeout` if needed.
+
+On a local graphical Linux machine with a QEMU GTK frontend, run `BLASTO_PROFILE=desktop scripts/vm amd64 offline` after creating the disk. Automatic login is intended only for this disposable VM.

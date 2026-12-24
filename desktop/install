@@ -1,0 +1,85 @@
+#!/bin/bash
+# Called inside an isolated guest during provisioning.
+set -euo pipefail
+mkdir -p /mnt/packages
+mount -o ro,nodev,nosuid,noexec /dev/disk/by-label/BLASTOAPPS /mnt/packages
+(
+    cd /mnt/packages
+    sha256sum --quiet -c /mnt/seed/desktop.sha256
+    echo BLASTO_DESKTOP_INSTALLING
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/dev/null \
+        -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove -y install /mnt/packages/*.deb
+)
+umount /mnt/packages
+test -x /usr/bin/startlxqt
+install -D -m644 /mnt/seed/horizon.png /usr/share/backgrounds/blasto.png
+install -d -m755 /etc/systemd/system/getty@tty1.service.d
+cat >/etc/systemd/system/getty@tty1.service.d/preview.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux
+UNIT
+cat >/etc/profile.d/blasto-desktop.sh <<'PROFILE'
+if [ "$(id -un)" = blasto ] && [ "$(tty)" = /dev/tty1 ] && [ -z "${DISPLAY:-}" ]; then
+    exec startx /usr/bin/dbus-run-session /usr/bin/startlxqt -- :0 vt1 -keeptty -nolisten tcp >>"$HOME/desktop.log" 2>&1
+fi
+PROFILE
+install -d -m755 /usr/local/share/applications
+cat >/usr/local/share/applications/blasto.desktop <<'APP'
+[Desktop Entry]
+Type=Application
+Name=Blasto System Report
+Comment=See memory, storage and wireless hardware status
+Exec=qterminal -e /usr/local/bin/blasto-report
+Icon=utilities-system-monitor
+Categories=System;Monitor;
+Terminal=false
+APP
+cat >/usr/local/bin/blasto-report <<'REPORT'
+#!/bin/sh
+blasto-status
+echo
+blasto-hw
+echo
+blasto-recovery
+echo
+printf 'Press Enter to close. '
+read -r answer
+REPORT
+chmod 755 /usr/local/bin/blasto-report
+home=/home/blasto
+mkdir -p "$home"/.config/{pcmanfm-qt/lxqt,lxqt}
+cat >"$home/.config/lxqt/session.conf" <<'SESSION'
+[General]
+window_manager=openbox
+SESSION
+cat >"$home/.config/lxqt/lxqt.conf" <<'LXQT'
+[General]
+theme=dark
+icon_theme=Adwaita
+single_click_activate=false
+
+[Qt]
+style=Fusion
+font="DejaVu Sans,10,-1,5,50,0,0,0,0,0"
+LXQT
+cat >"$home/.config/pcmanfm-qt/lxqt/settings.conf" <<'PCMANFM'
+[System]
+IconThemeName=Adwaita
+Terminal=qterminal
+
+[Desktop]
+DesktopShortcuts=Home, Trash
+WallpaperMode=stretch
+Wallpaper=/usr/share/backgrounds/blasto.png
+BgColor=#161e40
+FgColor=#ffffff
+ShadowColor=#080f27
+Font="DejaVu Sans,10,-1,5,50,0,0,0,0,0"
+
+[Volume]
+AutoRun=false
+PCMANFM
+chown -R blasto:blasto "$home/.config"
+echo BLASTO_DESKTOP_INSTALLED

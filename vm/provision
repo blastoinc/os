@@ -26,6 +26,9 @@ echo BLASTO_DHCP
 # The minimal cloud metapackage pulls in services unnecessary in a local console VM.
 export DEBIAN_FRONTEND=noninteractive
 dpkg --purge ubuntu-cloud-minimal openssh-server openssh-sftp-server snapd
+if [[ -f /mnt/seed/desktop.sha256 ]]; then
+    bash /mnt/seed/install
+fi
 dpkg --audit
 runuser -u blasto -- blasto-status
 mkdir -p "/etc/systemd/system/serial-getty@$port.service.d"
@@ -36,7 +39,7 @@ ExecStart=-/sbin/agetty --autologin blasto --noclear %I 115200 vt100
 UNIT
 cat >/etc/profile.d/blasto.sh <<'PROFILE'
 if [ "$(id -un)" = blasto ] && [ -t 0 ]; then
-    echo "Blasto OS  |  Core development VM  |  $(uname -m)"
+    echo "Blasto OS  |  Development VM  |  $(uname -m)"
     blasto-hw
     echo "BLASTO_CONSOLE_READY"
 fi

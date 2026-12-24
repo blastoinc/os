@@ -10,34 +10,27 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECK = """bash -se <<'BLASTOTEST'
-set -o pipefail
-test "$(id -un)" = blasto
-test "$(id -u)" != 0
-test "$(dpkg --print-architecture)" = ARCH
-test ! -e /dev/disk/by-label/CIDATA
-test "$(ls /sys/class/net)" = lo
-test "$(hello)" = 'Hello, world!'
-test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
-if command -v rustc || command -v blasto; then exit 1; fi
-blasto-hw | grep -F '[absent]'
-/usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
-blasto-status
-test ! -e /usr/lib/snapd/snapd
-test ! -e /usr/sbin/sshd
-printf 'BLASTO_%s_OK\\n' OFFLINE
-BLASTOTEST
-"""
 
 
-def poweroff(sock):
+def checks(arch, profile, sample):
+    source = (ROOT / "tests/guest-check").read_text()
+    values = f"arch={arch} profile={profile} sample={'yes' if sample else 'no'}"
+    return (values + " bash -s <<'BLASTOTEST'\n" + source +
+            "BLASTOTEST\n" + "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
+
+
+def poweroff(sock, screenshot=None):
     with sock:
         sock.settimeout(10)
         with sock.makefile("rb") as stream:
             if "QMP" not in json.loads(stream.readline()):
                 raise RuntimeError("QMP handshake failed")
-            for command in ("qmp_capabilities", "system_powerdown"):
-                sock.sendall(json.dumps({"execute": command}).encode() + b"\n")
+            commands = [{"execute": "qmp_capabilities"}]
+            if screenshot:
+                commands.append({"execute": "screendump", "arguments": {"filename": str(screenshot)}})
+            commands.append({"execute": "system_powerdown"})
+            for command in commands:
+                sock.sendall(json.dumps(command).encode() + b"\n")
                 while True:
                     reply = json.loads(stream.readline())
                     if "error" in reply:
@@ -46,8 +39,10 @@ def poweroff(sock):
                         break
 
 
-def boot(arch, mode, timeout):
-    path = ROOT / "out" / arch / (mode + ".log")
+def boot(arch, mode, timeout, profile="core", sample=0):
+    directory = arch if profile == "core" else f"desktop-{arch}"
+    name = f"sample-{sample}" if sample else mode
+    path = ROOT / "out" / directory / (name + ".log")
     path.parent.mkdir(exist_ok=True, parents=True)
     qmp, child = socket.socketpair()
     with path.open("wb") as log, qmp, child:
@@ -55,11 +50,14 @@ def boot(arch, mode, timeout):
         proc = subprocess.Popen(
             ["scripts/vm", arch, mode], cwd=ROOT, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno())), pass_fds=(child.fileno(),),
+            env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno()),
+                     BLASTO_PROFILE=profile, BLASTO_DISPLAY="none"),
+            pass_fds=(child.fileno(),),
         )
         child.close()
         print(f"{arch} {mode} started, see {path}", flush=True)
-        sent = done = False
+        sent = done = failed = False
+        ready = None
         data = bytearray()
         try:
             with selectors.DefaultSelector() as sel:
@@ -76,18 +74,21 @@ def boot(arch, mode, timeout):
                     data.extend(chunk)
                     if mode == "offline":
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(CHECK.replace("ARCH", arch).encode())
+                            proc.stdin.write(checks(arch, profile, sample))
                             proc.stdin.flush()
                             sent = True
-                        if not done and b"BLASTO_OFFLINE_OK" in data:
-                            poweroff(qmp)
+                        if ready is None and b"BLASTO_SESSION_READY" in data:
+                            ready = time.monotonic() - started
+                        failed = b"BLASTO_CHECK_FAILED" in data
+                        if not done and (failed or b"BLASTO_OFFLINE_OK" in data):
+                            poweroff(qmp, path.with_suffix(".ppm") if profile == "desktop" else None)
                             done = True
                     else:
                         done = all(marker in data for marker in (
                             b"BLASTO_INSTALLING", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
             if b"failed schema validation" in data:
                 raise RuntimeError(f"Invalid cloud-config in {path}")
-            if proc.wait(timeout=10) or not done:
+            if proc.wait(timeout=10) or not done or failed or (mode == "offline" and ready is None):
                 raise RuntimeError(f"{arch} {mode} failed, see {path}")
         finally:
             if proc.poll() is None:
@@ -98,14 +99,16 @@ def boot(arch, mode, timeout):
                     proc.kill()
                     proc.wait()
         print(f"{arch} {mode} passed in {time.monotonic()-started:.1f}s", flush=True)
+    return path, ready
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
+    parser.add_argument("--profile", choices=["core", "desktop"], default="core")
     parser.add_argument("--offline-only", action="store_true")
-    parser.add_argument("--timeout", type=int, default=420, help="seconds per boot")
+    parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
     if not args.offline_only:
-        boot(args.arch, "provision", args.timeout)
-    boot(args.arch, "offline", args.timeout)
+        boot(args.arch, "provision", args.timeout, args.profile)
+    boot(args.arch, "offline", args.timeout, args.profile)

@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/seed amd64|arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
 dir=out/$arch
+profile=${BLASTO_PROFILE:-core}
+if [[ $profile == desktop ]]; then dir=out/desktop-$arch; fi
 mkdir -p "$dir"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -16,6 +18,13 @@ cp "out/cache/$arch/hello_2.10-3build1_$arch.deb" "$pool/"
 cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
 cp vm/{user-data,provision} "$stage"
 printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
+extras=()
+if [[ $profile == desktop ]]; then
+    cp "out/cache/desktop-$arch/desktop.sha256" "$stage/"
+    cp desktop/install "$stage/"
+    XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache" inkscape desktop/horizon.svg --export-filename="$stage/horizon.png"
+    extras=("$stage"/{install,horizon.png,desktop.sha256})
+fi
 mkfs.vfat -C -n CIDATA "$stage/seed.img" 8192
-mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo} ::
+mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo} "${extras[@]}" ::
 mv "$stage/seed.img" "$dir/"

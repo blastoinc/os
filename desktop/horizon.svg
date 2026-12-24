@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Blasto OS — First light</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#111b48"/><stop offset=".34" stop-color="#345794"/>
+      <stop offset=".55" stop-color="#ae839f"/><stop offset=".72" stop-color="#ffbc91"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffcf92" stop-opacity=".88"/><stop offset="1" stop-color="#ff8e76" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ice" x2="1" y2=".4">
+      <stop stop-color="#7790c9"/><stop offset="1" stop-color="#e8a396"/>
+    </linearGradient>
+    <linearGradient id="peak" x2=".2" y2="1">
+      <stop stop-color="#354780"/><stop offset="1" stop-color="#131d46"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#faab8c"/><stop offset=".25" stop-color="#71629c"/><stop offset="1" stop-color="#182551"/>
+    </linearGradient>
+    <linearGradient id="trail" x2="0" y2="1">
+      <stop stop-color="#fff4c5"/><stop offset="1" stop-color="#ffb892" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1280" cy="559" r="600" fill="url(#halo)"/>
+  <g fill="#e1edff" opacity=".8">
+    <circle cx="279" cy="221" r="1.4"/><circle cx="391" cy="103" r="2"/><circle cx="910" cy="195" r="1.4"/>
+    <circle cx="891" cy="63" r="1"/><circle cx="796" cy="168" r="1.5"/><circle cx="290" cy="328" r="1"/>
+    <circle cx="626" cy="241" r="1.1"/><circle cx="1740" cy="145" r="1.8"/><circle cx="1440" cy="252" r="1"/>
+    <circle cx="1370" cy="129" r="1.4"/><circle cx="1526" cy="221" r="1.3"/><circle cx="1080" cy="86" r="2"/>
+    <path d="M653 116l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
+    <path d="M1645 294l1 5 5 1-5 1-1 5-1-5-5-1 5-1z"/>
+  </g>
+  <circle cx="1280" cy="559" r="103" fill="#fff1c8"/>
+  <path fill="url(#ice)" d="M0 510L228 335 323 430 442 403 563 507 722 438 812 535 869 549 944 631 1073 581 1106 598 1190 564 1354 645 1557 441 1666 495 1920 283V801H0Z"/>
+  <path fill="#6565a0" d="M0 495L228 335 193 437 281 498 346 568 442 403 401 512 586 674 722 438 701 571 756 610 796 685 975 709 1073 581 1052 650 1190 564 1153 642 1307 701 1500 663 1557 441 1622 529 1680 535 1920 348V788H0Z"/>
+  <path fill="#474f89" d="M0 543L312 572 383 612 591 460 613 503 681 538 891 713 960 692 1048 729 1265 692 1400 619 1460 629 1712 422 1920 440V782H0Z"/>
+  <path fill="#c58a9a" d="M591 460L613 503 681 538 891 713 790 674 649 572 634 596Z"/>
+  <path fill="#2e3f78" d="M1920 379L1799 398 1604 592 1480 648 1350 739 1158 757 1920 782Z"/>
+  <path fill="url(#peak)" d="M0 359L95 391 193 489 286 545 376 531 598 646 755 683 895 752 1027 766H0Z"/>
+  <path fill="#e6a393" d="M0 359L95 391 193 489 286 545 202 516 98 423Z"/>
+  <path fill="url(#sea)" d="M0 758H1920V1080H0Z"/>
+  <path fill="url(#trail)" d="M1135 758H1444L1284 766 1450 772 1178 778 1378 786 1214 799 1467 807 1101 820 1398 825 1216 835 1536 848 1090 856 1358 860 1277 871 1435 877 1066 890 1509 898 1026 914 1281 941Z"/>
+  <path fill="#172958" d="M1920 540L1731 595 1599 692 1424 759 1560 779 1495 800 1920 856Z"/>
+  <path fill="#101d44" d="M0 626L169 648 256 698 570 734 712 788 986 818 690 843 953 884 0 1071Z"/>
+  <path fill="#09142e" d="M1920 722L1688 813 1626 855 1390 940 1488 972 1190 1080H1920ZM0 801L342 892 416 923 657 947 866 1080H0Z"/>
+</svg>

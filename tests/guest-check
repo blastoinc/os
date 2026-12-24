@@ -1,0 +1,44 @@
+# This file is fed to an unprivileged bash over the guest serial console.
+set -eo pipefail
+test "$(id -un)" = blasto
+test "$(id -u)" != 0
+test "$(dpkg --print-architecture)" = "$arch"
+test ! -e /dev/disk/by-label/CIDATA
+test ! -e /dev/disk/by-label/BLASTOAPPS
+test "$(ls /sys/class/net)" = lo
+test "$(hello)" = 'Hello, world!'
+test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
+if command -v rustc || command -v blasto; then exit 1; fi
+blasto-hw | grep -F '[absent]'
+/usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
+test ! -e /usr/lib/snapd/snapd
+test ! -e /usr/sbin/sshd
+if [ "$profile" = desktop ]; then
+    blasto-recovery | grep -F "Recovery check"
+    export DISPLAY=:0
+    for attempt in {1..120}; do
+        if pgrep -x lxqt-panel >/dev/null && pgrep -x pcmanfm-qt >/dev/null && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
+            break
+        fi
+        sleep 1
+    done
+    if ! pgrep -x lxqt-panel || ! pgrep -x pcmanfm-qt || ! pgrep -x openbox; then
+        tail -40 "$HOME/desktop.log" || true
+        tail -40 "$HOME/.local/share/xorg/Xorg.0.log" || true
+        exit 1
+    fi
+    xprop -root _NET_SUPPORTING_WM_CHECK | grep 'window id'
+    xrandr --current
+    sleep 5
+fi
+printf 'BLASTO_%s_READY\n' SESSION
+if [ "$sample" = yes ]; then
+    sleep 110
+    awk '/^cpu /{print "CPU_START", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+    sleep 10
+    awk '/^cpu /{print "CPU_END", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+    awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "SWAP_KIB", t-$2}' /proc/meminfo
+fi
+blasto-status
+df -k --output=target,used
+printf 'BLASTO_%s_OK\n' OFFLINE

@@ -16,7 +16,10 @@ case "$arch" in
     *) exit 2 ;;
 esac
 dir=out/$arch
-disk=$dir/core.qcow2
+profile=${BLASTO_PROFILE:-core}
+[[ $profile == core || $profile == desktop ]]
+if [[ $profile == desktop ]]; then dir=out/desktop-$arch; fi
+disk=$dir/$profile.qcow2
 args=()
 case "$mode" in
     provision)
@@ -29,13 +32,23 @@ case "$mode" in
     isolated|offline) ;;
     *) exit 2 ;;
 esac
+display=none
+if [[ $profile == desktop ]]; then
+    if [[ $mode == provision ]]; then
+        qemu-img resize "$disk" 8G
+        args+=(-drive "if=virtio,format=raw,readonly=on,file=out/cache/desktop-$arch/apps.img")
+    else
+        display=${BLASTO_DISPLAY:-gtk}
+        args+=(-device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-tablet-pci)
+    fi
+fi
 if [[ $mode != offline ]]; then
     args+=(-netdev user,id=n1,restrict=on -device virtio-net-pci,netdev=n1,romfile=)
 fi
 if [[ -n ${BLASTO_QMP_FD:-} ]]; then
     args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon chardev=control,mode=control)
 fi
-exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m 1024 -nodefaults -display none \
+exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m 1024 -nodefaults -display "$display" \
     -serial stdio -monitor none -no-reboot \
     -drive "if=pflash,format=raw,readonly=on,file=$code" \
     -drive "if=pflash,format=raw,file=$dir/vars.fd" \
