@@ -5,7 +5,9 @@ arch=${1:?usage: scripts/seed amd64|arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-if [[ $profile == desktop ]]; then dir=out/desktop-$arch; fi
+[[ $profile == desktop || $profile == recovery || $profile == core ]]
+if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
+if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -19,11 +21,17 @@ cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
 cp vm/{user-data,provision} "$stage"
 printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
 extras=()
+if [[ $profile != core ]]; then
+    cp "out/cache/$profile-$arch/packages.sha256" vm/install-packages "$stage/"
+    extras=("$stage"/{packages.sha256,install-packages})
+fi
 if [[ $profile == desktop ]]; then
-    cp "out/cache/desktop-$arch/desktop.sha256" "$stage/"
     cp desktop/install "$stage/"
     XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache" inkscape desktop/horizon.svg --export-filename="$stage/horizon.png"
-    extras=("$stage"/{install,horizon.png,desktop.sha256})
+    extras+=("$stage"/{install,horizon.png})
+elif [[ $profile == recovery ]]; then
+    cp vm/kernel-test "$stage/install"
+    extras+=("$stage/install")
 fi
 mkfs.vfat -C -n CIDATA "$stage/seed.img" 8192
 mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo} "${extras[@]}" ::

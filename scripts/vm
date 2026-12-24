@@ -17,8 +17,9 @@ case "$arch" in
 esac
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop ]]
-if [[ $profile == desktop ]]; then dir=out/desktop-$arch; fi
+[[ $profile == core || $profile == desktop || $profile == recovery ]]
+if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
+if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 disk=$dir/$profile.qcow2
 args=()
 case "$mode" in
@@ -33,11 +34,11 @@ case "$mode" in
     *) exit 2 ;;
 esac
 display=none
-if [[ $profile == desktop ]]; then
+if [[ $profile != core ]]; then
     if [[ $mode == provision ]]; then
         qemu-img resize "$disk" 8G
-        args+=(-drive "if=virtio,format=raw,readonly=on,file=out/cache/desktop-$arch/apps.img")
-    else
+        args+=(-drive "if=virtio,format=raw,readonly=on,file=out/cache/$profile-$arch/apps.img")
+    elif [[ $profile == desktop ]]; then
         display=${BLASTO_DISPLAY:-gtk}
         args+=(-device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-tablet-pci)
     fi

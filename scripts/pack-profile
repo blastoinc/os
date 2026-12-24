@@ -1,16 +1,18 @@
 #!/bin/bash
-# Only use packages fetched by desktop-cache from verified Ubuntu repositories.
+# Only use packages fetched by cache-profile from verified Ubuntu repositories.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?choose amd64 or arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
-dest="$PWD/out/cache/desktop-$arch"
+profile=${3:?choose desktop or recovery}
+[[ $profile == desktop || $profile == recovery ]]
+dest="$PWD/out/cache/$profile-$arch"
 mkdir -p "$dest"
 stage=$(mktemp -d "$dest/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/packages"
 cp --reflink=auto "$2"/*.deb "$stage/packages/"
-(cd "$stage/packages"; sha256sum ./*.deb > ../desktop.sha256)
+(cd "$stage/packages"; sha256sum ./*.deb > ../packages.sha256)
 size=$(du -sm "$stage/packages"|cut -f1)
 mkfs.ext4 -q -F -L BLASTOAPPS -d "$stage/packages" "$stage/apps.img" "$((size + 64))M"
-mv "$stage"/{apps.img,desktop.sha256} "$dest/"
+mv "$stage"/{apps.img,packages.sha256} "$dest/"

@@ -13,6 +13,11 @@ blasto-hw | grep -F '[absent]'
 /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
 test ! -e /usr/lib/snapd/snapd
 test ! -e /usr/sbin/sshd
+if [ "$profile" = recovery ]; then
+    printf 'Running kernel %s, expecting %s\n' "$(uname -r)" "$(cat "/etc/blasto-$kernel")"
+    test "$(uname -r)" = "$(cat "/etc/blasto-$kernel")"
+    blasto-recovery | grep -i 'unverified'
+fi
 if [ "$profile" = desktop ]; then
     blasto-recovery | grep -F "Recovery check"
     export DISPLAY=:0

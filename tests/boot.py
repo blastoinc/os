@@ -12,9 +12,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample):
+def checks(arch, profile, sample, kernel):
     source = (ROOT / "tests/guest-check").read_text()
-    values = f"arch={arch} profile={profile} sample={'yes' if sample else 'no'}"
+    values = f"arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
     return (values + " bash -s <<'BLASTOTEST'\n" + source +
             "BLASTOTEST\n" + "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
 
@@ -39,11 +39,17 @@ def poweroff(sock, screenshot=None):
                         break
 
 
-def boot(arch, mode, timeout, profile="core", sample=0):
-    directory = arch if profile == "core" else f"desktop-{arch}"
+def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
+    directory = arch if profile == "core" else f"{profile}-{arch}"
+    if profile == "recovery":
+        directory = f"vm-recovery-{arch}"
     name = f"sample-{sample}" if sample else mode
+    if kernel != "none":
+        name = kernel
     path = ROOT / "out" / directory / (name + ".log")
     path.parent.mkdir(exist_ok=True, parents=True)
+    if mode == "provision" and (path.parent / f"{profile}.qcow2").exists():
+        raise FileExistsError(f"Move {path.parent} aside first or use --offline-only.")
     qmp, child = socket.socketpair()
     with path.open("wb") as log, qmp, child:
         started = time.monotonic()
@@ -74,7 +80,7 @@ def boot(arch, mode, timeout, profile="core", sample=0):
                     data.extend(chunk)
                     if mode == "offline":
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample))
+                            proc.stdin.write(checks(arch, profile, sample, kernel))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -105,10 +111,15 @@ def boot(arch, mode, timeout, profile="core", sample=0):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
-    parser.add_argument("--profile", choices=["core", "desktop"], default="core")
+    parser.add_argument("--profile", choices=["core", "desktop", "recovery"], default="core")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
-    boot(args.arch, "offline", args.timeout, args.profile)
+    if args.profile == "recovery":
+        if not args.offline_only:
+            boot(args.arch, "offline", args.timeout, args.profile, kernel="previous")
+        boot(args.arch, "offline", args.timeout, args.profile, kernel="current")
+    else:
+        boot(args.arch, "offline", args.timeout, args.profile)

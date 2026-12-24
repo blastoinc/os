@@ -1,17 +1,6 @@
 #!/bin/bash
 # Called inside an isolated guest during provisioning.
 set -euo pipefail
-mkdir -p /mnt/packages
-mount -o ro,nodev,nosuid,noexec /dev/disk/by-label/BLASTOAPPS /mnt/packages
-(
-    cd /mnt/packages
-    sha256sum --quiet -c /mnt/seed/desktop.sha256
-    echo BLASTO_DESKTOP_INSTALLING
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get -q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/dev/null \
-        -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove -y install /mnt/packages/*.deb
-)
-umount /mnt/packages
 test -x /usr/bin/startlxqt
 install -D -m644 /mnt/seed/horizon.png /usr/share/backgrounds/blasto.png
 install -d -m755 /etc/systemd/system/getty@tty1.service.d

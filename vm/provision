@@ -26,7 +26,8 @@ echo BLASTO_DHCP
 # The minimal cloud metapackage pulls in services unnecessary in a local console VM.
 export DEBIAN_FRONTEND=noninteractive
 dpkg --purge ubuntu-cloud-minimal openssh-server openssh-sftp-server snapd
-if [[ -f /mnt/seed/desktop.sha256 ]]; then
+if [[ -f /mnt/seed/packages.sha256 ]]; then
+    bash /mnt/seed/install-packages
     bash /mnt/seed/install
 fi
 dpkg --audit

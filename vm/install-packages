@@ -1,0 +1,16 @@
+#!/bin/bash
+# Called inside an isolated guest during provisioning.
+set -euo pipefail
+mkdir -p /mnt/packages
+mount -o ro,nodev,nosuid,noexec /dev/disk/by-label/BLASTOAPPS /mnt/packages
+(
+    cd /mnt/packages
+    packages=(/mnt/packages/*.deb)
+    test "${#packages[@]}" -eq "$(wc -l </mnt/seed/packages.sha256)"
+    sha256sum --strict --quiet -c /mnt/seed/packages.sha256
+    echo BLASTO_PACKAGES_INSTALLING
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/dev/null \
+        -o Dir::Etc::sourceparts=- --no-install-recommends --no-remove -y install "${packages[@]}"
+)
+umount /mnt/packages

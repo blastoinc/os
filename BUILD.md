@@ -56,7 +56,7 @@ For interactive use run `scripts/vm amd64 offline` or `scripts/vm arm64 offline`
 
 ## Recovery check
 
-`blasto-recovery` is read-only. It uses Blasto's inline Rust support to read the running kernel name, look for kernel and initramfs pairs in `/boot`, and request available space from `/usr/bin/df`. The warning thresholds are 512 MiB on root and 128 MiB on boot. On a single filesystem both readings refer to the same free space, so never add them together. These thresholds are early warnings. The package manager must still estimate the space needed for an update. An alternate pair of files does not establish that a bootloader entry works.
+`blasto-recovery` is read-only. It uses Blasto's inline Rust support to read the running kernel name, look for kernel images and optional matching initramfs files in `/boot`, and request available space from `/usr/bin/df`. The warning thresholds are 512 MiB on root and 128 MiB on boot. On a single filesystem both readings refer to the same free space, so never add them together. These thresholds are early warnings. The package manager must still estimate the space needed for an update. An alternate pair of files does not establish that a bootloader entry works.
 
 ## Measure Core
 
@@ -69,7 +69,7 @@ The experimental desktop adds Xorg, LXQt, Openbox, PCManFM-Qt and QTerminal. It 
 Use Debian 13 with the Core prerequisites plus `apt e2fsprogs inkscape`. Allow 8 GiB of working space per target. Run as a regular user from a checkout with no spaces in its path. Replace `amd64` with `arm64` for the second target.
 
 ```sh
-scripts/desktop-cache amd64
+scripts/cache-profile amd64 desktop
 python3 tests/boot.py amd64 --profile desktop
 ```
 
@@ -78,3 +78,20 @@ The cache step reads the package status and Ubuntu archive keyring from the pinn
 The second boot runs without either setup drive, checks the window manager, panel and desktop process, and saves the QEMU framebuffer in `out/desktop-amd64/offline.ppm`. Emulation without KVM can take many minutes. Increase `--timeout` if needed.
 
 On a local graphical Linux machine with a QEMU GTK frontend, run `BLASTO_PROFILE=desktop scripts/vm amd64 offline` after creating the disk. Automatic login is intended only for this disposable VM.
+
+## Kernel recovery drill
+
+Use a separate VM to exercise GRUB's one-time boot selection. Keep the Core guest unchanged. The host prerequisites match Desktop except for Inkscape. These commands need a newer Ubuntu virtual kernel than the one on the pinned image.
+
+```sh
+scripts/cache-profile amd64 recovery
+python3 tests/boot.py amd64 --profile recovery
+```
+
+The guest records the running version, installs the distribution update, and selects the original kernel's GRUB entry for one boot. The next two boots check the actual running version against the previous and updated versions respectively. Both must pass the offline console checks. A missing menu entry, unchanged kernel version or ignored one-time selection fails the drill. On a previously tested disk `--offline-only` checks just the updated kernel. Logs go in `out/vm-recovery-amd64/`. Substitute `arm64` for the other target.
+
+This exercises manual fallback to an installed kernel. It does not simulate a power loss, roll back user data or test a whole-system snapshot.
+
+## Record an image
+
+After shutting down a VM, run `scripts/manifest amd64 core` with the appropriate architecture and profile. This verifies the QCOW2 structure, reads the installed dpkg database without mounting the disk, writes `packages.tsv` and records SHA-256 digests for the disk, setup drive and inventory. These are unsigned local records. Booting a writable disk changes its hash. The partition offset applies only to the pinned base images.

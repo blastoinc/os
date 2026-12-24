@@ -1,0 +1,19 @@
+#!/bin/bash
+# Select the old kernel for one boot, leaving the new one as the regular default.
+set -euo pipefail
+old=$(uname -r)
+new=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-[0-9]*' -printf '%f\n' | sort -V | tail -1)
+new=${new#vmlinuz-}
+dpkg --compare-versions "$new" gt "$old"
+test -f "/boot/vmlinuz-$old"
+update-grub
+menu=/boot/grub/grub.cfg
+parent=$(awk -F"'" '/^submenu / && /gnulinux-advanced-/ {print $4; exit}' "$menu")
+entry=$(awk -F"'" -v prefix="gnulinux-$old-advanced-" 'index($4,prefix)==1 {print $4; exit}' "$menu")
+test -n "$parent"
+test -n "$entry"
+grub-reboot "$parent>$entry"
+grub-editenv list | grep -F "next_entry=$parent>$entry"
+printf '%s\n' "$old" >/etc/blasto-previous
+printf '%s\n' "$new" >/etc/blasto-current
+echo "BLASTO_KERNELS $old $new"

@@ -34,7 +34,7 @@ for arch in amd64 arm64; do
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-3
+Version: 0.1.0-4
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
 Depends: libc6 (>= 2.38), libgcc-s1, coreutils, mawk | awk

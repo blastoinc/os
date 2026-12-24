@@ -1,9 +1,11 @@
 #!/bin/bash
-# Resolve the LXQt package set with Ubuntu's own keyring and installed package state.
+# Resolve optional guest packages with Ubuntu's own keyring and installed package state.
 # Never run package maintainer scripts on the host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/desktop-cache amd64|arm64}
+arch=${1:?usage: scripts/cache-profile amd64|arm64 desktop|recovery}
+profile=${2:?choose desktop or recovery}
+[[ $profile == desktop || $profile == recovery ]]
 case "$arch" in
     amd64) mirror=https://archive.ubuntu.com/ubuntu ;;
     arm64) mirror=https://ports.ubuntu.com/ubuntu-ports ;;
@@ -12,12 +14,13 @@ esac
 [[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
 base="ubuntu-24.04-minimal-cloudimg-$arch.img"
 (cd out/cache; grep -F "  $base" ../../vm/sources.sha256 | sha256sum -c -)
-cache="$PWD/out/cache/desktop-$arch"
+cache="$PWD/out/cache/$profile-$arch"
 mkdir -p "$cache"/{lists/partial,empty}
 tmp=$(mktemp -d "$cache/build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 # Both pinned images use an ext4 root at sector 2099200 (1025 MiB).
-qemu-img dd -f qcow2 -O raw bs=1048576 skip=1025 if="out/cache/$base" of="$tmp/root"
+qemu-img convert --image-opts -O raw \
+    "driver=raw,offset=1074790400,file.driver=qcow2,file.file.driver=file,file.file.filename=out/cache/$base" "$tmp/root"
 debugfs -R "dump /var/lib/dpkg/status $tmp/status" "$tmp/root"
 debugfs -R "dump /usr/share/keyrings/ubuntu-archive-keyring.gpg $tmp/ubuntu.gpg" "$tmp/root"
 test -s "$tmp/status"
@@ -44,6 +47,6 @@ export APT_CONFIG="$tmp/apt.conf"
 export https_proxy=${https_proxy:-${HTTPS_PROXY:-}}
 mkdir -p "$tmp/archives/partial"
 /usr/bin/apt-get --error-on=any update
-mapfile -t packages <vm/desktop.packages
+mapfile -t packages <"vm/$profile.packages"
 /usr/bin/apt-get --download-only --no-install-recommends --no-remove -y install "${packages[@]}"
-scripts/pack-desktop "$arch" "$tmp/archives"
+scripts/pack-profile "$arch" "$tmp/archives" "$profile"

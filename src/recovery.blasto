@@ -16,8 +16,9 @@ function kernelFiles(): string {
     return rust(string) {
         let inspect = || -> std::io::Result<String> {
             let active = std::fs::read_to_string("/proc/sys/kernel/osrelease")?;
-            let mut current = false;
+            let mut current = None;
             let mut another = false;
+            let mut paired = false;
             for entry in std::fs::read_dir("/boot")? {
                 let entry = entry?;
                 let file = entry.file_name();
@@ -25,13 +26,20 @@ function kernelFiles(): string {
                 let Some(version) = name.strip_prefix("vmlinuz-") else { continue };
                 if !version.starts_with(|c: char| c.is_ascii_digit()) { continue; }
                 let initrd = entry.path().with_file_name(format!("initrd.img-{version}"));
-                if !entry.path().is_file() || !initrd.is_file() { continue; }
-                if version == active.trim() { current = true; } else { another = true; }
+                if !entry.path().is_file() { continue; }
+                if version == active.trim() {
+                    current = Some(initrd.is_file());
+                } else {
+                    another = true;
+                    paired |= initrd.is_file();
+                }
             }
-            Ok(match (current, another) {
-                (true, true) => "alternate",
-                (true, false) => "single",
-                _ => "unmatched",
+            Ok(match (current, another, paired) {
+                (Some(true), _, true) => "alternate",
+                (Some(true), false, _) => "single",
+                (Some(_), true, _) => "images",
+                (Some(false), false, _) => "image",
+                (None, _, _) => "unmatched",
             }.to_string())
         };
         inspect().unwrap_or_else(|_| "unknown".to_string())
@@ -62,8 +70,14 @@ function kernelAdvice(state: string): string {
     if (state === "single") {
         return "Only the running kernel pair was found. Keep bootable recovery media nearby.";
     }
+    if (state === "images") {
+        return "Alternate kernel image present. Initramfs may be absent. Bootability unverified.";
+    }
+    if (state === "image") {
+        return "Running kernel image only. No matching initramfs. This can be normal on cloud images. Keep recovery media nearby.";
+    }
     if (state === "unmatched") {
-        return "Running kernel pair not found in /boot. Check the boot layout.";
+        return "Running kernel image not found in /boot. Check the boot layout.";
     }
     return "Kernel inventory unavailable. Check /boot access.";
 }
@@ -89,3 +103,5 @@ test(kernelAdvice("alternate").includes("unverified") === true);
 test(kernelAdvice("single").includes("recovery media") === true);
 test(kernelAdvice("unmatched").includes("boot layout") === true);
 test(kernelAdvice("unknown").includes("unavailable") === true);
+test(kernelAdvice("images").includes("unverified") === true);
+test(kernelAdvice("image").includes("normal on cloud images") === true);
