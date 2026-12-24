@@ -1,18 +1,18 @@
 # Blasto OS goals
 
-Make a familiar Linux desktop usable on modest computers. A person trying the system should be able to find out whether their laptop works before changing its disk.
+Build a familiar Debian 13 (Trixie) desktop that runs on modest computers. A person trying the system should be able to find out whether their laptop works before changing its disk.
 
 ## What success means
 
 | Goal | Evidence needed |
 | --- | --- |
-| Keep Ubuntu workflows familiar | An ordinary user can sign in, manage files, connect to Wi-Fi, browse the web and use Ubuntu LTS repositories through APT. |
+| Keep Linux workflows familiar | An ordinary user can sign in, manage files, connect to Wi-Fi, browse the web and install applications from signed Debian repositories through APT. |
 | Stay small | Core uses at most 256 MiB idle and 3 GiB installed. Desktop uses at most 768 MiB idle and 6 GiB installed. Publish the [measurement method](PLAN.md) and results for each image. |
 | Run on Intel, AMD and ARM | Build separate amd64 and arm64 images. Demonstrate disk boot, package persistence and offline diagnostics on both. Report physical hardware separately. |
 | Use Blasto for OS features | Compile the same Blasto source into native programs for both targets. Test the same inputs and outputs without a compiler on the installed OS. Start with hardware advice and installation choices. |
 | Explain failures clearly | Identify the observation, explain what is uncertain and give one safe next step. Never infer internet access from a loaded driver. |
 | Protect data and privacy | Support offline use, local accounts and diagnostics without telemetry. Require a clear choice before modifying disks. Never include personal identifiers in shared test logs. |
-| Recover from a bad update | Demonstrate booting a previous kernel and repairing an interrupted update on a disposable disk. Keep security updates and package signature checks enabled. |
+| Recover from a bad update | Demonstrate a previous kernel boot and a [Btrfs rollback](RECOVERY.md) after a failed update. Verify that home files survive. Keep security updates and package signature checks enabled. |
 
 These are targets. See the [progress checklist](PLAN.md#progress) for what has actually passed.
 
@@ -24,19 +24,22 @@ These are targets. See the [progress checklist](PLAN.md#progress) for what has a
 
 ## Scope of the first release
 
-Reuse Linux, Ubuntu packages and a lightweight desktop. Write new system decisions in [Blasto](https://github.com/blastoinc/blasto). Keep integration with existing OS tools small and auditable. A new kernel, a new package format, 32-bit support and universal ARM board support are outside the first release.
+Use the Debian kernel, Debian packages, APT and LXQt. Follow Trixie security and point updates. Write new system decisions in [Blasto](https://github.com/blastoinc/blasto). Keep integration with existing OS tools small and auditable. A new kernel, a new package format, 32-bit support and universal ARM board support are outside the first release.
 
 Track unresolved choices in [QUESTIONS.md](QUESTIONS.md).
 
-## Required VM hosts
+## Required hardware and VM hosts
 
 A QEMU pass is an early check. Require direct tests of the following combinations before claiming support on Mac and Windows.
 
-| Host | Guest | Required products |
-| --- | --- | --- |
-| Apple silicon Mac | ARM64 | Parallels Desktop and VMware Fusion |
-| Intel Mac | amd64 | Compatible versions of Parallels Desktop and VMware Fusion |
-| Windows x86-64 | amd64 | VMware Workstation and Hyper-V Generation 2 |
+| Host or hardware | Blasto OS guest or image | Required environment | Debian verification |
+| --- | --- | --- | --- |
+| Intel or AMD PC | amd64 | 64-bit UEFI | Pending |
+| ARM64 computer | arm64 | UEFI, qualified per model | Pending |
+| Apple silicon Mac | arm64 | Parallels Desktop and VMware Fusion | Pending |
+| Intel Mac | amd64 | Compatible Parallels Desktop and VMware Fusion versions | Pending |
+| Windows x86-64 PC | amd64 | VMware Workstation and Hyper-V Generation 2 | Pending |
+| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | Pending |
 
 Track Windows on ARM separately. Offer UEFI boot media that can be attached to a new VM. On each product record the exact product version, guest architecture, controller, firmware settings and whether setup, first boot, reboot, keyboard, pointer, graphics, networking, shutdown and recovery work. Keep architecture-specific guest tools optional. Do not assume x86-64 guests run natively on Apple silicon.
 

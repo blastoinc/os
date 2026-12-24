@@ -1,46 +1,52 @@
 # Blasto OS
 
-A proposed lightweight Linux distribution for 64-bit Intel and AMD PCs and selected ARM64 computers. The goal is to boot from USB, see what works on your machine, and install a small desktop with familiar Ubuntu tools.
+A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
 
-**Development preview.** [Build and boot Core](BUILD.md) on amd64 or arm64 with QEMU. The current preview is a serial console for disposable VMs with local automatic login. No physical device has been qualified. All budgets below are design targets.
+**In development.** The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Goals](GOALS.md) · [Plan and progress](PLAN.md) · [Open questions](QUESTIONS.md)
+[Build](BUILD.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
-## The first five minutes
+## Compatibility
 
-Imagine booting a laptop with no Ethernet port. Before asking you to install, the live desktop shows which devices work, which need attention, and what it could not test. If Wi-Fi needs a redistributable firmware package already on the USB, setup offers to install it offline. If there is no known fix, it says so while your original system is still intact.
+| Host or hardware | Blasto OS guest or image | Required environment | Debian verification |
+| --- | --- | --- | --- |
+| Intel or AMD PC | amd64 | 64-bit UEFI | Pending |
+| ARM64 computer | arm64 | UEFI, qualified per model | Pending |
+| Apple silicon Mac | arm64 | Parallels Desktop and VMware Fusion | Pending |
+| Intel Mac | amd64 | Compatible Parallels Desktop and VMware Fusion versions | Pending |
+| Windows x86-64 PC | amd64 | VMware Workstation and Hyper-V Generation 2 | Pending |
+| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | Pending |
 
-The same check should work after an update. A saved local report helps answer “what changed since Wi-Fi last worked?” Reports omit serial numbers, network names and addresses by default.
+Use the image matching the VM's CPU architecture. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
 
-## What to keep and what to shrink
+### Apps and commands
 
-| Common frustration | Proposed choice | How to tell whether it helps |
+Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `apt search`, `apt install` and `systemctl status` carry over. Choose packages built for Debian 13 and your CPU architecture. Avoid mixing Ubuntu repositories, PPAs or arbitrary Ubuntu .deb files into Debian. A compatible filename alone says little about library dependencies.
+
+## What we want to improve
+
+| Common frustration | Design choice | How we will check it |
 | --- | --- | --- |
-| Background jobs consume memory even when idle | Start with a minimal Ubuntu LTS package set. Add a small LXQt desktop, file manager, settings, terminal and browser. Offer development, office and printing tools separately. | Compare idle memory and running services with stock Ubuntu Desktop on identical hardware. |
-| A tiny installer can leave a machine offline | Keep generic Linux modules and common redistributable firmware on the live image. Load drivers on demand. | Test an offline install with an actual Wi-Fi adapter and reconnect after reboot. |
-| An update can break a working display | Keep a previous kernel and a visible recovery menu. Record hardware changes across boots. | Boot the previous kernel and recover a usable session in a test VM. This only covers kernel regressions. |
-| Different app stores make maintenance confusing | Use APT for the base. Label app sources and show download size, installed size and background services before changes. | Install, update and remove a sample app on each architecture. |
-| ARM support varies by board | Publish a tested device list with exact firmware and image versions. | Distinguish basic boot, working desktop and verified daily use. |
+| Background services consume memory on a small machine | Keep Core small. Add LXQt, a terminal, file manager, settings and Firefox ESR for Desktop. Make Docker and office tools optional. | Measure five idle boots on each architecture and compare with stock Debian. |
+| An installer can leave a laptop without Wi-Fi | Show detected hardware before setup. Include redistributable firmware for qualified devices and explain gaps. | Install offline with a real adapter, reboot and reconnect. |
+| An update can break the graphical login | Use Btrfs system snapshots and retain a known-good kernel. Keep user data separate. | Restore a bootable system and verify package state and user files after a failed update. |
+| Graphical and terminal setup disagree | Give both interfaces the same Blasto checks, proposed disk layout, cancellation path and explicit confirmation. | Compare plans, test refusal on existing disks and reboot a clean VM. |
 
-## Design options
+## What goes into each image
 
-1. **Ubuntu LTS minimal + LXQt** is the recommended starting point. It keeps Ubuntu repositories, glibc, systemd, udev, NetworkManager and the distribution kernel. The cost is a larger base than a purpose-built appliance. Validate browser packaging early, including any extra runtime.
-2. **Debian stable + LXQt** is a good fallback if the Ubuntu package set exceeds the budget. It retains APT but changes the package versions, firmware selection and support expectations. Do not mix distro repositories.
-3. **Buildroot** makes sense for a fixed-purpose device. Maintaining a general-purpose desktop, application catalog and security updates would require considerably more work.
+| Profile | Target contents | Idle RAM target | Installed disk target |
+| --- | --- | ---: | ---: |
+| Core | Console, networking, APT, diagnostics and recovery | ≤ 256 MiB | ≤ 3 GiB |
+| Desktop | Core, LXQt, graphical setup and a closed browser | ≤ 768 MiB | ≤ 6 GiB |
+
+These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Test Docker Engine, Compose and Buildx as an optional developer profile.
 
 ## What we write in Blasto
 
-Use [Blasto](https://github.com/blastoinc/blasto) for new OS tools and decision logic. Start with a read-only hardware adviser, then add installation profile selection, update readiness checks and recovery guidance. Keep the Linux kernel, drivers, bootloader, existing desktop components and package manager upstream.
+The [source directory](src/) contains native tools for hardware advice, resource reporting and recovery checks. Installation policy and update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
-The [language guide](https://github.com/blastoinc/blasto/tree/main/docs/language) describes native compilation through Rust. Build on each target architecture and ship the resulting executables with their runtime dependencies. Keep compiler tools off the installed system. Verify Linux device access and process APIs before relying on them. Where bindings are missing, pass typed observations from standard Linux tools into Blasto and keep privileged actions in existing system services.
+## Contributing and licensing
 
-## Proposed budgets
+Every change requires a pull request, Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
 
-| Profile | Idle memory | Installed disk use |
-| --- | ---: | ---: |
-| Core with console, networking and APT | ≤ 256 MiB | ≤ 3 GiB |
-| Desktop including Core, LXQt and a closed browser | ≤ 768 MiB | ≤ 6 GiB |
-
-Count firmware, installed application runtimes and boot files. Report the compressed download separately. Preserve security updates, accessibility, recovery and offline networking if a budget proves too tight.
-
-See the [build and validation plan](PLAN.md) for the first demo, test cases and hardware matrix.
+Original Blasto OS work uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](LICENSING.md).

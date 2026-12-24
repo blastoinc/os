@@ -1,0 +1,15 @@
+# Licensing and image distribution
+
+The [MIT License](LICENSE) covers original Blasto OS source, build scripts, tests, documentation and artwork in this repository unless a file states otherwise. Preserve the copyright and permission notice when redistributing substantial portions. The Blasto compiler is a separate project with its [own license](https://github.com/blastoinc/blasto/blob/main/LICENSE).
+
+An OS image contains many works. Each retains its own terms. For example, the Linux kernel is licensed under GPL-2.0-only with the Linux syscall exception. GRUB, BusyBox, desktop packages, libraries, fonts and firmware have their own notices and distribution conditions. Debian's archive components describe package selection. They do not replace a license review.
+
+## Before distributing an image
+
+1. Inventory every binary and source package with its version, architecture and origin. Include static tools, bootloader modules, the initramfs, firmware, installer assets and support files outside the installed package database.
+2. Preserve copyright and license notices, including Debian's `/usr/share/doc/<package>/copyright` files. Check the specific firmware redistribution terms even for packages in `non-free-firmware`.
+3. Satisfy the applicable source requirements for each distributed binary. Keep corresponding source, modifications, build scripts and other required materials for the exact versions. Do not assume a pointer to a changing mirror suffices.
+4. Review [Debian trademark guidance](https://www.debian.org/trademark) and third-party marks. Identify Blasto OS as an independent derivative.
+5. Remove machine-specific state and credentials, publish signed digests, identify a security contact and document the support window. Withhold any artifact whose obligations or provenance remain unresolved.
+
+Keep local test disks private. A package inventory is one input to this review. It cannot certify an image for distribution.
