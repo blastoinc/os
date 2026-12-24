@@ -36,6 +36,9 @@ for arch in amd64 arm64; do
         fi
     done
     install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
+    install -d -m755 "$stage/usr/share/doc/blasto-hw"
+    install -m644 LICENSE "$stage/usr/share/doc/blasto-hw/copyright"
+    install -m644 NOTICE "$stage/usr/share/doc/blasto-hw/NOTICE"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     cat >"$stage/DEBIAN/control" <<CONTROL
