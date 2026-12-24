@@ -1,0 +1,60 @@
+Blasto OS NOTICE
+
+Copyright (c) 2026 Blasto Inc.
+
+Blasto OS is a derivative Linux distribution based on Ubuntu 24.04 LTS (Noble).
+It is built from the Ubuntu minimal cloud images published at
+https://cloud-images.ubuntu.com/minimal/releases/noble/ and from packages in
+the Ubuntu archive (https://archive.ubuntu.com/ubuntu and
+https://ports.ubuntu.com/ubuntu-ports).
+
+Upstream software
+
+Ubuntu is an aggregate of many works. Each upstream package remains under its
+own license and copyright, held by its respective authors. Blasto Inc. does not
+claim ownership of any upstream component. The original Blasto OS material in
+this repository is Copyright (c) 2026 Blasto Inc. and is licensed under the MIT
+License in LICENSE.
+
+Changes made by Blasto OS
+
+Blasto OS modifies the Ubuntu minimal base as follows:
+
+- Installs the blasto-hw package, which contains native tools written in Blasto
+  (the hardware adviser, resource budget report and kernel recovery check) and
+  their shell wrappers.
+- Removes the ubuntu-cloud-minimal metapackage, the OpenSSH server packages and
+  the Snap daemon from the preview images.
+- Creates an unprivileged local preview user with automatic login on the local
+  serial console, and on the first virtual terminal for the desktop profile.
+- Disables cloud-init after provisioning.
+- Optionally adds an experimental LXQt desktop with Openbox, PCManFM-Qt and
+  QTerminal, a Blasto OS wallpaper and a Blasto System Report menu entry.
+- Optionally installs a newer distribution kernel beside the original one for
+  kernel recovery testing.
+
+The Linux kernel, drivers, bootloader, package manager and desktop components
+are kept as provided by Ubuntu.
+
+Trademarks
+
+Ubuntu and Canonical are trademarks of Canonical Ltd. Blasto OS is an
+independent derivative. It is not affiliated with, sponsored by, certified by
+or endorsed by Canonical Ltd. References to Ubuntu describe the upstream base
+only.
+
+Canonical's Intellectual property rights policy
+(https://ubuntu.com/legal/intellectual-property-policy) states that modified
+versions of Ubuntu may be redistributed in association with the Ubuntu
+trademarks only with Canonical's approval, certification or provision, and
+that otherwise the trademarks must be removed and replaced. Before any Blasto
+OS image is distributed, review the installed system for Ubuntu trademarks,
+including /etc/os-release, /etc/lsb-release, /etc/issue, boot menus and
+artwork, and remove or replace them unless Canonical has approved their use.
+This notice does not modify or reduce rights granted by the open source
+licenses of individual upstream components.
+
+Source code
+
+See LICENSE section 3 and THIRD_PARTY_LICENSES.md for source code obligations
+that apply when Blasto OS images are distributed.
