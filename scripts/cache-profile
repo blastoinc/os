@@ -3,9 +3,9 @@
 # Never run package maintainer scripts on the host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/cache-profile amd64|arm64 desktop|recovery}
-profile=${2:?choose desktop or recovery}
-[[ $profile == desktop || $profile == recovery ]]
+arch=${1:?usage: scripts/cache-profile amd64|arm64 desktop|recovery|docker}
+profile=${2:?choose desktop, docker or recovery}
+[[ $profile == desktop || $profile == recovery || $profile == docker ]]
 case "$arch" in
     amd64) mirror=https://archive.ubuntu.com/ubuntu ;;
     arm64) mirror=https://ports.ubuntu.com/ubuntu-ports ;;

@@ -12,9 +12,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample, kernel):
+def checks(arch, profile, sample, kernel, mode):
     source = (ROOT / "tests/guest-check").read_text()
-    values = f"arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
+    values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
     return (values + " bash -s <<'BLASTOTEST'\n" + source +
             "BLASTOTEST\n" + "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
 
@@ -78,9 +78,9 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
                     log.write(chunk)
                     log.flush()
                     data.extend(chunk)
-                    if mode == "offline":
+                    if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample, kernel))
+                            proc.stdin.write(checks(arch, profile, sample, kernel, mode))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -92,9 +92,13 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
                     else:
                         done = all(marker in data for marker in (
                             b"BLASTO_INSTALLING", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
+            if profile == "docker" and mode == "provision" and b"BLASTO_DOCKER_PASSED" not in data:
+                raise RuntimeError(f"Docker smoke test failed, see {path}")
             if b"failed schema validation" in data:
                 raise RuntimeError(f"Invalid cloud-config in {path}")
-            if proc.wait(timeout=10) or not done or failed or (mode == "offline" and ready is None):
+            if mode == "live" and b"BLASTO_LIVE_OVERLAY" not in data:
+                raise RuntimeError(f"Live overlay missing, see {path}")
+            if proc.wait(timeout=10) or not done or failed or (mode != "provision" and ready is None):
                 raise RuntimeError(f"{arch} {mode} failed, see {path}")
         finally:
             if proc.poll() is None:
@@ -111,10 +115,16 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
-    parser.add_argument("--profile", choices=["core", "desktop", "recovery"], default="core")
+    parser.add_argument("--profile", choices=["core", "desktop", "recovery", "docker"], default="core")
+    parser.add_argument("--live", action="store_true", help="Boot only the generated ISO")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
+    if args.live:
+        if args.profile not in ("core", "desktop") or args.offline_only:
+            parser.error("Use --live with core or desktop and no --offline-only")
+        boot(args.arch, "live", args.timeout, args.profile)
+        raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
     if args.profile == "recovery":

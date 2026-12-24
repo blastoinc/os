@@ -4,7 +4,7 @@ A proposed lightweight Linux distribution for 64-bit Intel and AMD PCs and selec
 
 **Development preview.** [Build and boot Core](BUILD.md) on amd64 or arm64 with QEMU. The current preview is a serial console for disposable VMs with local automatic login. No physical device has been qualified. All budgets below are design targets.
 
-[Goals](GOALS.md) · [Plan and progress](PLAN.md) · [Open questions](QUESTIONS.md)
+[Build](BUILD.md) · [Test results](RESULTS.md) · [Goals](GOALS.md) · [Plan and progress](PLAN.md) · [Open questions](QUESTIONS.md)
 
 ## The first five minutes
 

@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+while read -r digest path; do
+    arch=${path##*_}
+    arch=${arch%.deb}
+    mirror=https://archive.ubuntu.com/ubuntu
+    if [[ $arch == arm64 ]]; then mirror=https://ports.ubuntu.com/ubuntu-ports; fi
+    target="out/cache/boot-$arch"
+    mkdir -p "$target"
+    deb="$target/${path##*/}"
+    if [[ ! -f $deb ]]; then
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$mirror/$path" -o "$deb.part"
+        echo "$digest  $deb.part" | sha256sum -c -
+        mv "$deb.part" "$deb"
+    fi
+    echo "$digest  $deb" | sha256sum -c -
+    dpkg-deb -x "$deb" "$target"
+done <live/boot.sha256

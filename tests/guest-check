@@ -3,9 +3,23 @@ set -eo pipefail
 test "$(id -un)" = blasto
 test "$(id -u)" != 0
 test "$(dpkg --print-architecture)" = "$arch"
+if [ "$mode" = live ]; then
+    test "$(findmnt -n -o FSTYPE /)" = overlay
+    test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
+    test "$(cat /sys/block/loop1/ro)" = 1
+    touch "$HOME/live-session-test"
+fi
 test ! -e /dev/disk/by-label/CIDATA
 test ! -e /dev/disk/by-label/BLASTOAPPS
-test "$(ls /sys/class/net)" = lo
+if [ "$profile" = docker ]; then
+    test -z "$(ls /sys/class/net | grep -vE '^(lo|docker0)$' || true)"
+    systemctl is-active docker
+    docker compose version
+    docker buildx version
+    test ! -w /var/run/docker.sock
+else
+    test "$(ls /sys/class/net)" = lo
+fi
 test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
 if command -v rustc || command -v blasto; then exit 1; fi

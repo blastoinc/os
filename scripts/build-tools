@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-for tool in adviser budget recovery; do
+for tool in adviser budget recovery install; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
     blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
@@ -23,7 +23,7 @@ for arch in amd64 arm64; do
     trap 'rm -rf "$stage"' EXIT
     chmod 755 "$stage"
     install -d -m755 "$stage"/{DEBIAN,usr,usr/bin,usr/lib,usr/lib/blasto}
-    for tool in adviser budget recovery; do
+    for tool in adviser budget recovery install; do
         rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
             "${flags[@]}" "out/$tool.rs" -o "$stage/usr/lib/blasto/$tool"
         chmod 755 "$stage/usr/lib/blasto/$tool"
@@ -32,9 +32,10 @@ for arch in amd64 arm64; do
     done
     install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
+    ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-4
+Version: 0.1.0-5
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
 Depends: libc6 (>= 2.38), libgcc-s1, coreutils, mawk | awk

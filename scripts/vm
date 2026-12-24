@@ -1,9 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated}
-mode=${2:?choose provision, offline or isolated}
+arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live}
+mode=${2:?choose provision, offline, isolated or live}
 share=${QEMU_SHARE:-/usr/share}
+if [[ -n ${QEMU_SHARE:-} && -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
+    export QEMU_MODULE_DIR=${QEMU_MODULE_DIR:-$share/../lib/x86_64-linux-gnu/qemu}
+fi
 case "$arch" in
     amd64)
         vm=(qemu-system-x86_64 -machine q35 -cpu max)
@@ -17,11 +20,14 @@ case "$arch" in
 esac
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop || $profile == recovery ]]
+[[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 disk=$dir/$profile.qcow2
 args=()
+firmware="$dir/vars.fd"
+storage=(-drive "if=virtio,format=qcow2,file=$disk")
+memory=1024
 case "$mode" in
     provision)
         [[ ! -e $disk ]] || { echo "Move $disk aside before creating a fresh VM." >&2; exit 1; }
@@ -30,6 +36,17 @@ case "$mode" in
         cp "$vars" "$dir/vars.fd"
         cp --reflink=auto "out/cache/ubuntu-24.04-minimal-cloudimg-$arch.img" "$disk"
         args+=(-drive "if=virtio,format=raw,readonly=on,file=$dir/seed.img") ;;
+    live)
+        [[ $profile == desktop || $profile == core ]]
+        memory=2048
+        firmware=$dir/live-vars.fd
+        cp "$vars" "$firmware"
+        storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$dir/blasto-$profile-$arch.iso")
+        if [[ $arch == amd64 ]]; then
+            storage+=(-device "ide-cd,drive=cd,bus=ide.0")
+        else
+            storage+=(-device virtio-scsi-pci -device "scsi-cd,drive=cd")
+        fi ;;
     isolated|offline) ;;
     *) exit 2 ;;
 esac
@@ -43,14 +60,14 @@ if [[ $profile != core ]]; then
         args+=(-device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-tablet-pci)
     fi
 fi
-if [[ $mode != offline ]]; then
-    args+=(-netdev user,id=n1,restrict=on -device virtio-net-pci,netdev=n1,romfile=)
+if [[ $mode == isolated || $mode == provision ]]; then
+    args+=(-netdev "user,id=n1,restrict=on" -device "virtio-net-pci,netdev=n1,romfile=")
 fi
 if [[ -n ${BLASTO_QMP_FD:-} ]]; then
-    args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon chardev=control,mode=control)
+    args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon "chardev=control,mode=control")
 fi
-exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m 1024 -nodefaults -display "$display" \
+exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m "$memory" -nodefaults -display "$display" \
     -serial stdio -monitor none -no-reboot \
     -drive "if=pflash,format=raw,readonly=on,file=$code" \
-    -drive "if=pflash,format=raw,file=$dir/vars.fd" \
-    -drive "if=virtio,format=qcow2,file=$disk" "${args[@]}"
+    -drive "if=pflash,format=raw,file=$firmware" \
+    "${storage[@]}" "${args[@]}"

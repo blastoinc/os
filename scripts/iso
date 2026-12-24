@@ -1,0 +1,56 @@
+#!/bin/bash
+# Build a test-only UEFI ISO without loop mounts or elevated host privileges.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?usage: scripts/iso amd64|arm64 core|desktop}
+profile=${2:?choose core or desktop}
+case "$arch" in
+    amd64) efi=x86_64-efi; boot=BOOTX64.EFI; port=ttyS0; boot_mib=111 ;;
+    arm64) efi=arm64-efi; boot=BOOTAA64.EFI; port=ttyAMA0; boot_mib=101 ;;
+    *) exit 2 ;;
+esac
+case "$profile" in
+    core) dir=out/$arch ;;
+    desktop) dir=out/desktop-$arch ;;
+    *) exit 2 ;;
+esac
+cache="out/cache/boot-$arch"
+disk="$dir/$profile.qcow2"
+test -x "$cache/usr/bin/busybox"
+qemu-img check "$disk"
+work=$(mktemp -d out/live.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work"/{iso/blasto,system,early/{bin,dev,proc,sys,run,newroot}}
+version=6.8.0-155-generic
+# Pinned Ubuntu Noble GPT layout. Read root and /boot from the same powered-off VM.
+qemu-img convert --image-opts -O raw \
+    "driver=raw,offset=1074790400,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$work/system/root.img"
+qemu-img convert --image-opts -O raw \
+    "driver=raw,offset=$((boot_mib*1048576)),size=$(((1024-boot_mib)*1048576)),file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$work/boot"
+debugfs -R "dump /vmlinuz-$version $work/iso/blasto/vmlinuz" "$work/boot"
+test -s "$work/iso/blasto/vmlinuz"
+python3 live/modules.py "$work/system/root.img" "$version" "$work/early/modules"
+install -m755 live/init "$work/early/init"
+install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
+ln -s busybox "$work/early/bin/sh"
+(cd "$work/early"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../iso/blasto/initrd)
+mksquashfs "$work/system" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
+cat >"$work/grub.cfg" <<GRUB
+search --no-floppy --file --set=root /blasto/system.squashfs
+echo "Starting Blasto OS $profile ($arch) in a temporary session"
+linux /blasto/vmlinuz console=tty0 console=$port,115200 systemd.gpt_auto=0
+initrd /blasto/initrd
+boot
+GRUB
+grub-mkstandalone --directory="$cache/usr/lib/grub/$efi" -O "$efi" --locales="" --fonts="" --themes="" \
+    --modules="normal linux iso9660 search search_fs_file part_gpt part_msdos" \
+    -o "$work/$boot" "boot/grub/grub.cfg=$work/grub.cfg"
+mkfs.vfat -C "$work/efi.img" 16384
+mmd -i "$work/efi.img" ::EFI ::EFI/BOOT
+mcopy -i "$work/efi.img" "$work/$boot" "::EFI/BOOT/$boot"
+iso="$dir/blasto-$profile-$arch.iso"
+xorriso -as mkisofs -quiet -V BLASTO_LIVE -R -J -iso-level 3 \
+    -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
+    -e --interval:appended_partition_2:all:: -no-emul-boot -o "$work/live.iso" "$work/iso"
+mv "$work/live.iso" "$iso"
+(cd "$dir"; sha256sum "${iso##*/}" | tee "${iso##*/}.sha256")

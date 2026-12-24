@@ -74,6 +74,19 @@ def recovery():
     print("Recovery report ran on both architectures")
 
 
+def install_plans():
+    for profile, target, expected in [
+        ("core", "missing-blasto-disk", "Cannot verify"),
+        ("desktop", "../etc", "Cannot verify"),
+        ("cancel", "vda", "Cancelled."),
+        ("server", "no-disk", "Choose core"),
+    ]:
+        x86 = run(OUT / "install-amd64", profile, target)
+        arm = run(*ARM, OUT / "install-arm64", profile, target)
+        assert x86 == arm and expected in x86
+    print("4 read-only installation cases matched across architectures")
+
+
 def probe(root):
     env = dict(os.environ, BLASTO_SYSFS=str(root), BLASTO_ADVISER=str(OUT / "adviser-amd64"))
     lines = run("scripts/blasto-hw", env=env).splitlines()
@@ -102,5 +115,6 @@ if __name__ == "__main__":
     compare()
     budgets()
     recovery()
+    install_plans()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))

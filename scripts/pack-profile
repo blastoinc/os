@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?choose amd64 or arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
-profile=${3:?choose desktop or recovery}
-[[ $profile == desktop || $profile == recovery ]]
+profile=${3:?choose desktop, docker or recovery}
+[[ $profile == desktop || $profile == recovery || $profile == docker ]]
 dest="$PWD/out/cache/$profile-$arch"
 mkdir -p "$dest"
 stage=$(mktemp -d "$dest/stage.XXXXXX")

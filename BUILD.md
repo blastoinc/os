@@ -95,3 +95,34 @@ This exercises manual fallback to an installed kernel. It does not simulate a po
 ## Record an image
 
 After shutting down a VM, run `scripts/manifest amd64 core` with the appropriate architecture and profile. This verifies the QCOW2 structure, reads the installed dpkg database without mounting the disk, writes `packages.tsv` and records SHA-256 digests for the disk, setup drive and inventory. These are unsigned local records. Booting a writable disk changes its hash. The partition offset applies only to the pinned base images.
+
+## Optional developer VM
+
+```sh
+scripts/cache-profile amd64 docker
+python3 tests/boot.py amd64 --profile docker
+```
+
+This adds Ubuntu's docker.io, docker-compose-v2 and docker-buildx packages to a fresh VM. It never installs Docker on the build host. The guest provisioning test imports a scratch image containing the local Blasto adviser and its runtime libraries. Compose runs it as an unprivileged UID on a read-only filesystem with no network and no registry pulls. The test removes the temporary image and checks that the local preview user has no Docker group membership. The offline boot checks the service, CLI plugins and socket permissions.
+
+The preview console cannot control this privileged daemon. Use the profile to test engine integration. A regular developer account needs a separate rootless setup or an explicit administrator decision. Membership in the docker group would grant effective root access.
+
+## Read-only installation preview
+
+Run `blasto-plan desktop vda` in a VM with the latest tool package, or `out/install-amd64 core vda` from a build directory. Supply a whole disk name without the `/dev/` prefix. Use `blasto-plan cancel vda` to skip inspection. The Blasto planner reads sysfs metadata only. It reports read-only devices, holders, existing partitions and insufficient capacity. A capacity pass says nothing about filesystems, raw data or mount state. There is no partition writer in this command. The provisional minimums are 4 GiB for Core and 8 GiB for Desktop, including room for updates.
+
+## Experimental UEFI live ISO
+
+Start with a powered-off, freshly provisioned, disposable Core or Desktop VM. The test builder captures its root filesystem. **Never use a personal or previously used disk.** Its files and logs are included. Keep generated images local until they have passed a separate privacy, licensing and security review.
+
+Install `grub-common xorriso squashfs-tools cpio zstd e2fsprogs` on the Linux build host in addition to the VM dependencies. The scripts fetch Ubuntu's architecture-specific EFI modules and static BusyBox from pinned package archives.
+
+```sh
+scripts/cache-boot
+scripts/iso amd64 core
+python3 tests/boot.py amd64 --live
+```
+
+For Desktop use `scripts/iso amd64 desktop` and `python3 tests/boot.py amd64 --live --profile desktop`. Replace amd64 with arm64 as needed. An ISO attaches as an optical drive, with no installed disk required. The guest runs from read-only media and stores changes in a temporary overlay. Restarting discards the session. This preview has a custom unsigned UEFI loader and no legacy BIOS option. It targets a disposable test VM only.
+
+The image builder assumes the original Noble partition map and kernel version. Keep the source VM powered off through the build. A boot test uses a virtual SATA optical drive on x86-64 and VirtIO SCSI on ARM64. It verifies that the live root is an overlay and the base is read-only.

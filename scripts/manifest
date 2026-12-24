@@ -2,12 +2,12 @@
 # Export only package names, versions, architecture, checksums and references.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/manifest amd64|arm64 core|desktop|recovery}
+arch=${1:?usage: scripts/manifest amd64|arm64 core|desktop|docker|recovery}
 profile=${2:?choose core, desktop or recovery}
 [[ $arch == amd64 || $arch == arm64 ]]
 case "$profile" in
     core) dir=out/$arch ;;
-    desktop) dir=out/desktop-$arch ;;
+    desktop|docker) dir=out/$profile-$arch ;;
     recovery) dir=out/vm-recovery-$arch ;;
     *) exit 2 ;;
 esac
