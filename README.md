@@ -44,3 +44,24 @@ The [language guide](https://github.com/blastoinc/blasto/tree/main/docs/language
 Count firmware, installed application runtimes and boot files. Report the compressed download separately. Preserve security updates, accessibility, recovery and offline networking if a budget proves too tight.
 
 See the [build and validation plan](PLAN.md) for the first demo, test cases and hardware matrix.
+
+## License and upstream attribution
+
+Blasto OS is a derivative Linux distribution based on Ubuntu 24.04 LTS (Noble).
+It is built from the Ubuntu minimal cloud images and from packages in the
+Ubuntu archive, and it adds original tools written in Blasto plus build and
+provisioning scripts.
+
+- The original Blasto OS material in this repository is Copyright (c) 2026
+  Blasto Inc. and is licensed under the MIT License. See [LICENSE](LICENSE).
+- Ubuntu and every other upstream component keep their own licenses and
+  copyright notices. The MIT License does not relicense them. See
+  [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for a summary and
+  [NOTICE](NOTICE) for the list of changes made to the Ubuntu base.
+- Images that are distributed must keep upstream license files, meet the
+  source code requirements of GPL and LGPL components, and follow firmware
+  redistribution terms.
+- Ubuntu and Canonical are trademarks of Canonical Ltd. Blasto OS is an
+  independent derivative and is not affiliated with, sponsored by or endorsed
+  by Canonical Ltd. Modified Ubuntu images may not be redistributed under the
+  Ubuntu trademarks without Canonical's approval.

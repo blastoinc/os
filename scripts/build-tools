@@ -31,6 +31,9 @@ for arch in amd64 arm64; do
         readelf -d "out/$tool-$arch" | grep NEEDED
     done
     install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
+    install -d -m755 "$stage/usr/share/doc/blasto-hw"
+    install -m644 LICENSE "$stage/usr/share/doc/blasto-hw/copyright"
+    install -m644 NOTICE "$stage/usr/share/doc/blasto-hw/NOTICE"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
