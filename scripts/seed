@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?usage: scripts/seed amd64|arm64}
+[[ $arch == amd64 || $arch == arm64 ]]
+dir=out/$arch
+mkdir -p "$dir"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+dist="$stage/repo/dists/noble"
+pool="$stage/repo/pool/main/h/hello"
+mkdir -p "$dist/main/binary-$arch" "$pool"
+cp out/cache/InRelease "$dist"
+cp "out/cache/$arch/Packages.xz" "$dist/main/binary-$arch/"
+cp "out/cache/$arch/hello_2.10-3build1_$arch.deb" "$pool/"
+cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
+cp vm/{user-data,provision} "$stage"
+printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
+mkfs.vfat -C -n CIDATA "$stage/seed.img" 8192
+mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo} ::
+mv "$stage/seed.img" "$dir/"

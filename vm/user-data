@@ -1,0 +1,23 @@
+#cloud-config
+users:
+  - name: blasto
+    lock_passwd: true
+    shell: /bin/bash
+ssh_pwauth: false
+disable_root: true
+ssh_deletekeys: true
+ssh_genkeytypes: [ed25519]
+ssh_quiet_keygen: true
+ssh_publish_hostkeys:
+  enabled: false
+cloud_config_modules: [runcmd]
+cloud_final_modules: [scripts_user]
+runcmd:
+  - |
+    set -eu
+    mkdir -p /mnt/seed
+    mount -o ro,nosuid,nodev,noexec /dev/disk/by-label/CIDATA /mnt/seed
+    bash /mnt/seed/provision
+    umount /mnt/seed
+    echo 'BLASTO_PROVISIONED' >/dev/console
+    systemctl --no-block poweroff

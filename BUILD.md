@@ -31,3 +31,25 @@ Try the fixture `out/adviser-amd64 present open failed unknown`. The final field
 ## Resource report
 
 Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.
+
+## Two boots from disk
+
+These disposable VMs automatically sign in an unprivileged user on the local serial console. Do not put sensitive files on them, expose their consoles or deploy them to hardware. For the host install `qemu-system-x86 qemu-system-arm qemu-utils ovmf qemu-efi-aarch64 dosfstools mtools`. Debian's default firmware paths are used. Set `QEMU_SHARE` to an alternate directory containing `OVMF/`, `AAVMF/` and `qemu/` if necessary.
+
+After building both tools, run from the repo root.
+
+```sh
+scripts/fetch
+python3 tests/boot.py amd64
+python3 tests/boot.py arm64
+```
+
+The download step checks SHA-256 pins for Ubuntu's [minimal 24.04 VM images](https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261211/), the Noble InRelease, package indexes and GNU hello packages. Refresh these pins and review security updates before considering any release. This preview uses generic kernels and Ubuntu's original UEFI bootloaders. Secure Boot remains untested.
+
+1. Provisioning copies the matching image and firmware variables under `out/<arch>/`. A read-only NoCloud drive includes the package built from this checkout and a small Ubuntu mirror. The guest verifies Ubuntu's original signed metadata with APT and installs GNU hello. It tests DHCP and local gateway name resolution on a restricted virtual network. External DNS and internet access are outside this test.
+2. The guest removes the cloud metapackage, Snap daemon and SSH server packages to reduce background work. The system retains APT. Cloud-init runs only during provisioning. The VM shuts down.
+3. The test boots that same disk offline with the setup drive detached. It checks the console account, architecture, network isolation, package persistence, native diagnostics and absence of the compilers. The host uses QEMU's control channel to press the virtual power button.
+
+Logs stay under `out/<arch>/`. Use `--offline-only` to rerun the second boot. To provision again, move the existing output directory aside first. A slow emulated host can use `--timeout 900` (seconds per boot).
+
+For interactive use run `scripts/vm amd64 offline` or `scripts/vm arm64 offline` after provisioning. Use `blasto-hw` and `blasto-status` in the console. The `isolated` mode adds a restricted virtual NIC. No mode forwards host ports. These are development disks with per-VM identity and state. Rebuild them locally instead of redistributing initialized copies.

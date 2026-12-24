@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated}
+mode=${2:?choose provision, offline or isolated}
+share=${QEMU_SHARE:-/usr/share}
+case "$arch" in
+    amd64)
+        vm=(qemu-system-x86_64 -machine q35 -cpu max)
+        code=$share/OVMF/OVMF_CODE_4M.fd
+        vars=$share/OVMF/OVMF_VARS_4M.fd ;;
+    arm64)
+        vm=(qemu-system-aarch64 -machine virt -cpu max)
+        code=$share/AAVMF/AAVMF_CODE.fd
+        vars=$share/AAVMF/AAVMF_VARS.fd ;;
+    *) exit 2 ;;
+esac
+dir=out/$arch
+disk=$dir/core.qcow2
+args=()
+case "$mode" in
+    provision)
+        [[ ! -e $disk ]] || { echo "Move $disk aside before creating a fresh VM." >&2; exit 1; }
+        (cd out/cache && sha256sum -c ../../vm/sources.sha256)
+        scripts/seed "$arch"
+        cp "$vars" "$dir/vars.fd"
+        cp --reflink=auto "out/cache/ubuntu-24.04-minimal-cloudimg-$arch.img" "$disk"
+        args+=(-drive "if=virtio,format=raw,readonly=on,file=$dir/seed.img") ;;
+    isolated|offline) ;;
+    *) exit 2 ;;
+esac
+if [[ $mode != offline ]]; then
+    args+=(-netdev user,id=n1,restrict=on -device virtio-net-pci,netdev=n1,romfile=)
+fi
+if [[ -n ${BLASTO_QMP_FD:-} ]]; then
+    args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon chardev=control,mode=control)
+fi
+exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m 1024 -nodefaults -display none \
+    -serial stdio -monitor none -no-reboot \
+    -drive "if=pflash,format=raw,readonly=on,file=$code" \
+    -drive "if=pflash,format=raw,file=$dir/vars.fd" \
+    -drive "if=virtio,format=qcow2,file=$disk" "${args[@]}"
