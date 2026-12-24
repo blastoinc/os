@@ -5,7 +5,7 @@
 See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only after recording its evidence.
 
 - [x] Define architecture, budgets and release criteria.
-- [ ] Build and test the native Blasto adviser on amd64 and arm64.
+- [x] Build and test the native Blasto adviser on amd64 and arm64 ([test instructions](BUILD.md), ARM64 via QEMU user mode).
 - [ ] Boot both Core images through UEFI and run the adviser as an ordinary user.
 - [ ] Verify networking, package persistence and offline recovery after reboot.
 - [ ] Exercise a desktop session and installer on disposable disks.

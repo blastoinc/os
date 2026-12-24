@@ -2,7 +2,7 @@
 
 A proposed lightweight Linux distribution for 64-bit Intel and AMD PCs and selected ARM64 computers. The goal is to boot from USB, see what works on your machine, and install a small desktop with familiar Ubuntu tools.
 
-**Planning stage.** There are no bootable images yet. All numbers below are design targets.
+**Development preview.** [Build the native adviser](BUILD.md) for amd64 and arm64. All numbers below are design targets.
 
 [Goals](GOALS.md) · [Plan and progress](PLAN.md) · [Open questions](QUESTIONS.md)
 

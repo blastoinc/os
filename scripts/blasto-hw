@@ -1,0 +1,31 @@
+#!/bin/sh
+# Read-only inventory. Do not scan, collect identifiers or require privilege.
+set -eu
+base=${BLASTO_SYSFS:-/sys}
+adviser=${BLASTO_ADVISER:-/usr/lib/blasto/adviser}
+if [ "$#" -ne 0 ]; then
+    echo "Usage: blasto-hw" >&2
+    exit 2
+fi
+if [ ! -r "$base/class/net" ] || [ ! -x "$base/class/net" ] || [ ! -d "$base/class/net/lo" ]; then
+    exec "$adviser" unknown unknown untested unknown
+fi
+count=0
+for interface in "$base"/class/net/*; do
+    if [ ! -d "$interface/wireless" ] && [ ! -d "$interface/phy80211" ]; then
+        continue
+    fi
+    count=$((count+1))
+    radio=unknown
+    for switch in "$interface"/phy80211/rfkill*/hard; do
+        [ -r "$switch" ] || continue
+        case "$(cat "$switch")" in
+            1) radio=blocked; break ;;
+            0) radio=open ;;
+        esac
+    done
+    "$adviser" present "$radio" untested unknown
+done
+if [ "$count" -eq 0 ]; then
+    exec "$adviser" absent unknown untested unknown
+fi

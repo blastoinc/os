@@ -1,0 +1,93 @@
+// One radio per observation. "unknown" means no evidence either way.
+// Only a trusted collector can attest to firmware or offline package status.
+function classify(device: string, radio: string, scan: string, firmware: string): string {
+    if (device !== "present" && device !== "absent" && device !== "unknown") {
+        return "invalid";
+    }
+    if (radio !== "blocked" && radio !== "open" && radio !== "unknown") {
+        return "invalid";
+    }
+    if (scan !== "passed" && scan !== "failed" && scan !== "untested") {
+        return "invalid";
+    }
+    if (firmware !== "missing" && firmware !== "verified-usb" && firmware !== "unknown") {
+        return "invalid";
+    }
+    if (scan === "passed" && (device !== "present" || radio === "blocked" || firmware !== "unknown")) {
+        return "conflict";
+    }
+    if (firmware !== "unknown" && device === "present") {
+        return "conflict";
+    }
+    if (radio === "blocked") {
+        return "switch";
+    }
+    if (scan === "passed") {
+        return "scanned";
+    }
+    if (device === "absent" && firmware === "verified-usb") {
+        return "offline";
+    }
+    if (device === "absent" && firmware === "missing") {
+        return "firmware";
+    }
+    if (device === "unknown") {
+        return "unavailable";
+    }
+    if (device === "absent") {
+        return "absent";
+    }
+    if (scan === "failed") {
+        return "failed";
+    }
+    return "untested";
+}
+
+function advice(result: string): string {
+    if (result === "scanned") {
+        return "Wi-Fi scan passed. Internet access is unverified.";
+    }
+    if (result === "offline") {
+        return "Required firmware missing. Offer the verified linux-firmware package from USB.";
+    }
+    if (result === "firmware") {
+        return "Required firmware missing. Check the kernel log for the file and use Ethernet or USB tethering to get it.";
+    }
+    if (result === "switch") {
+        return "Wi-Fi is hardware blocked. Check the radio switch or airplane mode key.";
+    }
+    if (result === "failed") {
+        return "Wi-Fi interface present but scan failed. Check radio state and retry.";
+    }
+    if (result === "untested") {
+        return "Wi-Fi interface present. Scan and connectivity untested.";
+    }
+    if (result === "absent") {
+        return "No Wi-Fi interface detected. Hardware support is unknown.";
+    }
+    if (result === "conflict") {
+        return "Unknown. Conflicting observations. Repeat the checks for one adapter.";
+    }
+    if (result === "invalid") {
+        return "Unknown. Invalid observation.";
+    }
+    return "Unknown. Interface probe unavailable.";
+}
+
+function main(device: string, radio: string, scan: string, firmware: string): void {
+    const result = classify(device, radio, scan, firmware);
+    console.log(`[${result}] ${advice(result)}`);
+}
+
+test(classify("present", "open", "passed", "unknown") === "scanned");
+test(classify("present", "open", "failed", "unknown") === "failed");
+test(classify("present", "unknown", "untested", "unknown") === "untested");
+test(classify("absent", "unknown", "untested", "verified-usb") === "offline");
+test(classify("absent", "unknown", "untested", "missing") === "firmware");
+test(classify("absent", "unknown", "untested", "unknown") === "absent");
+test(classify("present", "blocked", "untested", "unknown") === "switch");
+test(classify("unknown", "unknown", "untested", "unknown") === "unavailable");
+test(classify("present", "blocked", "passed", "unknown") === "conflict");
+test(classify("absent", "unknown", "passed", "unknown") === "conflict");
+test(classify("present", "open", "failed", "verified-usb") === "conflict");
+test(classify("bad", "open", "passed", "unknown") === "invalid");
