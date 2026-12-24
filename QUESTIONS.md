@@ -3,7 +3,7 @@
 ## Decisions
 
 - Use Debian 13 (Trixie) on amd64 and arm64. Track updates for that codename and test a major upgrade separately.
-- Use the [MIT License](LICENSE) for original Blasto OS work. Review [upstream licenses](LICENSING.md) before image distribution.
+- Use the [MIT License](LICENSE) for original Blasto OS work, copyright 2026 Blasto Inc. Review [upstream licenses](LICENSING.md) before image distribution.
 - Require [Btrfs snapshots](RECOVERY.md) for system rollback with separate user and container data.
 
 ## Open choices

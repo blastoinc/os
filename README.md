@@ -49,4 +49,4 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 Every change requires a pull request, Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
 
-Original Blasto OS work uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](LICENSING.md).
+Original Blasto OS work is copyright 2026 Blasto Inc. and uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](THIRD_PARTY_LICENSES.md). Review [NOTICE](NOTICE) and the [image distribution checklist](LICENSING.md).

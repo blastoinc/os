@@ -1,0 +1,23 @@
+Blasto OS
+Copyright (c) 2026 Blasto Inc.
+
+Original Blasto OS tools, scripts, documentation and artwork are distributed
+under the MIT License in LICENSE. Upstream software and firmware retain their
+own copyright notices and licenses. See THIRD_PARTY_LICENSES.md and the
+installed /usr/share/doc/<package>/copyright files.
+
+Blasto OS is an independent derivative targeting Debian GNU/Linux 13 (Trixie).
+Debian is a registered trademark of Software in the Public Interest, Inc.
+The Debian project does not sponsor or endorse Blasto OS.
+
+The project adds Blasto diagnostics, local preview configuration, optional
+desktop and developer profiles, and VM provisioning and recovery tests.
+The build tools obtain upstream components separately. A license for the
+original work does not grant permission to redistribute a complete OS image.
+
+The original prototype used Ubuntu 24.04 LTS minimal cloud images and packages.
+It removed the cloud metapackage, SSH server and Snap daemon and added local
+preview tools and automatic console login. Ubuntu and Canonical are trademarks
+of Canonical Ltd. Canonical does not sponsor or endorse this project.
+For any legacy Ubuntu-based artifact, preserve its upstream notices and
+review https://ubuntu.com/legal/intellectual-property-policy before distribution.

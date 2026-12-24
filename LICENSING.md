@@ -1,6 +1,6 @@
 # Licensing and image distribution
 
-The [MIT License](LICENSE) covers original Blasto OS source, build scripts, tests, documentation and artwork in this repository unless a file states otherwise. Preserve the copyright and permission notice when redistributing substantial portions. The Blasto compiler is a separate project with its [own license](https://github.com/blastoinc/blasto/blob/main/LICENSE).
+See [NOTICE](NOTICE) and [upstream terms](THIRD_PARTY_LICENSES.md). The [MIT License](LICENSE) covers original Blasto OS source, build scripts, tests, documentation and artwork in this repository unless a file states otherwise. Preserve the copyright and permission notice when redistributing substantial portions. The Blasto compiler is a separate project with its [own license](https://github.com/blastoinc/blasto/blob/main/LICENSE).
 
 An OS image contains many works. Each retains its own terms. For example, the Linux kernel is licensed under GPL-2.0-only with the Linux syscall exception. GRUB, BusyBox, desktop packages, libraries, fonts and firmware have their own notices and distribution conditions. Debian's archive components describe package selection. They do not replace a license review.
 
