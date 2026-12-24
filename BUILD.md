@@ -27,3 +27,7 @@ The binary takes four observations for **one** adapter in this order.
 | Required firmware | unknown, missing, verified-usb |
 
 Try the fixture `out/adviser-amd64 present open failed unknown`. The final field is a simulation input for now. Only use `verified-usb` when the required file is missing and a verified copy of the matching Ubuntu linux-firmware package contains it. The live collector always supplies `untested unknown` for the last two fields. The CLI never installs firmware.
+
+## Resource report
+
+Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.

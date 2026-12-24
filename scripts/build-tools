@@ -5,9 +5,11 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-blasto check src/adviser.blasto
-blasto test src/adviser.blasto
-blasto build src/adviser.blasto --emit=rust -o out/adviser.rs
+for tool in adviser budget; do
+    blasto check "src/$tool.blasto"
+    blasto test "src/$tool.blasto"
+    blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
+done
 for arch in amd64 arm64; do
     case "$arch" in
         amd64) triple=x86_64-unknown-linux-gnu; linker=x86_64-linux-gnu-gcc ;;
@@ -21,20 +23,22 @@ for arch in amd64 arm64; do
     trap 'rm -rf "$stage"' EXIT
     chmod 755 "$stage"
     install -d -m755 "$stage"/{DEBIAN,usr,usr/bin,usr/lib,usr/lib/blasto}
-    rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
-        "${flags[@]}" out/adviser.rs -o "$stage/usr/lib/blasto/adviser"
-    chmod 755 "$stage/usr/lib/blasto/adviser"
-    install -m755 scripts/blasto-hw "$stage/usr/bin/"
+    for tool in adviser budget; do
+        rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
+            "${flags[@]}" "out/$tool.rs" -o "$stage/usr/lib/blasto/$tool"
+        chmod 755 "$stage/usr/lib/blasto/$tool"
+        cp "$stage/usr/lib/blasto/$tool" "out/$tool-$arch"
+        readelf -d "out/$tool-$arch" | grep NEEDED
+    done
+    install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-1
+Version: 0.1.0-2
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
-Depends: libc6 (>= 2.38), libgcc-s1, coreutils
-Description: Read-only wireless hardware advice for Blasto OS
+Depends: libc6 (>= 2.38), libgcc-s1, coreutils, mawk | awk
+Description: Read-only hardware advice and resource reporting for Blasto OS
 CONTROL
-    cp "$stage/usr/lib/blasto/adviser" "out/adviser-$arch"
-    readelf -d "out/adviser-$arch" | grep NEEDED
     SOURCE_DATE_EPOCH=1735689600 dpkg-deb --root-owner-group -Zxz --build "$stage" "out/blasto-hw-$arch.deb"
     rm -rf "$stage"
     trap - EXIT

@@ -1,0 +1,11 @@
+#!/bin/sh
+# One instantaneous sample, including separate /boot and EFI filesystems.
+set -eu
+export LC_ALL=C
+profile=core
+if [ -e /usr/bin/startlxqt ]; then profile=desktop; fi
+total=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
+available=$(awk '$1 == "MemAvailable:" {print $2}' /proc/meminfo)
+disk=$(df -k --output=target,used | awk '$1 == "/" || $1 == "/boot" || $1 == "/boot/efi" {sum += $2} END {printf "%.0f", sum}')
+printf 'Blasto OS | %s | %s | Linux %s\n' "$profile" "$(uname -m)" "$(uname -r)"
+exec "${BLASTO_BUDGET:-/usr/lib/blasto/budget}" "$profile" "$total" "$available" "$disk"

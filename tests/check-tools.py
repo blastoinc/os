@@ -45,6 +45,26 @@ def compare():
     print(f"{len(cases)} cross-architecture cases matched, {len(results)} outcomes")
 
 
+def budgets():
+    cases = [
+        ("core", 1048576, 786432, 3145728, "within target"),
+        ("core", 1048576, 786431, 3145728, "memory above target"),
+        ("desktop", 1048576, 262144, 6291457, "disk above target"),
+        ("desktop", 1048576, 262143, 6291457, "memory and disk above target"),
+        ("core", 1, 2, 3, "invalid sample"),
+        ("other", 9, 5, 1, "unknown profile"),
+        ("core", 4294967296, 4294967295, 1, "within target"),
+    ]
+    for profile, total, available, disk, result in cases:
+        args = (profile, str(total), str(available), str(disk))
+        native = run(OUT / "budget-amd64", *args)
+        arm = run(*ARM, OUT / "budget-arm64", *args)
+        assert native == arm and native.endswith("| " + result + "\n"), (args, native, arm)
+        if total >= available:
+            assert f"Memory {total - available} KiB" in native
+    print(f"{len(cases)} resource samples matched across architectures")
+
+
 def probe(root):
     env = dict(os.environ, BLASTO_SYSFS=str(root), BLASTO_ADVISER=str(OUT / "adviser-amd64"))
     lines = run("scripts/blasto-hw", env=env).splitlines()
@@ -71,5 +91,6 @@ def fixtures(root):
 
 if __name__ == "__main__":
     compare()
+    budgets()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))

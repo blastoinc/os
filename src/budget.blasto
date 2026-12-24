@@ -1,0 +1,43 @@
+// Values are KiB, matching /proc/meminfo and df -k.
+function status(profile: string, total: u64, available: u64, disk: u64): string {
+    if (total === 0 || available > total || disk === 0) {
+        return "invalid sample";
+    }
+    if (profile !== "core" && profile !== "desktop") {
+        return "unknown profile";
+    }
+    const ramLimit: u64 = profile === "core" ? 262144 : 786432;
+    const diskLimit: u64 = profile === "core" ? 3145728 : 6291456;
+    const memoryHigh = total - available > ramLimit;
+    const diskHigh = disk > diskLimit;
+    if (memoryHigh && diskHigh) {
+        return "memory and disk above target";
+    }
+    if (memoryHigh) {
+        return "memory above target";
+    }
+    if (diskHigh) {
+        return "disk above target";
+    }
+    return "within target";
+}
+
+function main(profile: string, total: u64, available: u64, disk: u64): void {
+    const result = status(profile, total, available, disk);
+    if (total >= available && total > 0 && disk > 0) {
+        const used = total - available;
+        console.log(`Memory ${used} KiB | Disk ${disk} KiB`);
+    }
+    console.log(`Current sample | ${result}`);
+}
+
+test(status("core", 1048576, 786432, 3145728) === "within target");
+test(status("core", 1048576, 786431, 3145728) === "memory above target");
+test(status("core", 1048576, 786432, 3145729) === "disk above target");
+test(status("core", 1048576, 786431, 3145729) === "memory and disk above target");
+test(status("desktop", 1048576, 262144, 6291456) === "within target");
+test(status("desktop", 1048576, 262143, 6291457) === "memory and disk above target");
+test(status("core", 1, 2, 3) === "invalid sample");
+test(status("core", 0, 0, 1) === "invalid sample");
+test(status("core", 1, 0, 0) === "invalid sample");
+test(status("other", 1, 0, 1) === "unknown profile");
