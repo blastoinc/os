@@ -11,6 +11,8 @@ case "$profile" in
     recovery) dir=out/vm-recovery-$arch ;;
     *) exit 2 ;;
 esac
+exec 9>"$dir/vm.lock"
+flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk="$dir/$profile.qcow2"
 tmp=$(mktemp -d "$dir/export.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -19,21 +21,7 @@ qemu-img convert --image-opts -O raw \
     "driver=raw,offset=1074790400,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$tmp/root"
 debugfs -R "dump /var/lib/dpkg/status $tmp/status" "$tmp/root"
 test -s "$tmp/status"
-python3 - "$tmp/status" >"$tmp/packages.tsv" <<'PY'
-from email.parser import Parser
-from pathlib import Path
-import sys
-records = Path(sys.argv[1]).read_text().strip().split("\n\n")
-packages = []
-for record in records:
-    data = Parser().parsestr(record)
-    if data["Status"] == "install ok installed":
-        packages.append((data["Package"], data["Version"], data["Architecture"]))
-if not any(package[0] == "blasto-hw" for package in packages):
-    raise SystemExit("Missing Blasto tools on disk")
-for item in sorted(packages):
-    print(*item, sep="\t")
-PY
+python3 vm/inventory.py "$tmp/status" >"$tmp/packages.tsv"
 mv "$tmp/packages.tsv" "$dir/"
 (cd "$dir"; sha256sum "$profile.qcow2" seed.img packages.tsv > SHA256SUMS)
 wc -l "$dir/packages.tsv"

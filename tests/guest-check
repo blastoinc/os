@@ -7,7 +7,13 @@ if [ "$mode" = live ]; then
     test "$(findmnt -n -o FSTYPE /)" = overlay
     test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
     test "$(cat /sys/block/loop1/ro)" = 1
+    test ! -e "$HOME/live-session-test"
     touch "$HOME/live-session-test"
+    test -f "$HOME/live-session-test"
+fi
+# Older benchmark images predate the mixed sysfs file fix in 0.1.0-6.
+if [ "$mode" = offline ] && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' blasto-hw)" ge 0.1.0-6; then
+    blasto-plan core vda | grep -F "Existing partitions detected"
 fi
 test ! -e /dev/disk/by-label/CIDATA
 test ! -e /dev/disk/by-label/BLASTOAPPS
@@ -58,6 +64,13 @@ if [ "$sample" = yes ]; then
     awk '/^cpu /{print "CPU_END", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
     awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "SWAP_KIB", t-$2}' /proc/meminfo
 fi
-blasto-status
+report=$(blasto-status)
+printf '%s\n' "$report"
+if [ "$mode" = live ]; then
+    grep -Ex 'Memory [0-9]+ KiB \| Temporary storage [0-9]+ KiB' <<<"$report"
+    grep -Fx 'Current sample | live session, installed disk use unavailable' <<<"$report"
+else
+    grep -Ex 'Memory [0-9]+ KiB \| Disk [1-9][0-9]* KiB' <<<"$report"
+fi
 df -k --output=target,used
 printf 'BLASTO_%s_OK\n' OFFLINE

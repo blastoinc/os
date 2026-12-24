@@ -23,6 +23,10 @@ profile=${BLASTO_PROFILE:-core}
 [[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
+mkdir -p "$dir"
+# Hold the lock across disk creation, firmware writes and the QEMU process.
+exec 9>"$dir/vm.lock"
+flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk=$dir/$profile.qcow2
 args=()
 firmware="$dir/vars.fd"
@@ -30,7 +34,7 @@ storage=(-drive "if=virtio,format=qcow2,file=$disk")
 memory=1024
 case "$mode" in
     provision)
-        [[ ! -e $disk ]] || { echo "Move $disk aside before creating a fresh VM." >&2; exit 1; }
+        [[ ! -e $disk && ! -L $disk ]] || { echo "Move $disk aside before creating a fresh VM." >&2; exit 1; }
         (cd out/cache && sha256sum -c ../../vm/sources.sha256)
         scripts/seed "$arch"
         cp "$vars" "$dir/vars.fd"
@@ -63,11 +67,13 @@ fi
 if [[ $mode == isolated || $mode == provision ]]; then
     args+=(-netdev "user,id=n1,restrict=on" -device "virtio-net-pci,netdev=n1,romfile=")
 fi
+console=(-chardev "stdio,id=serial0,signal=off,mux=on" -serial chardev:serial0 -mon "chardev=serial0,mode=readline")
 if [[ -n ${BLASTO_QMP_FD:-} ]]; then
+    console=(-chardev "stdio,id=serial0,signal=off" -serial chardev:serial0 -monitor none)
     args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon "chardev=control,mode=control")
 fi
 exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m "$memory" -nodefaults -display "$display" \
-    -serial stdio -monitor none -no-reboot \
+    "${console[@]}" -no-reboot \
     -drive "if=pflash,format=raw,readonly=on,file=$code" \
     -drive "if=pflash,format=raw,file=$firmware" \
     "${storage[@]}" "${args[@]}"

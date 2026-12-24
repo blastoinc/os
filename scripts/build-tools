@@ -29,16 +29,21 @@ for arch in amd64 arm64; do
         chmod 755 "$stage/usr/lib/blasto/$tool"
         cp "$stage/usr/lib/blasto/$tool" "out/$tool-$arch"
         readelf -d "out/$tool-$arch" | grep NEEDED
+        required=$(readelf --version-info "out/$tool-$arch" | sed -n 's/.*Name: GLIBC_\([0-9.]*\) .*/\1/p' | sort -V | tail -1)
+        if [[ -z $required ]] || ! dpkg --compare-versions "$required" le 2.39; then
+            echo "Check glibc dependency for $tool-$arch (found $required)" >&2
+            exit 1
+        fi
     done
     install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-5
+Version: 0.1.0-6
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
-Depends: libc6 (>= 2.38), libgcc-s1, coreutils, mawk | awk
+Depends: libc6 (>= 2.39), libgcc-s1, coreutils, mawk | awk
 Description: Read-only hardware, resource and recovery reports for Blasto OS
 CONTROL
     SOURCE_DATE_EPOCH=1735689600 dpkg-deb --root-owner-group -Zxz --build "$stage" "out/blasto-hw-$arch.deb"

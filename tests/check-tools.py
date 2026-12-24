@@ -53,6 +53,7 @@ def budgets():
         ("desktop", 1048576, 262143, 6291457, "memory and disk above target"),
         ("core", 1, 2, 3, "invalid sample"),
         ("other", 9, 5, 1, "unknown profile"),
+        ("live", 100, 60, 1, "live session, installed disk use unavailable"),
         ("core", 4294967296, 4294967295, 1, "within target"),
     ]
     for profile, total, available, disk, result in cases:
@@ -87,6 +88,52 @@ def install_plans():
     print("4 read-only installation cases matched across architectures")
 
 
+def disk_states(root):
+    # A real sysfs directory contains both files (e.g. uevent) and subdirectories.
+    checks = []
+    for name, state in [
+        ("vda", "unverified"), ("vdb", "readonly"), ("vdc", "partitioned"),
+        ("vdd", "busy"), ("vde", "unknown"),
+    ]:
+        disk = root / name
+        (disk / "holders").mkdir(parents=True)
+        (disk / "uevent").write_text("DEVTYPE=disk\n")
+        if state != "unknown":
+            (disk / "ro").write_text("1\n" if state == "readonly" else "0\n")
+        if state == "partitioned":
+            (disk / "vdc1").mkdir()
+            (disk / "vdc1/partition").write_text("1\n")
+        if state == "busy":
+            (disk / "holders/dm-0").mkdir()
+        checks.append(f'test(diskStateAt("{root}", "{name}") === "{state}");')
+    extra = root / "disks.tests"
+    extra.write_text("\n".join(checks) + "\n")
+    run("blasto", "test", "src/install.blasto", "--extra-tests", extra)
+    print(f"{len(checks)} Blasto disk fixtures passed")
+
+
+def status_reports(root):
+    df = root / "df"
+    env = dict(os.environ, BLASTO_BUDGET=str(OUT / "budget-amd64"),
+               PATH=str(root) + os.pathsep + os.environ["PATH"])
+    for rows, code, expected in [
+        ("/ 1024\n/boot 144\n/boot/efi 32", 0, "Disk 1200 KiB"),
+        ("/ 400\n/run/live/media 2048\n/run/live/base 8192", 0, "Temporary storage 400 KiB"),
+        ("/ 1024", 1, None), ("/boot 100", 0, None), ("/ bad", 0, None),
+    ]:
+        df.write_text(f"#!/bin/sh\necho '{rows}'\nexit {code}\n")
+        df.chmod(0o755)
+        result = subprocess.run(["scripts/blasto-status"], env=env, capture_output=True,
+                                text=True, timeout=10)
+        if expected:
+            assert result.returncode == 0 and expected in result.stdout, result
+            if "Temporary" in expected:
+                assert "within target" not in result.stdout
+        else:
+            assert result.returncode != 0 and "within target" not in result.stdout
+    print("5 status fixtures passed")
+
+
 def probe(root):
     env = dict(os.environ, BLASTO_SYSFS=str(root), BLASTO_ADVISER=str(OUT / "adviser-amd64"))
     lines = run("scripts/blasto-hw", env=env).splitlines()
@@ -118,3 +165,5 @@ if __name__ == "__main__":
     install_plans()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))
+        disk_states(pathlib.Path(folder) / "block")
+        status_reports(pathlib.Path(folder))

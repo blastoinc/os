@@ -39,11 +39,13 @@ def poweroff(sock, screenshot=None):
                         break
 
 
-def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
+def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
     name = f"sample-{sample}" if sample else mode
+    if repeat:
+        name += "-repeat"
     if kernel != "none":
         name = kernel
     path = ROOT / "out" / directory / (name + ".log")
@@ -124,6 +126,7 @@ if __name__ == "__main__":
         if args.profile not in ("core", "desktop") or args.offline_only:
             parser.error("Use --live with core or desktop and no --offline-only")
         boot(args.arch, "live", args.timeout, args.profile)
+        boot(args.arch, "live", args.timeout, args.profile, repeat=True)
         raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
