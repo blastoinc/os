@@ -1,0 +1,91 @@
+// Linux adapters return observations. No package or boot settings are modified.
+function space(path: string): string {
+    return rust(string) {
+        std::process::Command::new("/usr/bin/df")
+            .args(["-k", "--output=avail", "--", &path])
+            .env("LC_ALL", "C").output().ok()
+            .filter(|out| out.status.success())
+            .and_then(|out| String::from_utf8(out.stdout).ok())
+            .and_then(|text| text.lines().nth(1)?.trim().parse::<i64>().ok())
+            .map(|value| value.max(0).to_string())
+            .unwrap_or_default()
+    };
+}
+
+function kernelFiles(): string {
+    return rust(string) {
+        let inspect = || -> std::io::Result<String> {
+            let active = std::fs::read_to_string("/proc/sys/kernel/osrelease")?;
+            let mut current = false;
+            let mut another = false;
+            for entry in std::fs::read_dir("/boot")? {
+                let entry = entry?;
+                let file = entry.file_name();
+                let Some(name) = file.to_str() else { continue };
+                let Some(version) = name.strip_prefix("vmlinuz-") else { continue };
+                if !version.starts_with(|c: char| c.is_ascii_digit()) { continue; }
+                let initrd = entry.path().with_file_name(format!("initrd.img-{version}"));
+                if !entry.path().is_file() || !initrd.is_file() { continue; }
+                if version == active.trim() { current = true; } else { another = true; }
+            }
+            Ok(match (current, another) {
+                (true, true) => "alternate",
+                (true, false) => "single",
+                _ => "unmatched",
+            }.to_string())
+        };
+        inspect().unwrap_or_else(|_| "unknown".to_string())
+    };
+}
+
+function freeKiB(value: string): u64 {
+    return rust(u64) { value.parse::<u64>().unwrap_or(0) };
+}
+
+function spaceAdvice(rootKiB: u64, bootKiB: u64): string {
+    if (rootKiB < 524288 && bootKiB < 131072) {
+        return "Low space on both paths. Check / and /boot before updating.";
+    }
+    if (rootKiB < 524288) {
+        return "Less than 512 MiB free on /. Check the package manager's space estimate.";
+    }
+    if (bootKiB < 131072) {
+        return "Less than 128 MiB free on /boot. Check room for a kernel and initramfs.";
+    }
+    return "Space at or above warning thresholds. Actual update size is unknown.";
+}
+
+function kernelAdvice(state: string): string {
+    if (state === "alternate") {
+        return "Another kernel and initramfs pair exists. Its bootability is unverified.";
+    }
+    if (state === "single") {
+        return "Only the running kernel pair was found. Keep bootable recovery media nearby.";
+    }
+    if (state === "unmatched") {
+        return "Running kernel pair not found in /boot. Check the boot layout.";
+    }
+    return "Kernel inventory unavailable. Check /boot access.";
+}
+
+function main(): void {
+    const root = space("/");
+    const boot = space("/boot");
+    console.log("Blasto OS | Recovery check");
+    if (root === "" || boot === "") {
+        console.log("Free space unknown. Check mounted filesystems.");
+    } else {
+        console.log(`Available | / ${root} KiB | /boot ${boot} KiB`);
+        console.log(spaceAdvice(freeKiB(root), freeKiB(boot)));
+    }
+    console.log(kernelAdvice(kernelFiles()));
+}
+
+test(spaceAdvice(524288, 131072).includes("above warning") === true);
+test(spaceAdvice(524287, 131072).includes("512 MiB") === true);
+test(spaceAdvice(524288, 131071).includes("128 MiB") === true);
+test(spaceAdvice(1, 1).includes("both paths") === true);
+test(kernelAdvice("alternate").includes("unverified") === true);
+test(kernelAdvice("single").includes("recovery media") === true);
+test(kernelAdvice("unmatched").includes("boot layout") === true);
+test(kernelAdvice("unknown").includes("unavailable") === true);

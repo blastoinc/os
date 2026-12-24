@@ -53,3 +53,7 @@ The download step checks SHA-256 pins for Ubuntu's [minimal 24.04 VM images](htt
 Logs stay under `out/<arch>/`. Use `--offline-only` to rerun the second boot. To provision again, move the existing output directory aside first. A slow emulated host can use `--timeout 900` (seconds per boot).
 
 For interactive use run `scripts/vm amd64 offline` or `scripts/vm arm64 offline` after provisioning. Use `blasto-hw` and `blasto-status` in the console. The `isolated` mode adds a restricted virtual NIC. No mode forwards host ports. These are development disks with per-VM identity and state. Rebuild them locally instead of redistributing initialized copies.
+
+## Recovery check
+
+`blasto-recovery` is read-only. It uses Blasto's inline Rust support to read the running kernel name, look for kernel and initramfs pairs in `/boot`, and request available space from `/usr/bin/df`. The warning thresholds are 512 MiB on root and 128 MiB on boot. On a single filesystem both readings refer to the same free space, so never add them together. These thresholds are early warnings. The package manager must still estimate the space needed for an update. An alternate pair of files does not establish that a bootloader entry works.

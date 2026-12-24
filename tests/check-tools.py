@@ -65,6 +65,15 @@ def budgets():
     print(f"{len(cases)} resource samples matched across architectures")
 
 
+def recovery():
+    for cmd in [[OUT / "recovery-amd64"], [*ARM, OUT / "recovery-arm64"]]:
+        report = run(*cmd)
+        assert report.startswith("Blasto OS | Recovery check")
+        assert "Available | / " in report or "Free space unknown" in report
+        assert any(word in report for word in ("unverified", "recovery media", "boot layout", "unavailable"))
+    print("Recovery report ran on both architectures")
+
+
 def probe(root):
     env = dict(os.environ, BLASTO_SYSFS=str(root), BLASTO_ADVISER=str(OUT / "adviser-amd64"))
     lines = run("scripts/blasto-hw", env=env).splitlines()
@@ -92,5 +101,6 @@ def fixtures(root):
 if __name__ == "__main__":
     compare()
     budgets()
+    recovery()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))
