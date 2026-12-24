@@ -62,3 +62,12 @@ Measure on matching machines with the same RAM, storage, resolution and network 
 Keep signed package verification, security updates and AppArmor enabled. Validate Secure Boot on each advertised configuration. Test low disk space before updates and recovery after an interrupted package transaction. Verify the previous kernel remains bootable. Evaluate full system snapshots separately, including free space, boot partition consistency and preservation of user data.
 
 Before distribution, review Ubuntu redistribution and trademark requirements, firmware licenses and source obligations. Publish signed image checksums, package manifests, build instructions, known issues, a support window and a security contact. Release only images with documented test results.
+
+## 6. Mac and Windows VM release gate
+
+- [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
+- [ ] Provide CLI and GUI setup. Verify they use the same installation policy, never replace an existing disk silently and can cancel without modifying the target.
+- [ ] Validate disk exports independently of the hypervisor. Check virtual sizes and logical contents after conversion.
+- [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
+- [ ] Test Docker Engine, Compose and Buildx separately from the base system with a local test image. Check failure messages where a daemon or permission is unavailable.
+- [ ] Document optional VM hosting and hardware acceleration separately from running Blasto OS as a guest.

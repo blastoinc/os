@@ -27,3 +27,22 @@ These are targets. See the [progress checklist](PLAN.md#progress) for what has a
 Reuse Linux, Ubuntu packages and a lightweight desktop. Write new system decisions in [Blasto](https://github.com/blastoinc/blasto). Keep integration with existing OS tools small and auditable. A new kernel, a new package format, 32-bit support and universal ARM board support are outside the first release.
 
 Track unresolved choices in [QUESTIONS.md](QUESTIONS.md).
+
+## Required VM hosts
+
+A QEMU pass is an early check. Require direct tests of the following combinations before claiming support on Mac and Windows.
+
+| Host | Guest | Required products |
+| --- | --- | --- |
+| Apple silicon Mac | ARM64 | Parallels Desktop and VMware Fusion |
+| Intel Mac | amd64 | Compatible versions of Parallels Desktop and VMware Fusion |
+| Windows x86-64 | amd64 | VMware Workstation and Hyper-V Generation 2 |
+
+Track Windows on ARM separately. Offer UEFI boot media that can be attached to a new VM. On each product record the exact product version, guest architecture, controller, firmware settings and whether setup, first boot, reboot, keyboard, pointer, graphics, networking, shutdown and recovery work. Keep architecture-specific guest tools optional. Do not assume x86-64 guests run natively on Apple silicon.
+
+## Installation and development
+
+- Offer CLI and graphical installation with the same Blasto preflight checks, named target, summary, cancel path and explicit final choice. A VM preview must leave host devices alone.
+- Let users try the system from read-only media before installing. Keep accounts local and offer encrypted storage.
+- Offer Docker Engine, Compose and Buildx as optional developer packages. Verify a local container runs without a registry connection. Do not grant the preview user access to the privileged Docker socket.
+- Distinguish running Blasto OS as a guest from hosting other VMs. Evaluate QEMU, KVM, libvirt and a graphical manager separately, including the case where hardware virtualization is unavailable.
