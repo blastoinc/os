@@ -64,3 +64,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Disk exports
 
 `os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
+
+### Live media
+
+`os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.

@@ -94,19 +94,27 @@ The recovery drill installs an older Debian kernel alongside the current one on 
 
 ## Live ISO
 
+**One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
+
+This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
+
+### Rebuild the ISO from a local guest
+
 Use a freshly provisioned, powered-off Core or Desktop VM. The builder captures its entire root filesystem, including files and logs. **Never use a personal disk. Keep generated images local.** Follow the [distribution checklist](LICENSING.md) before any release.
 
 ```sh
 scripts/cache-boot
+scripts/manifest amd64 core
 scripts/iso amd64 core
 python3 tests/boot.py amd64 --live
+scripts/manifest amd64 desktop
 scripts/iso amd64 desktop
 python3 tests/boot.py amd64 --live --profile desktop
 ```
 
 The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. Legacy BIOS, Secure Boot and physical USB boot are unverified.
 
-The builder assumes the pinned kernel and disk layout. Rebuild after changing either. This prototype is for evaluation in a new VM. No disk writer runs automatically.
+The builder checks the shutdown disk against its local manifest. Move old ISO files and checksums aside before a rebuild. The builder assumes the pinned kernel and disk layout. Rebuild after changing either. This prototype is for evaluation in a new VM. No disk writer runs automatically.
 
 ## Evidence and measurements
 

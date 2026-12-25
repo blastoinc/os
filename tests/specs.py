@@ -8,6 +8,7 @@ import subprocess
 from vm_fixture import connection
 import container_fixture
 import exports
+import media_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -101,6 +102,9 @@ RUNNERS = {
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
+    "live-boot": ("os.live.boot.v1", {
+        "scenario": span("live-case", 8),
+    }, span("live-result", 4), lambda run, v: run("media", v["scenario"])),
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
@@ -130,6 +134,8 @@ def measure(path, target):
             return exports.exercise(target, *args)
         if tool == "vm":
             return connection(target, *args)
+        if tool == "media":
+            return media_fixture.live(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
