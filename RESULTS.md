@@ -202,7 +202,7 @@ Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` wi
 
 The [amd64 Vibe test](https://github.com/blastoinc/os/commit/c84be81073f2509d593d1b86e3247771b59e3b90) used a signed data-only package plus its signup link. The [arm64 Bots test](https://github.com/blastoinc/os/commit/1b38eadfc6846a1c47fb0ebbca2299991c34932f) used a signup link on a standard ISO without a product bundle. Both tests confirmed the owner, the package and shortcut choices and an actual Firefox process with the exact requested URL. They repeated the checks after restoring the first Btrfs checkpoint.
 
-The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback.
+The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback. A [fresh arm64 installation](https://github.com/blastoinc/os/commit/0bd2db77b540a3c853881eb00ee98cb632ad4188) from the standard Bots test ISO matched `https://blasto.dev/trial/?plan=bots` on both boots as well. Both virtual disk checks passed.
 
 The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
 
