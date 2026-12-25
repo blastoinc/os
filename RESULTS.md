@@ -224,6 +224,8 @@ All four private [Windows kits](WINDOWS.md#build-one-windows-kit) were rebuilt f
 | Core | x86-64 | 389,876,371 | 233 |
 | Core | ARM64 | 409,787,018 | 233 |
 
+All four rebuilt ISOs passed the six boot and recovery phases above. Each Core ISO also passed five interruption and refusal checks. That gives 34 QEMU phases across the four kits. A final read of the retained ZIPs verified their SHA-256 checksums and both embedded files against the build records. The four inventories covered 1,410 files in total.
+
 The EXE is unsigned. Checking the ISO digest detects a mismatched disc but does not authenticate the EXE or the ZIP. The Windows wizard was never run against a personal system disk.
 
 ## Installed guest networking
