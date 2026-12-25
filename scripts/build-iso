@@ -9,7 +9,7 @@ usage() {
 [[ $# == 2 || ( $# == 3 && ( $3 == --preview-zip || $3 == --windows-kit ) ) ]] || usage
 if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_PRODUCT_URL ||
                    -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_DEV_PINS || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
-    echo 'Use plain media without application or Docker options for a private kit.' >&2
+    echo 'Use standard media without application or Docker options for a private kit.' >&2
     exit 2
 fi
 arch=$1
