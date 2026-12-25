@@ -27,3 +27,9 @@ Every change to this repository goes through a pull request, including documenta
 ## Order of work
 
 Finish and verify all non-AI scope before starting the [AI checklist](PLAN.md#7-ordered-ai-checklist). Then implement all 20 in numerical order, one feature at a time. Confirm the current feature has passed its tests and Codex review and has merged into `main` before starting its successor.
+
+## Required integration for AI features
+
+All 20 [AI features](docs/ai/README.md#required-blasto-core-integration) must use Blasto Core (`blastoinc/core`). Route every AI request through its supported interface. Do not call a model provider directly or bypass Core when access is denied or the service is unavailable.
+
+For each AI PR, identify the checklist item and Core interface used. Include BlastoSpec and test evidence for success, cancellation, denied access and an unavailable Core service. Confirm the ordinary OS workflow still works offline. Keep credentials, private implementation details and user data out of the PR.

@@ -160,7 +160,7 @@ def records(compressed, reference_data, suite, wanted):
 
 
 def download(base, target, maximum):
-    subprocess.run(["curl", "--proto", "=https", "--proto-redir", "=https", "--retry", "2",
+    subprocess.run(["curl", "-q", "--proto", "=https", "--proto-redir", "=https", "--retry", "2",
                     "--max-time", "180", "--max-filesize", str(maximum), "-fsSL",
                     base, "-o", target], stdin=subprocess.DEVNULL, check=True)
 
