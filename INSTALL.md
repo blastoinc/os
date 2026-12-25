@@ -81,7 +81,7 @@ blasto-install --checkpoints
 blasto-install --restore CHECKPOINT_ID
 ```
 
-Check the disk identity again and enter the full restore phrase. An empty answer cancels. The [offline recovery routine](RECOVERY.md#checkpoint-behavior) verifies the checkpoint on a read-only mount first. It switches to a writable copy and keeps the displaced root for inspection. Home, logs, Docker and containerd data stay on separate subvolumes. Local account settings and passwords return to their earlier state. The EFI partition is outside the checkpoint. Shut down, eject the ISO and verify the restored boot.
+Check the disk identity again and enter the full restore phrase. An empty answer cancels. The [offline recovery routine](RECOVERY.md#checkpoint-behavior) verifies the checkpoint on a read-only mount first. It switches to a writable copy and keeps the displaced root for inspection. Home, logs, Docker and containerd data stay on separate subvolumes. Local account settings and passwords return to their earlier state. The EFI partition is outside the checkpoint. If the VM has lost the fallback boot file, use the separate [EFI repair procedure](RECOVERY.md#repair-a-missing-efi-loader). Shut down, eject the ISO and verify the restored boot.
 
 ## Reproduce the checks
 

@@ -257,10 +257,35 @@ def kernel_test(console, arch, folder, phase, failure):
     console.wait(b"BLASTO_KERNEL_PASSED " + phase.encode())
 
 
+def efi_test(console, phase, failure):
+    body = Path(__file__).with_name("installed-efi").read_bytes()
+    payload = base64.encodebytes(gzip.compress(body, mtime=0))
+    console.send(b"set -o pipefail; base64 -d <<'BLASTOEFI' | gzip -d | bash -s -- " +
+                 phase.encode() + failure + b"\n" + payload + b"BLASTOEFI")
+    console.wait(b"BLASTO_EFI_OK " + phase.encode())
+
+
+def repair_test(console, arch, failure):
+    loader = b"BOOTX64" if arch == "amd64" else b"BOOTAA64"
+    console.send(b"blasto-install --check-efi" + failure)
+    console.wait(b"The fallback file is missing")
+    command = b"blasto-install --repair-efi" + failure
+    challenge = rb"(?:^|[\r\n])(REPAIR EFI vda [0-9a-f]{8} [0-9a-f-]{36} [A-F0-9]{4}-[A-F0-9]{4})\r?\n"
+    console.send(command)
+    console.wait(challenge)
+    console.send(b"")
+    console.wait(b"Cancelled. No changes made.")
+    console.send(command)
+    console.send(console.wait(challenge).group(1))
+    console.wait(rb"Added EFI/BOOT/" + loader + rb"\.EFI\.")
+    console.send(command)
+    console.wait(rb"The fallback file exists\. Nothing was written\.")
+
+
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, engine=False):
-    live = phase in ("install", "recover")
-    if phase == "recover":
+        network="offline", fresh=True, engine=False, efi=False):
+    live = phase in ("install", "recover", "repair")
+    if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
         profile = "core"
     path = folder / (phase + ".log")
@@ -292,7 +317,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             console.wait(b"BLASTO_SILENT_READY")
             if not live and password:
                 authenticate(console, password, failure)
-            if phase == "recover":
+            if phase == "repair":
+                repair_test(console, arch, failure)
+            elif phase == "recover":
                 key = (folder / ("update-checkpoint" if apt or kernel else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
@@ -341,7 +368,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 (folder / "checkpoint").write_bytes(key)
                 console.wait(b"start the VM from its virtual disk")
             else:
-                if phase == "restored":
+                if phase == "repaired":
+                    state = (b'test "$(cat "$HOME/after-snapshot")" = survived && '
+                             b'test "$(cat /var/tmp/blasto-after-snapshot)" = changed && ')
+                elif phase == "restored":
                     state = (b'test "$(cat "$HOME/after-snapshot")" = survived && '
                              b'test ! -e /var/tmp/blasto-after-snapshot && ')
                 else:
@@ -378,6 +408,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                                  b"sudo -n docker version && docker compose version && docker buildx version && "
                                  b"printf 'BLASTO_%s_OK\\n' ENGINE" + failure)
                     console.wait(b"BLASTO_ENGINE_OK")
+                if efi:
+                    efi_test(console, phase, failure)
                 if network != "offline":
                     guest_network.check(console, network, phase, failure)
                 if apt:
@@ -427,6 +459,8 @@ def main():
     parser.add_argument("--install-docker", action="store_true",
                         help="Select Docker in setup, check the owner and test the restricted daemon")
     recovery = parser.add_mutually_exclusive_group()
+    recovery.add_argument("--efi-repair", action="store_true",
+                          help="Remove and rebuild the fallback loader on a fresh disposable Core disk")
     recovery.add_argument("--apt-recover", action="store_true",
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
@@ -435,8 +469,12 @@ def main():
                         help="Opt in to DHCP only or external Debian HTTPS and APT checks on a new owner VM")
     args = parser.parse_args()
     if args.install_docker:
-        if args.apt_recover or args.kernel_recover:
+        if args.apt_recover or args.kernel_recover or args.efi_repair:
             parser.error("Run the Docker setup test separately from package recovery drills")
+        args.owner = True
+    if args.efi_repair:
+        if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
+            parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
         args.owner = True
     if args.network_test != "offline":
         args.owner = True
@@ -457,7 +495,7 @@ def main():
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
-                 network=args.network_test, fresh=not args.boot_only, engine=args.install_docker)
+                 network=args.network_test, fresh=not args.boot_only, engine=args.install_docker, efi=args.efi_repair)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -476,6 +514,9 @@ def main():
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
+        if args.efi_repair:
+            run(args.arch, args.profile, folder, "repair", args.timeout, **extra)
+            run(args.arch, args.profile, folder, "repaired", args.timeout, **extra)
         if args.kernel_recover:
             run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
             run(args.arch, args.profile, folder, "current", args.timeout, **extra)

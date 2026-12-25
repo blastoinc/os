@@ -19,6 +19,7 @@ from products import catalogue, choices, prepare
 from install import install
 from target import detect
 import rollback
+import efi
 import owner
 import engine_setup
 
@@ -63,6 +64,12 @@ def dispatch(request, disk):
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
              confirmation=disk.confirmation, products=choices(disk.profile, available), warning=warning,
              docker=engine_setup.offer(arch))
+    elif op == "check-efi":
+        require(not request["confirmation"], "Unexpected EFI confirmation.")
+        emit(**efi.inspect(disk))
+    elif op == "repair-efi":
+        require(request["confirmation"], "EFI repair requires confirmation.")
+        emit(**efi.inspect(disk, request["confirmation"]))
     elif op == "checkpoints":
         emit(**rollback.inventory(disk))
     elif op == "restore":

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Only the newly created, isolated disk in tests/install-vm.py --efi-repair.
+set -euo pipefail
+trap 'echo "EFI test stopped at line $LINENO"' ERR
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+grep -Fxq IMAGE_ID=blasto-os /etc/os-release
+[[ $(lsblk -dnpro NAME,SERIAL | awk '$2=="BLASTO-TARGET" {print $1}') == /dev/vda ]]
+[[ $(findmnt -nro SOURCE,FSTYPE -M /boot/efi) == "/dev/vda1 vfat" ]]
+[[ $(findmnt -nro SOURCE,FSTYPE -M /) == "/dev/vda2[/@root] btrfs" ]]
+[[ $(ls /sys/class/net) == lo && -d /sys/firmware/efi ]]
+case $(dpkg --print-architecture) in
+    amd64) file=BOOTX64.EFI ;;
+    arm64) file=BOOTAA64.EFI ;;
+    *) exit 1 ;;
+esac
+loader=/boot/efi/EFI/BOOT/$file
+sudo -n test -s "$loader"
+umask 077
+case $1 in
+    installed)
+        # Preserve the original on @home, outside the EFI partition.
+        test ! -e "$HOME/original.efi"
+        sudo -n cat "$loader" >"$HOME/original.efi"
+        sudo -n cmp "$loader" "$HOME/original.efi"
+        sudo -n sha256sum /boot/blasto.cfg /etc/fstab /var/lib/dpkg/status >"$HOME/system.sha256"
+        sync
+        sudo -n unlink "$loader"
+        sync
+        sudo -n test ! -e "$loader"
+        ;;
+    repaired)
+        test -s "$HOME/original.efi"
+        sudo -n sha256sum -c "$HOME/system.sha256"
+        ;;
+    *) exit 1 ;;
+esac
+echo "BLASTO_EFI_OK $1"
