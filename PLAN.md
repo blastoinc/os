@@ -97,6 +97,8 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 **All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
 
+Every feature in items 1–20 must use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`) for AI requests. Verify each integration against Core before marking its item complete. Boot, setup, updates and recovery must continue to work without Core.
+
 Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
 
 ### Before item 1 — optional product setup
