@@ -106,6 +106,8 @@ python3 tests/install-vm.py arm64 --profile desktop --gui --owner --recover
 
 The owner tests generate a temporary password and verify console login and `sudo`. The Core test deliberately fails a package upgrade and restores the pre-upgrade checkpoint. The Desktop test also enters the password in GTK, signs in at the VM keyboard and checks LXQt after each installed boot. To include the signed data-only [app fixtures](APPS.md#tests), build the matching test ISO and add `--fixture-apps` to the Desktop command. The harness discards the password. Use only disposable test disks.
 
+Run the separate [Docker recovery test](CONTAINERS.md#check-container-data-after-rollback) on a fresh Core disk to check that a local image and named volume survive a system restore.
+
 Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.
 
 ## Test the installed network

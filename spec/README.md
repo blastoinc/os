@@ -108,6 +108,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 [os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, missing or truncated payloads, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
 
+### Docker rollback test
+
+[os.docker.recovery.v1](docker-recovery.blastospec) checks the [package selector](../tests/docker_recovery.py) for the [installed Docker exercise](../tests/installed-docker). Case 18 verifies the read-only attachment, single-threaded CPU emulation and disconnected network in the QEMU arguments. The [cases](../tests/docker_recovery_fixture.py) cover CPU, allowlist, filename, digest, duplicate records and read-only attachment. Output 0 means the exact container package set was selected for the test. Output 1 means refusal. These tests require trusted inputs from the signed Debian package resolver. Only a full VM run exercises the daemon, image, Compose service, volume and restored root.
+
 ### Offline recovery
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
