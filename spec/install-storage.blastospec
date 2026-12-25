@@ -1,18 +1,18 @@
 {
   "version": 2,
   "operation": "os.vm.install-storage.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Select a tagged disk controller and an isolated boot path for a fresh Core VM.",
   "inputs": {
-    "scenario": {"min":0,"max":17,"unit":"storage-case"}
+    "scenario": {"min":0,"max":19,"unit":"storage-case"}
   },
-  "output": {"min":0,"max":5,"unit":"storage-mode"},
+  "output": {"min":0,"max":4,"unit":"storage-mode"},
   "examples": [
     {"id":"virtio","rule":"Use a tagged VirtIO block device.","inputs":{"scenario":0},"expected":1},
     {"id":"nvme","rule":"Attach the test disk to emulated NVMe.","inputs":{"scenario":1},"expected":2},
-    {"id":"sata","rule":"Attach the test disk to AHCI.","inputs":{"scenario":2},"expected":3},
+    {"id":"sata","rule":"Attach an amd64 test disk to AHCI.","inputs":{"scenario":2},"expected":3},
     {"id":"scsi","rule":"Use a separate VirtIO SCSI controller for storage.","inputs":{"scenario":3},"expected":4},
-    {"id":"pvscsi","rule":"Allow PVSCSI emulation on amd64.","inputs":{"scenario":4},"expected":5},
+    {"id":"pvscsi","rule":"Refuse an unbootable emulated PVSCSI disk on amd64.","inputs":{"scenario":4},"expected":0},
     {"id":"unsupported-arm","rule":"Refuse PVSCSI emulation on arm64.","inputs":{"scenario":5},"expected":0},
     {"id":"unknown-storage","rule":"Reject an unknown controller.","inputs":{"scenario":6},"expected":0},
     {"id":"unknown-cpu","rule":"Reject an unsupported CPU.","inputs":{"scenario":7},"expected":0},
@@ -25,6 +25,8 @@
     {"id":"replace","rule":"Do not switch the target mid-install.","inputs":{"scenario":14},"expected":0},
     {"id":"kernel","rule":"Do not attach additional kernel media.","inputs":{"scenario":15},"expected":0},
     {"id":"connected","rule":"Reject a connected QEMU launch.","inputs":{"scenario":16},"expected":0},
-    {"id":"disk-only","rule":"Boot the installed NVMe disk without installation media.","inputs":{"scenario":17},"expected":2}
+    {"id":"disk-only","rule":"Boot the installed NVMe disk without installation media.","inputs":{"scenario":17},"expected":2},
+    {"id":"arm-sata","rule":"Reject AHCI installation with the reference ARM64 firmware.","inputs":{"scenario":18},"expected":0},
+    {"id":"mirror","rule":"Keep the controller exercise off the package mirror network.","inputs":{"scenario":19},"expected":0}
   ]
 }

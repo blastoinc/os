@@ -11,13 +11,12 @@ function recognize(machine: string, cpu: string, disk: string, model: string, ve
     if (disk !== "sda" || model !== "QEMU HARDDISK") {
         return "unrecognized";
     }
-    if (serial === "BST-TARGET-SATA" && vendor === "ATA" && driver === "ahci") {
+    // Our AAVMF did not boot AHCI. OVMF did not boot PVSCSI. The kernel
+    // detecting either device is not proof the firmware can boot the disk.
+    if (cpu === "amd64" && serial === "BST-TARGET-SATA" && vendor === "ATA" && driver === "ahci") {
         return "fixture";
     }
     if (serial === "BST-TARGET-SCSI" && vendor === "QEMU" && driver === "virtio_scsi") {
-        return "fixture";
-    }
-    if (cpu === "amd64" && serial === "BST-TARGET-PVSCSI" && vendor === "QEMU" && driver === "vmw_pvscsi") {
         return "fixture";
     }
     return "unrecognized";
@@ -30,7 +29,8 @@ function main(machine: string, cpu: string, disk: string, model: string, vendor:
 test(recognize("qemu", "arm64", "nvme0n1", "QEMU NVMe Ctrl", "", "BST-TARGET-NVME", "nvme") === "fixture");
 test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "ATA", "BST-TARGET-SATA", "ahci") === "fixture");
 test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-SCSI", "virtio_scsi") === "fixture");
-test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-PVSCSI", "vmw_pvscsi") === "fixture");
+test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-PVSCSI", "vmw_pvscsi") === "unrecognized");
 test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-PVSCSI", "vmw_pvscsi") === "unrecognized");
 test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "ATA", "unlabeled", "ahci") === "unrecognized");
 test(recognize("none", "amd64", "nvme0n1", "QEMU NVMe Ctrl", "", "BST-TARGET-NVME", "nvme") === "unsupported");
+test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "ATA", "BST-TARGET-SATA", "ahci") === "unrecognized");

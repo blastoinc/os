@@ -6,11 +6,19 @@ from pathlib import Path
 CONTROLLERS = ("virtio", "nvme", "sata", "scsi", "pvscsi")
 
 
+def bootable(arch, mode):
+    """Controllers that reached GRUB with the reference EFI firmware."""
+    return (arch in ("amd64", "arm64") and
+            (mode in ("virtio", "nvme", "scsi") or (mode == "sata" and arch == "amd64")))
+
+
 def validate(arch, mode, *, profile, fresh, gui, apps, transaction, network):
     if arch not in ("amd64", "arm64") or mode not in CONTROLLERS:
         raise ValueError("Unknown test CPU or disk controller.")
     if mode == "pvscsi" and arch != "amd64":
         raise ValueError("The ARM64 test kernel lacks VMware PVSCSI. Try NVMe.")
+    if not bootable(arch, mode):
+        raise ValueError("The tested UEFI firmware did not boot this controller. Try NVMe.")
     if profile != "core" or not fresh or gui or apps or transaction or network != "offline":
         raise ValueError("Controller tests require a new offline Core disk without other exercises.")
 
@@ -23,7 +31,7 @@ def identity(mode):
 
 
 def device(arch, mode):
-    """Attach the one existing backend as the selected emulated device."""
+    """Describe a device for firmware diagnostics or a validated installation."""
     if arch not in ("amd64", "arm64") or mode not in CONTROLLERS or (arch == "arm64" and mode == "pvscsi"):
         raise ValueError("Unsupported disk controller selection.")
     controllers = []

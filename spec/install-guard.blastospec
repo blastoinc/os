@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guard.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check the fixed virtual device, full byte scan and identity through partitioning and formatting.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"guard-case"}
+    "scenario": {"min":0,"max":55,"unit":"guard-case"}
   },
   "output": {"min":0,"max":1,"unit":"guard-result"},
   "examples": [
@@ -32,9 +32,9 @@
     {"id":"mapping-changed","rule":"Reject a replacement of the temporary mapping.","inputs":{"scenario":21},"expected":1},
     {"id":"held-open","rule":"Use the scanned descriptor through both formats and flushes.","inputs":{"scenario":22},"expected":0},
     {"id":"qemu-nvme","rule":"Accept the tagged first QEMU NVMe namespace.","inputs":{"scenario":23},"expected":0},
-    {"id":"qemu-sata","rule":"Accept the tagged QEMU disk on AHCI.","inputs":{"scenario":24},"expected":0},
+    {"id":"qemu-sata","rule":"Allow tagged SATA on amd64 with the tested AHCI boot path.","inputs":{"scenario":24},"expected":0},
     {"id":"qemu-scsi","rule":"Accept tagged VirtIO SCSI.","inputs":{"scenario":25},"expected":0},
-    {"id":"qemu-pvscsi","rule":"Accept tagged emulated PVSCSI on amd64.","inputs":{"scenario":26},"expected":0},
+    {"id":"qemu-pvscsi","rule":"Refuse tagged PVSCSI on amd64 because the tested firmware cannot boot it.","inputs":{"scenario":26},"expected":1},
     {"id":"arm-pvscsi","rule":"Reject PVSCSI on arm64.","inputs":{"scenario":27},"expected":1},
     {"id":"bare-device","rule":"Refuse a tag without virtualization.","inputs":{"scenario":28},"expected":1},
     {"id":"untagged-nvme","rule":"Reject a missing NVMe serial.","inputs":{"scenario":29},"expected":1},
@@ -51,6 +51,18 @@
     {"id":"no-transport","rule":"Reject missing transport evidence.","inputs":{"scenario":40},"expected":1},
     {"id":"two-transports","rule":"Reject ambiguous transport evidence.","inputs":{"scenario":41},"expected":1},
     {"id":"model-suffix","rule":"Check the complete SATA model.","inputs":{"scenario":42},"expected":1},
-    {"id":"unknown-machine","rule":"Refuse unrecognized virtualization.","inputs":{"scenario":43},"expected":1}
+    {"id":"unknown-machine","rule":"Refuse unrecognized virtualization.","inputs":{"scenario":43},"expected":1},
+    {"id":"arm-sata","rule":"Refuse tagged SATA on ARM64 with the tested AAVMF firmware.","inputs":{"scenario":44},"expected":1},
+    {"id":"settle","rule":"Read the second label only after udev has settled.","inputs":{"scenario":45},"expected":0},
+    {"id":"settle-timeout","rule":"Stop if device metadata has not settled.","inputs":{"scenario":46},"expected":1},
+    {"id":"wrong-parent","rule":"Refuse an unrelated partition.","inputs":{"scenario":47},"expected":1},
+    {"id":"wrong-label","rule":"Refuse a mislabeled system partition.","inputs":{"scenario":48},"expected":1},
+    {"id":"wrong-filesystem","rule":"Require Btrfs for the system.","inputs":{"scenario":49},"expected":1},
+    {"id":"mounted","rule":"Refuse a mounted partition.","inputs":{"scenario":50},"expected":1},
+    {"id":"busy-partition","rule":"Reject an active partition holder.","inputs":{"scenario":51},"expected":1},
+    {"id":"invalid-uuid","rule":"Reject an invalid system filesystem ID.","inputs":{"scenario":52},"expected":1},
+    {"id":"extra-partition","rule":"Reject a third partition.","inputs":{"scenario":53},"expected":1},
+    {"id":"no-system","rule":"Require a partitioned disk before recovery.","inputs":{"scenario":54},"expected":1},
+    {"id":"unreadable-label","rule":"Never assume a missing partition label after settling.","inputs":{"scenario":55},"expected":1}
   ]
 }

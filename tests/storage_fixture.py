@@ -6,7 +6,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from installer_fixture import target
+from installer_fixture import Refused, target
+import rollback
 import storage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,11 +15,17 @@ LAUNCH = runpy.run_path(str(ROOT / "tests/install-vm.py"))["launch"]
 
 
 def guard(arch, case):
+    if case >= 45:
+        return partition(case)
     # The installer reads a single storage transport from the device ancestry.
     machine, cpu, disk, model, vendor, serial, driver = (
         "qemu", arch, "sda", "QEMU HARDDISK", "ATA", "BST-TARGET-SATA", "ahci")
     if case in (23, 28, 29, 30, 31, 32, 33, 34):
         disk, model, vendor, serial, driver = "nvme0n1", "QEMU NVMe Ctrl", "", "BST-TARGET-NVME", "nvme"
+    if case == 24 or 35 <= case <= 43:
+        cpu = "amd64"
+    if case == 44:
+        cpu = "arm64"
     if case == 25:
         vendor, serial, driver = "QEMU", "BST-TARGET-SCSI", "virtio_scsi"
     if case in (26, 27):
@@ -84,11 +91,13 @@ def guard(arch, case):
 
 def launch(arch, case):
     mode = ("virtio", "nvme", "sata", "scsi", "pvscsi", "pvscsi", "other")[case] if case < 7 else "nvme"
-    cpu = {4: "amd64", 5: "arm64", 7: "mips"}.get(case, arch)
+    if case == 18:
+        mode = "sata"
+    cpu = {2: "amd64", 4: "amd64", 5: "arm64", 7: "mips", 18: "arm64"}.get(case, arch)
     profile = "desktop" if case == 8 else "core"
     try:
         storage.validate(cpu, mode, profile=profile, fresh=case != 9, gui=case == 10, apps=case == 11,
-                         transaction=case == 12, network="isolated" if case == 13 else "offline")
+                         transaction=case == 12, network={13: "isolated", 19: "mirror"}.get(case, "offline"))
     except ValueError:
         return 0
     with TemporaryDirectory() as tmp, patch("subprocess.Popen") as start, patch.dict(os.environ):
@@ -118,13 +127,62 @@ def launch(arch, case):
             return 1
         if target == "nvme,addr=0x4,drive=target,serial=BST-TARGET-NVME,bootindex=2":
             return 2
-        port = "ide.1" if cpu == "amd64" else "ahci.0"
-        if target == f"ide-hd,bus={port},drive=target,serial=BST-TARGET-SATA,bootindex=2":
-            if cpu == "arm64":
-                assert "ich9-ahci,id=ahci,addr=0x4" in commands
+        if target == "ide-hd,bus=ide.1,drive=target,serial=BST-TARGET-SATA,bootindex=2":
+            assert cpu == "amd64"
             return 3
-        for name, device, result in (("SCSI", "virtio-scsi-pci", 4), ("PVSCSI", "pvscsi", 5)):
-            if target == f"scsi-hd,bus=storage.0,drive=target,serial=BST-TARGET-{name},bootindex=2":
-                assert f"{device},id=storage,addr=0x4" in commands
-                return result
+        if target == "scsi-hd,bus=storage.0,drive=target,serial=BST-TARGET-SCSI,bootindex=2":
+            assert "virtio-scsi-pci,id=storage,addr=0x4" in commands
+            return 4
         raise AssertionError(target)
+
+
+def partition(case):
+    """The second label becomes available only after settling the udev queue."""
+    uuid = "01234567-1234-abcd-4567-001122334455"
+    disk = target.Disk("sda", "00000000", 2**32, "QEMU HARDDISK", "core", "8:0",
+                       "candidate" if case == 54 else "occupied", "qemu", 2)
+    settled = False
+
+    def read(*args):
+        nonlocal settled
+        if args == ("udevadm", "settle", "--timeout=30"):
+            if case == 46:
+                raise subprocess.CalledProcessError(1, args)
+            settled = True
+            return ""
+        second = args[-1] == disk.part(2)
+        assert second or args[-1] == disk.part(1)
+        if args[:2] == ("lsblk", "-ndo"):
+            if args[2] == "PKNAME":
+                return "sdb" if case == 47 and second else "sda"
+            if args[2] == "PARTLABEL":
+                if second and (not settled or case == 55):
+                    return ""
+                if second and case == 48:
+                    return "OTHER"
+                return "BLASTO-SYSTEM" if second else "BLASTO-EFI"
+            assert args[2] == "MOUNTPOINTS"
+            return "/home" if second and case == 50 else ""
+        assert args[0] == "blkid" and args[1:3] == ("-p", "-s")
+        if args[3] == "TYPE":
+            return ("ext4" if case == 49 else "btrfs") if second else "vfat"
+        assert second and args[3] == "UUID"
+        return "invalid" if case == 52 else uuid
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name in ("sda1", "sda2", "sda3")[:3 if case == 53 else 2]:
+            node = root / "sys/block/sda" / name
+            node.mkdir(parents=True)
+            (node / "partition").touch()
+            holders = root / "sys/class/block" / name / "holders"
+            holders.mkdir(parents=True)
+            if name == "sda2" and case == 51:
+                (holders / "dm-0").touch()
+        with patch.object(rollback, "Path", lambda p: root / p.lstrip("/")), patch.object(rollback, "run", read):
+            try:
+                result = rollback.filesystem(disk)
+            except (Refused, subprocess.CalledProcessError):
+                return 1
+            assert settled and result == uuid
+            return 0
