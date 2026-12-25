@@ -163,6 +163,21 @@ On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-pr
 
 All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
 
+### Private previews with Common Apps
+
+On December 25, 2026 UTC, we made four new [VM preview ZIPs](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). Each ISO first passed two offline UEFI optical boots in QEMU. After packing, the tests reopened and extracted the ZIP, checked the file list and digests, and compared the extracted ISO byte for byte with the booted file. The two Desktop builds included the SVG loader and VM power defaults.
+
+| Edition | CPU | Build | ZIP bytes | ISO SHA-256 |
+| --- | --- | --- | ---: | --- |
+| Core | x86-64 | [7bd79f5](https://github.com/blastoinc/os/commit/7bd79f5bbe83f4fc32ec32d4e1e38a1d18c9f691) | 389,906,065 | `7609166dcc542e58169abf67a1ec6fc438d014e997c28d2f952fd7271ec93581` |
+| Core | ARM64 | [94f79e1](https://github.com/blastoinc/os/commit/94f79e1b91fa524cade0ebeddb6cef596d61de8d) | 409,734,798 | `7fc4c402fca01f4d52076afd34f15cfeb08214038de6b407f0271c07b8836813` |
+| Desktop | x86-64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 795,971,484 | `91a0dc9a3309e21428adaaff1fdcfa94b42af7814e45008807dd45286e1833bf` |
+| Desktop | ARM64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 802,551,697 | `a8b3088c4c9bb43bde6534162633e7b299da3a0ab75345d33418bf8c49c53ce5` |
+
+Each Core ZIP listed 232 file checksums and each Desktop ZIP listed 471. We then ran the [new file check](release/preview.py) separately on the initrd read back from each archived ISO. All 30 installed Common Apps files matched the originals in contents, permissions, ownership and link count. The native catalogs had the expected ELF architecture. The [source recheck](release/INVENTORY.md#recheck-after-adding-common-apps) covers these builds and the two CLI containers.
+
+All four ZIPs are private and unsigned. Each contains the standard VM installer. Windows dual-boot media are separate. A successful local extraction cannot establish compatibility with a commercial hypervisor.
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
