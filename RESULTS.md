@@ -28,6 +28,12 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Desktop power notices
+
+On December 25, 2026 UTC, we tested the [VM power defaults](INSTALL.md#power-settings-during-sign-in) on new x86-64 and ARM64 QEMU Desktop builds. Neither virtual machine exposed a power supply or a lid. On both architectures the offline source boot and both subsequent live ISO boots started LXQt power management without writing its first-run key to the user's settings. The last configuration directory contained the VM defaults and idle monitoring remained enabled. Each live boot also rendered six distinct Common Apps activity icons.
+
+The fixture tests cover machines with a battery, an AC adapter or a lid. A separate x86-64 Qt settings test checked precedence with existing user settings. Physical laptops and the required commercial hypervisors still need direct tests.
+
 ### Native hosts and acceleration
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
