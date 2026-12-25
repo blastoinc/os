@@ -107,7 +107,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Docker rollback test
 
-[os.docker.recovery.v1](docker-recovery.blastospec) checks the [package selector](../tests/docker_recovery.py) for the [installed Docker exercise](../tests/installed-docker). The [cases](../tests/docker_recovery_fixture.py) cover CPU, allowlist, filename, digest, duplicate records and read-only attachment. Output 0 means the exact container package set was selected for the test. Output 1 means refusal. These tests require trusted inputs from the signed Debian package resolver. Only a full VM run exercises the daemon, image, Compose service, volume and restored root.
+[os.docker.recovery.v1](docker-recovery.blastospec) checks the [package selector](../tests/docker_recovery.py) for the [installed Docker exercise](../tests/installed-docker). Case 18 verifies the read-only attachment, single-threaded CPU emulation and disconnected network in the QEMU arguments. The [cases](../tests/docker_recovery_fixture.py) cover CPU, allowlist, filename, digest, duplicate records and read-only attachment. Output 0 means the exact container package set was selected for the test. Output 1 means refusal. These tests require trusted inputs from the signed Debian package resolver. Only a full VM run exercises the daemon, image, Compose service, volume and restored root.
 
 ### Offline recovery
 

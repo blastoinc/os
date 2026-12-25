@@ -38,8 +38,9 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         code, variables = "AAVMF/AAVMF_CODE.fd", "AAVMF/AAVMF_VARS.fd"
     if not (folder / "vars.fd").exists():
         shutil.copyfile(SHARE / variables, folder / "vars.fd")
-    accel = "tcg,thread=single" if arch == "amd64" else "tcg"
-    command += ["-cpu", "max", "-accel", accel, "-smp", "2", "-m", "2560",
+    # With multithreaded TCG we observed AAVMF stalling before GRUB on two
+    # boots under load. Keep two guest CPUs but serialize their emulation.
+    command += ["-cpu", "max", "-accel", "tcg,thread=single", "-smp", "2", "-m", "2560",
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
                 "-display", "none", "-monitor", "none",
                 "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",

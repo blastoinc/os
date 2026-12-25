@@ -251,7 +251,7 @@ RUNNERS = {
         "inside": span("environment", 2),
     }, span("host-advice", 6), vm_host),
     "docker-recovery": ("os.docker.recovery.v1", {
-        "scenario": span("docker-recovery-case", 17),
+        "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),

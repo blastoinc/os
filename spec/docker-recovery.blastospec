@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Supply only verified Debian container test inputs to the installed Core recovery exercise.",
   "inputs": {
-    "scenario": {"min":0,"max":17,"unit":"docker-recovery-case"}
+    "scenario": {"min":0,"max":18,"unit":"docker-recovery-case"}
   },
   "output": {"min":0,"max":1,"unit":"docker-recovery-result"},
   "examples": [
@@ -25,6 +25,7 @@
     {"id":"blank","rule":"Refuse an empty package list.","inputs":{"scenario":14},"expected":1},
     {"id":"unknown","rule":"Refuse an unknown target CPU.","inputs":{"scenario":15},"expected":1},
     {"id":"comma","rule":"Preserve QEMU argument boundaries when the working path has a comma.","inputs":{"scenario":16},"expected":0},
-    {"id":"absent","rule":"Refuse a missing index.","inputs":{"scenario":17},"expected":1}
+    {"id":"absent","rule":"Refuse a missing index.","inputs":{"scenario":17},"expected":1},
+    {"id":"offline-emulation","rule":"Launch the package test without a NIC and with two guest CPUs on one TCG thread.","inputs":{"scenario":18},"expected":0}
   ]
 }

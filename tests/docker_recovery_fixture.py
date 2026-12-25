@@ -1,6 +1,8 @@
 """Check the real package selector for the offline Docker recovery test."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import runpy
 import docker_recovery as recovery
 
 
@@ -54,4 +56,16 @@ def measure(arch, case):
         assert selected.decode() == "".join(sorted(rows[:7]))
         expected = "if=none,id=dockerpkgs,format=raw,readonly=on,file=" + str(image).replace(",", ",,")
         assert command == ["-drive", expected, "-device", "virtio-blk-pci,drive=dockerpkgs,serial=BLASTO-DOCKER"]
+        if case == 18:
+            launch = runpy.run_path(str(Path(__file__).with_name("install-vm.py")))["launch"]
+            variables = root / "vars.fd"
+            variables.touch()
+            with variables.open("rb") as channel, patch.dict(launch.__globals__, {"ROOT": root}), \
+                    patch("subprocess.Popen") as start:
+                launch(arch, "core", root, False, channel, docker_media=True)
+            args = start.call_args.args[0]
+            assert args[args.index("-accel") + 1] == "tcg,thread=single"
+            assert args[args.index("-smp") + 1] == "2"
+            assert args[args.index("-nic") + 1] == "none"
+            assert args[args.index(expected):args.index(expected) + 3] == command[1:]
         return 0
