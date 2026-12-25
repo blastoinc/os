@@ -76,7 +76,7 @@ These steps are for a test release after the ISO and installer have been validat
 4. Check the proposed layout and confirmation phrase. After installation, shut down, disconnect the ISO, and boot from the virtual disk. Confirm a local sign-in and successful network connection. Keep the ISO available for recovery.
 5. Verify a checkpoint, update, rollback and a later boot with new files preserved in the home directory. Record the Mac model, host OS version, Parallels version and image checksum.
 
-Treat an unrecognized virtual device as a compatibility issue. Record it and use a qualified host. Avoid enabling disk passthrough or disabling security settings on the physical computer.
+A **Model unconfirmed** result means the live session could not match the manufacturer's disk attributes. Confirm the guest is using a new virtual hard disk. If the separate setup preview refuses it, stop there. Treat an unrecognized virtual device as a compatibility issue. Record it and use a qualified host. Avoid enabling disk passthrough or disabling security settings on the physical computer.
 
 ## Build and check local disk formats
 

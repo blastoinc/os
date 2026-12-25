@@ -1,18 +1,18 @@
 {
   "version": 2,
   "operation": "os.install.guest-check.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Report virtual hardware without machine identifiers or an authorization to write.",
   "inputs": {
     "scenario": {"min":0,"max":39,"unit":"vm-observation"}
   },
-  "output": {"min":0,"max":15,"unit":"vm-advice"},
+  "output": {"min":0,"max":16,"unit":"vm-advice"},
   "examples": [
     {"id":"qemu","rule":"Suggest only the separate preview for an unpartitioned 4 GiB disk.","inputs":{"scenario":0},"expected":1},
-    {"id":"parallels","rule":"Report preliminary Parallels observations.","inputs":{"scenario":1},"expected":1},
-    {"id":"vmware","rule":"Report a VMware guest with NVMe without assuming support.","inputs":{"scenario":2},"expected":1},
-    {"id":"hyper-v","rule":"Recognize a Microsoft VM with a virtual SCSI driver.","inputs":{"scenario":3},"expected":1},
-    {"id":"virtualbox","rule":"Recognize an Oracle virtual machine.","inputs":{"scenario":4},"expected":1},
+    {"id":"parallels","rule":"Warn that the Parallels disk model is unconfirmed when no attributes are exposed.","inputs":{"scenario":1},"expected":16},
+    {"id":"vmware","rule":"Warn that the VMware NVMe disk model is unconfirmed when no attributes are exposed.","inputs":{"scenario":2},"expected":16},
+    {"id":"hyper-v","rule":"Warn that the Hyper-V disk model is unconfirmed when no attributes are exposed.","inputs":{"scenario":3},"expected":16},
+    {"id":"virtualbox","rule":"Warn that the VirtualBox disk model is unconfirmed when no attributes are exposed.","inputs":{"scenario":4},"expected":16},
     {"id":"kvm","rule":"Recognize KVM separately from guest drivers.","inputs":{"scenario":5},"expected":1},
     {"id":"unknown-cpu","rule":"Mask an unsupported CPU.","inputs":{"scenario":6},"expected":2},
     {"id":"firmware","rule":"Require UEFI.","inputs":{"scenario":7},"expected":3},

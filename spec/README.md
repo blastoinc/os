@@ -165,9 +165,11 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### VM hardware observations
 
-[os.install.guest-check.v1](install-guest-check.blastospec) uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits.
+[os.install.guest-check.v1](install-guest-check.blastospec) revision 2 uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits.
 
-Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical machine, unknown VM, check live media, no disk, multiple disks, occupied, read-only, removable, unknown properties, wrong sector size, too small and too large. Zero is reserved. A preview suggestion cannot authorize writing a disk.
+[os.install.guest-model.v1](install-guest-model.blastospec) checks how the live session handles Parallels, VMware, Hyper-V and VirtualBox model and vendor attributes. Both operations use the same advice codes. Unavailable, redirected, malformed or unrecognized identity fields on these platforms yield 16 when no earlier problem takes precedence. The collector supplies a state to Blasto and keeps the device strings out of the report.
+
+Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical machine, unknown VM, check live media, no disk, multiple disks, occupied, read-only, removable, unknown properties, wrong sector size, too small and too large. Output 16 means the virtual model is unconfirmed. Zero is reserved. A preview suggestion cannot authorize writing a disk.
 
 ### Controller tests
 

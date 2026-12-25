@@ -245,9 +245,12 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-model": ("os.install.guest-model.v1", {
+        "scenario": span("guest-model-case", 35),
+    }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
         "scenario": span("vm-observation", 39),
-    }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
+    }, span("vm-advice", 16), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),
     }, span("development-result", 13), lambda run, v: run("development", v["scenario"])),
@@ -498,6 +501,9 @@ def measure(path, target):
             return engine_setup_fixture.exercise(target, *args)
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-model":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_report_fixture.measure_model(target, policy, *args)
         if tool == "guest-check-fixture":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure(target, policy, *args)

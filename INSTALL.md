@@ -27,14 +27,15 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
-Check the guest CPU, hypervisor type, UEFI boot, optical media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
+Check the guest CPU, hypervisor type, UEFI boot, optical media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
 | Observation | What to check |
 | --- | --- |
 | No disk | Shut down and check that a controller and a new virtual disk are connected. Try NVMe for ARM64 if available. |
 | Multiple disks or removable storage | Shut down, detach extra disks and boot from the read-only virtual optical drive. |
 | Partitions found | Keep the disk intact. For a fresh installation use a new disk. See [recovery](#restore-a-checkpoint) for an existing Blasto system. |
-| No partitions seen | Run `blasto-install --preview`. Only the installer checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
+| Model unconfirmed | Check the virtual disk type. For example, an NVMe controller may omit the vendor field the VMware rule needs. Use `blasto-install --preview` for the final read-only check. If it refuses the disk, stop. Never change a disk label or attach a physical disk to pass setup. |
+| No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
 For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
