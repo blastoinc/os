@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.apps.transfer.v1",
+  "revision": 1,
+  "purpose": "Authenticate each requested Stack or client download and preserve the Core requirement.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"product-transfer-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"product-transfer-result"},
+  "examples": [
+    {"id":"stack","rule":"Retrieve Stack Installer and two required libraries only.","inputs":{"scenario":0},"expected":2},
+    {"id":"clients","rule":"Retrieve only the two selected clients.","inputs":{"scenario":1},"expected":3},
+    {"id":"unknown-id","rule":"Refuse an unlisted product before transfer.","inputs":{"scenario":2},"expected":0},
+    {"id":"repeat-id","rule":"Refuse repeated transfers.","inputs":{"scenario":3},"expected":0},
+    {"id":"empty","rule":"Reject an empty fetch plan.","inputs":{"scenario":4},"expected":0},
+    {"id":"space","rule":"Check temporary space first.","inputs":{"scenario":5},"expected":0},
+    {"id":"timeout","rule":"Fail on a timed out connection.","inputs":{"scenario":6},"expected":0},
+    {"id":"short","rule":"Check the exact download length.","inputs":{"scenario":7},"expected":0},
+    {"id":"checksum","rule":"Authenticate before parsing.","inputs":{"scenario":8},"expected":0},
+    {"id":"tls","rule":"Fail closed on a certificate error.","inputs":{"scenario":9},"expected":0},
+    {"id":"redirect","rule":"Do not follow redirects.","inputs":{"scenario":10},"expected":0},
+    {"id":"unavailable","rule":"Reject a missing release.","inputs":{"scenario":11},"expected":0},
+    {"id":"partial","rule":"Reject partial responses.","inputs":{"scenario":12},"expected":0},
+    {"id":"changed-version","rule":"Compare the Debian version to the catalog.","inputs":{"scenario":13},"expected":0},
+    {"id":"swapped","rule":"Check the package ID even if the digest matches.","inputs":{"scenario":14},"expected":0},
+    {"id":"existing","rule":"Never replace local staging files.","inputs":{"scenario":15},"expected":0},
+    {"id":"changed-size","rule":"Recheck the installed size.","inputs":{"scenario":16},"expected":0},
+    {"id":"changed-dependencies","rule":"Compare the downloaded library requirements.","inputs":{"scenario":17},"expected":0},
+    {"id":"core-only","rule":"Keep just Stack and its libraries when setting up Core.","inputs":{"scenario":18},"expected":4},
+    {"id":"subset","rule":"Keep Core and the two requested clients with necessary libraries.","inputs":{"scenario":19},"expected":4},
+    {"id":"no-core","rule":"Do not save a client-only handoff.","inputs":{"scenario":20},"expected":0},
+    {"id":"unavailable-client","rule":"Require every selected client to be offered.","inputs":{"scenario":21},"expected":0},
+    {"id":"no-selection","rule":"Do not create a handoff for an offline base.","inputs":{"scenario":22},"expected":0}
+  ]
+}
