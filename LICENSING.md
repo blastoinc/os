@@ -6,6 +6,10 @@ The [official Blasto marks](branding/README.md) have separate provenance. Check 
 
 An OS image contains many works. Each retains its own terms. For example, the Linux kernel is licensed under GPL-2.0-only with the Linux syscall exception. GRUB, BusyBox, desktop packages, libraries, fonts and firmware have their own notices and distribution conditions. Debian's archive components describe package selection. They do not replace a license review.
 
+## Inventory the build
+
+Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core or Desktop release. The report matches installed binary versions to exact Debian source versions and captures additional build dependencies and package notices. It includes the pinned BusyBox and GRUB packages used for live boot. The review also needs evidence for components added outside dpkg.
+
 ## Before distributing an image
 
 1. Inventory every binary and source package with its version, architecture and origin. Include static tools, bootloader modules, the initramfs, firmware, installer assets and support files outside the installed package database.
