@@ -1,0 +1,90 @@
+// Decide which Debian package and system launcher an installed profile may offer.
+// A dash in the third column marks a terminal tool. No product or trial is included.
+function offer(profile: string, app: string): string {
+    if (profile === "desktop") {
+        if (app === "firefox") {
+            return "browse firefox-esr firefox-esr.desktop";
+        }
+        if (app === "chromium") {
+            return "browse chromium chromium.desktop";
+        }
+        if (app === "web") {
+            return "browse epiphany-browser org.gnome.Epiphany.desktop";
+        }
+        if (app === "writer") {
+            return "work libreoffice-writer libreoffice-writer.desktop";
+        }
+        if (app === "calc") {
+            return "work libreoffice-calc libreoffice-calc.desktop";
+        }
+        if (app === "impress") {
+            return "work libreoffice-impress libreoffice-impress.desktop";
+        }
+        if (app === "mail") {
+            return "work thunderbird thunderbird.desktop";
+        }
+        if (app === "pdf") {
+            return "work atril atril.desktop";
+        }
+        if (app === "calculator") {
+            return "work galculator galculator.desktop";
+        }
+        if (app === "vlc") {
+            return "media vlc vlc.desktop";
+        }
+        if (app === "audacity") {
+            return "media audacity audacity.desktop";
+        }
+        if (app === "gimp") {
+            return "create gimp gimp.desktop";
+        }
+        if (app === "inkscape") {
+            return "create inkscape org.inkscape.Inkscape.desktop";
+        }
+        if (app === "geany") {
+            return "develop geany geany.desktop";
+        }
+        if (app === "terminal") {
+            return "develop qterminal qterminal.desktop";
+        }
+    }
+    if (profile === "core") {
+        if (app === "w3m") {
+            return "browse w3m -";
+        }
+        if (app === "nano") {
+            return "work nano -";
+        }
+        if (app === "mutt") {
+            return "work mutt -";
+        }
+    }
+    if (profile === "desktop" || profile === "core") {
+        if (app === "git") {
+            return "develop git -";
+        }
+        if (app === "tmux") {
+            return "develop tmux -";
+        }
+        if (app === "htop") {
+            return "develop htop -";
+        }
+    }
+    return "unavailable";
+}
+
+function main(profile: string, app: string): void {
+    console.log(offer(profile, app));
+}
+
+test(offer("desktop", "firefox") === "browse firefox-esr firefox-esr.desktop");
+test(offer("desktop", "chromium") === "browse chromium chromium.desktop");
+test(offer("desktop", "writer") === "work libreoffice-writer libreoffice-writer.desktop");
+test(offer("core", "w3m") === "browse w3m -");
+test(offer("core", "git") === "develop git -");
+test(offer("desktop", "htop") === "develop htop -");
+test(offer("core", "chromium") === "unavailable");
+test(offer("desktop", "w3m") === "unavailable");
+test(offer("other", "git") === "unavailable");
+test(offer("desktop", "vibe") === "unavailable");
+test(offer("desktop", "--option") === "unavailable");

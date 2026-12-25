@@ -10,6 +10,10 @@ import guest_report_fixture
 import storage_fixture
 import network_fixture
 import online_upgrade_fixture
+import virtual_wifi_fixture
+import arm_host_fixture
+import common_catalog_fixture
+import outage_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -55,6 +59,8 @@ import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import install_usb_fixture
+import kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -67,7 +73,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
 TARGETS = {
     "amd64": [],
-    "arm64": ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
+    "arm64": [] if os.uname().machine == "aarch64" else [
+        "qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
 }
 
 
@@ -241,9 +248,12 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-model": ("os.install.guest-model.v1", {
+        "scenario": span("guest-model-case", 35),
+    }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
-        "scenario": span("vm-observation", 39),
-    }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
+        "scenario": span("vm-observation", 55),
+    }, span("vm-advice", 16), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),
     }, span("development-result", 13), lambda run, v: run("development", v["scenario"])),
@@ -306,8 +316,17 @@ RUNNERS = {
     "online-upgrade": ("os.vm.online-upgrade.v1", {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
+    "native-arm": ("os.build.native-arm.v1", {
+        "scenario": span("native-arm-case", 40),
+    }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
+    "virtual-wifi": ("os.vm.virtual-wifi.v1", {
+        "scenario": span("wifi-case", 22),
+    }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
+    "product-outage": ("os.vm.product-outage.v1", {
+        "scenario": span("outage-case", 19),
+    }, span("outage-result", 2), lambda run, v: run("product-outage", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
-        "scenario": span("network-case", 37),
+        "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
@@ -360,6 +379,9 @@ RUNNERS = {
     "apps-bundle": ("os.apps.bundle.v1", {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
+    "apps-common-catalog": ("os.apps.common-catalog.v1", {
+        "edition": span("common-edition", 2), "app": span("common-id", 26),
+    }, span("common-offer", 21), common_catalog_fixture.measure),
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 4),
         "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
@@ -432,6 +454,12 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-usb": ("os.install.usb.v1", {
+        "scenario": span("install-usb-case", 33),
+    }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
+    "live-kvm": ("os.live.kvm.v1", {
+        "scenario": span("kvm-case", 63),
+    }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -481,6 +509,9 @@ def measure(path, target):
             return engine_setup_fixture.exercise(target, *args)
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-model":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_report_fixture.measure_model(target, policy, *args)
         if tool == "guest-check-fixture":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure(target, policy, *args)
@@ -528,6 +559,12 @@ def measure(path, target):
             return mirror_fixture.measure(target, *args)
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
+        if tool == "native-arm":
+            return arm_host_fixture.measure(*args, target)
+        if tool == "virtual-wifi":
+            return virtual_wifi_fixture.measure(target, *args)
+        if tool == "product-outage":
+            return outage_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
@@ -562,6 +599,10 @@ def measure(path, target):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "install-usb":
+            return install_usb_fixture.measure(target, *args)
+        if tool == "kvm":
+            return kvm_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":

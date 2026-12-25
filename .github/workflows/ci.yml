@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       guest_cpu:
-        description: Allow a fresh Core guest on main to contact Debian before and after restore
+        description: Choose the Core CPU on main. KVM requires a matching hosted Linux runner.
         required: true
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Optionally upgrade one Debian package in the temporary VM and restore its previous version
+        description: Select a connected Debian test (simulate or upgrade) or offline boots (tcg or kvm).
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade]
+        options: [simulate, upgrade, tcg, kvm]
   pull_request:
   push:
     branches: [main]
@@ -53,6 +53,8 @@ jobs:
         run: tests/windows/authenticode.ps1
   check:
     runs-on: ubuntu-24.04
+    outputs:
+      generated: ${{ steps.reference.outputs.generated }}
     steps:
       - name: Require main for connected guest tests
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
@@ -93,12 +95,19 @@ jobs:
         run: |
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
-      - name: Test a fresh Core guest against Debian before and after recovery
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      - name: Record reference Rust digest for the ARM64 host
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg')
+        id: reference
+        run: |
+          digest=$(python3 tests/arm_host.py digest)
+          echo "generated=$digest" >> "$GITHUB_OUTPUT"
+      - name: Run the selected Core guest test
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
           PACKAGE_CHECK: ${{ inputs.package_check || 'simulate' }}
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: |
           export PATH="/usr/sbin:$PATH"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -112,3 +121,76 @@ jobs:
           keyring=/usr/share/keyrings/debian-archive-keyring.pgp
           sudo install -m644 "$RUNNER_TEMP/archive$keyring" "$keyring"
           tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
+
+  native-arm64:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg')
+    needs: check
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up the pinned compiler on ARM64
+        run: |
+          test "$(uname -m)" = aarch64
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git
+          rustup toolchain install 1.90.0 --profile minimal --target x86_64-unknown-linux-gnu
+          echo "RUSTUP_TOOLCHAIN=1.90.0" >> "$GITHUB_ENV"
+          compiler="$RUNNER_TEMP/compiler"
+          git clone --depth 1 --branch v0.8.0 https://github.com/blastoinc/blasto.git "$compiler"
+          test "$(git -C "$compiler" rev-parse HEAD)" = dab4e92e431bbdbcca9d6554e8181eace6c724bc
+          cd "$compiler"
+          cargo +1.90.0 build --locked --release --bin blasto
+          echo "$compiler/target/release" >> "$GITHUB_PATH"
+      - name: Compare all compiler output and run ARM64 BlastoSpec cases directly
+        env:
+          REFERENCE: ${{ needs.check.outputs.generated }}
+        run: |
+          scripts/build-tools
+          python3 tests/arm_host.py verify "$REFERENCE"
+      - name: Check for a usable native KVM device before building media
+        if: inputs.package_check == 'kvm'
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
+      - name: Install the ARM64 guest build dependencies
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
+            xorriso squashfs-tools e2fsprogs cpio gzip xz-utils
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o sqv.deb \
+            https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_arm64.deb
+          echo "feb611506f420594bf767b1a8748429802ff4f324536ab1154bcc61478b9a8b6  sqv.deb" | sha256sum -c -
+          sudo apt-get install -y ./sqv.deb
+          curl -fsSL --retry 3 -o archive.deb \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  archive.deb" | sha256sum -c -
+          dpkg-deb -x archive.deb archive
+          keyring=/usr/share/keyrings/debian-archive-keyring.pgp
+          sudo install -m644 "archive$keyring" "$keyring"
+      - name: Build fresh Core media and verify two TCG boots
+        run: |
+          export PATH="/usr/sbin:$PATH"
+          umask 077
+          test ! -e out/arm64 && test ! -L out/arm64 || exit 1
+          scripts/fetch
+          scripts/cache-boot
+          python3 tests/boot.py arm64 --profile core --timeout 4800
+          scripts/manifest arm64 core
+          scripts/iso arm64 core
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+          python3 tests/boot.py arm64 --profile core --live --timeout 1800
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+      - name: Verify two additional boots with active KVM
+        if: inputs.package_check == 'kvm'
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: |
+          export PATH="/usr/sbin:$PATH"
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+          python3 -IS tests/live_kvm.py --hosted arm64 boot
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)

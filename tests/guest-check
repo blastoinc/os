@@ -10,9 +10,17 @@ if [ "$mode" = live ]; then
     test "$(cat /sys/block/loop1/ro)" = 1
     guest_report=$(blasto-guest)
     printf '%s\n' "$guest_report"
-    grep -Fqx "Blasto OS | $profile | $arch | VM qemu" <<<"$guest_report"
+    if [ "${accelerator:-tcg}" = kvm ]; then
+        # ARM firmware can expose QEMU even while QMP confirms KVM.
+        grep -Fqx -e "Blasto OS | $profile | $arch | VM qemu" -e "Blasto OS | $profile | $arch | VM kvm" <<<"$guest_report"
+        test "$(ls /sys/class/net)" = lo
+        test ! -e /dev/vda
+    else
+        grep -Fqx "Blasto OS | $profile | $arch | VM qemu" <<<"$guest_report"
+    fi
     if [ "${media:-default}" = usb ]; then
-        grep -qF '[media]' <<<"$guest_report"
+        grep -Fqx 'Boot | uefi | usb' <<<"$guest_report"
+        grep -qF '[absent]' <<<"$guest_report"
         test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
         test "$(cat /sys/block/sda/ro)" = 1
         test "$(cat /sys/block/sda/removable)" = 1

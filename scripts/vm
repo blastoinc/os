@@ -1,19 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb|live-devices}
-mode=${2:?choose provision, offline, isolated, live, live-usb or live-devices}
+arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb|live-kvm|live-devices}
+mode=${2:?choose provision, offline, isolated, live, live-usb, live-kvm or live-devices}
 share=${QEMU_SHARE:-/usr/share}
 if [[ -n ${QEMU_SHARE:-} && -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
     export QEMU_MODULE_DIR=${QEMU_MODULE_DIR:-$share/../lib/x86_64-linux-gnu/qemu}
 fi
 case "$arch" in
     amd64)
-        vm=(qemu-system-x86_64 -machine q35 -cpu max)
+        vm=(qemu-system-x86_64 -machine q35)
         code=$share/OVMF/OVMF_CODE_4M.fd
         vars=$share/OVMF/OVMF_VARS_4M.fd ;;
     arm64)
-        vm=(qemu-system-aarch64 -machine virt -cpu max)
+        vm=(qemu-system-aarch64 -machine virt)
         code=$share/AAVMF/AAVMF_CODE.fd
         vars=$share/AAVMF/AAVMF_VARS.fd ;;
     *) exit 2 ;;
@@ -35,6 +35,7 @@ storage=(-drive "if=none,id=os,format=qcow2,file=$disk"
          -device "virtio-blk-pci,drive=os,addr=0x1,bootindex=1")
 memory=1024
 accel=tcg
+cpu=max
 if [[ $profile != core ]]; then memory=2048; fi
 case "$mode" in
     provision)
@@ -46,7 +47,7 @@ case "$mode" in
         cp --reflink=auto "out/cache/$base" "$disk"
         args+=(-drive "if=none,id=seed,format=raw,readonly=on,file=$dir/seed.img"
                -device "virtio-blk-pci,drive=seed,addr=0x2") ;;
-    live|live-usb|live-devices)
+    live|live-usb|live-kvm|live-devices)
         [[ $profile == desktop || $profile == core ]]
         [[ $mode != live-devices || $profile == desktop ]]
         memory=2048
@@ -55,11 +56,17 @@ case "$mode" in
             echo "A regular live ISO is required." >&2
             exit 1
         fi
+        if [[ $mode == live-kvm ]]; then
+            python3 -IS tests/live_kvm.py "$arch"
+            cpu=host
+            accel=kvm
+        else
+            # Keep both vCPUs on one TCG thread for live boots. Concurrent
+            # emulation has stalled in ARM firmware and early x86 timer setup.
+            accel=tcg,thread=single
+        fi
         firmware=$dir/live-vars.fd
         cp --remove-destination "$vars" "$firmware"
-        # Keep both vCPUs on one TCG thread for live boots. Concurrent
-        # emulation has stalled in ARM firmware and early x86 timer setup.
-        accel=tcg,thread=single
         if [[ $mode == live-usb ]]; then
             # Attach the ISO itself as a read-only removable device. Never
             # expose a host USB controller or a physical disk to this test.
@@ -109,7 +116,7 @@ if [[ -n ${BLASTO_QMP_FD:-} ]]; then
     console=(-chardev "stdio,id=serial0,signal=off" -serial chardev:serial0 -monitor none)
     args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon "chardev=control,mode=control")
 fi
-exec "${vm[@]}" -L "$share/qemu" -accel "$accel" -smp 2 -m "$memory" -nodefaults -display "$display" \
+exec "${vm[@]}" -cpu "$cpu" -L "$share/qemu" -accel "$accel" -smp 2 -m "$memory" -nodefaults -display "$display" \
     "${console[@]}" -no-reboot \
     -drive "if=pflash,format=raw,readonly=on,file=$code" \
     -drive "if=pflash,format=raw,file=$firmware" \
