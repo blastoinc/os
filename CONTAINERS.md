@@ -19,6 +19,8 @@ scripts/container-inventory
 
 The build writes two local tags. The smoke test runs the native adviser and status report with networking disabled, a read-only root, no capabilities and no new privileges. The arm64 test explicitly invokes the static emulator on x86-64. The report shows available cgroup counters. Visibility of a device or a memory limit can differ from the host.
 
+Both smoke tests compare the installed adviser and the `blasto-hw` script byte for byte with the current build. They pass simulated observations to the adviser and check three replies. A successful scan returns `[scanned]`, a software block returns `[disabled]` and a physical block returns `[switch]`. These checks require no wireless adapter and leave the host radio alone.
+
 Try the image that matches your CPU.
 
 ```sh
