@@ -9,6 +9,7 @@ import installer_fixture
 import guest_report_fixture
 import storage_fixture
 import network_fixture
+import online_upgrade_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -56,6 +57,7 @@ import removable_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import reserved_bytes_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -300,6 +302,9 @@ RUNNERS = {
     "debian-mirror": ("os.vm.debian-mirror.v1", {
         "scenario": span("mirror-case", 27),
     }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
+    "online-upgrade": ("os.vm.online-upgrade.v1", {
+        "scenario": span("online-upgrade-case", 29),
+    }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
         "scenario": span("network-case", 37),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
@@ -410,6 +415,9 @@ RUNNERS = {
     "windows-kit": ("os.windows.kit.v1", {
         "scenario": span("windows-kit-case", 30),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
+        "scenario": span("reserved-bytes-case", 21),
+    }, span("reserved-bytes-result", 3), lambda run, v: reserved_bytes_fixture.measure(v["scenario"])),
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
@@ -514,6 +522,8 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "debian-mirror":
             return mirror_fixture.measure(target, *args)
+        if tool == "online-upgrade":
+            return online_upgrade_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":

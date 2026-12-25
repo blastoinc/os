@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "operation": "os.windows.reserved-bytes.v1",
+  "revision": 1,
+  "purpose": "Check the backing payload of both Windows VHDX test reservations without reading outside the requested ranges.",
+  "inputs": {
+    "scenario": {"min":0,"max":21,"unit":"reserved-bytes-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"reserved-bytes-result"},
+  "examples": [
+    {"id":"hole","rule":"Report unallocated bytes separately from zero-filled bytes.","inputs":{"scenario":0},"expected":1},
+    {"id":"zero","rule":"Report explicit zero blocks separately from unallocated bytes.","inputs":{"scenario":1},"expected":2},
+    {"id":"backed","rule":"Scan the interior of an allocated block while ignoring adjacent data.","inputs":{"scenario":2},"expected":3},
+    {"id":"first","rule":"Reject one nonzero byte at the start of a reservation.","inputs":{"scenario":3},"expected":0},
+    {"id":"last","rule":"Reject one nonzero byte at the end of a reservation.","inputs":{"scenario":4},"expected":0},
+    {"id":"chunk","rule":"Reject a nonzero byte after a VHDX bitmap slot.","inputs":{"scenario":5},"expected":0},
+    {"id":"across","rule":"Count both sides of a bitmap slot without treating it as a payload.","inputs":{"scenario":6},"expected":3},
+    {"id":"partial","rule":"Refuse a partially present payload.","inputs":{"scenario":7},"expected":0},
+    {"id":"undefined","rule":"Refuse an undefined payload.","inputs":{"scenario":8},"expected":0},
+    {"id":"unmapped","rule":"Refuse a block without defined read semantics.","inputs":{"scenario":9},"expected":0},
+    {"id":"reserved","rule":"Reject reserved bits in the block table.","inputs":{"scenario":10},"expected":0},
+    {"id":"offset","rule":"Reject a nonzero offset on a missing block.","inputs":{"scenario":11},"expected":0},
+    {"id":"truncated","rule":"Reject a truncated backing block.","inputs":{"scenario":12},"expected":0},
+    {"id":"short-table","rule":"Reject a payload entry outside the allocation table.","inputs":{"scenario":13},"expected":0},
+    {"id":"metadata","rule":"Never substitute zeroes for missing partition metadata.","inputs":{"scenario":14},"expected":0},
+    {"id":"edge","rule":"Permit the last complete logical sector of a sparse image.","inputs":{"scenario":15},"expected":2},
+    {"id":"past-end","rule":"Refuse a range extending past the disk.","inputs":{"scenario":16},"expected":0},
+    {"id":"misaligned","rule":"Reject a range starting between logical sectors.","inputs":{"scenario":17},"expected":0},
+    {"id":"partial-length","rule":"Require whole logical sectors.","inputs":{"scenario":18},"expected":0},
+    {"id":"empty-range","rule":"Do not claim that an empty range was tested.","inputs":{"scenario":19},"expected":0},
+    {"id":"negative","rule":"Refuse a negative offset.","inputs":{"scenario":20},"expected":0},
+    {"id":"header","rule":"Reject a block pointing at the file header.","inputs":{"scenario":21},"expected":0}
+  ]
+}

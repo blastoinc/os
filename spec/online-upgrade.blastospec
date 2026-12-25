@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.vm.online-upgrade.v1",
+  "revision": 1,
+  "purpose": "Limit the optional Debian upgrade and recovery exercise to one utility in a disposable Core guest.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"online-upgrade-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"online-upgrade-result"},
+  "examples": [
+    {"id":"explicit","rule":"Allow an explicit online Core upgrade with recovery.","inputs":{"scenario":0},"expected":1},
+    {"id":"offline","rule":"Require the internet test.","inputs":{"scenario":1},"expected":0},
+    {"id":"no-recovery","rule":"Require the recovery phase.","inputs":{"scenario":2},"expected":0},
+    {"id":"desktop","rule":"Restrict the package exercise to Core.","inputs":{"scenario":3},"expected":0},
+    {"id":"restricted","rule":"Decline a restricted network.","inputs":{"scenario":4},"expected":0},
+    {"id":"stable","rule":"Accept an installation of just the Debian stable utility.","inputs":{"scenario":5},"expected":1},
+    {"id":"upgrade","rule":"Accept a newer version of that utility from Trixie backports.","inputs":{"scenario":6},"expected":1},
+    {"id":"extra-install","rule":"Stop on an unexpected additional package.","inputs":{"scenario":7},"expected":0},
+    {"id":"remove","rule":"Stop on a proposed removal.","inputs":{"scenario":8},"expected":0},
+    {"id":"purge","rule":"Stop on a proposed purge.","inputs":{"scenario":9},"expected":0},
+    {"id":"no-operation","rule":"Stop if the release lacks the expected upgrade.","inputs":{"scenario":10},"expected":0},
+    {"id":"other-arch","rule":"Require the guest CPU in both proposed actions.","inputs":{"scenario":11},"expected":0},
+    {"id":"configure","rule":"Reject a mismatched configuration.","inputs":{"scenario":12},"expected":0},
+    {"id":"other-name","rule":"Reject a different utility.","inputs":{"scenario":13},"expected":0},
+    {"id":"wrong-start","rule":"Match the previously verified version.","inputs":{"scenario":14},"expected":0},
+    {"id":"backports-start","rule":"Do not start with backports.","inputs":{"scenario":15},"expected":0},
+    {"id":"stable-end","rule":"Do not upgrade to another stable version.","inputs":{"scenario":16},"expected":0},
+    {"id":"older","rule":"Reject a downgrade.","inputs":{"scenario":17},"expected":0},
+    {"id":"ambiguous","rule":"Reject a repeated plan.","inputs":{"scenario":18},"expected":0},
+    {"id":"checkpoint","rule":"Read a verified pre-transaction checkpoint key.","inputs":{"scenario":19},"expected":1},
+    {"id":"no-key","rule":"Stop when the APT hook has not reported a checkpoint.","inputs":{"scenario":20},"expected":0},
+    {"id":"many-keys","rule":"Require a single unambiguous checkpoint.","inputs":{"scenario":21},"expected":0},
+    {"id":"malformed-key","rule":"Refuse a malformed checkpoint key.","inputs":{"scenario":22},"expected":0},
+    {"id":"default-mode","rule":"Keep the hosted simulated upgrade independent of the optional real package.","inputs":{"scenario":23},"expected":1},
+    {"id":"upgrade-mode","rule":"Pass the opt-in argument on manual request.","inputs":{"scenario":24},"expected":1},
+    {"id":"invalid-mode","rule":"Refuse an unknown hosted mode before the build.","inputs":{"scenario":25},"expected":0},
+    {"id":"surplus","rule":"Refuse multiple mode arguments.","inputs":{"scenario":26},"expected":0},
+    {"id":"other-event","rule":"Refuse a package run from a pull request.","inputs":{"scenario":27},"expected":0},
+    {"id":"wrong-ref","rule":"Refuse a package run on a non-main branch.","inputs":{"scenario":28},"expected":0},
+    {"id":"guest-failed","rule":"Propagate the upgrade guest failure.","inputs":{"scenario":29},"expected":0}
+  ]
+}
