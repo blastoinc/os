@@ -187,7 +187,7 @@ RUNNERS = {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
     "apps-browser": ("os.apps.browser.v1", {
-        "scenario": span("browser-case", 23),
+        "scenario": span("browser-case", 29),
     }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),

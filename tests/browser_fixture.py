@@ -50,4 +50,8 @@ def measure(arch, run, case):
             browser.validate(plan, command, interfaces, links)
         except ValueError:
             return 0
+        copied = {24: "", 25: browser.url("bots"), 26: address + "&days=1",
+                  27: address.replace("https:", "http:"), 29: None}.get(case, address)
+        if not browser.matches(plan, copied, case != 28):
+            return 0
         return 3 if fixture else 1 if option.startswith(b" --link ") else 2
