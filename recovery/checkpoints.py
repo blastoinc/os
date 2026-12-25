@@ -67,10 +67,23 @@ def digest(root, name):
 
 def boot_files(root, kernel):
     require(KERNEL.fullmatch(kernel), "Invalid kernel name")
-    files = ("etc/fstab", "var/lib/dpkg/status", "boot/blasto.cfg",
-             f"boot/vmlinuz-{kernel}", f"boot/initrd.img-{kernel}",
-             f"usr/lib/modules/{kernel}/modules.dep")
-    return {name: digest(root, name) for name in files}
+    files = {name: digest(root, name) for name in ("etc/fstab", "var/lib/dpkg/status", "boot/blasto.cfg")}
+    config = root / "boot/blasto.cfg"
+    require(config.stat().st_size < 1024 * 1024, "Unexpected menu size")
+    text = config.read_text()
+    if text.startswith("# Blasto kernel menu ") or (root / "usr/lib/blasto/bootmenu.py").exists():
+        # Import the caller's trusted code. Never load a module from a snapshot.
+        from bootmenu import recorded
+        files["etc/blasto-root"] = digest(root, "etc/blasto-root")
+        kernels = recorded(text, (root / "etc/blasto-root").read_text().strip(), kernel)
+    else:
+        # Retain verification of the original fixed one-kernel checkpoints.
+        kernels = (kernel,)
+    for name in kernels:
+        for path in (f"boot/vmlinuz-{name}", f"boot/initrd.img-{name}",
+                     f"usr/lib/modules/{name}/modules.dep"):
+            files[path] = digest(root, path)
+    return files
 
 
 def exchange(left, right):

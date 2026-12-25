@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import owner_fixture
+import kernel_fixture
 import upstream_fixture
 import channel_fixture
 import stack_fixture
@@ -162,6 +163,9 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "kernel-menu": ("os.kernel.menu.v1", {
+        "scenario": span("menu-case", 22),
+    }, span("menu-state", 4), lambda run, v: run("kernel-menu", v["scenario"])),
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
@@ -267,6 +271,8 @@ def measure(path, target):
             return app_media_fixture.exercise(target, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "kernel-menu":
+            return kernel_fixture.exercise(target, *args)
         if tool == "owner":
             return owner_fixture.exercise(target, *args)
         if tool == "guard":

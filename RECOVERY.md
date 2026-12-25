@@ -68,6 +68,21 @@ tests/apt-vm arm64
 
 The separate [installed recovery drill](RESULTS.md#installed-upgrade-recovery) also passed on both CPUs. The live Core ISO restored the checkpoint from the failing APT transaction. The installed system rebooted from Btrfs, accepted its local password and matched the dpkg database hash from before the failure. See [how to reproduce the test](INSTALL.md#reproduce-the-checks).
 
+## Installed kernel fallback
+
+On an installed guest with multiple kernels, press an arrow key during the four-second GRUB menu, select the previously working Linux version and press Enter. This affects one boot. Confirm the running version with `uname -r`. A kernel choice leaves the current userspace and package database in place. If the system is still broken, boot the matching Core ISO and follow [offline recovery](INSTALL.md#restore-a-checkpoint). Use media at least as new as the installed recovery tools.
+
+Each new checkpoint covers the generated menu, the installed filesystem identifier and the kernel, initramfs and module dependency index for **every listed kernel**. Recovery verifies these files before activation. New recovery media also recognize the original fixed-kernel manifests. The FAT EFI partition still needs separate protection. The [update guide](UPDATES.md#debian-kernel-updates) describes the Debian hooks and their limits.
+
+Use a separate fresh Core test directory for each CPU after building the [live ISO](BUILD.md#live-iso). Keep the guest offline. The older kernel is for disposable testing only.
+
+```sh
+scripts/cache-profile amd64 recovery
+python3 tests/install-vm.py amd64 --kernel-recover
+```
+
+Repeat with `arm64`. The test uses a fresh 8 GiB virtual disk and passes a checked older Debian package on a read-only second device after setup. It exercises APT installation, the real GRUB menu, the running-kernel guard, a default boot, APT removal and a confirmed restore from live media. It compares the restored menu, both kernel pairs, module indexes and dpkg status with the saved checksums.
+
 ## Release workflow
 
 1. Check that the root layout is supported, no package transaction is active, package state is consistent and both Btrfs data and metadata have enough space for the update and recovery. Explain any refusal. Keep the last known-good checkpoint.
