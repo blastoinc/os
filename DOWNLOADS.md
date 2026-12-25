@@ -100,6 +100,19 @@ Each QEMU guest boots its verified optical image with five labeled 24 MiB test d
 
 See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. The test does not enable new installer disk models.
 
+## Virtual Ethernet tests
+
+Use the [standard Core ISO](BUILD.md#live-iso) to test virtual Ethernet adapters without installing the guest. Run each command on the Linux build host with its matching local media.
+
+```sh
+python3 tests/ethernet_probe.py amd64
+python3 tests/ethernet_probe.py arm64
+```
+
+The [test](tests/ethernet_probe.py) boots the live ISO without a virtual hard disk. It attaches five adapters to five separate QEMU user networks. Each network permits local DHCP and blocks outbound traffic. There is no forwarding rule or bridge to the host. For each adapter, the [guest](tests/guest-ethernet) checks the expected test device, carrier and dynamic IPv4 address on its subnet. The host checks the bound kernel driver and requires all five results.
+
+Use the [results](RESULTS.md#emulated-ethernet-adapters) to pick a model for further testing. The test does not measure throughput, DNS, internet access, Wi-Fi or guest tools. Test an actual VM product separately with its own Ethernet implementation and host network settings.
+
 ## Release gate
 
 - Build new, sanitized images. Verify architecture, profile, bootloader and package inventory against the [compatibility table](README.md#compatibility).

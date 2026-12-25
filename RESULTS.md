@@ -70,6 +70,20 @@ The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
 
+## Emulated Ethernet adapters
+
+On December 25, the [Ethernet checks](DOWNLOADS.md#virtual-ethernet-tests) at [6da9704](https://github.com/blastoinc/os/commit/6da9704c8d34e746e5c143b634c7a2a254bc88c8) used both rebuilt Core ISOs under QEMU. Five adapters were attached at once. Each had an independent, restricted IPv4 network with no default route. Both guests booted from the live ISO, reported carrier and obtained a dynamic lease on every subnet, then shut down.
+
+| QEMU adapter | Observed Linux driver | amd64 | arm64 |
+| --- | --- | --- | --- |
+| VirtIO network | `virtio_net` | Passed | Passed |
+| Intel E1000 | `e1000` | Passed | Passed |
+| Intel E1000E | `e1000e` | Passed | Passed |
+| VMXNET3 | `vmxnet3` | Passed | Passed |
+| Realtek RTL8139 | `8139cp` | Passed | Passed |
+
+These results apply to the QEMU device models. VMware, Parallels, Hyper-V, VirtualBox and physical adapters still require direct tests. See [installed networking](#installed-guest-networking) for separate DHCP and rollback results.
+
 ## Virtual disk installation
 
 Development tests on December 25, 2026 UTC installed LXQt from the read-only ISO into a new 8 GiB VirtIO disk and booted it offline with the ISO ejected. Both QEMU guests used two virtual CPUs and 2,560 MiB RAM. The amd64 run used the CLI and the arm64 run used the [graphical installer](evidence/arm64/installer.png). Both reached the desktop on the installed disk.
