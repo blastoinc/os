@@ -10,7 +10,7 @@ An OS image contains many works. Each retains its own terms. For example, the Li
 
 Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core or Desktop release. The report matches installed binary versions to exact Debian source versions and captures additional build dependencies and package notices. It includes the pinned BusyBox and GRUB packages used for live boot. The review also needs evidence for components added outside dpkg. For the CLI archives, review the [container inventories](release/INVENTORY.md#cli-containers) and the six files copied into each image.
 
-Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to check exact source versions and obtain signed index references for the files to preserve. A current mirror may retire a package. Keep a verified copy of all required source, including local code, instead of relying on future mirror availability.
+Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to check exact source versions and obtain signed index references for the files to preserve. Use the [source archive check](release/INVENTORY.md#preserve-debian-source-files) to collect and verify Debian files against those indexes. A current mirror may retire a package. Keep a verified copy of all required source, including local code, instead of relying on future mirror availability.
 
 ## Before distributing an image
 

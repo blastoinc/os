@@ -36,6 +36,7 @@ import manifest_fixture
 import clean_fixture
 import inventory_fixture
 import source_review_fixture
+import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
 import preview_fixture
@@ -337,6 +338,9 @@ RUNNERS = {
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
+    "release-source-archive": ("os.release.source-archive.v1", {
+        "scenario": span("source-archive-case", 35),
+    }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
     "release-sources": ("os.release.sources.v1", {
         "scenario": span("source-review-case", 44),
     }, span("source-review-result", 2), lambda run, v: run("source-review", v["scenario"])),
@@ -431,6 +435,8 @@ def measure(path, target):
             return download_fixture.measure(target, run, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
+        if tool == "source-archive":
+            return source_archive_fixture.measure(target, *args)
         if tool == "source-review":
             return source_review_fixture.measure(target, *args)
         if tool == "inventory":
