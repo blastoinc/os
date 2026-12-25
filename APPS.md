@@ -2,6 +2,8 @@
 
 **The base OS installs offline.** On Desktop, every product starts on **Skip**. The console edition called Core is a base OS profile. Blasto Core is a separate product and service.
 
+The [common application catalog](src/common-app.blasto) is independent of these products. It maps a fixed ID to a Debian package and, where applicable, the installed launcher. Its [policy checks](spec/apps-common-catalog.blastospec) cover 18 Desktop choices and six Core choices on each CPU. Looking up an offer never downloads software, signs anyone up or starts a service.
+
 ## What a selection means
 
 | Choice | What happens |
