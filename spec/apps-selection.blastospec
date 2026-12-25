@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.apps.selection.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Honor each explicit desktop app selection and never turn a missing package into a signup or an install.",
   "inputs": {
     "product": {"min":0,"max":6,"unit":"app"},
@@ -10,7 +10,7 @@
     "cpu": {"min":0,"max":2,"unit":"cpu"},
     "bundle": {"min":0,"max":3,"unit":"package-cpu"}
   },
-  "output": {"min":0,"max":10,"unit":"app-action"},
+  "output": {"min":0,"max":11,"unit":"app-action"},
   "examples": [
     {"id":"none","rule":"All products are optional even when native packages are available.","inputs":{"product":0,"choice":0,"edition":1,"cpu":0,"bundle":1},"expected":0},
     {"id":"vibe","rule":"A selected Vibe package requires the correct CPU.","inputs":{"product":0,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
@@ -24,7 +24,10 @@
     {"id":"node-link","rule":"Node links to product information.","inputs":{"product":3,"choice":1,"edition":1,"cpu":0,"bundle":0},"expected":1},
     {"id":"center-link","rule":"Command Center links to its product page.","inputs":{"product":4,"choice":1,"edition":1,"cpu":1,"bundle":0},"expected":1},
     {"id":"core-link","rule":"Core links to setup information.","inputs":{"product":5,"choice":1,"edition":1,"cpu":0,"bundle":0},"expected":1},
-    {"id":"no-server","rule":"Installing the Core service is outside desktop app setup.","inputs":{"product":5,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":7},
+    {"id":"core-setup","rule":"Select the verified Stack Installer for Core setup, leaving deployment for a separate choice.","inputs":{"product":5,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":11},
+    {"id":"core-setup-arm","rule":"Allow an approved ARM64 installer on the matching CPU.","inputs":{"product":5,"choice":2,"edition":1,"cpu":1,"bundle":2},"expected":11},
+    {"id":"no-stack","rule":"Refuse Core setup without a verified installer.","inputs":{"product":5,"choice":2,"edition":1,"cpu":0,"bundle":0},"expected":7},
+    {"id":"wrong-stack","rule":"Require the matching architecture for Core setup.","inputs":{"product":5,"choice":2,"edition":1,"cpu":1,"bundle":1},"expected":8},
     {"id":"absent","rule":"Refuse installation without the selected package.","inputs":{"product":0,"choice":2,"edition":1,"cpu":0,"bundle":0},"expected":7},
     {"id":"wrong","rule":"Reject the wrong CPU.","inputs":{"product":1,"choice":2,"edition":1,"cpu":1,"bundle":1},"expected":8},
     {"id":"unknown-package","rule":"Reject an unrecognized package architecture.","inputs":{"product":1,"choice":2,"edition":1,"cpu":0,"bundle":3},"expected":8},

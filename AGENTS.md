@@ -26,7 +26,7 @@ Every change to this repository goes through a pull request, including documenta
 
 ## Product delivery
 
-Keep Blasto products, Core services, Stack Installer and AI components out of every OS image. Allow offline base setup and link-only choices. Require Blasto Core whenever any product is installed. Use [Stack Installer](https://github.com/blastoinc/stack-installer) on demand for AI component installation. Verify publisher, architecture and integrity before use. Keep account consent and trial terms with the service.
+Keep Blasto products, Core services, Stack Installer and AI components out of every OS image. Allow offline base setup and link-only choices. Require Blasto Core whenever any product is installed. Use [Stack Installer](https://github.com/blastoinc/stack-installer) on demand for AI component installation. Verify publisher, architecture and integrity before use. Let users pick desktop apps individually. Show the full service stack and ask for separate consent before running Stack Installer. Wait for success before installing the selected clients. Keep account consent and trial terms with the service.
 
 ## Order of work
 
