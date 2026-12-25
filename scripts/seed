@@ -33,8 +33,9 @@ if [[ $profile != core ]]; then
 fi
 if [[ $profile == desktop ]]; then
     cp desktop/install "$stage/"
-    XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache" inkscape desktop/horizon.svg --export-filename="$stage/horizon.png"
-    extras+=("$stage"/{install,horizon.png})
+    mkdir "$stage/artwork"
+    scripts/brand-assets "$stage/artwork"
+    extras+=("$stage/install" "$stage/artwork")
 elif [[ $profile == docker ]]; then
     cp vm/docker-test "$stage/install"
     cp "out/engine-$arch" "$stage/engine"

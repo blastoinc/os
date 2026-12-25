@@ -29,11 +29,25 @@ Each column summarizes **five** offline cold starts of one provisioned guest. Nu
 
 Memory is MemTotal minus MemAvailable. Disk usage includes root, boot and EFI. The checksums identify the local disks, setup media and exported inventories after the last boot. Only the package lists and measurement data are shared. A comparison with a stock Debian installation is pending.
 
+## Desktop measurements
+
+Five offline boots per CPU used the same measurement method as Core with 2 GiB of RAM. These are the LXQt development images from [the initial Debian guest build](https://github.com/blastoinc/os/commit/aa46ff8a64ea0e1b39dfdccc2ba787291f57427c). They predate the new artwork and installer. Both stayed below the Desktop memory and disk targets in this test. Firefox was closed during sampling.
+
+| Metric | amd64 | arm64 |
+| --- | ---: | ---: |
+| Memory used after 120 seconds, MiB | 379.86 (372.43–388.82) | 288.05 (284.37–291.30) |
+| Disk used, MiB | 1732.54 (1732.52–1732.55) | 1823.64 (1823.62–1823.66) |
+| Swap used, MiB | 0 | 0 |
+| Guest CPU busy, final 10 seconds | 1.83% (0.84–2.82%) | 1.15% (0.75–4.87%) |
+| Emulator launch to checked session, seconds | 137.93 (112.52–171.05) | 133.39 (105.27–212.09) |
+| Packages installed | [688](evidence/amd64/desktop/packages.tsv) | [686](evidence/arm64/desktop/packages.tsv) |
+| Local evidence | [Samples](evidence/amd64/desktop/measurements.json) · [Checksums](evidence/amd64/desktop/SHA256SUMS) | [Samples](evidence/arm64/desktop/measurements.json) · [Checksums](evidence/arm64/desktop/SHA256SUMS) |
+
 ## What the checks established
 
 - Core acquired a DHCP lease and resolved the local gateway on QEMU's restricted network. APT verified Debian's signed release and package index before installing GNU hello and Btrfs tools. The local Blasto package ran as an unprivileged user. The system shut down, then booted from its own virtual disk with no setup media or network device.
 - Both offline consoles passed the Debian release, architecture, package, no-SSH-server, Wi-Fi advisory, resource and existing-partition checks. The absence of a Wi-Fi interface tests the diagnostic message. Real radios and firmware need their own trials.
-- In the desktop previews, LXQt started the panel and PCManFM-Qt under Openbox. The network service and PipeWire socket were active. Firefox ESR rendered a local HTML file to a nonempty PNG in headless mode. The linked images are QEMU framebuffer captures of the two sessions after the browser closed.
+- In the desktop previews, LXQt started the panel and PCManFM-Qt under Openbox. The network service and PipeWire socket were active. Firefox ESR rendered a local HTML file to a nonempty PNG in headless mode. The linked images are QEMU framebuffer captures after the browser closed. Both guests displayed the [official Blasto wordmark and menu icon](branding/README.md) after an offline reboot. We applied the final LXQt panel setting to each provisioned user profile and verified it persisted across the next start. Both systems kept the original Debian ID and Trixie codename.
 - The kernel drill uses GRUB to select Debian's older kernel for one boot. It checks the actual running version using `uname -r`. The Debian generic guest disk uses ext4. The Btrfs tools are present for installer work. Restoring system files, the package database and a kernel together requires the [Btrfs recovery test](RECOVERY.md).
 
 Run the [guest test commands](BUILD.md#two-boots-from-disk) to reproduce this work. Serial logs and writable disks stay local because they contain per-VM information. Rebuild the inventory after any change to the disk.
