@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+list=live/boot.sha256
+if [[ $# == 1 && $1 == --windows-test ]]; then
+    list=tests/windows/efi.sha256
+elif [[ $# != 0 ]]; then
+    echo 'Usage: scripts/cache-boot [--windows-test]' >&2
+    exit 2
+fi
 mkdir -p out/cache
 exec 9>out/cache/boot.lock
 flock -n 9 || { echo 'A boot package download is already running.' >&2; exit 1; }
@@ -9,6 +16,7 @@ while read -r digest path; do
     arch=${arch%.deb}
     mirror=https://deb.debian.org/debian
     target="out/cache/boot-$arch"
+    if [[ $list == tests/* ]]; then target=out/cache/windows-test; fi
     mkdir -p "$target"
     deb="$target/${path##*/}"
     if [[ ! -f $deb ]]; then
@@ -17,4 +25,4 @@ while read -r digest path; do
         mv "$deb.part" "$deb"
     fi
     echo "$digest  $deb" | sha256sum -c -
-done <live/boot.sha256
+done <"$list"

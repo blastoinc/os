@@ -5,6 +5,9 @@ umask 077
 cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/iso amd64|arm64 core|desktop}
 profile=${2:?choose core or desktop}
+[[ $# == 2 || ( $# == 3 && $3 == --windows ) ]] || { echo 'Expected [--windows]' >&2; exit 2; }
+mode=blank
+if [[ $# == 3 ]]; then mode=windows; fi
 case "$arch" in
     amd64) efi=x86_64-efi; boot=BOOTX64.EFI; port=ttyS0 ;;
     arm64) efi=arm64-efi; boot=BOOTAA64.EFI; port=ttyAMA0 ;;
@@ -22,7 +25,12 @@ exec 9>"$dir/vm.lock"
 flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk="$dir/$profile.qcow2"
 [[ -s $disk && -f $disk && ! -L $disk ]] || { echo 'Missing local VM disk.' >&2; exit 1; }
-iso="$dir/blasto-$profile-$arch.iso"
+destination=$dir
+if [[ $mode == windows ]]; then
+    destination="out/dual-$profile-$arch"
+    mkdir "$destination"
+fi
+iso="$destination/blasto-$profile-$arch.iso"
 for path in "$iso" "$iso.sha256"; do
     [[ ! -e $path && ! -L $path ]] || { echo "Existing output: $path" >&2; exit 1; }
 done
@@ -55,7 +63,7 @@ if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then
 fi
 test -s "$work/iso/blasto/vmlinuz"
 python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
-installer/stage "$arch" "$work/early" "$profile"
+installer/stage "$arch" "$work/early" "$profile" "$mode"
 scripts/media-engine "$arch" "$work"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
@@ -88,4 +96,4 @@ xorriso -as mkisofs -quiet -V BLASTO_LIVE -R -J -iso-level 3 \
     -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
     -e --interval:appended_partition_2:all:: -no-emul-boot -o "$work/live.iso" "$work/iso"
 ln "$work/live.iso" "$iso"
-(cd "$dir"; set -C; sha256sum "${iso##*/}" > "${iso##*/}.sha256"; cat "${iso##*/}.sha256")
+(cd "$destination"; set -C; sha256sum "${iso##*/}" > "${iso##*/}.sha256"; cat "${iso##*/}.sha256")

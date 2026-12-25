@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.activation.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Publish the first EFI file only after verifying and flushing the initial Btrfs checkpoint.",
   "inputs": {
-    "scenario": {"min":0,"max":19,"unit":"activation-case"}
+    "scenario": {"min":0,"max":23,"unit":"activation-case"}
   },
   "output": {"min":0,"max":3,"unit":"activation-result"},
   "examples": [
@@ -27,6 +27,10 @@
     {"id":"short-copy","rule":"Never expose a truncated EFI file at the boot path.","inputs":{"scenario":16},"expected":0},
     {"id":"existing","rule":"Never replace a pre-existing boot directory or file.","inputs":{"scenario":17},"expected":2},
     {"id":"file-sync","rule":"Leave the fallback path absent if flushing the temporary file fails.","inputs":{"scenario":18},"expected":0},
-    {"id":"final-sync","rule":"Report failure if flushing the ESP fails after publication.","inputs":{"scenario":19},"expected":3}
+    {"id":"final-sync","rule":"Report failure if flushing the ESP fails after publication.","inputs":{"scenario":19},"expected":3},
+    {"id":"dual","rule":"Publish the Windows chooser only at the dedicated path, after a durable snapshot.","inputs":{"scenario":20},"expected":1},
+    {"id":"active-auto-growth","rule":"Do not mount the boot volume if the active root can auto-expand.","inputs":{"scenario":21},"expected":0},
+    {"id":"snapshot-auto-growth","rule":"Check the initial rollback root also blocks expansion before activating the menu.","inputs":{"scenario":22},"expected":0},
+    {"id":"existing-chooser","rule":"Preserve an existing chooser on the separate boot volume.","inputs":{"scenario":23},"expected":2}
   ]
 }
