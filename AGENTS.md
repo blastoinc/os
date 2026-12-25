@@ -24,6 +24,16 @@ Every change to this repository goes through a pull request, including documenta
 4. Register new operations with a trusted runner. Keep the command and target selection outside the spec. For boot, install, rollback and distribution behavior also run the relevant end-to-end tests. A matching policy example alone cannot qualify an image.
 5. Include the tested revision, target results and any changed decisions in the PR. Have Codex review the latest specs, implementation and runner together before merge. Never change a saved answer just to make a failing implementation pass.
 
+## Product delivery
+
+Keep Blasto products, Core services, Stack Installer and AI components out of every OS image. Allow offline base setup and link-only choices. Require Blasto Core whenever any product is installed. Use [Stack Installer](https://github.com/blastoinc/stack-installer) on demand for AI component installation. Verify publisher, architecture and integrity before use. Keep account consent and trial terms with the service.
+
 ## Order of work
 
 Finish and verify all non-AI scope before starting the [AI checklist](PLAN.md#7-ordered-ai-checklist). Then implement all 20 in numerical order, one feature at a time. Confirm the current feature has passed its tests and Codex review and has merged into `main` before starting its successor.
+
+## Required integration for AI features
+
+All 20 [AI features](docs/ai/README.md#required-blasto-core-integration) must use Blasto Core (`blastoinc/core`). Route every AI request through its supported interface. Do not call a model provider directly or bypass Core when access is denied or the service is unavailable.
+
+For each AI PR, identify the checklist item and Core interface used. Include BlastoSpec and test evidence for success, cancellation, denied access and an unavailable Core service. Confirm the ordinary OS workflow still works offline. Keep credentials, private implementation details and user data out of the PR.

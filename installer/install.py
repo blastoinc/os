@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 
 from bootmenu import HOOKS, publish
-from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
+from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, boot_files, require, run
+from efi_file import publish as publish_loader
 import owner
 from products import apply, catalogue, prepare
 from target import LIVE, detect, verified_disk
@@ -103,13 +104,35 @@ def build_loader(output, uuid, arch):
     require(output.stat().st_size > 0, "Missing EFI fallback loader")
 
 
-def bootloader(root, esp, uuid, kernel, arch):
+def finish(view, top, work, efi, uuid, kernel, arch, progress):
+    """Keep the fallback path absent until the initial checkpoint is durable."""
     require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid) and arch in EFI, "Unexpected boot parameters")
-    # Resolve the root subvolume by name at every boot, including after a restore.
+    view.check()
+    progress("Preparing the boot menu and UEFI loader")
+    root = top / "@root"
     publish(root, uuid, arch, "setup", kernel, kernel)
-    destination = esp / "EFI/BOOT"
-    destination.mkdir(parents=True, exist_ok=True)
-    build_loader(destination / EFI[arch][1], uuid, arch)
+    # Build in the live system. The new FAT partition stays unmounted.
+    source = work / EFI[arch][1]
+    build_loader(source, uuid, arch)
+    view.check()
+    progress("Creating the first read-only checkpoint")
+    store = Store(top)
+    require(store.uuid == uuid, "Unexpected system filesystem.")
+    key = store.create(kernel, 128)
+    _, manifest = store.verify(key)
+    require(manifest["kernel"] == kernel and boot_files(root, kernel) == manifest["files"],
+            "The installed boot files changed after the first checkpoint.")
+    run("sync", "-f", top)
+    view.check()
+    progress("Installing the verified system's UEFI bootloader")
+    with mounted(efi, work / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
+        destination = esp / "EFI/BOOT"
+        destination.mkdir(parents=True)
+        view.check()
+        publish_loader(source, destination / source.name)
+        run("sync", "-f", esp)
+    view.check()
+    return key
 
 
 def preflight():
@@ -128,11 +151,11 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial, account):
+def install(confirmation, progress, actions, trial, account, docker=False):
     kernel, arch = preflight()
     disk = detect()
     inventory, _ = catalogue(disk.profile, arch)
-    plan = prepare(actions, trial, disk, arch, inventory)
+    plan = prepare(actions, trial, disk, arch, inventory, docker=docker, login=account.mode)
     progress("Checking every block of the virtual disk")
     with verified_disk(disk, confirmation) as view:
         return initialize(view, kernel, arch, progress, plan, account)
@@ -177,13 +200,4 @@ def initialize(view, kernel, arch, progress, plan, account):
             for name in REQUIRED:
                 run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
                     PAYLOAD / name, top / "@root" / name)
-            progress("Installing the UEFI bootloader")
-            view.check()
-            with mounted(efi, Path(work) / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
-                bootloader(top / "@root", esp, uuid, kernel, arch)
-            progress("Creating the first read-only checkpoint")
-            store = Store(top)
-            key = store.create(kernel, 128)
-            store.verify(key)
-            run("sync", "-f", top)
-    return key
+            return finish(view, top, Path(work), efi, uuid, kernel, arch, progress)

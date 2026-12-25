@@ -9,9 +9,15 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
-| [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
+| [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
+| [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
+| [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
+| [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
+| [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
+| [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -23,18 +29,26 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
+| [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing the EFI file | First boot file published or setup stopped |
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
+| [Power interruption during APT](recovery-update-interruption.blastospec) | Confirm a durable package write and interrupt a test VM | Separate verification of displaced and restored versions |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
+| [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
+| [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
+| [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
@@ -89,6 +103,10 @@ git show origin/main:spec/resources-budget.blastospec > "$base"
 blasto spec check spec/resources-budget.blastospec --against "$base"
 ```
 
+### Installer display
+
+[os.install.layout.v1](install-layout.blastospec) checks the [GTK sizing decision](../installer/layout.py) in logical pixels. The work area already excludes desktop panels. Result 0 rejects unavailable dimensions. Results 1, 2 and 3 omit the artwork, show the compact sidebar or show the standard sidebar. The [display tests](../tests/installer-ui.py) exercise the actual widgets, keyboard traversal and disk confirmation separately.
+
 ### Installation gate
 
 For `os.install.action.v1`, platform is a verified live VM or a physical machine. Profile is Core, Desktop or unknown. Disk state is candidate, verified zeroed, occupied or unknown. Reply is pending, matched or cancelled. The results count from zero in this order.
@@ -123,6 +141,12 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
 
+### VM hardware observations
+
+[os.install.guest-check.v1](install-guest-check.blastospec) uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits.
+
+Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical machine, unknown VM, check live media, no disk, multiple disks, occupied, read-only, removable, unknown properties, wrong sector size, too small and too large. Zero is reserved. A preview suggestion cannot authorize writing a disk.
+
 ### Controller tests
 
 [os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
@@ -147,17 +171,27 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Distribution inventory
 
-[os.release.preview.v1](preview-kit.blastospec) revision 1 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately.
+[os.release.preview.v1](preview-kit.blastospec) revision 2 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image.
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
+
+[os.release.cli-inventory.v1](release-cli-inventory.blastospec) checks the [container reader](../release/cli_inventory.py) for each CPU. Cases 0–18 use actual native tool packages, temporary Debian status records, package notices and license aliases. Cases 19–26 match the two [generated image formats](../tests/cli_inventory_fixture.py) and require the exact local checksums. Outputs 0–3 mean refusal, collected records, missing notices for review and matching manifests. The disk reader shares the same package query and report tables. Its disk and boot checks still apply independently.
 
 ### Live media
 
 `os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
+### Removable live media
+
+[os.live.removable.v1](live-removable.blastospec) checks the [QEMU launcher](../scripts/vm) with synthetic ISO paths and a temporary argument recorder. Cases 0–10 check USB and optical attachment, missing media, directories, symlinks and unsupported modes. Cases 11–22 check serial evidence. Revision 2 recognizes a carriage return after a terminal mode change. The [host runner](../tests/removable_fixture.py) reports 0 for refusal, 1 for USB and 2 for optical. Use [the guest exercise](../BUILD.md#boot-the-iso-from-emulated-usb-storage) for full boot coverage.
+
+### Desktop input and sound
+
+[os.live.devices.v1](live-devices.blastospec) covers the [QEMU wrapper](../scripts/vm) and the [input and stereo recording checks](../tests/desktop_devices.py). The [fixture](../tests/desktop_devices_fixture.py) records launcher arguments in a temporary tree for cases 0–7. Cases 8–19 exercise pointer bounds and button and key transitions. Cases 20–33 check stereo PCM waveforms, including silence, phase changes, missing channels and incomplete signals. Cases 34–40 exercise the actual [guest input check](../tests/desktop_devices_guest.py) as each letter arrives. Output 0 means refusal, 1 means the device check passed and 2 means an ordinary Desktop boot with its usual input devices. Run the [full guest test](../tests/desktop-devices.py) separately to demonstrate actual interaction in QEMU.
+
 ### Fresh live filesystem
 
-[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
+[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Revision 3 adds cases 45–49 for the installed LXQt URL helper, Firefox ESR, desktop entry tools, XDG utilities and a mismatched helper CPU. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
 
 ### Live source disk
 
@@ -169,7 +203,7 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 
 ### Optional app setup
 
-[os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU.
+[os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Revision 2 adds choice 4 to install an app with its own trial signup link. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU. Output 9 is the exact package name and plan URL. Output 10 means the product has no confirmed individual trial page.
 
 Revision 2 includes two signed lists that match deliberately incomplete archives with readable control fields. The runner verifies the signatures and digests separately before checking refusal.
 
@@ -177,9 +211,13 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
-[os.apps.media.v1](apps-media.blastospec) tests explicit build opt-in, publisher verification, CPU, media paths, cache integrity and copy boundaries. Output 0 means no packages, 1 means a refusal and 2 means a verified bundle with both matching runtime files. The [fixture](../tests/app_media_fixture.py) supplies isolated library digests. Real builds verify the Debian index and files separately.
+[os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
 
-[os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup. Revision 2 adds cases 25–33 for early configuration of app and runtime pre-dependencies and malformed APT sequences. The runner unpacks and configures generated packages without maintainer scripts into a temporary, unprivileged dpkg database. It checks file contents and final package status.
+[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Cases 0–17 exercise transfers and cases 18–22 cover the handoff. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
+
+[os.apps.media.v1](apps-media.blastospec) revision 2 tests exclusion on both editions. The [runner](../tests/app_media_fixture.py) exercises staged products, legacy options, unexpected contents, Docker, wrong CPUs, changed paths and package records. Output 0 means an allowed product-free result and 1 means refusal. Previous private media inclusion is retired.
+
+[os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup. Revision 2 adds cases 25–33 for early configuration of app and runtime pre-dependencies and malformed APT sequences. The runner unpacks and configures generated packages without maintainer scripts into a temporary, unprivileged dpkg database. It checks file contents and final package status. Revision 3 adds cases 34–42 for linked installs, individual and general signup links, mixed selections, unsupported plans, unavailable packages and disk space.
 
 | Result | Meaning |
 | --- | --- |
@@ -187,6 +225,7 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 | 4–6 | Accept one package, accept multiple packages and links, resolve the two offline libraries |
 | 7–8 | List checkpoints, restore a checkpoint |
 | 9 | Both pre-dependency and dependent successfully configured |
+| 10 | Selected packages configured with the exact requested signup links |
 
 The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK controls. VM tests are still required for writes, package state and recovery.
 
@@ -204,6 +243,10 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 [os.kernel.menu.v1](kernel-menu.blastospec) runs the [native policy](../src/kernel-action.blasto) and [menu writer](../recovery/bootmenu.py) against temporary Debian boot trees. The [fixture](../tests/kernel_fixture.py) substitutes an initramfs file list and uses the test user's ownership for its own files. Outputs mean refusal with an unchanged menu (0), only the older entry (1), both in newest-first order (2), only the newer entry (3), or a rejected or changed checkpoint manifest (4). Cases 0–9 exercise installation, updates and incomplete boot pairs. Cases 10–17 cover removal, CPU, version and hook validation. Cases 18–22 check atomic replacement, snapshot integrity and interrupted removals. Use the [installed-system exercise](../RECOVERY.md#installed-kernel-fallback) for real kernel packages, boot order and Btrfs recovery.
 
+### Docker in setup
+
+[os.docker.setup.v1](docker-setup.blastospec) tests the [native decision](../src/engine-choice.blasto) and [live package selection](../installer/engine_setup.py). The [runner](../tests/engine_setup_fixture.py) checks native policy results, builds temporary Debian package fixtures and runs the offline APT simulation on a test database. Cases include a separate trial link, Vibe plus Docker, a missing dependency and damaged inputs. Revision 2 adds cases 37–40 to refuse competing VM exercises before any disk is created. Revision 3 adds case 41 for independent commercial app startup tests. Output codes are skipped (0), offered for review (1), accepted (2) and refused (3). Run the [guest test](../CONTAINERS.md#choose-docker-in-setup) separately for installation and daemon access.
+
 ## Installed VM network tests
 
 [os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
@@ -212,6 +255,10 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ### Isolated Debian archive
 
 [os.vm.debian-mirror.v1](debian-mirror.blastospec) tests [archive preparation](../tests/guest_mirror.py) and the [reader](../tests/mirror_http.py). The [fixture](../tests/mirror_fixture.py) substitutes the signature verifier on generated documents. Cases 0–17 cover admission of the three suites and one package. Cases 18–27 cover the exact file list and responses. Outputs 0–4 mean rejected preparation, ready, rejected request, delivered package and delivered metadata. Test the real signatures with the [installed guest procedure](../INSTALL.md#test-a-local-debian-mirror).
+
+### First checkpoint and startup
+
+[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Output 0 means no fallback file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
 
 ### EFI recovery
 
@@ -227,3 +274,35 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Installed resource measurements
 
 [os.resources.installed.v1](resources-installed.blastospec) checks the [report parser](../tests/installed_metrics.py) using a native Blasto budget reading on each target and controlled counter records. Cases 0–4 retain valid samples, including results above target. Cases 5–17 and 21–25 check guest identity, invalid counters, ambiguous rows, missing measurements and unrelated console text. Cases 18–20 require exactly five readings and verify the reported range and median. Outputs 0–5 mean refused, within target, above the memory target, above the disk target, above both and a complete summary. Actual measurements require [cold boots of a Btrfs installation](../BUILD.md#measure-an-installed-btrfs-guest).
+
+### Offline browser handoff
+
+[os.apps.browser.v1](apps-browser.blastospec) tests the native product URL and actual menu entry through the [browser test](../tests/trial_browser.py). Cases 0–3 select a single trial page. Cases 4–11 reject unsupported plans or guest configurations. Cases 12–19 refuse an unexpected interface, choice or command. Revision 2 adds cases 20–22 for a combined fixture install and product trial link. Revision 3 rejects the Debian mirror network in case 23. Cases 24–29 reject an empty, incorrect, altered or absent address and a background browser. Outputs 0–3 mean refusal, product link, general signup link and install with product link. The host runner never opens a browser. The [guest test](../APPS.md#verify-the-installed-browser) opens the menu entry and requires the exact URL in the active Firefox address bar.
+
+### Public signup check
+
+[os.apps.public-signup.v1](apps-public-signup.blastospec) measures native trial links against [local responses](../tests/trial_service_fixture.py). It exercises changed or missing defaults, a fallback catalog, extra and missing plans, ambiguous responses, service outages, unexpected destinations and page changes. Result 0 is an incomplete check, 1 reports the supplied default, 2 flags a fallback catalog and 3 records that the service supplied no default. The [separate public test](../APPS.md#check-public-trial-pages) is read-only and opt-in. No result can confer eligibility.
+
+### Private desktop applications
+
+[os.apps.qualification.v1](apps-qualification.blastospec) exercises the [offline product checks](../tests/qualify_products.py) using the native selector, generated menu entries and temporary package and window records. Cases 0–3 cover single, mixed and full selections. Cases 4–14 reject invalid or incompatible requests. Cases 15–24 check missing, unexpected or ambiguous packages and signup links. Cases 25–28 distinguish a new stable product window from old, unrelated and closed windows. Outputs 0–4 mean refusal, a single app with a plan, multiple apps with plans, general signup only and a matching stable window. Use the [private VM exercise](../APPS.md#check-private-product-installers) to test real application startup.
+
+### Abrupt package update interruption
+
+[os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) exercises the [power test controls](../tests/power_update.py). Cases 0–12 feed temporary console records and process states to the host logic. Cases 13–18 check the evidence after a restore. Outputs 0–2 mean refusal, confirmed abrupt VM termination and evidence for both package versions. The examples are host checks. Use the [separate VM test](../tests/interrupt-update.py) on each CPU for Btrfs, APT and real boot coverage.
+
+Revision 2 of [os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) adds cases 19–25. Require the measured low-space refusal before the retry. The offline guest compares package state and the read-only subvolume list while the temporary reservation is in place.
+
+Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and durable write. The disposable package signals the last one through the guest kernel console so the test can stop the VM while the package script is still running.
+
+### Home storage packages
+
+[os.install.home-packages.v1](install-home-packages.blastospec) tests the [build host selector](../vm/home_bundle.py) with signed-index decisions supplied by a [fixture](../tests/home_bundle_fixture.py). Cases 0–22 use real data-only Debian archives and exercise CPU, Debian epochs, complete payloads, copies, index errors and destination handling. Output 1 requires all three archives, their expected control versions and a matching inventory. Output 0 means the bundle was refused. Verify the real signed Debian index with [the separate build commands](../BUILD.md#encrypted-storage-packages).
+
+### Debian source review
+
+[os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 requires the Debian keyring and a successful signed fixture check before measuring the real verifier's rejection of an unsigned release. A missing verifier stops the test. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
+
+### Debian source archive
+
+[os.release.source-archive.v1](release-source-archive.blastospec) tests [source selection, collection and verification](../release/source_archive.py). The [fixture](../tests/source_archive_fixture.py) substitutes small reports and memory-backed transfers for authenticated index reads and network requests. Cases 0–12 check source names, versions, a shared file and archive paths. Cases 13–21 and 30 cover failed transfers, publication and cache state. The other cases verify exact file contents, manifests, offline replay, selection and cache reuse. Output is the number of distinct verified files. A refusal returns 0. The [real file exercise](../release/INVENTORY.md#preserve-debian-source-files) checks signed records and mirror availability separately.

@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.install.home-packages.v1",
+  "revision": 1,
+  "purpose": "Stage the exact Debian package set for encrypted home storage with complete archives and matching CPU and versions.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"home-package-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"home-package-result"},
+  "examples": [
+    {"id":"complete","rule":"Preserve Debian version epochs and publish all three archives.","inputs":{"scenario":0},"expected":1},
+    {"id":"unrelated","rule":"Keep unrelated cached packages out of the bundle.","inputs":{"scenario":1},"expected":1},
+    {"id":"cpu","rule":"Refuse a CPU outside the supported pair.","inputs":{"scenario":2},"expected":0},
+    {"id":"absent","rule":"Require every package in the approved index.","inputs":{"scenario":3},"expected":0},
+    {"id":"repeat","rule":"Refuse a duplicate approved entry.","inputs":{"scenario":4},"expected":0},
+    {"id":"redirect","rule":"Reject a changed Debian pool path.","inputs":{"scenario":5},"expected":0},
+    {"id":"filename","rule":"Require the target architecture in every file name.","inputs":{"scenario":6},"expected":0},
+    {"id":"extra","rule":"Reject an unexpected package in the approved set.","inputs":{"scenario":7},"expected":0},
+    {"id":"cache","rule":"Stop when an approved file is missing.","inputs":{"scenario":8},"expected":0},
+    {"id":"changed","rule":"Detect modified data after the copy.","inputs":{"scenario":9},"expected":0},
+    {"id":"link","rule":"Do not follow a symbolic link to an archive.","inputs":{"scenario":10},"expected":0},
+    {"id":"truncated","rule":"Require a readable payload in addition to package metadata.","inputs":{"scenario":11},"expected":0},
+    {"id":"control-name","rule":"Require the control package name to match.","inputs":{"scenario":12},"expected":0},
+    {"id":"control-cpu","rule":"Require the control architecture to match.","inputs":{"scenario":13},"expected":0},
+    {"id":"control-version","rule":"Require an exact epoch-free filename version.","inputs":{"scenario":14},"expected":0},
+    {"id":"different-epoch","rule":"Keep the cryptsetup tool and library at a matching version including epoch.","inputs":{"scenario":15},"expected":0},
+    {"id":"existing","rule":"Keep a previous output directory intact.","inputs":{"scenario":16},"expected":0},
+    {"id":"destination-link","rule":"Reject a dangling output symlink.","inputs":{"scenario":17},"expected":0},
+    {"id":"source-link","rule":"Refuse a redirected package directory.","inputs":{"scenario":18},"expected":0},
+    {"id":"index","rule":"Propagate a signed index failure without publishing files.","inputs":{"scenario":19},"expected":0},
+    {"id":"plain","rule":"Allow versions without a Debian epoch.","inputs":{"scenario":20},"expected":1},
+    {"id":"digest","rule":"Reject a malformed SHA-256 field.","inputs":{"scenario":21},"expected":0},
+    {"id":"replace","rule":"Check the actual copied bytes before publication.","inputs":{"scenario":22},"expected":0}
+  ]
+}

@@ -1,16 +1,16 @@
 {
   "version": 2,
   "operation": "os.apps.selection.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Honor each explicit desktop app selection and never turn a missing package into a signup or an install.",
   "inputs": {
     "product": {"min":0,"max":6,"unit":"app"},
-    "choice": {"min":0,"max":3,"unit":"app-choice"},
+    "choice": {"min":0,"max":4,"unit":"app-choice"},
     "edition": {"min":0,"max":2,"unit":"edition"},
     "cpu": {"min":0,"max":2,"unit":"cpu"},
     "bundle": {"min":0,"max":3,"unit":"package-cpu"}
   },
-  "output": {"min":0,"max":8,"unit":"app-action"},
+  "output": {"min":0,"max":10,"unit":"app-action"},
   "examples": [
     {"id":"none","rule":"All products are optional even when native packages are available.","inputs":{"product":0,"choice":0,"edition":1,"cpu":0,"bundle":1},"expected":0},
     {"id":"vibe","rule":"A selected Vibe package requires the correct CPU.","inputs":{"product":0,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
@@ -32,6 +32,17 @@
     {"id":"other-edition","rule":"Reject unknown editions.","inputs":{"product":2,"choice":2,"edition":2,"cpu":1,"bundle":2},"expected":4},
     {"id":"cpu","rule":"Reject an unknown target.","inputs":{"product":0,"choice":2,"edition":1,"cpu":2,"bundle":0},"expected":5},
     {"id":"unlisted","rule":"Reject arbitrary product names.","inputs":{"product":6,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":3},
-    {"id":"unknown","rule":"Reject unrecognized actions.","inputs":{"product":0,"choice":3,"edition":1,"cpu":0,"bundle":1},"expected":6}
+    {"id":"unknown","rule":"Reject unrecognized actions.","inputs":{"product":0,"choice":3,"edition":1,"cpu":0,"bundle":1},"expected":6},
+    {"id":"vibe-link-app","rule":"Return the matching package and Vibe signup URL.","inputs":{"product":0,"choice":4,"edition":1,"cpu":0,"bundle":1},"expected":9},
+    {"id":"pulse-link-app","rule":"Return the matching package and Pulse signup URL.","inputs":{"product":1,"choice":4,"edition":1,"cpu":1,"bundle":2},"expected":9},
+    {"id":"bots-link-app","rule":"Return the matching package and Bots signup URL.","inputs":{"product":2,"choice":4,"edition":1,"cpu":0,"bundle":1},"expected":9},
+    {"id":"no-combined-command-center","rule":"Command Center has no verified individual trial page.","inputs":{"product":4,"choice":4,"edition":1,"cpu":0,"bundle":1},"expected":10},
+    {"id":"no-combined-node","rule":"Node has no verified individual trial page.","inputs":{"product":3,"choice":4,"edition":1,"cpu":1,"bundle":2},"expected":10},
+    {"id":"no-combined-core","rule":"Blasto Core cannot be installed with a trial link.","inputs":{"product":5,"choice":4,"edition":1,"cpu":1,"bundle":2},"expected":10},
+    {"id":"missing-combined","rule":"An unavailable package cannot silently become a link.","inputs":{"product":0,"choice":4,"edition":1,"cpu":1,"bundle":0},"expected":7},
+    {"id":"foreign-combined","rule":"A foreign package cannot silently become a link.","inputs":{"product":1,"choice":4,"edition":1,"cpu":1,"bundle":1},"expected":8},
+    {"id":"edition-combined","rule":"Refuse a combined request on Core.","inputs":{"product":2,"choice":4,"edition":0,"cpu":1,"bundle":2},"expected":4},
+    {"id":"unknown-combined","rule":"Reject unknown products with no side effects.","inputs":{"product":6,"choice":4,"edition":1,"cpu":1,"bundle":2},"expected":3},
+    {"id":"cpu-combined","rule":"Reject combined requests for unrecognized CPU types.","inputs":{"product":1,"choice":4,"edition":1,"cpu":2,"bundle":3},"expected":5}
   ]
 }

@@ -8,13 +8,12 @@ import subprocess
 import tempfile
 
 from checkpoints import require
+import engine_setup
 from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
                    decide, packages, regular, write_links)
 from target import LIVE, MIB
 
-BUNDLE = LIVE / "media/blasto/apps"
 BASE = LIVE / "base"
-RUNTIME = LIVE / "media/blasto/app-runtime"
 LIBRARIES = {"libnotify4", "libnss3"}
 ESTIMATOR = "/usr/lib/blasto-live/installed/usr/lib/blasto/transaction"
 TRIAL = "https://blasto.dev/trial/"
@@ -27,17 +26,20 @@ class Plan:
     trial: bool
     files: dict = field(default_factory=dict)
     steps: tuple = ()
+    docker: bool = False
 
 
-def catalogue(profile, arch):
-    if profile != "desktop":
+def catalogue(profile, arch, *, verified_download=None):
+    # Never look for products or publisher keys on installation media.
+    # A command from the live UI cannot supply a package path.
+    if profile != "desktop" or verified_download is None:
         return {}, ""
     try:
-        inventory = packages(BUNDLE, arch)
+        inventory = packages(verified_download, arch)
     except (ValueError, OSError, subprocess.SubprocessError):
         # The base system must remain installable offline. Never treat
         # verification failure as permission to fetch a package elsewhere.
-        return {}, "The app bundle failed verification. Only links are available."
+        return {}, "The product download failed verification. Only links are available."
     return inventory, ""
 
 
@@ -73,6 +75,7 @@ def dependencies(apps, arch, base, runtime):
             needed.remove(name)
     if not needed:
         return {}
+    require(runtime is not None, "Missing runtime library download")
     index = regular(runtime / "SHA256SUMS")
     require(index.stat().st_size < 4096, "Invalid library inventory")
     found = {}
@@ -107,7 +110,7 @@ def simulate(files, arch, base):
                                 stdin=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C"), timeout=120)
 
     require(result.returncode == 0,
-            "These apps cannot be installed together offline. Check dependencies or skip the apps.")
+            "These packages cannot be installed together offline. Check dependencies or change the selection.")
     return operations(result.stdout, wanted, arch)
 
 
@@ -143,12 +146,16 @@ def batches(plan):
             yield ["--configure", *names]
 
 
-def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,)):
+def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
+            docker=False, login="review", runtime=None):
     plan = select(actions, trial, disk.profile, arch, inventory, policy)
-    if not plan.apps:
+    require(type(docker) is bool, "Invalid Docker choice.")
+    if not plan.apps and not docker:
         return plan
-    files = dependencies(plan.apps, arch, BASE, RUNTIME)
+    files = dependencies(plan.apps, arch, BASE, runtime)
     files.update({name + "-desktop": item for name, item in plan.apps.items()})
+    if docker:
+        files.update(engine_setup.packages(arch, login))
     stats = os.statvfs(BASE)
     used = (stats.f_blocks - stats.f_bfree) * stats.f_frsize
     installed = sum(p.kib for p in files.values())
@@ -157,16 +164,21 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
                                             timeout=15))
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
     require(estimate > 0 and used + (estimate + 128 + 1024) * MIB <= disk.size,
-            "Use a larger disk or select fewer apps.")
-    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE))
+            "Use a larger disk or select fewer packages.")
+    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker)
 
 
 def apply(root, plan, progress):
     """Install authenticated packages into the new root before the first checkpoint."""
-    if plan.apps:
-        require(plan.steps and set(plan.files) - LIBRARIES == {name + "-desktop" for name in plan.apps},
-                "The product plan has not passed dependency checks.")
-        progress("Installing " + ", ".join(PRODUCTS[name] for name in plan.apps))
+    if plan.apps or plan.docker:
+        expected = {name + "-desktop" for name in plan.apps}
+        labels = [PRODUCTS[name] for name in plan.apps]
+        if plan.docker:
+            expected.update(engine_setup.NAMES)
+            labels.append("Docker Engine, Compose and Buildx")
+        require(plan.steps and set(plan.files) - LIBRARIES == expected,
+                "The package plan has not passed dependency checks.")
+        progress("Installing " + ", ".join(labels))
         # Only trusted publishers can supply maintainer scripts. Isolate their
         # networking, give them no UI input and never start services in setup.
         policy = root / "usr/sbin/policy-rc.d"
@@ -189,6 +201,8 @@ def apply(root, plan, progress):
                 ["dpkg-query", f"--admindir={root}/var/lib/dpkg", "-W",
                  "-f=${Status} ${Version} ${Architecture}", name], text=True)
             require(status == f"install ok installed {item.version} {item.arch}", "Incomplete app install.")
+    if plan.docker:
+        engine_setup.finish(root)
     write_links(root, plan.links)
     if plan.trial:
         write_links(root, {"trial": TRIAL})

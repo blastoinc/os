@@ -4,6 +4,23 @@
 
 Complete [optional product setup and trial signup](../../PLAN.md#before-item-1--optional-product-setup) before item 1. The installer must offer direct choices without AI. Item 16 covers later project-specific recommendations.
 
+## Required Blasto Core integration
+
+Use [Stack Installer](https://github.com/blastoinc/stack-installer) to install AI service components on demand after explicit consent. Keep the installer, services and models off OS media. Follow the [product delivery requirements](../../APPS.md#delivery-requirements). Leave the offline OS usable if the person skips or cancels setup.
+
+All 20 features must use Blasto Core (`blastoinc/core`) for AI requests. This applies to the terminal and desktop, including local or remote inference. Use Core’s supported interface and respect its permission, routing and spending decisions. Never fall back to a direct provider call.
+
+For each feature, record the Core interface used and show the following in its PR.
+
+| Test | Required result |
+| --- | --- |
+| Approved request | Only the reviewed inputs reach Core. The user can inspect the result before taking action. |
+| User cancels before sending | No request leaves the OS. The original task remains available. |
+| Core denies access | Explain the refusal and stop. Do not try another route. |
+| Core is offline or unavailable | Leave the user's work intact and keep ordinary OS controls available. |
+
+These requirements govern future implementation. Choosing optional products, signing up for a trial and using the base OS remain independent of AI.
+
 ## A possible first experience
 
 A laptop fails to connect after an update. The user opens **Blasto System Report**, sees the local Wi-Fi checks and chooses **Ask Blasto**. A preview shows the precise findings that would go to Blasto Core. The user can remove details or cancel. If they continue, the answer distinguishes evidence from guesses and points to a local diagnostic or a recovery option. The user stays in control of any change.
@@ -50,7 +67,7 @@ A laptop fails to connect after an update. The user opens **Blasto System Report
 
 ## Boundaries for any future implementation
 
-- Keep local checks and deterministic safety rules in the OS. Blasto Core would apply account permissions, project access, model routing and spending policy. Confirm the service contract before implementation.
+- Keep local checks and deterministic safety rules in the OS. Confirm the supported Core interface before implementing each feature.
 - Show the exact destination and data before sending a request. Exclude secrets, full logs and unrelated files by default. Allow editing and cancellation.
 - Treat AI output as advice. File changes, package operations, settings, job submission and rollback must use the regular controls and explicit confirmation. Never execute model-generated shell text automatically.
 - Handle unavailable services, missing permissions and offline sessions without blocking sign-in, installation, updates or recovery.

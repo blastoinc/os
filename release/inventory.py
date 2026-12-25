@@ -61,7 +61,7 @@ def linked_sources(values):
     return tuple(sorted(items))
 
 
-def installed(directory, expected, arch):
+def records(directory, arch):
     # dpkg handles source names, epochs and explicit versions on binary-only rebuilds.
     # Long dependency fields can wrap across lines in the status database.
     fmt = "\x1f".join("$" + "{" + name + "}" for name in FIELDS) + "\x1e"
@@ -75,8 +75,12 @@ def installed(directory, expected, arch):
         record = Package(name, version, cpu, src, source_version, linked_sources(linked)).check(arch)
         require((name, cpu) not in packages, "Duplicate package")
         packages[(name, cpu)] = record
-    rows = sorted(packages.values())
-    require(("blasto-hw", arch) in packages and
+    return sorted(packages.values())
+
+
+def installed(directory, expected, arch):
+    rows = records(directory, arch)
+    require(any(p.name == "blasto-hw" and p.arch == arch for p in rows) and
             "".join(f"{p.name}\t{p.version}\t{p.arch}\n" for p in rows) == expected,
             "Disk package records differ from the verified inventory")
     return rows
@@ -166,14 +170,13 @@ def notices(image, packages, scratch):
     return contents
 
 
-def report(dest, arch, profile, disk_hash, packages, docs, tools):
+def tables(dest, rows):
     folder = dest / "notices"
     folder.mkdir()
     table = ["scope\tpackage\tversion\tarchitecture\tsource\tsource_version\tcopyright_sha256\tarchive_sha256"]
     linked = ["scope\tpackage\tfield\tsource\tversion"]
     missing = []
     sources = set()
-    rows = [("disk", p, docs.get(p), "") for p in packages] + tools
     for scope, p, body, checksum in rows:
         sources.add((p.source, p.source_version))
         for field, source, version in p.linked:
@@ -190,11 +193,16 @@ def report(dest, arch, profile, disk_hash, packages, docs, tools):
     (dest / "binary-packages.tsv").write_text("\n".join(table) + "\n")
     (dest / "source-packages.tsv").write_text("source\tversion\n" +
         "".join(f"{name}\t{version}\n" for name, version in sorted(sources)))
+    return {"sources": len(sources),
+            "additional_source_references": len(linked) - 1,
+            "unique_notices": len(list(folder.iterdir())), "missing_notices": missing,
+            "qualification": "review required"}
+
+
+def report(dest, arch, profile, disk_hash, packages, docs, tools):
+    rows = [("disk", p, docs.get(p), "") for p in packages] + tools
     summary = {"format": 1, "cpu": arch, "profile": profile, "disk_sha256": disk_hash,
-               "installed": len(packages), "boot_inputs": len(tools), "sources": len(sources),
-               "additional_source_references": len(linked) - 1,
-               "unique_notices": len(list(folder.iterdir())), "missing_notices": missing,
-               "qualification": "review required"}
+               "installed": len(packages), "boot_inputs": len(tools), **tables(dest, rows)}
     (dest / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     return summary
 

@@ -16,6 +16,10 @@ case "$profile" in
     *) usage ;;
 esac
 [[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
+if [[ -v BLASTO_APP_KEYRING ]]; then
+    echo 'BLASTO_APP_KEYRING has been retired. Build without embedded products.' >&2
+    exit 2
+fi
 umask 077
 mkdir -p out
 exec 8>out/build-iso.lock
@@ -27,9 +31,9 @@ flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
 scripts/check
 scripts/fetch
 scripts/cache-boot
-if [[ -v BLASTO_APP_KEYRING ]]; then
-    [[ $profile == desktop && -n $BLASTO_APP_KEYRING ]] || usage
-    scripts/cache-app-runtime "$arch"
+if [[ -v BLASTO_INCLUDE_DOCKER ]]; then
+    [[ $BLASTO_INCLUDE_DOCKER == 1 ]] || usage
+    scripts/cache-profile "$arch" docker
 fi
 if [[ $profile == desktop ]]; then scripts/cache-profile "$arch" desktop; fi
 python3 tests/boot.py "$arch" --profile "$profile" --timeout 4800

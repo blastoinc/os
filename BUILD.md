@@ -100,6 +100,19 @@ The recovery drill installs an older Debian kernel alongside the current one on 
 
 `blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. Use the separate [Btrfs installation test](RECOVERY.md#installed-kernel-fallback) to exercise the installed GRUB menu, Debian hooks and a restore. A kernel switch leaves userspace and the package database unchanged.
 
+### Encrypted storage packages
+
+Run these commands in an unprivileged Linux build account after `scripts/fetch`. They prepare the three Debian packages needed to set up and unlock an encrypted home volume. This step leaves the ISO, host packages and disks unchanged.
+
+```sh
+scripts/home-packages amd64 --fetch
+scripts/home-packages arm64 --fetch
+(cd out/home-packages-amd64 && sha256sum --check --strict SHA256SUMS)
+(cd out/home-packages-arm64 && sha256sum --check --strict SHA256SUMS)
+```
+
+Omit `--fetch` to use the existing cache offline. Each invocation requires a new `out/home-packages-CPU` directory. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+
 ### Docker Engine guest
 
 This optional developer VM uses Debian Docker Engine, the CLI, Compose, Buildx and Btrfs tools. It can be tested without a registry login. Use either `amd64` or `arm64` after the [host setup](#host-prerequisites).
@@ -121,7 +134,7 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
-Desktop builds omit product packages by default. The [private bundle instructions](APPS.md#prepare-a-trusted-private-package-bundle) cover the optional build keyring, verified libraries and installer tests. Keep these images private. Build Core without the keyring.
+All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. [Product verification](APPS.md#check-private-product-installers) works in a separate host folder. No app folder is an ISO input.
 
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 
@@ -156,6 +169,32 @@ python3 tests/boot.py amd64 --live --profile desktop
 The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. The x86-64 live test schedules both vCPUs on one TCG thread after a repeated timer stall under host load. Legacy BIOS, Secure Boot and physical USB boot are unverified.
 
 The builder checks the shutdown disk against its local manifest, the Blasto OS identity and the version of the locally built tool package. Rebuild the VM if it predates these inputs. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a temporary sparse partition copy and the new filesystem. See the [installer and recovery guide](INSTALL.md) to test a blank virtual disk. A live boot never starts the installer automatically.
+
+### Boot the ISO from emulated USB storage
+
+After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.
+
+```sh
+python3 tests/boot.py amd64 --live-usb
+python3 tests/boot.py arm64 --live-usb
+```
+
+Each command runs two offline UEFI boots with a fresh firmware state. It attaches only the matching ISO as a read-only removable drive on an emulated xHCI controller. The guest requires the whole USB device as its ISO source, checks the read-only and removable flags and repeats the standard live session tests. Add `--profile desktop` for the corresponding Desktop image. The launcher passes no physical USB device or writable system disk to QEMU.
+
+This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
+
+### Test Desktop input and sound
+
+Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.
+
+```sh
+python3 tests/desktop-devices.py amd64
+python3 tests/desktop-devices.py arm64
+```
+
+The [runner](tests/desktop-devices.py) checks the local ISO checksum before and after the run. It waits for LXQt and a [temporary GTK window](tests/desktop_devices_guest.py) before sending a pointer movement and a left click. The guest verifies a short test word one character at a time. It then selects a PipeWire ALSA output and plays two generated tones. QEMU sends this output only to a local WAV file. No host microphone or sound server is used.
+
+Keep `out/desktop-ARCH/devices-*/` private. Each run uses a new directory with the guest console and the emulated playback. The [signal check](tests/desktop_devices.py) requires at least four 50 ms blocks at 440 Hz followed by four at 880 Hz, with both stereo channels matching each block. This tolerates scheduling pauses during software emulation. It does not measure dropout rate, latency, physical sound quality or microphone support.
 
 ## Evidence and measurements
 

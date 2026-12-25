@@ -91,7 +91,7 @@ def dependencies(case, work, libraries, inventory, arch):
         item.file.unlink()
 
 
-def configure_fixture(plan, work, arch):
+def configure_fixture(plan, work, arch, expected_links=None):
     """Exercise real unpack and configure operations in a temporary database."""
     root = work / "disposable"
     db = root / "var/lib/dpkg"
@@ -122,6 +122,13 @@ def configure_fixture(plan, work, arch):
     assert sorted(result.splitlines()) == sorted(f"{name} install ok installed" for name in plan.files)
     for name in plan.files:
         assert (root / "usr/share/blasto-test" / name).read_text() == name
+    if expected_links is not None:
+        entries = {file.name: file.read_text() for file in root.rglob("*.desktop")}
+        assert set(entries) == {f"blasto-{name}-setup.desktop" for name in expected_links}
+        for name, url in expected_links.items():
+            lines = entries[f"blasto-{name}-setup.desktop"].splitlines()
+            assert [line for line in lines if line.startswith("Exec=")] == [f'Exec=/usr/bin/xdg-open "{url}"']
+        return 10
     return 9
 
 
@@ -147,7 +154,7 @@ def malformed(arch, case):
 
 
 def exercise(arch, case):
-    if case >= 28:
+    if 28 <= case <= 33:
         return malformed(arch, case)
     if 16 <= case <= 20:
         return dispatch(case)
@@ -161,26 +168,38 @@ def exercise(arch, case):
         status.parent.mkdir(parents=True)
         status.touch()
         libraries.mkdir()
-        profile = "core" if case in (6, 24) else "desktop"
-        disk = SimpleNamespace(profile=profile, size=(1 if case == 8 else 16) * 1024**3)
+        profile = "core" if case in (6, 24, 39) else "desktop"
+        disk = SimpleNamespace(profile=profile, size=(1 if case in (8, 40) else 16) * 1024**3)
         actions = {
             0: {}, 1: {"command-center": "link", "bots": "link"},
             2: {}, 4: {"vibe": "install", "pulse": "install", "bots": "link"},
             5: {"bots": "install"}, 6: {}, 7: {}, 15: {}, 21: {"../untrusted.deb": "install"},
             22: {"vibe": "https://example.invalid"}, 23: {"pulse": "activate"}, 24: {},
         }.get(case, {"vibe": "install"})
-        trial = 14 if case == 7 else case in (2, 4, 6)
+        if case >= 34:
+            actions = {36: {"bots": "install-link"}, 37: {"command-center": "install-link"},
+                       35: {"vibe": "install-link", "pulse": "install-link"},
+                       42: {"pulse": "install-link", "vibe": "install", "bots": "link"}
+                       }.get(case, {"vibe": "install-link"})
+        trial = 14 if case == 7 else case in (2, 4, 6, 35)
         if case not in (0, 1, 2, 6, 7, 24):
             fixture(work / "download", arch)
             stack.stage(work / "download", arch, FIXTURES / "publisher.asc", bundle)
-        if case in (14, 15):
+        if case in (14, 15, 38):
             (bundle / f"vibe-desktop_{arch}.deb").write_bytes(b"wrong")
-        with patch.object(products, "BUNDLE", bundle), patch.object(products, "RUNTIME", libraries), \
-                patch.object(products, "BASE", base), patch.object(products.os, "statvfs",
+        with patch.object(products, "BASE", base), patch.object(products.os, "statvfs",
                 return_value=SimpleNamespace(f_blocks=4096, f_bfree=2048, f_frsize=1024**2)):
-            inventory, warning = products.catalogue(profile, arch)
-            if bool(warning) != (case in (14, 15)):
+            inventory, warning = products.catalogue(profile, arch, verified_download=bundle)
+            if bool(warning) != (case in (14, 15, 38)):
                 raise AssertionError(warning)
+            if case in (34, 35, 42):
+                # Use unprivileged data fixtures for the real dpkg database, as for Pre-Depends.
+                for name in inventory:
+                    inventory[name] = package(work, work, name + "-desktop", arch)
+            if case == 37:
+                inventory["command-center"] = inventory["vibe"]
+            if case == 41:
+                inventory["vibe"] = SimpleNamespace(arch="arm64" if arch == "amd64" else "amd64")
             if 9 <= case <= 13:
                 dependencies(case, work, libraries, inventory, arch)
             if case in (25, 26, 27):
@@ -194,10 +213,18 @@ def exercise(arch, case):
                     (libraries / "SHA256SUMS").write_text(f"{item.digest}  {item.file.name}\n")
             try:
                 plan = products.prepare(actions, trial, disk, arch, inventory,
-                                        policy=(*prefix, tools / f"app-choice-{arch}"),
+                                        policy=(*prefix, tools / f"app-choice-{arch}"), runtime=libraries,
                                         estimator=(*prefix, tools / f"transaction-{arch}"))
             except (Refused, ValueError, FileNotFoundError):
                 return 1
+        if case >= 34:
+            packages = {"vibe-desktop"} if case == 34 else {"pulse-desktop", "vibe-desktop"}
+            assert set(plan.files) == packages
+            pages = {34: ["vibe"], 35: ["vibe", "pulse"], 42: ["pulse", "bots"]}[case]
+            expected = {name: f"https://blasto.dev/trial/?plan={name}" for name in pages}
+            if case == 35:
+                expected["trial"] = "https://blasto.dev/trial/"
+            return configure_fixture(plan, work, arch, expected)
         if case in (25, 27):
             assert [step[0] for step in plan.steps] == ["Inst", "Conf", "Inst", "Conf"]
             return configure_fixture(plan, work, arch)

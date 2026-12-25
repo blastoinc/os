@@ -51,6 +51,21 @@ def device(arch, mode):
     return controllers + ["-device", f"{target},drive=target,serial={serial},bootindex=2"]
 
 
+def report(console, mode, arch, phase, failure):
+    _, serial, driver = identity(mode)
+    state, tag = ("no partitions seen", "preview") if phase == "install" else ("occupied", "occupied")
+    command = (
+        'report=$(blasto-guest) && printf "%s\\n" "$report" && '
+        f'grep -Fxq "Blasto OS | core | {arch} | VM qemu" <<<"$report" && '
+        'grep -Fxq "Boot | uefi | optical" <<<"$report" && '
+        f'grep -Fxq "Disk | {state} | {driver} | 4096 MiB | 512 byte sectors" <<<"$report" && '
+        f'! grep -Fq "{serial}" <<<"$report" && grep -Fq "[{tag}]" <<<"$report" && '
+        'printf "BLASTO_%s_OK\\n" GUEST_REPORT'
+    )
+    console.send(command.encode() + failure)
+    console.wait(b"BLASTO_GUEST_REPORT_OK")
+
+
 def check(console, mode, failure):
     name, serial, driver = identity(mode)
     body = Path(__file__).with_name("installed-storage").read_bytes()

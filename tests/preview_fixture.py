@@ -59,7 +59,19 @@ def installer(case):
         paths.append("init")
     if case == 19:
         paths.pop()
-    preview.check_initrd(paths, "desktop" if case in (15, 17) else "core")
+    desktop = case in (15, 17, 35, 36)
+    if case in (35, 36):
+        paths.append("install/usr/bin/blasto-installer")
+    for index, path in enumerate(("install/usr/bin/blasto-guest", "install/usr/lib/blasto-live/guest_report.py",
+                                  "install/usr/lib/blasto/guest-check")):
+        if case != 32 + index:
+            paths.append(path)
+    menu = "install/usr/local/share/applications/blasto-guest.desktop"
+    if desktop and case != 35 or case == 37:
+        paths.append(menu)
+    if case == 36:
+        paths.append(menu)
+    preview.check_initrd(paths, "desktop" if desktop else "core")
 
 
 def state(case):
@@ -123,7 +135,7 @@ def measure(arch, run, case):
             return catalog(case)
         if case <= 13:
             preview.check_loader(loader(arch, case), arch)
-        elif case <= 19:
+        elif case <= 19 or case >= 32:
             installer(case)
         elif case <= 24:
             state(case)

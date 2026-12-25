@@ -21,6 +21,7 @@ from target import detect
 import rollback
 import efi
 import owner
+import engine_setup
 
 
 def emit(**fields):
@@ -40,6 +41,11 @@ def main():
 def dispatch(request, disk):
     require(type(request) is dict, "Invalid request.")
     keys = {"action", "confirmation", "apps", "trial"}
+    docker = request.get("docker", False)
+    if "docker" in request:
+        require(type(docker) is bool and request.get("action") in ("preview", "install"),
+                "Docker is an installation option.")
+        keys.add("docker")
     if request.get("action") == "install":
         keys.add("account")
     require(set(request) == keys and
@@ -54,9 +60,10 @@ def dispatch(request, disk):
         require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
         arch = run("dpkg", "--print-architecture")
         available, warning = catalogue(disk.profile, arch)
-        prepare(apps, trial, disk, arch, available)
+        prepare(apps, trial, disk, arch, available, docker=docker)
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
-             confirmation=disk.confirmation, products=choices(disk.profile, available), warning=warning)
+             confirmation=disk.confirmation, products=choices(disk.profile, available), warning=warning,
+             docker=engine_setup.offer(arch))
     elif op == "check-efi":
         require(not request["confirmation"], "Unexpected EFI confirmation.")
         emit(**efi.inspect(disk))
@@ -70,7 +77,7 @@ def dispatch(request, disk):
     elif op == "install":
         require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
         account = owner.check(request["account"])
-        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account)
+        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account, docker)
         emit(installed=disk.name, checkpoint=key)
     else:
         raise Refused("Unknown action.")

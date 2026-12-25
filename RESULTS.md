@@ -26,6 +26,33 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Emulated USB boot
+
+On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
+
+| CPU | Successful boots | SHA-256 of the local Core ISO |
+| --- | ---: | --- |
+| [amd64](https://github.com/blastoinc/os/commit/f24d40ff9b9c3781f95dc9c537f6086581314ca3) | 2 | `32b9b6080d1cc674a886e803e6430b3650a4e57d8bbfd2dd0c80a525aeefbfe8` |
+| [arm64](https://github.com/blastoinc/os/commit/dd20f190e4ba301aa5e345adb5af037b5d9969c6) | 2 | `7e4c8f8c62f08139c73e4e87cdbbc7af04da6a4c7d54d5241fdd63e763b6ba95` |
+
+UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
+
+This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+
+## Desktop input and sound
+
+On December 25, 2026 UTC, [live device tests](BUILD.md#test-desktop-input-and-sound) in QEMU exercised both Desktop architectures. The local ISOs carried signed data-only product fixtures. These tests used a temporary session and no installation disk.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| LXQt resolution | 1280 × 800 | 1280 × 800 |
+| USB tablet click in a GTK text field | Passed | Passed |
+| USB keyboard typed the test word and submitted it | Passed | Passed |
+| PipeWire routed playback through ALSA to emulated Intel HDA | Passed | Passed |
+| 440 Hz followed by 880 Hz on both recorded channels | Passed | Passed |
+
+The first amd64 test missed the click. That run grouped button press and release in one emulated input report. A second attempt detected a click but the typed text differed. The passing reruns on both CPUs held each button across separate polls and waited for the focused field to acknowledge each letter before sending the next one. The audio check reads an output-only WAV capture after shutdown. Physical input and sound, audio quality under load, guest tools and commercial hypervisors require separate tests.
+
 ## Rebuilt live filesystems
 
 On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.
@@ -55,6 +82,21 @@ On December 25, the [transfer tool](DOWNLOADS.md#make-a-private-vm-test-folder) 
 | Desktop | arm64 | 470 | 686 | 2 |
 
 These are local transfer checks. Copying to a Mac or Windows machine, starting the images on vendor hypervisors, publisher signatures and final licensing review remain pending.
+
+## Live VM advice
+
+On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Storage driver reported before setup | `nvme` | `virtio_scsi` |
+| No partitions seen, suggested installer preview | Passed | Passed |
+| Owner install and first boot from disk | Passed | Passed |
+| Partitions detected when booted into recovery | Occupied | Occupied |
+| Restore, owner sign-in and disk consistency check | Passed | Passed |
+| Files verified in each new [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) | 232 | 232 |
+
+The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
 
 ## Guest storage controllers
 
@@ -137,6 +179,10 @@ The guest-only mirror supplies one installable package. This exercise leaves the
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
 
+## Encrypted storage package checks
+
+On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
+
 ## Installed upgrade recovery
 
 On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.
@@ -149,7 +195,23 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 | Confirm version 1, identical pre-upgrade dpkg status checksum and clean audit | Passed | Passed |
 | Retain the home marker, discard the failing script's system marker and authenticate again | Passed | Passed |
 
-See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
+See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. The tests below cover a separate interruption during APT. Neither test qualifies a Mac or Windows host.
+
+### Power loss during APT
+
+On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-and-power-loss-during-apt) ran offline on fresh 4 GiB Core disks using the [same ISOs as the setup interruption test](#power-loss-during-setup).
+
+| Observation | amd64 | arm64 |
+| --- | --- | --- |
+| Runner commit | `d90a6ba` | `4044733` |
+| Available data space when APT refused the upgrade | 448 MiB | 448 MiB |
+| Version 1, package database and read-only subvolume list unchanged after refusal | Passed | Passed |
+| Released reservation, verified a new checkpoint and stopped the VM during version 2 configuration | Passed | Passed |
+| Restored version 1, identical dpkg status checksum, clean audit and retained home file | Passed | Passed |
+| Found version 2 and the interruption marker only in the displaced system | Passed | Passed |
+| QCOW2 consistency checks after the stop and after the restored boot | Passed twice | Passed twice |
+
+The first instrumentation attempt on each CPU missed a signal in buffered APT output. The passing runs signalled through the guest console after flushing the new payload. They cover an abrupt VM stop at that point. They do not simulate lost controller writes, metadata exhaustion or a second interruption during recovery.
 
 ## Installed kernel recovery
 
@@ -164,6 +226,23 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 | Compare checksums for the menu, both kernels, both initramfs files, both module indexes and dpkg status | Passed | Passed |
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
+
+## Power loss during setup
+
+The [first-checkpoint test](INSTALL.md#interrupt-the-first-checkpoint) ran on December 25, 2026 UTC with [these Core ISOs and VM controls](https://github.com/blastoinc/os/commit/6b5a51098c825ff52dd5950773b2b0210fbae9ef). Both QEMU runs used a fresh 4 GiB disk, UEFI firmware and no network. The host paused and terminated the VM when the installer announced the first read-only checkpoint.
+
+| Check after interruption | amd64 | arm64 |
+| --- | --- | --- |
+| QCOW2 check and read-only FAT check | Passed | Passed |
+| Entries on the EFI partition | None | None |
+| Retry on a new overlay of the interrupted disk | Refused, contains data | Refused, contains data |
+| Logical sectors changed by retry | 0 | 0 |
+
+Both [repeat tests](https://github.com/blastoinc/os/commit/4638bb24e4f00e4dd0f4a2b0a7c27619707fc2bc) required the QEMU process to exit from SIGKILL. They used the same media and reproduced the empty EFI partition, specific refusal and full disk comparison.
+
+Separate fresh installs from the same two Core images completed setup and booted without the ISO. Both the [amd64](https://github.com/blastoinc/os/commit/834fc612b39bfdffce768ef13a152e34dc9745d5) and [arm64](https://github.com/blastoinc/os/commit/d9bbcb3e397d52aa50fa9c324dede0da3f14663a) runs removed the fallback file on the test disk, cancelled a repair, confirmed a repair from live media and booted from the repaired disk. Both final QCOW2 checks passed.
+
+The interruption test covers the checkpoint stage. It leaves an incomplete disk for inspection. It does not prove recovery during a write to the FAT partition or resilience to faults in a physical storage device.
 
 ## Missing EFI boot file
 
@@ -182,11 +261,50 @@ These runs used unsigned development media and the current generated kernel menu
 
 ## Optional products
 
+**Historical packaging results.** The installation tests using product packages on media below predate the [on-demand delivery decision](APPS.md#delivery-requirements). They do not qualify a download or a Core deployment. The current ISO contains no Blasto product packages.
+
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
 
 In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
 
 The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
+
+### Installing an app with a trial link
+
+On December 25, the [graphical setup test](https://github.com/blastoinc/os/commit/75ae95ae17f3b93e0cdbbb9dbdb7b8f4e9e97ed2) installed the signed Vibe fixture on amd64 and added its individual trial signup link in one selection. It skipped the Pulse package and added the Bots trial page, Command Center information page and general signup page. Both the first boot and the boot after Btrfs recovery verified the chosen package, the four links, owner sign-in, administrator access and the LXQt panel. The final disk check found no errors. This run used the earlier live filesystem build.
+
+The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67f5f7ee6943abc9d8c8028d239cbf0e6) also installed the Pulse fixture without a Pulse signup link. Both packages, the same four links, owner access and LXQt passed before and after rollback. The final disk check passed.
+
+These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
+
+### Setup on small displays
+
+On December 25, 2026 UTC the [GTK test](tests/installer-ui.py) ran on an amd64 host with a simulated disk service. Each Xvfb work area passed with the normal font and again with Sans 16. All six product menus started on Skip. Tab reached every product, the general signup option, navigation, account fields and disk confirmation. The product notice was visible on entry. Only the matching disk phrase enabled installation. The test service received one installation request.
+
+| Work area in logical pixels | Window | Branding panel |
+| --- | --- | --- |
+| 640 × 448 | 600 × 384 | Hidden |
+| 800 × 568 | 760 × 504 | Narrow |
+| 814 × 648 | 774 × 584 | Full |
+| 1280 × 800 | 780 × 620 | Full |
+
+A separate [ARM64 QEMU run](https://github.com/blastoinc/os/commit/643fe2df516f56250c694b64aa587bcf9f4b11c2) used a 1280 × 800 display and fresh Desktop media. Setup created a local administrator and installed signed Vibe and Pulse test packages with signup links for Vibe, Bots and the general catalog plus a Command Center information link. The owner signed in, restored the initial checkpoint from Core media and signed in again. Package checks, shortcuts and the final QCOW2 check passed. No online account was involved. The small work areas still need direct testing on the target VM products.
+
+### Installed trial shortcuts
+
+Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
+
+The [amd64 Vibe test](https://github.com/blastoinc/os/commit/c84be81073f2509d593d1b86e3247771b59e3b90) used a signed data-only package plus its signup link. The [arm64 Bots test](https://github.com/blastoinc/os/commit/1b38eadfc6846a1c47fb0ebbca2299991c34932f) used a signup link on a standard ISO without a product bundle. Both tests confirmed the owner, the package and shortcut choices and an actual Firefox process with the exact requested URL. They repeated the checks after restoring the first Btrfs checkpoint.
+
+The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback. A [fresh arm64 installation](https://github.com/blastoinc/os/commit/0bd2db77b540a3c853881eb00ee98cb632ad4188) from the standard Bots test ISO matched `https://blasto.dev/trial/?plan=bots` on both boots as well. Both virtual disk checks passed.
+
+The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
+
+### Public signup pages
+
+On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) at [6247325](https://github.com/blastoinc/os/commit/62473254eb49808048fcb357795ea31731681580) used the native amd64 policy on the Linux build host. All four public HTTPS signup pages returned a plan selector. The Vibe signup page also included an invitation field. The [public catalog](https://blasto.dev/api/billing/plans) included Vibe, Bots and Pulse. The service marked its response as a **fallback** and reported a 14-day default at that time. It listed no individual Command Center or Node plan.
+
+The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
 
 ### Private amd64 application startup
 
@@ -195,6 +313,17 @@ On December 25, a separate offline QEMU Desktop test at [the reviewed setup revi
 Each application started from its installed desktop entry as an ordinary user in a separate boot of the restored disk. The test matched a new X11 window to an executable installed by the selected package and checked it again after ten seconds. All four passed that startup check.
 
 An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
+
+A later [graphical installer test with a local owner](https://github.com/blastoinc/os/commit/18e1b70419e13c9187d3d97bb4619f2823cc55df) ran on a fresh 8 GiB amd64 virtual disk. The [private package exercise](APPS.md#check-private-product-installers) used a signed test bundle with four real applications, each selected from its own row. The test chose a password, signed in, verified the packages and signup shortcuts, cancelled a restore, confirmed a restore and signed in again. The disk passed its consistency check. Each launch then used a new temporary copy of the same restored disk.
+
+| Product | During setup | First boot and restored boot | Window after restore |
+| --- | --- | --- | --- |
+| Vibe | Install app and Vibe trial signup link | Package and link verified | Passed |
+| Bots | Install app and Bots trial signup link | Package and link verified | Passed |
+| Command Center | Install app | Package verified | Passed |
+| Node | Install app | Package verified | Passed |
+
+The separate general signup link was selected and checked on both boots. No individual Command Center or Node plan was assumed. The test matched the exact link commands and checked that no other optional package or setup link appeared. All four windows belonged to the local owner and to executables from the corresponding package. The guest had only loopback, so no signup or billing request was made.
 
 This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
 
@@ -209,7 +338,19 @@ On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) pas
 | Docker starts after reboot without a network interface from the host | Passed | Passed |
 | The ordinary preview account cannot write to the system daemon socket | Passed | Passed |
 
-The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
+The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. See [installed Docker checks](#docker-selected-during-setup). Rootless Docker, registry publication and the Mac and Windows VM products still need separate tests.
+
+## Docker selected during setup
+
+On December 25, 2026 UTC the [terminal installer](INSTALL.md#optional-docker-engine) installed the seven optional Debian packages from developer media in fresh offline Core VMs on [amd64](https://github.com/blastoinc/os/commit/9451a1fa0dd9fdace2a21968ca5342f1bee7157a) and [arm64](https://github.com/blastoinc/os/commit/25c109a8f368b93b4432789202d8df41a8232936). Both guests used a password-protected owner. The first installed boot and the boot after a confirmed Btrfs restore passed the package audit, local sign-in, administrator and Docker checks. Both disk image checks passed.
+
+The Docker service was enabled. The local user had no write access to the daemon socket and no Docker group membership. `blasto-docker` reported restricted access, `sudo docker version` reached the daemon and the Compose and Buildx plugins reported their versions. These tests used no registry. The [separate rollback exercise](#docker-data-after-an-installed-rollback) checks a real container, image and volume.
+
+### Docker and optional products together
+
+This earlier fixture run predates on-demand distribution. The graphical installer on an 8 GiB QEMU disk kept Docker separate from the product list. Both architectures installed Docker Engine, Compose, Buildx and a signed data-only Vibe package in the same offline transaction. The ARM64 selection also installed a Pulse test package. Both tests added Vibe and Bots trial links, Command Center information and the general signup page. No account was registered or trial started.
+
+The guests signed in with a local password, reached LXQt, passed the package and link checks and verified restricted access to Docker. They repeated those checks after restoring the initial Btrfs checkpoint. These are setup tests with [test packages](APPS.md#tests). The [private application startup checks](#private-amd64-application-startup) use actual desktop applications separately.
 
 ## Docker data after an installed rollback
 
