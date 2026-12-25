@@ -10,6 +10,10 @@ root=${2:?staging directory missing}
 install -D -m755 recovery/pre-update "$root/usr/sbin/blasto-checkpoint"
 install -D -m644 recovery/checkpoints.py "$root/usr/lib/blasto/checkpoints.py"
 install -D -m644 recovery/10blasto-checkpoint "$root/etc/apt/apt.conf.d/10blasto-checkpoint"
-for name in snapshot transaction; do
+install -D -m644 recovery/bootmenu.py "$root/usr/lib/blasto/bootmenu.py"
+for hook in kernel/postinst kernel/prerm kernel/postrm initramfs/post-update; do
+    install -D -m755 recovery/kernel-hook "$root/etc/$hook.d/zz-blasto-boot"
+done
+for name in snapshot transaction kernel-action; do
     install -m755 "out/$name-$arch" "$root/usr/lib/blasto/$name"
 done

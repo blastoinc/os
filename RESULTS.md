@@ -54,6 +54,20 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 
 See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
 
+## Installed kernel recovery
+
+On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel-fallback) installed Core on a new 8 GiB virtual disk. APT added Debian Linux 6.12.117 alongside the running 6.12.122 from a read-only package disk. Both kernels appeared in GRUB with 6.12.122 first. The test saved a checkpoint with both entries.
+
+| Step | amd64 | arm64 |
+| --- | --- | --- |
+| Select 6.12.117 from GRUB for one boot and check the running version | Passed | Passed |
+| Call the pre-removal hook for the running kernel and verify refusal | Passed | Passed |
+| Reboot without input into 6.12.122, then remove 6.12.117 through APT | Passed | Passed |
+| Restore from Core live media and boot 6.12.122 with both entries available | Passed | Passed |
+| Compare checksums for the menu, both kernels, both initramfs files, both module indexes and dpkg status | Passed | Passed |
+
+The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
+
 ## Optional products
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.

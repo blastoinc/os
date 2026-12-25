@@ -21,6 +21,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -156,3 +157,7 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Local sign-in
 
 [os.account.local.v1](account-local.blastospec) measures the shared [Blasto decision](../src/account-action.blasto) with counts and a text classification. The native tool receives no passwords. The [runner](../tests/owner_fixture.py) tests off-disk account configuration with substitute commands in temporary directories. Output 0 means refused, 1 a locked preview and 2 a password-protected local administrator. Cases 0–15 cover normal use, length, Unicode, controls, missing values and preview opt-in. Cases 16–22 cover unexpected fields, account state, console settings and failed password or group changes. The [installed VM drill](../INSTALL.md#reproduce-the-checks) uses real Debian account tools.
+
+## Debian kernel menu
+
+[os.kernel.menu.v1](kernel-menu.blastospec) runs the [native policy](../src/kernel-action.blasto) and [menu writer](../recovery/bootmenu.py) against temporary Debian boot trees. The [fixture](../tests/kernel_fixture.py) substitutes an initramfs file list and uses the test user's ownership for its own files. Outputs mean refusal with an unchanged menu (0), only the older entry (1), both in newest-first order (2), only the newer entry (3), or a rejected or changed checkpoint manifest (4). Cases 0–9 exercise installation, updates and incomplete boot pairs. Cases 10–17 cover removal, CPU, version and hook validation. Cases 18–22 check atomic replacement, snapshot integrity and interrupted removals. Use the [installed-system exercise](../RECOVERY.md#installed-kernel-fallback) for real kernel packages, boot order and Btrfs recovery.
