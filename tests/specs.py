@@ -310,7 +310,7 @@ RUNNERS = {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
     "native-arm": ("os.build.native-arm.v1", {
-        "scenario": span("native-arm-case", 28),
+        "scenario": span("native-arm-case", 40),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
         "scenario": span("wifi-case", 22),
@@ -542,7 +542,7 @@ def measure(path, target):
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
         if tool == "native-arm":
-            return arm_host_fixture.measure(*args)
+            return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
             return virtual_wifi_fixture.measure(target, *args)
         if tool == "installed-network":

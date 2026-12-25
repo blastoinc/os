@@ -28,6 +28,21 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Native hosts and acceleration
+
+On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
+
+| Core amd64 on the same runner | First boot | Second boot | Evidence |
+| --- | ---: | ---: | --- |
+| QEMU TCG | 51.8 s | 49.1 s | Both guest checks passed |
+| QEMU KVM | 10.7 s | 10.4 s | Both guest checks passed and QMP reported KVM present and enabled on each boot |
+
+These timings include the test commands and shutdown. They describe this runner only.
+
+An [ARM64 Linux runner](https://github.com/blastoinc/os/actions/runs/51833598587/job/160249959119) built Blasto 0.8.0 natively [at revision 3468a71](https://github.com/blastoinc/os/commit/3468a71f8e0f43e6590d739eb949d131db8eff94). The generated Rust files matched the x86-64 reference digest. The runner executed 251 examples across 14 operations directly on ARM64. The subsequent KVM preflight failed because the runner had no `/dev/kvm`. That run stopped before building media and gives no evidence of ARM64 acceleration.
+
+Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. Neither result qualifies an installed Blasto OS system as a nested VM host or verifies a commercial hypervisor.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.

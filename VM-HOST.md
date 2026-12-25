@@ -68,13 +68,15 @@ This verifies the specific Linux host and guest combination. A test on a CI runn
 
 ### ARM64 on GitHub
 
-For ARM64, select `arm64` and `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
+Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
+
+For ARM64, select `arm64` and either `tcg` or `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
 
 The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
 
 1. The runner builds [Blasto 0.8.0](https://github.com/blastoinc/blasto/tree/dab4e92e431bbdbcca9d6554e8181eace6c724bc) on ARM64 with Rust 1.90.0 and the locked dependencies. It checks the tag against the pinned commit before building and requires an ARM64 compiler executable. All generated Rust filenames and contents must match the reference digest.
-2. The runner checks executable headers and directly invokes the ARM64 programs for 14 selected BlastoSpec operations. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
-3. Only after a successful device preflight does the runner build Core media, check ordinary optical startup, then require two boots with active KVM through QMP. If no usable KVM device is available, the job fails before the media build. Results from the first two steps remain visible.
+2. The runner checks executable headers and directly invokes the ARM64 programs for 15 selected BlastoSpec operations, including the common application catalog. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
+3. With `tcg`, the runner builds Core and checks two live optical boots under software emulation. With `kvm`, the runner first checks device access. When it succeeds, the runner builds Core and checks both ordinary boots plus two more boots with KVM verified through QMP. Results from the first two steps remain visible even when preflight fails.
 
 This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
 
@@ -89,4 +91,4 @@ On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-dri
 
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. Native [BlastoSpec tests](spec/vm-host.blastospec) and synthetic collector tests cover the reports. The Linux build environment lacks `/dev/kvm`. The [QEMU results](RESULTS.md) cover Blasto OS as a guest under software emulation. Native KVM, nested acceleration, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two verified amd64 KVM boots and direct execution of ARM64 programs. The tested ARM64 runner lacked a KVM device. ARM64 acceleration, nested hosting, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
