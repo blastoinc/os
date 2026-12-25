@@ -14,9 +14,13 @@ uuid=$(findmnt -nro UUID -M /)
 phase=$1
 sudo -n true
 work=$(mktemp -d /var/tmp/blasto-container-XXXXXX)
+complete=no
 finish() {
     if mountpoint -q "$work/media"; then sudo -n umount "$work/media" || return; fi
     rm -rf -- "$work"
+    # This script arrives on stdin. A process that consumes the rest of the
+    # script must not produce a successful return to the serial harness.
+    if [[ $complete != yes ]]; then exit 1; fi
 }
 trap finish EXIT
 chmod 755 "$work"
@@ -59,7 +63,8 @@ for _ in {1..120}; do
 done
 systemctl is-active docker.service
 [[ -S /run/docker.sock && ! -w /run/docker.sock && " $(id -nG) " != *" docker "* ]]
-engine() { sudo -n docker "$@"; }
+# Keep Compose from consuming the subsequent checks as interactive input.
+engine() { sudo -n docker "$@" </dev/null; }
 [[ $(engine info --format '{{.DockerRootDir}}') == /var/lib/docker ]]
 engine version --format '{{.Server.Version}}'
 engine compose version
@@ -110,6 +115,7 @@ volumes:
     external: true
     name: blasto-restore-data
 YAML
-engine compose -p blasto-volume -f compose.yaml run --rm adviser | grep -F '[scanned]'
-engine compose -p blasto-volume -f compose.yaml run --rm adviser /usr/bin/cat /data/probe | grep -Fx preserved
+engine compose -p blasto-volume -f compose.yaml run --rm -T adviser | grep -F '[scanned]'
+engine compose -p blasto-volume -f compose.yaml run --rm -T adviser /usr/bin/cat /data/probe | grep -Fx preserved
+complete=yes
 echo "BLASTO_DOCKER_PASSED $phase"
