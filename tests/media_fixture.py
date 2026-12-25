@@ -62,6 +62,9 @@ def live(target, case):
                 return 4
             raise ValueError(result)
         args = json.loads(result.stdout)
+        accel = "tcg,thread=single" if target == "amd64" else "tcg"
+        if args[args.index("-accel")+1] != accel or args[args.index("-smp")+1] != "2":
+            raise ValueError("Wrong live CPU configuration")
         drives = [args[n+1] for n, opt in enumerate(args) if opt == "-drive"]
         expected = f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso.relative_to(root)}"
         if (len(drives) != 3 or expected not in drives or arch[2] not in args or

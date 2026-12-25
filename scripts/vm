@@ -34,6 +34,7 @@ firmware="$dir/vars.fd"
 storage=(-drive "if=none,id=os,format=qcow2,file=$disk"
          -device "virtio-blk-pci,drive=os,addr=0x1,bootindex=1")
 memory=1024
+accel=tcg
 if [[ $profile != core ]]; then memory=2048; fi
 case "$mode" in
     provision)
@@ -57,6 +58,9 @@ case "$mode" in
         cp --remove-destination "$vars" "$firmware"
         storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$medium")
         if [[ $arch == amd64 ]]; then
+            # Keep both vCPUs on one TCG thread. With concurrent emulators we
+            # observed x86 timer stalls during early input-controller setup.
+            accel=tcg,thread=single
             storage+=(-device "ide-cd,drive=cd,bus=ide.0")
         else
             storage+=(-device virtio-scsi-pci -device "scsi-cd,drive=cd")
@@ -83,7 +87,7 @@ if [[ -n ${BLASTO_QMP_FD:-} ]]; then
     console=(-chardev "stdio,id=serial0,signal=off" -serial chardev:serial0 -monitor none)
     args+=(-chardev "socket,id=control,fd=$BLASTO_QMP_FD" -mon "chardev=control,mode=control")
 fi
-exec "${vm[@]}" -L "$share/qemu" -accel tcg -smp 2 -m "$memory" -nodefaults -display "$display" \
+exec "${vm[@]}" -L "$share/qemu" -accel "$accel" -smp 2 -m "$memory" -nodefaults -display "$display" \
     "${console[@]}" -no-reboot \
     -drive "if=pflash,format=raw,readonly=on,file=$code" \
     -drive "if=pflash,format=raw,file=$firmware" \
