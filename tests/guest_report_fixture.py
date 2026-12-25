@@ -60,16 +60,19 @@ def measure(arch, policy, case, identity=None):
         private = "PRIVATE_IDENTIFIER"
         display = "vmwgfx"
         machines = {1: "parallels", 2: "vmware", 3: "microsoft", 4: "oracle", 5: "kvm", 8: "none",
-                    9: private, 36: "qemu\n" + private}
+                    9: private, 36: "qemu\n" + private, 55: "none"}
         media = {10: "iso9660 /dev/sda ro", 11: "iso9660 /dev/sr0 rw", 12: "", 35: "ext4 /dev/sr0 ro",
                  38: f"iso9660 /dev/sr0{private} ro"}
+        mount = media.get(case, f"iso9660 /dev/sr0 ro,relatime,{private}") + " 11:0"
+        if case >= 40:
+            mount = {50: "iso9660 /dev/sda1 ro 8:1", 51: "iso9660 /dev/sda rw 8:0",
+                     52: "ext4 /dev/sda ro 8:0"}.get(case, "iso9660 /dev/sda ro,relatime 8:0")
         if identity:
             machines[case] = identity[0]
         queries = {
             ("/usr/bin/dpkg", "--print-architecture"): private if case == 6 else arch,
             ("/usr/bin/systemd-detect-virt", "--vm"): machines.get(case, "qemu"),
-            ("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS", "-M", live / "media"):
-                media.get(case, f"iso9660 /dev/sr0 ro,relatime,{private}"),
+            ("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", live / "media"): mount,
         }
 
         def observe(*args):
@@ -103,7 +106,20 @@ def measure(arch, policy, case, identity=None):
             (block / "loop0").mkdir()
             (block / "sr0").mkdir()
         bus = {2: "nvme", 3: "hv_storvsc", 4: "ahci", 28: private, 37: "virtio_scsi"}.get(case, "virtio_blk")
-        if case not in (13, 33):
+        if case >= 40 and case != 54:
+            adapter = sysfs / "devices/usb/host"
+            if case != 47:
+                attach(adapter, {41: "uas", 48: "ahci"}.get(case, "usb-storage"))
+            medium = adapter / "block/sda"
+            medium.mkdir(parents=True, exist_ok=True)
+            (block / "sda").symlink_to(medium)
+            if case != 53:
+                (medium / "dev").write_text("8:16" if case == 49 else "8:0")
+            (medium / "ro").write_text("0" if case == 46 else "1")
+            (medium / "removable").write_text("0" if case == 45 else "1")
+            if case == 43:
+                (block / "sdb").mkdir()
+        if case not in (13, 33, 42):
             device = sysfs / "devices/storage" / private
             disk = device / "block/drive"
             (disk / "queue").mkdir(parents=True)
@@ -123,7 +139,7 @@ def measure(arch, policy, case, identity=None):
             (block / {2: "nvme0n1", 3: "sda"}.get(case, "vda")).symlink_to(disk)
             if case == 14:
                 (block / "sda").mkdir()
-            if case == 15:
+            if case in (15, 44):
                 (disk / "vda1").mkdir()
                 (disk / "vda1/partition").write_text("1")
             (disk / "ro").write_text({16: "1", 31: "2"}.get(case, "0"))
@@ -138,7 +154,9 @@ def measure(arch, policy, case, identity=None):
         assert not queries and private not in text and "/dev/" not in text and str(base) not in text
         lines = text.splitlines()
         assert len(lines) == 7 and "unverified" in lines[-1]
-        if case in (0, 2, 3, 4, 37):
+        if case in (40, 41, 42, 43, 44, 55):
+            assert lines[1] == "Boot | uefi | usb"
+        if case in (0, 2, 3, 4, 37, 40, 41):
             assert f" | {bus} | 4096 MiB | 512 byte sectors" in lines[2]
         if case in (28, 29):
             assert " | unknown | " in lines[2]
