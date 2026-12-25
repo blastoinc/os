@@ -12,6 +12,19 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+def package_installed(status):
+    """dpkg stores the desired selection separately from the current state."""
+    fields = status.split()
+    require(len(fields) == 3, "Invalid package status")
+    selection, error, state = fields
+    require(selection in ("unknown", "install", "hold", "deinstall", "purge"),
+            "Invalid package selection")
+    require(error == "ok", "Package needs repair")
+    require(state in ("installed", "not-installed", "config-files"),
+            "Incomplete guest package transaction")
+    return state == "installed"
+
+
 def standalone(disk):
     image = json.loads(subprocess.check_output(
         ["qemu-img", "info", "--output=json", "-f", "qcow2", disk]))

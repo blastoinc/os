@@ -4,6 +4,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live"))
+from source import package_installed
+
 
 def listing(path, arch=None):
     if arch not in (None, "amd64", "arm64"):
@@ -13,10 +16,8 @@ def listing(path, arch=None):
         data = Parser().parsestr(record)
         if len(data.get_all("Status", [])) != 1:
             raise ValueError("Invalid package status")
-        if data["Status"] in ("deinstall ok config-files", "purge ok not-installed", "unknown ok not-installed"):
+        if not package_installed(data["Status"]):
             continue
-        if data["Status"] not in ("hold ok installed", "install ok installed"):
-            raise ValueError("Incomplete guest package transaction")
         fields = ("Package", "Version", "Architecture")
         if any(len(data.get_all(key, [])) != 1 for key in fields):
             raise ValueError("Missing or repeated package field")

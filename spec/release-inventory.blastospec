@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.inventory.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Bind installed packages, exact source versions, additional source fields and unmodified notices to a verified live-image base.",
   "inputs": {
-    "scenario": {"min":0,"max":24,"unit":"inventory-case"}
+    "scenario": {"min":0,"max":29,"unit":"inventory-case"}
   },
   "output": {"min":0,"max":2,"unit":"inventory-state"},
   "examples": [
@@ -32,6 +32,11 @@
     {"id":"no-docs","rule":"Stop if the disk yields no usable package notices.","inputs":{"scenario":21},"expected":0},
     {"id":"cycle","rule":"Report a repeated directory link as unresolved.","inputs":{"scenario":22},"expected":2},
     {"id":"unsafe-name","rule":"Refuse unsafe package paths.","inputs":{"scenario":23},"expected":0},
-    {"id":"duplicate-field","rule":"Reject ambiguous package metadata.","inputs":{"scenario":24},"expected":0}
+    {"id":"duplicate-field","rule":"Reject ambiguous package metadata.","inputs":{"scenario":24},"expected":0},
+    {"id":"deinstall","rule":"Keep an installed package selected for removal.","inputs":{"scenario":25},"expected":1},
+    {"id":"purge","rule":"Keep an installed package selected for purging.","inputs":{"scenario":26},"expected":1},
+    {"id":"unknown","rule":"Keep an installed package with an unknown selection.","inputs":{"scenario":27},"expected":1},
+    {"id":"pending-repair","rule":"Reject a package needing repair even if selected for purge.","inputs":{"scenario":28},"expected":0},
+    {"id":"half-installed","rule":"Reject an unfinished installation regardless of selection.","inputs":{"scenario":29},"expected":0}
   ]
 }

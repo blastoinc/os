@@ -125,7 +125,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Guest inventory
 
-[os.vm.manifest.v1](vm-manifest.blastospec) runs the [exporter](../scripts/manifest) against [small disposable guest filesystems](../tests/manifest_fixture.py) for each CPU. Cases 0–3 check all four profiles. Cases 4–16 and 27–29 change the dpkg database. Cases 17–26 and 30 exercise disk type, seed, paths, locking and scratch space. Output 1 requires the complete package list and correct disk, seed and list hashes. Output 0 requires refusal with the old reports intact. Each case checks temporary file cleanup.
+[os.vm.manifest.v1](vm-manifest.blastospec) revision 2 runs the [exporter](../scripts/manifest) against [small disposable guest filesystems](../tests/manifest_fixture.py) for each CPU. Cases 0–3 check all four profiles. Cases 4–16, 27–29 and 31–38 change the dpkg database. An installed package selected for future removal or purge remains in the inventory. An error flag or partial transaction blocks the export. Cases 17–26 and 30 exercise disk type, seed, paths, locking and scratch space. Output 1 requires the complete package list and correct disk, seed and list hashes. Output 0 requires refusal with the old reports intact. Each case checks temporary file cleanup.
 
 ### Optional VM hosting
 
@@ -139,7 +139,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 [os.release.preview.v1](preview-kit.blastospec) revision 1 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately.
 
-[os.release.inventory.v1](release-inventory.blastospec) uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
+[os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
 
 ### Live media
 

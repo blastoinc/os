@@ -34,7 +34,16 @@ def disk_fixture(work, target, arch, case):
         15: tool.replace("install ok", "install reinstreq"),
         28: tool + "Architecture: all\n",
         29: tool.replace("install ok", "hold ok"),
+        31: tool.replace("install ok", "deinstall ok"),
+        32: tool.replace("install ok", "purge ok"),
+        33: tool.replace("install ok", "unknown ok"),
+        34: tool.replace("install ok", "purge reinstreq"),
+        35: tool.replace("install ok", "bogus ok"),
+        36: tool.replace("install ok", "install"),
+        37: tool.replace("install ok installed", "purge ok half-installed"),
     }.get(case, tool)
+    if case == 38:
+        removed = removed.replace("deinstall ok config-files", "install ok not-installed")
     if case == 27:
         common = common.replace("all", other)
     if case != 16:

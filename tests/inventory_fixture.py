@@ -26,6 +26,9 @@ def guest(folder, arch, mode):
     status = "hold ok installed" if mode == 1 else "install ok installed"
     if mode == 5:
         status = "install ok half-configured"
+    status = {25: "deinstall ok installed", 26: "purge ok installed",
+              27: "unknown ok installed", 28: "purge reinstreq installed",
+              29: "deinstall ok half-installed"}.get(mode, status)
     cpu = "all" if mode == 2 else arch
     if mode == 6:
         cpu = "arm64" if arch == "amd64" else "amd64"
@@ -127,7 +130,7 @@ def measure(arch, scenario):
     with TemporaryDirectory() as name:
         folder = Path(name)
         try:
-            if scenario <= 9:
+            if scenario <= 9 or 25 <= scenario <= 29:
                 guest(folder, arch, scenario)
                 return 1
             if scenario <= 15:

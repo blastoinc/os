@@ -260,7 +260,7 @@ RUNNERS = {
         "scenario": span("controller-case", 26),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-manifest": ("os.vm.manifest.v1", {
-        "scenario": span("manifest-case", 30),
+        "scenario": span("manifest-case", 38),
     }, span("manifest-result", 1), lambda run, v: run("manifest", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
@@ -282,7 +282,7 @@ RUNNERS = {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-inventory": ("os.release.inventory.v1", {
-        "scenario": span("inventory-case", 24),
+        "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,

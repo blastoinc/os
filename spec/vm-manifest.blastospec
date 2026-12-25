@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.manifest.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Record installed packages and hashes from a shut-down guest without publishing results on failed input checks.",
   "inputs": {
-    "scenario": {"min":0,"max":30,"unit":"manifest-case"}
+    "scenario": {"min":0,"max":38,"unit":"manifest-case"}
   },
   "output": {"min":0,"max":1,"unit":"manifest-result"},
   "examples": [
@@ -38,6 +38,14 @@
     {"id":"foreign","rule":"Check the CPU of every installed package.","inputs":{"scenario":27},"expected":0},
     {"id":"duplicated-arch","rule":"Reject two architectures in one record.","inputs":{"scenario":28},"expected":0},
     {"id":"hold","rule":"Retain tools explicitly held.","inputs":{"scenario":29},"expected":1},
-    {"id":"directory-link","rule":"Reject a symlinked build directory.","inputs":{"scenario":30},"expected":0}
+    {"id":"directory-link","rule":"Reject a symlinked build directory.","inputs":{"scenario":30},"expected":0},
+    {"id":"deinstall","rule":"Keep an installed package selected for removal.","inputs":{"scenario":31},"expected":1},
+    {"id":"purge","rule":"Keep an installed package selected for purging.","inputs":{"scenario":32},"expected":1},
+    {"id":"unknown","rule":"Keep an installed package with an unknown selection.","inputs":{"scenario":33},"expected":1},
+    {"id":"pending-repair","rule":"Reject a package needing repair even if selected for purge.","inputs":{"scenario":34},"expected":0},
+    {"id":"bad-selection","rule":"Reject an invalid selection.","inputs":{"scenario":35},"expected":0},
+    {"id":"missing-flag","rule":"Require all three status fields.","inputs":{"scenario":36},"expected":0},
+    {"id":"half-installed","rule":"Reject an unfinished installation regardless of selection.","inputs":{"scenario":37},"expected":0},
+    {"id":"not-yet-installed","rule":"Skip a package selected for installation but still absent.","inputs":{"scenario":38},"expected":1}
   ]
 }

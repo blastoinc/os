@@ -159,7 +159,7 @@ The builder checks the shutdown disk against its local manifest, the Blasto OS i
 
 ## Evidence and measurements
 
-Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
+Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
 
 For Core, Desktop, Docker or recovery, use a standalone disk and its matching seed. The command locks the VM and reads the filesystem without mounting it. It rejects incomplete package transactions, a missing native Blasto package or a package built for the wrong CPU. Use a temporary filesystem with space for a sparse copy of the guest partition. For example, `TMPDIR=/path/to/scratch scripts/manifest arm64 desktop` keeps the large working files off the build volume. The private temporary directory is removed on exit.
 
