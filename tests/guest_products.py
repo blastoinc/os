@@ -138,6 +138,59 @@ class Fixture:
         print(phase, "verified Stack and selected HTTPS downloads after owner consent", flush=True)
 
 
+class Outage:
+    """Fail two real preflights, then install just the OS on the same virtual disk."""
+
+    def __init__(self, fixture, password):
+        self.fixture = fixture
+        self.reader = fixture.reader
+        self.password = password
+
+    def before(self, console, failure):
+        fixture = self.fixture
+        fixture.before(console, failure)
+        pin = fixture.catalog.entries["core"]
+        # Only modify disposable copies inside the isolated fixture service.
+        installer = fixture.root / "downloads" / (pin.digest + ".deb")
+        installer.rename(fixture.root / "held-back")
+        self.reject(console, failure, b"Download failed")
+        fixture.check(fixture.initial)
+        installer.write_bytes(b"x" * pin.size)
+        self.reject(console, failure, b"Product checksum mismatch")
+        fixture.check(fixture.initial * 2)
+        self.reader = None  # All subsequent boots must have no network device.
+        print("Unavailable and changed Stack Installer both stopped before writing the target", flush=True)
+
+    def reject(self, console, failure, message):
+        console.send(b"! blasto-install --app vibe && printf 'BLASTO_%s_OK\\n' REFUSED" + failure)
+        console.wait(b"Blasto Core required.")
+        phrase = console.wait(rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n").group(1)
+        console.send(phrase)
+        console.wait(rb"Local password for blasto .*: ")
+        console.send(self.password)
+        console.wait(b"Repeat the local password: ")
+        console.send(self.password)
+        console.wait(message)
+        console.wait(b"Disk unchanged.")
+        console.wait(b"BLASTO_REFUSED_OK")
+        # Check completed writes, sectors written, discard counts and discarded
+        # sectors since this VM booted. The test disk is new and dedicated.
+        console.send(b"test ! -e /dev/vda1 && awk 'NF >= 14 && !$5 && !$7 && !$12 && !$14 "
+                     b"{ok=1} END {exit !ok}' /sys/block/vda/stat && "
+                     b"blasto-install --preview >/dev/null && printf 'BLASTO_%s_OK\\n' UNTOUCHED" + failure)
+        console.wait(b"BLASTO_UNTOUCHED_OK")
+
+    def login(self, console, phase, failure):
+        self.fixture.check(self.fixture.initial * 2)
+        console.send(b'test "$(ls /sys/class/net)" = lo && test ! -e /usr/bin/blasto-stack && '
+                     b'test ! -e /usr/bin/blasto-products && test ! -e /usr/lib/blasto-products && '
+                     b'test ! -e /usr/local/share/applications/blasto-products.desktop && '
+                     b'test ! -e /home/.blasto-service-completed && '
+                     b"printf 'BLASTO_%s_OK\\n' BASE" + failure)
+        console.wait(b"BLASTO_BASE_OK")
+        print(phase, "offline base without product tools or pending services", flush=True)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in ("amd64", "arm64") or os.geteuid() == 0:
         sys.exit("Use a regular account and one CPU.")

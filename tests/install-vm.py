@@ -497,8 +497,11 @@ def main():
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
-    parser.add_argument("--fixture-apps", action="store_true",
-                        help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--fixture-apps", action="store_true",
+                         help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture.add_argument("--fixture-outage", action="store_true",
+                         help="Reject a missing or damaged Stack Installer and finish offline on the same disk")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
     parser.add_argument("--install-docker", action="store_true",
@@ -521,7 +524,9 @@ def main():
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
-    if args.fixture_apps:
+    if args.fixture_apps or args.fixture_outage:
+        if args.fixture_outage and args.install_docker:
+            parser.error("Test fallback with the base OS only.")
         if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
         args.owner = args.recover = True
@@ -592,9 +597,10 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            if args.fixture_apps:
+            if args.fixture_apps or args.fixture_outage:
                 import guest_products
-                extra["download_test"] = resources.enter_context(guest_products.service(args.arch))
+                service = resources.enter_context(guest_products.service(args.arch))
+                extra["download_test"] = guest_products.Outage(service, password) if args.fixture_outage else service
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))

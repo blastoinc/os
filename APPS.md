@@ -147,6 +147,10 @@ python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --timeout 4
 
 For the graphical Docker combination, set `arch=arm64`, add `BLASTO_INCLUDE_DOCKER=1` to the Desktop build environment and append `--gui --install-docker` to the last command. Run these tests in disposable directories. The test certificate lasts two days. Keep the temporary private key and disk private. Never distribute the test ISO. The test uses a restricted QEMU adapter, verifies the exact HTTPS request sequence, declines consent, cancels the simulated installer, interrupts a client download, retries and restores the initial Btrfs checkpoint.
 
+### Test an unavailable installer
+
+Use the same fixture preparation in another clean build directory. For the final command use `python3 tests/install-vm.py "$arch" --profile desktop --fixture-outage --timeout 4800`. Append `--gui` for graphical fallback. The terminal test selects Vibe twice and confirms both installations. It withholds Stack Installer, then serves an altered copy of the same size. Both must fail with zero writes and discards on the blank disk. The test then skips all products, completes setup on that disk and removes the network adapter on reboot. It checks for leftover product tools and boots again after offline recovery.
+
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 
 ### Verify the installed browser
