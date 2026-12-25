@@ -1,0 +1,18 @@
+#!/usr/bin/python3 -I
+"""Check virtual hardware from the live ISO. Does not start the installer."""
+import argparse
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/blasto-live")
+from guest_report import report
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--wait", action="store_true", help="Wait for Enter before closing a graphical terminal")
+args = parser.parse_args()
+try:
+    print(report())
+except (OSError, subprocess.SubprocessError):
+    sys.exit("Cannot run the VM check. Use the current live ISO.")
+if args.wait and sys.stdin.isatty():
+    input("\nPress Enter to close. ")

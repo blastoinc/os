@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import guest_report_fixture
 import storage_fixture
 import network_fixture
 import mirror_fixture
@@ -189,6 +190,9 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-check": ("os.install.guest-check.v1", {
+        "scenario": span("vm-observation", 39),
+    }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
@@ -297,7 +301,7 @@ RUNNERS = {
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 31),
+        "scenario": span("preview-case", 37),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
@@ -327,6 +331,9 @@ def measure(path, target):
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-check-fixture":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_report_fixture.measure(target, policy, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "apps-browser":
