@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise local publisher verification with actual APT. No network, installs or production keys."""
+import argparse
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -58,7 +59,7 @@ APT::Update::Error-Mode "any";
     return apt
 
 
-def exercise(directory):
+def exercise(directory, guest_input=None):
     if os.geteuid() == 0:
         raise RuntimeError("Run these local tests as an ordinary user.")
     home = directory / "gnupg"
@@ -144,11 +145,27 @@ def exercise(directory):
         invalid = client(directory / "invalid", repo, other, "amd64", env)
         assert b"InRelease" in invalid("update", error=True)
         print("APT refused an archive without the required publisher certificate")
+        if guest_input is not None:
+            # A disposable test seed receives only the verified archive and
+            # the public certificate. Keep GnuPG state inside the temp tree.
+            directory = guest_input.resolve()
+            if (directory.name != "test-channel" or directory.parent.name != "payload"
+                    or not directory.parent.parent.name.startswith("apt-test.")
+                    or directory.parents[2] != ROOT / "out"):
+                raise RuntimeError("Use tests/apt-vm with a fresh staging directory.")
+            directory.mkdir()
+            shutil.copytree(repo, directory / "repository")
+            shutil.copyfile(ring, directory / "test.gpg")
+            (directory / "test.gpg").chmod(0o644)
+            directory.chmod(0o755)
     finally:
         subprocess.run(["gpgconf", "--kill", "gpg-agent"], env=env, stdin=subprocess.DEVNULL,
                        timeout=30, check=False)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--guest-input", type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="blasto-apt-") as folder:
-        exercise(Path(folder).resolve())
+        exercise(Path(folder).resolve(), args.guest_input)
