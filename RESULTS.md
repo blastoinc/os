@@ -189,6 +189,8 @@ The [first-checkpoint test](INSTALL.md#interrupt-the-first-checkpoint) ran on De
 | Retry on a new overlay of the interrupted disk | Refused, contains data | Refused, contains data |
 | Logical sectors changed by retry | 0 | 0 |
 
+Both [repeat tests](https://github.com/blastoinc/os/commit/4638bb24e4f00e4dd0f4a2b0a7c27619707fc2bc) required the QEMU process to exit from SIGKILL. They used the same media and reproduced the empty EFI partition, specific refusal and full disk comparison.
+
 Separate fresh installs from the same two Core images completed setup and booted without the ISO. Both the [amd64](https://github.com/blastoinc/os/commit/834fc612b39bfdffce768ef13a152e34dc9745d5) and [arm64](https://github.com/blastoinc/os/commit/d9bbcb3e397d52aa50fa9c324dede0da3f14663a) runs removed the fallback file on the test disk, cancelled a repair, confirmed a repair from live media and booted from the repaired disk. Both final QCOW2 checks passed.
 
 The interruption test covers the checkpoint stage. It leaves an incomplete disk for inspection. It does not prove recovery during a write to the FAT partition or resilience to faults in a physical storage device.
