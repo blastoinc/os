@@ -229,3 +229,7 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Offline browser handoff
 
 [os.apps.browser.v1](apps-browser.blastospec) tests the native product URL and actual menu entry through the [browser test](../tests/trial_browser.py). Cases 0–3 select a single trial page. Cases 4–11 reject unsupported plans or guest configurations. Cases 12–19 refuse an unexpected interface, choice or command. Revision 2 adds cases 20–22 for a combined fixture install and product trial link. Revision 3 rejects the Debian mirror network in case 23. Cases 24–29 reject an empty, incorrect, altered or absent address and a background browser. Outputs 0–3 mean refusal, product link, general signup link and install with product link. The host runner never opens a browser. The [guest test](../APPS.md#verify-the-installed-browser) opens the menu entry and requires the exact URL in the active Firefox address bar.
+
+### Public signup check
+
+[os.apps.public-signup.v1](apps-public-signup.blastospec) measures native trial links against [local responses](../tests/trial_service_fixture.py). It exercises changed or missing defaults, a fallback catalog, extra and missing plans, ambiguous responses, service outages, unexpected destinations and page changes. Result 0 is an incomplete check, 1 reports the supplied default, 2 flags a fallback catalog and 3 records that the service supplied no default. The [separate public test](../APPS.md#check-public-trial-pages) is read-only and opt-in. No result can confer eligibility.
