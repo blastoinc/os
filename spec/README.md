@@ -11,6 +11,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
+| [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
@@ -139,7 +140,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Fresh live filesystem
 
-[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
+[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Revision 3 adds cases 45–49 for the installed LXQt URL helper, Firefox ESR, desktop entry tools, XDG utilities and a mismatched helper CPU. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
 
 ### Live source disk
 
@@ -201,3 +202,8 @@ Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU
 unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
 copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
+
+
+### Offline browser handoff
+
+[os.apps.browser.v1](apps-browser.blastospec) tests the native product URL and actual menu entry through the [browser test](../tests/trial_browser.py). Cases 0–3 select a single trial page. Cases 4–11 reject unsupported plans or guest configurations. Cases 12–19 refuse an unexpected interface, choice or command. Outputs 0, 1 and 2 mean refusal, product link and general signup link. The host runner never opens a browser. The [guest test](../APPS.md#tests) separately checks for an actual Firefox window.

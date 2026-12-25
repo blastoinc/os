@@ -27,6 +27,7 @@ import media_fixture
 import clean_fixture
 import inventory_fixture
 import preview_fixture
+import browser_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -181,6 +182,9 @@ RUNNERS = {
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-browser": ("os.apps.browser.v1", {
+        "scenario": span("browser-case", 19),
+    }, span("browser-check", 2), lambda run, v: run("apps-browser", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
@@ -216,7 +220,7 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 44),
+        "scenario": span("clean-case", 49),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
@@ -295,6 +299,8 @@ def measure(path, target):
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
+        if tool == "apps-browser":
+            return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
         if tool == "efi-recovery":

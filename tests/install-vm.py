@@ -19,6 +19,7 @@ import time
 
 from boot import poweroff
 import guest_network
+import trial_browser
 import docker_recovery
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -169,7 +170,7 @@ def graphical_install(console, parent, folder, failure, apps, password):
     (folder / "checkpoint").write_bytes(key)
 
 
-def product_checks(arch, apps):
+def product_checks(arch, apps, link=None):
     directory = "/usr/local/share/applications/"
     command = []
     for name in ("vibe", "pulse", "bots", "command-center", "node"):
@@ -181,11 +182,12 @@ def product_checks(arch, apps):
         for name, path in (("vibe", "trial/?plan=vibe"), ("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
                            ("trial", "trial/")):
             command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
-    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {4 if apps else 0}')
+    count = 1 if link else 4 if apps else 0
+    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {count}')
     return (" && ".join(command) + " && ").encode()
 
 
-def desktop_login(console, parent, password, failure, capture):
+def desktop_login(console, parent, password, failure, capture, link=None):
     # The serial console is a separate session. Type on the VM keyboard
     # only when tty1 is actually waiting for each response.
     def wait_for(prompt):
@@ -203,6 +205,8 @@ def desktop_login(console, parent, password, failure, capture):
                           for down in (True, False)]
                 execute({"execute": "input-send-event", "arguments": {"events": events}})
         desktop_ready(console, failure)
+        if link:
+            trial_browser.check(console, link, failure)
         execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
@@ -287,7 +291,7 @@ def repair_test(console, arch, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, docker=False, efi=False):
+        network="offline", fresh=True, docker=False, efi=False, link=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -345,6 +349,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 graphical_install(console, parent, folder, failure, apps, password)
             elif phase == "install":
                 options = b""
+                if link:
+                    options = trial_browser.selection(link, profile=profile, fresh=fresh, gui=gui,
+                                                      apps=apps, network=network)
                 if apps:
                     options = b" --app-and-trial-link vibe --link bots --link command-center --trial"
                     if arch == "arm64":
@@ -396,7 +403,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
                     b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
                     b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
-                    product_checks(arch, apps) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
+                    product_checks(arch, apps, link) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
@@ -413,7 +420,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
-                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"))
+                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link)
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
@@ -461,7 +468,16 @@ def main():
                           help="Restore the OS and verify a later Docker image and volume survive")
     parser.add_argument("--network-test", choices=("isolated", "internet"), default="offline",
                         help="Opt in to DHCP only or external Debian HTTPS and APT checks on a new owner VM")
+    parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
+                        help="Check a signup shortcut in Firefox after offline installation and rollback")
     args = parser.parse_args()
+    if args.test_trial_link:
+        try:
+            trial_browser.selection(args.test_trial_link, profile=args.profile, fresh=not args.boot_only,
+                                    gui=args.gui, apps=args.fixture_apps, network=args.network_test)
+        except ValueError as error:
+            parser.error(str(error))
+        args.owner = args.recover = True
     transaction = args.apt_recover or args.kernel_recover or args.docker_recover
     if args.efi_repair:
         if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
@@ -487,7 +503,9 @@ def main():
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
-                 docker=args.docker_recover, network=args.network_test, fresh=not args.boot_only, efi=args.efi_repair)
+                 docker=args.docker_recover, network=args.network_test,
+                 fresh=not args.boot_only, efi=args.efi_repair,
+                 link=args.test_trial_link)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
