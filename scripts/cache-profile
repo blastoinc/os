@@ -8,7 +8,7 @@ profile=${2:?choose desktop or recovery}
 [[ $profile == desktop || $profile == recovery ]]
 [[ $arch == amd64 || $arch == arm64 ]]
 [[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
-base="debian-13-generic-$arch-20261217-2695.qcow2"
+base=$(python3 vm/pins.py image "$arch")
 (cd out/cache; grep -F "  $base" ../../vm/images.sha512 | sha512sum -c -)
 cache="$PWD/out/cache/$profile-$arch"
 mkdir -p "$cache"/{lists/partial,empty}

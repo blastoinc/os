@@ -1,6 +1,6 @@
 # Future AI features for Blasto OS
 
-**Status — deferred.** These 20 ideas are a design backlog. None is included in the OS today. The first priority is a dependable [Debian desktop and CLI](../../GOALS.md) with reliable installation, [Btrfs recovery](../../RECOVERY.md), signed updates and [tested VM downloads](../../DOWNLOADS.md). The OS must remain usable offline and without a Blasto account.
+**Planned, waiting for the non-AI work to finish.** The [ordered checklist](../../PLAN.md#7-ordered-ai-checklist) tracks all 20 features. None is included in the OS today. The first priority is a dependable [Debian desktop and CLI](../../GOALS.md) with reliable installation, [Btrfs recovery](../../RECOVERY.md), signed updates and [tested VM downloads](../../DOWNLOADS.md). The OS must remain usable offline and without a Blasto account.
 
 ## A possible first experience
 
@@ -52,6 +52,6 @@ A laptop fails to connect after an update. The user opens **Blasto System Report
 - Show the exact destination and data before sending a request. Exclude secrets, full logs and unrelated files by default. Allow editing and cancellation.
 - Treat AI output as advice. File changes, package operations, settings, job submission and rollback must use the regular controls and explicit confirmation. Never execute model-generated shell text automatically.
 - Handle unavailable services, missing permissions and offline sessions without blocking sign-in, installation, updates or recovery.
-- After the [OS release gates](../../PLAN.md) are met, consider starting with Ask Blasto, Wi-Fi doctor and Update preview. Revisit each proposal in a focused PR with its own [BlastoSpec](../../spec/README.md), failure cases, accessibility review and tests on both architectures.
+- After all non-AI work is complete, start at 1 and follow the [checklist](../../PLAN.md#7-ordered-ai-checklist) through 20 without skipping or overlapping features. Give each feature a focused PR with its own [BlastoSpec](../../spec/README.md), failure cases, accessibility review and tests on both architectures.
 
-This document creates no service integration, dependency, entitlement, background process or release commitment.
+This plan adds no service dependency or background process. Each entry still requires implementation and verification.

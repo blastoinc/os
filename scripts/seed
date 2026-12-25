@@ -11,18 +11,7 @@ if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-dist="$stage/repo/dists/trixie"
-pool="$stage/repo/pool/main/h/hello"
-mkdir -p "$dist/main/binary-$arch" "$pool"
-cp out/cache/InRelease "$dist"
-cp "out/cache/$arch/Packages.xz" "$dist/main/binary-$arch/"
-cp "out/cache/$arch/hello_2.10-5_$arch.deb" "$pool/"
-for path in b/btrfs-progs l/lzo2 r/reiserfsprogs; do
-    mkdir -p "$stage/repo/pool/main/$path"
-done
-cp "out/cache/$arch"/btrfs-progs_*.deb "$stage/repo/pool/main/b/btrfs-progs/"
-cp "out/cache/$arch"/liblzo2-2_*.deb "$stage/repo/pool/main/l/lzo2/"
-cp "out/cache/$arch"/libreiserfscore0t64_*.deb "$stage/repo/pool/main/r/reiserfsprogs/"
+python3 vm/pins.py seed "$arch" "$stage/repo"
 cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
 cp vm/{user-data,provision} "$stage"
 printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
@@ -33,8 +22,9 @@ if [[ $profile != core ]]; then
 fi
 if [[ $profile == desktop ]]; then
     cp desktop/install "$stage/"
-    XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache" inkscape desktop/horizon.svg --export-filename="$stage/horizon.png"
-    extras+=("$stage"/{install,horizon.png})
+    mkdir "$stage/artwork"
+    scripts/brand-assets "$stage/artwork"
+    extras+=("$stage/install" "$stage/artwork")
 elif [[ $profile == recovery ]]; then
     cp vm/kernel-test "$stage/install"
     extras+=("$stage/install")

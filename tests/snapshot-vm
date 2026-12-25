@@ -10,7 +10,7 @@ work=$(mktemp -d out/snapshot-test.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{scripts,vm,out}
 cp scripts/{vm,seed} "$work/scripts/"
-cp vm/{images.sha512,sources.sha256,user-data} "$work/vm/"
+cp vm/{pins.py,images.sha512,sources.sha256,user-data} "$work/vm/"
 cp "out/blasto-hw-$arch.deb" "$work/out/"
 ln -s "$PWD/out/cache" "$work/out/cache"
 cp tests/snapshot-guest "$work/vm/provision"

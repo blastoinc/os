@@ -5,9 +5,11 @@ import os
 from pathlib import Path
 import subprocess
 
+import upstream_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
+import branding
 import exports
 import media_fixture
 
@@ -107,6 +109,9 @@ RUNNERS = {
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "upstream-inputs": ("os.upstream.inputs.v1", {
+        "scenario": span("input-case", 16),
+    }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
     }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
@@ -129,6 +134,9 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "desktop-branding": ("os.desktop.branding.v1", {
+        "scenario": span("artwork-case", 5),
+    }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
@@ -155,6 +163,8 @@ def measure(path, target):
             return recovery_fixture.restore(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
+        if tool == "inputs":
+            return upstream_fixture.inputs(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "source":
@@ -163,6 +173,8 @@ def measure(path, target):
             return media_fixture.live(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "artwork":
+            return branding.exercise(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
 
     results = []

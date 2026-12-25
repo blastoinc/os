@@ -41,7 +41,8 @@ case "$mode" in
         (cd out/cache && sha512sum -c ../../vm/images.sha512 && sha256sum -c ../../vm/sources.sha256)
         BLASTO_PROFILE="$profile" scripts/seed "$arch"
         cp "$vars" "$dir/vars.fd"
-        cp --reflink=auto "out/cache/debian-13-generic-$arch-20261217-2695.qcow2" "$disk"
+        base=$(python3 vm/pins.py image "$arch")
+        cp --reflink=auto "out/cache/$base" "$disk"
         args+=(-drive "if=none,id=seed,format=raw,readonly=on,file=$dir/seed.img"
                -device "virtio-blk-pci,drive=seed,addr=0x2") ;;
     live)

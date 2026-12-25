@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/blasto-lockup-dark.svg">
+  <img src="branding/blasto-lockup-light.svg" alt="Blasto" width="196">
+</picture>
+
 # Blasto OS
 
 A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
@@ -24,6 +29,10 @@ Use the image matching the VM's CPU architecture. Mac and Windows are VM hosts. 
 ### Apps and commands
 
 Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `apt search`, `apt install` and `systemctl status` carry over. Choose packages built for Debian 13 and your CPU architecture. Avoid mixing Ubuntu repositories, PPAs or arbitrary Ubuntu .deb files into Debian. A compatible filename alone says little about library dependencies.
+
+### Updates
+
+Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. A separate signed Blasto package channel is still pending.
 
 ## What we want to improve
 
@@ -53,10 +62,12 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 ## Future ideas
 
-The [20 optional AI ideas for Blasto Core](docs/ai/README.md) are deferred until the operating system is ready. No AI service is required to use Blasto OS.
+All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.
 
 ## Contributing and licensing
 
 Every change requires a pull request, a [BlastoSpec check](spec/README.md), Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
+
+See the [Blasto artwork notes](branding/README.md) for logo attribution and local build checks.
 
 Original Blasto OS work is copyright 2026 Blasto Inc. and uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](THIRD_PARTY_LICENSES.md). Review [NOTICE](NOTICE) and the [image distribution checklist](LICENSING.md).

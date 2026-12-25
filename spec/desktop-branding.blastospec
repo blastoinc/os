@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.desktop.branding.v1",
+  "revision": 1,
+  "purpose": "Stage only the complete, verified set of official desktop marks for each guest build.",
+  "inputs": {
+    "scenario": {"min":0,"max":5,"unit":"artwork-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"artwork-status"},
+  "examples": [
+    {"id":"official","rule":"Allow the original icon and both wordmarks.","inputs":{"scenario":0},"expected":0},
+    {"id":"missing","rule":"Refuse a missing dark wordmark.","inputs":{"scenario":1},"expected":1},
+    {"id":"changed","rule":"Refuse a damaged icon.","inputs":{"scenario":2},"expected":1},
+    {"id":"unlisted","rule":"Reject an inventory with an omitted pin.","inputs":{"scenario":3},"expected":1},
+    {"id":"link","rule":"A linked asset must not substitute for the tracked file.","inputs":{"scenario":4},"expected":1},
+    {"id":"destination","rule":"Do not replace earlier staged files.","inputs":{"scenario":5},"expected":1}
+  ]
+}
