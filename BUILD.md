@@ -140,7 +140,7 @@ All builds exclude Blasto products and Stack Installer. Remove the retired `BLAS
 
 This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
 
-To try the standard ISO on another computer, run `scripts/preview-kit arm64 desktop` with the matching CPU and edition. Keep the original build inputs until it finishes. Copy the [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) and compare the ISO digest with the build host.
+To move a standard build to another computer, append `--preview-zip` to the build command. For an existing verified build, run `scripts/preview-kit arm64 desktop --zip` with its CPU and edition. Keep the powered-off build disk and inputs in place until the archive check finishes. Follow the [transfer instructions](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) to compare the ZIP and ISO digests. Omit `--zip` for a [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder).
 
 ### How the live filesystem is built
 

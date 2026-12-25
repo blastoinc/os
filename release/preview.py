@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 sys.path.insert(0, str(ROOT / "live"))
 import inventory
+import portable
 from audit import audit, check_installer_paths, read
 from inventory import capture
 from source import verify, require
@@ -77,6 +78,8 @@ def check_initrd(names, profile):
     check_installer_paths(names)
     require(not any(n.endswith("/product-test-ca.pem") for n in names),
             "Do not export media prepared for the isolated product download test.")
+    require("install/usr/lib/blasto-live/products.json" not in names,
+            "Build a standard ISO without optional product metadata before export")
     for path in ("init", "bin/busybox", "install/usr/bin/blasto-install", "install/usr/bin/blasto-guest",
                  "install/usr/lib/blasto-live/guest_report.py", "install/usr/lib/blasto/guest-check"):
         require(names.count(path) == 1, "Missing or duplicate live installer file")
@@ -152,18 +155,20 @@ def finish(dest, iso, checksum, arch, profile):
     (dest / "README.txt").write_text(guide)
     for name in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"):
         shutil.copyfile(ROOT / name, dest / name)
-    paths = sorted(p for p in dest.rglob("*") if not p.is_dir())
+    paths = sorted((p for p in dest.rglob("*") if not p.is_dir()), key=lambda p: p.relative_to(dest).as_posix())
     hashes = {p: digest(p) for p in paths}
     require(hashes[iso] == checksum, "ISO changed during inspection")
     (dest / "SHA256SUMS").write_text("".join(f"{h}  {p.relative_to(dest)}\n" for p, h in hashes.items()))
+    hashes[dest / "SHA256SUMS"] = digest(dest / "SHA256SUMS")
+    return {p.relative_to(dest).as_posix(): h for p, h in hashes.items()}
 
 
-def build(arch, profile):
+def build(arch, profile, *, as_zip=False):
     require(os.geteuid() != 0, "Use an unprivileged Linux build account")
     require(arch in EFI and profile in ("desktop", "core"), "Unknown guest CPU or edition")
     folder = OUT / (arch if profile == "core" else f"desktop-{arch}")
     previews = OUT / "previews"
-    output = previews / f"{profile}-{arch}"
+    output = previews / (f"blasto-{profile}-{arch}-preview.zip" if as_zip else f"{profile}-{arch}")
     name = f"blasto-{profile}-{arch}.iso"
     require(folder.is_dir() and folder.resolve() == folder, "Use the local ISO build directory")
     previews.mkdir(exist_ok=True)
@@ -179,9 +184,12 @@ def build(arch, profile):
             dest.mkdir()
             iso, checksum = copy_iso(folder, dest, name)
             inspect(folder, dest, iso, arch, profile, kernel, Path(temp).resolve())
-            finish(dest, iso, checksum, arch, profile)
+            hashes = finish(dest, iso, checksum, arch, profile)
             require(not output.exists() and not output.is_symlink(), "Preview destination changed")
-            dest.rename(output)
+            if as_zip:
+                portable.write(dest, name, hashes, output)
+            else:
+                dest.rename(output)
     return output, checksum
 
 
@@ -189,9 +197,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=tuple(EFI))
     parser.add_argument("profile", choices=("desktop", "core"))
+    parser.add_argument("--zip", action="store_true", help="Write one verified ZIP for a private VM test")
     args = parser.parse_args()
     try:
-        path, checksum = build(args.arch, args.profile)
+        path, checksum = build(args.arch, args.profile, as_zip=args.zip)
+        if args.zip:
+            print(f"ZIP SHA-256 {digest(path)}")
         print(f"Private unsigned preview in {path}\nISO SHA-256 {checksum}")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(f"Preview stopped. {error}")

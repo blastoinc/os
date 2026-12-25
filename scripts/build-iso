@@ -3,10 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 usage() {
-    echo 'Usage: scripts/build-iso amd64|arm64 core|desktop' >&2
+    echo 'Usage: scripts/build-iso amd64|arm64 core|desktop [--preview-zip]' >&2
     exit 2
 }
-[[ $# == 2 ]] || usage
+[[ $# == 2 || ( $# == 3 && $3 == --preview-zip ) ]] || usage
+if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_PRODUCT_URL ||
+                   -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
+    echo 'Use standard media for a private preview ZIP.' >&2
+    exit 2
+fi
 arch=$1
 profile=$2
 [[ $arch == amd64 || $arch == arm64 ]] || usage
@@ -46,3 +51,6 @@ scripts/iso "$arch" "$profile"
 python3 tests/boot.py "$arch" --profile "$profile" --live --timeout 1800
 (cd "$dir" && sha256sum -c "blasto-$profile-$arch.iso.sha256")
 echo "Passed both live boots. Local development image: $dir/blasto-$profile-$arch.iso"
+if [[ ${3:-} == --preview-zip ]]; then
+    scripts/preview-kit "$arch" "$profile" --zip
+fi
