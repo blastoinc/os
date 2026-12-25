@@ -22,9 +22,11 @@ from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
 import controller_fixture
+import ethernet_fixture
 import branding
 import exports
 import media_fixture
+import manifest_fixture
 import clean_fixture
 import inventory_fixture
 import preview_fixture
@@ -255,9 +257,15 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-ethernet": ("os.vm.ethernet.v1", {
+        "scenario": span("ethernet-case", 20),
+    }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
         "scenario": span("controller-case", 26),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
+    "vm-manifest": ("os.vm.manifest.v1", {
+        "scenario": span("manifest-case", 38),
+    }, span("manifest-result", 1), lambda run, v: run("manifest", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
@@ -278,7 +286,7 @@ RUNNERS = {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-inventory": ("os.release.inventory.v1", {
-        "scenario": span("inventory-case", 24),
+        "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
@@ -323,10 +331,14 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
+        if tool == "ethernet":
+            return ethernet_fixture.measure(target, *args)
         if tool == "docker-recovery":
             return docker_recovery_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
+        if tool == "manifest":
+            return manifest_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "clean":

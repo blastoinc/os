@@ -1,28 +1,45 @@
 #!/bin/bash
-# Export only package names, versions, architecture, checksums and references.
+# Export a checked guest package inventory. Keep the raw disk out of the build folder.
 set -euo pipefail
+umask 077
 cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/manifest amd64|arm64 core|desktop|docker|recovery}
 profile=${2:?choose core, desktop, docker or recovery}
-[[ $arch == amd64 || $arch == arm64 ]]
+[[ $# == 2 && ( $arch == amd64 || $arch == arm64 ) && $EUID != 0 ]] || exit 2
 case "$profile" in
     core) dir=out/$arch ;;
     desktop|docker) dir=out/$profile-$arch ;;
     recovery) dir=out/vm-recovery-$arch ;;
     *) exit 2 ;;
 esac
-exec 9>"$dir/vm.lock"
+[[ -d $dir && $(realpath "$dir") == "$PWD/$dir" && ! -L $dir/vm.lock ]]
+[[ ! -e $dir/vm.lock || -f $dir/vm.lock ]]
+exec 9>>"$dir/vm.lock"
 flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk="$dir/$profile.qcow2"
-tmp=$(mktemp -d "$dir/export.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
-qemu-img check "$disk"
+for path in "$disk" "$dir/seed.img"; do
+    [[ -f $path && -s $path && ! -L $path ]] || { echo "Expected a local file: $path" >&2; exit 1; }
+done
+for path in "$dir/packages.tsv" "$dir/SHA256SUMS"; do
+    [[ ! -L $path && ( ! -e $path || -f $path ) ]] || { echo "Invalid output: $path" >&2; exit 1; }
+done
+python3 -I live/source.py --check-disk "$disk"
+qemu-img check -f qcow2 "$disk"
+# Only the two small reports need to be on the destination filesystem. Keep
+# the transient partition and dpkg database in private system temporary space.
+stage=$(mktemp -d "$dir/export.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+raw=$(mktemp -d)
+trap 'rm -rf -- "$raw" "$stage"' EXIT
 qemu-img convert --image-opts -O raw \
-    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$tmp/root"
-debugfs -R "dump /var/lib/dpkg/status $tmp/status" "$tmp/root"
-test -s "$tmp/status"
-python3 vm/inventory.py "$tmp/status" >"$tmp/packages.tsv"
-mv "$tmp/packages.tsv" "$dir/"
-(cd "$dir"; sha256sum "$profile.qcow2" seed.img packages.tsv > SHA256SUMS)
+    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$raw/root"
+(cd "$raw"; debugfs -R "dump /var/lib/dpkg/status status" root)
+test -s "$raw/status"
+python3 -I vm/inventory.py "$raw/status" "$arch" >"$stage/packages.tsv"
+(cd "$dir"; sha256sum "$profile.qcow2" seed.img) >"$stage/SHA256SUMS"
+(cd "$stage"; sha256sum packages.tsv) >>"$stage/SHA256SUMS"
+# Publish the checksum list last. Readers take vm.lock and check all three files.
+mv -T "$stage/packages.tsv" "$dir/packages.tsv"
+mv -T "$stage/SHA256SUMS" "$dir/SHA256SUMS"
 wc -l "$dir/packages.tsv"
 cat "$dir/SHA256SUMS"
