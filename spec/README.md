@@ -15,6 +15,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
+| [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
@@ -144,3 +145,7 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Debian kernel menu
 
 [os.kernel.menu.v1](kernel-menu.blastospec) runs the [native policy](../src/kernel-action.blasto) and [menu writer](../recovery/bootmenu.py) against temporary Debian boot trees. The [fixture](../tests/kernel_fixture.py) substitutes an initramfs file list and uses the test user's ownership for its own files. Outputs mean refusal with an unchanged menu (0), only the older entry (1), both in newest-first order (2), only the newer entry (3), or a rejected or changed checkpoint manifest (4). Cases 0–9 exercise installation, updates and incomplete boot pairs. Cases 10–17 cover removal, CPU, version and hook validation. Cases 18–22 check atomic replacement, snapshot integrity and interrupted removals. Use the [installed-system exercise](../RECOVERY.md#installed-kernel-fallback) for real kernel packages, boot order and Btrfs recovery.
+
+## Installed VM network tests
+
+[os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
