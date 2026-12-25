@@ -1,0 +1,62 @@
+Blasto OS | Debian 13 | {profile} | {arch}
+Private, unsigned development build for an isolated test VM
+
+Use {iso} on {platform}.
+Keep the files private. This kit has no release signature, commercial app
+packages, trial entitlements, disk encryption or Secure Boot support.
+Testing in QEMU cannot establish support for another hypervisor.
+
+Verify your copy
+----------------
+
+Run one of these commands from the folder that contains this file.
+
+macOS        shasum -a 256 {iso}
+Windows      Get-FileHash -Algorithm SHA256 .\{iso}
+Linux        sha256sum {iso}
+
+Expected SHA-256
+{checksum}
+
+Compare the result with the original Linux build output through a trusted
+channel. A local checksum can detect an incomplete copy. It cannot prove
+who made a file. Stop if the values differ. To check the complete kit, use
+sha256sum -c SHA256SUMS on Linux or shasum -a 256 -c SHA256SUMS on macOS.
+
+Try Blasto OS
+-------------
+
+1. Use the matching guest CPU. Choose a new Debian Linux VM with UEFI,
+   two virtual CPUs, 4 GiB RAM and one empty 24 GiB virtual disk using
+   512-byte logical sectors. Start offline with shared folders disabled.
+   Never attach a physical disk or change the physical computer's security
+   settings. Mount the ISO as read-only optical media.
+
+   On a Mac use the matching Parallels Desktop or VMware Fusion version.
+   On an Intel or AMD Windows PC use the amd64 build with VMware Workstation
+   or Hyper-V Generation 2. These hosts are awaiting testing. For an ARM64
+   guest try NVMe first. The current ARM64 kernel lacks VMware PVSCSI.
+   In QEMU use a VirtIO block disk with serial BLASTO-TARGET.
+
+2. Boot the ISO. The temporary live session signs in automatically.
+   Try the terminal or LXQt desktop. Shut down to discard the session.
+
+3. To install, run blasto-install --preview and inspect the target first.
+   Then run blasto-install, or open Install Blasto OS from System Tools
+   on Desktop. Stop if the guest rejects the disk or the details differ.
+   Choose a new local administrator password. Desktop product links are
+   optional and start unselected. The service determines trial eligibility
+   and length. Adding a link never starts a trial.
+
+4. Only confirm the displayed phrase for a new, disposable virtual disk.
+   Keep the VM running until the installer finishes. Shut down, eject
+   the ISO and boot from the virtual disk. Verify local sign-in. Keep the
+   original ISO for recovery and back up important data separately.
+
+Record the CPU, VM settings, hypervisor and version, ISO checksum, and the
+last successful step. Exclude passwords, invitation codes and identifiers.
+See https://github.com/blastoinc/os/blob/main/INSTALL.md for current limits.
+
+The inventory folder lists installed packages, original notices, source
+references and boot inputs for review. Rights and corresponding source
+obligations must be checked before distribution.

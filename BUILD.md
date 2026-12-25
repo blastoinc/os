@@ -127,6 +127,8 @@ Desktop builds omit product packages by default. The [private bundle instruction
 
 This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
 
+To try the standard ISO on another computer, run `scripts/preview-kit arm64 desktop` with the matching CPU and edition. Keep the original build inputs until it finishes. Copy the [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) and compare the ISO digest with the build host.
+
 ### How the live filesystem is built
 
 Before provisioning Desktop, the seed builder checks that the profile cache includes the requested packages and GTK bindings for this CPU. If the cache predates the current package list, rebuild it with `scripts/cache-profile amd64 desktop` or the ARM64 equivalent.
