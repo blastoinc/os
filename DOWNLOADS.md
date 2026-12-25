@@ -61,6 +61,27 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
+## Storage controller tests
+
+After building the two [Core ISOs](BUILD.md#live-iso), run the following checks as an ordinary user on the Linux build machine. The fixture creator uses `mkfs.ext4` on new regular files. The host checks require `blkid` from util-linux.
+
+```sh
+python3 tests/controller_probe.py amd64
+python3 tests/controller_probe.py arm64
+```
+
+Each QEMU guest boots its verified optical image with five labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
+
+| Model in QEMU | Expected Linux driver |
+| --- | --- |
+| VirtIO block | `virtio_blk` |
+| VirtIO SCSI | `virtio_scsi` |
+| NVMe | `nvme` |
+| SATA | `ahci` |
+| VMware PVSCSI | `vmw_pvscsi` on amd64. Unavailable on this arm64 kernel. |
+
+See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. The test does not enable new installer disk models.
+
 ## Release gate
 
 - Build new, sanitized images. Verify architecture, profile, bootloader and package inventory against the [compatibility table](README.md#compatibility).
