@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
+import installer_fixture
 import upstream_fixture
 import stack_fixture
 import recovery_fixture
@@ -148,6 +149,9 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-guard": ("os.install.guard.v1", {
+        "scenario": span("guard-case", 14),
+    }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
         "state": span("disk-state", 3), "reply": span("reply", 2),
@@ -203,6 +207,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "guard":
+            return installer_fixture.guard(target, *args)
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
         if tool == "export":
