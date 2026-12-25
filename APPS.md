@@ -126,3 +126,21 @@ python3 tests/trial_service.py --public-pages
 The [check](tests/trial_service.py) makes five HTTPS GET requests to `blasto.dev` with no credentials, cookies, redirects or form submissions. It compares native URLs before making requests and requires the expected product IDs and a plan selector on each page. It reports a fallback response and any service default at the time of the check. The OS never uses this observation to choose trial terms. An unavailable page makes this test incomplete. It has no effect on installation.
 
 A successful check establishes only that public links and catalog entries exist. It does not run the site's JavaScript or confirm plan preselection. Use an approved non-billable test account to check invitation handling, selection, service refusal, cancellation, eligibility and expiry before and after system recovery. Keep account details and invitation codes out of test logs.
+
+### Check private product installers
+
+Use only builds you are authorized to test. Start in a private checkout with a standard Core recovery ISO and a [private Desktop ISO](#prepare-a-trusted-private-package-bundle) for the same CPU. Keep the images, screenshots, console logs and signing material private. The test uses the actual packages and runs their code. The data-only test fixtures have no application window and cannot pass this test.
+
+Choose one or more packages that are present on the ISO. For example, to check Vibe, Bots, Command Center and Node together, run the following on the Linux build host.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --gui \
+    --test-product vibe --test-product bots \
+    --test-product command-center --test-product node
+```
+
+Use `--test-product pulse` for a signed Pulse build. Repeat on `arm64` with separate packages and media. Each exercise needs a new 8 GiB virtual disk and enough space for the selected packages. Leave the VM offline. Allow several additional guest boots for the application checks.
+
+The runner checks that setup starts on Skip. It chooses **Install app + trial signup link** for products with an individual trial page, **Install app** for the others and the separate general signup link. It creates a local owner with a temporary password, signs in and compares the package names, architectures and signup commands against the selection before and after rollback. Each product then gets its own temporary copy-on-write disk based on that restored system. The runner opens its installed desktop launcher and waits for a new normal window from an executable belonging to the package. The window must still be present after ten seconds.
+
+A pass covers offline installation, menus and startup on that test image. It does not verify product functionality, publisher approval, trial eligibility, acceptance, billing or expiry. Those need separate service and release checks.

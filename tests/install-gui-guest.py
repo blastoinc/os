@@ -73,13 +73,22 @@ fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstanc
 signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
 assert len(fields) == 6 and not signup.get_active()
 assert all(field.get_active_id() == "skip" for field in fields.values())
-if "--fixture-apps" in sys.argv:
+if "--products" in sys.argv:
+    names = sys.argv[sys.argv.index("--products") + 1:]
+    labels_by_id = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
+                    "command-center": "Command Center"}
+    for name in names:
+        action = "install-link" if name in ("vibe", "bots", "pulse") else "install"
+        if not fields[labels_by_id[name]].set_active_id(action):
+            raise RuntimeError("Selected package unavailable on this ISO")
+elif "--fixture-apps" in sys.argv:
     assert fields["Vibe"].set_active_id("install-link")
     if os.uname().machine == "aarch64":
         assert fields["Pulse"].set_active_id("install")
     assert fields["Bots"].set_active_id("link")
     assert fields["Command Center"].set_active_id("link")
     assert not fields["Node"].set_active_id("install")
+if "--products" in sys.argv or "--fixture-apps" in sys.argv:
     signup.set_active(True)
     button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
     button.clicked()

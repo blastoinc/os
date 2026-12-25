@@ -41,6 +41,7 @@ import download_fixture
 import preview_fixture
 import removable_fixture
 import browser_fixture
+import qualification_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -201,6 +202,9 @@ RUNNERS = {
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-qualification": ("os.apps.qualification.v1", {
+        "scenario": span("qualification-case", 28),
+    }, span("qualification-result", 4), lambda run, v: run("qualification", v["scenario"])),
     "apps-browser": ("os.apps.browser.v1", {
         "scenario": span("browser-case", 29),
     }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
@@ -313,7 +317,7 @@ RUNNERS = {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
     "docker-setup": ("os.docker.setup.v1", {
-        "scenario": span("engine-setup-case", 40),
+        "scenario": span("engine-setup-case", 41),
     }, span("engine-setup-state", 3), lambda run, v: run("engine-setup", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
@@ -362,6 +366,8 @@ def measure(path, target):
             return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
+        if tool == "qualification":
+            return qualification_fixture.measure(target, run, *args)
         if tool == "apps-browser":
             return browser_fixture.measure(target, run, *args)
         if tool == "setup":

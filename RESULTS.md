@@ -230,6 +230,19 @@ The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67
 
 These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
 
+### Setup on small displays
+
+On December 25, 2026 UTC the [GTK test](tests/installer-ui.py) ran on an amd64 host with a simulated disk service. Each Xvfb work area passed with the normal font and again with Sans 16. All six product menus started on Skip. Tab reached every product, the general signup option, navigation, account fields and disk confirmation. The product notice was visible on entry. Only the matching disk phrase enabled installation. The test service received one installation request.
+
+| Work area in logical pixels | Window | Branding panel |
+| --- | --- | --- |
+| 640 × 448 | 600 × 384 | Hidden |
+| 800 × 568 | 760 × 504 | Narrow |
+| 814 × 648 | 774 × 584 | Full |
+| 1280 × 800 | 780 × 620 | Full |
+
+A separate [ARM64 QEMU run](https://github.com/blastoinc/os/commit/643fe2df516f56250c694b64aa587bcf9f4b11c2) used a 1280 × 800 display and fresh Desktop media. Setup created a local administrator and installed signed Vibe and Pulse test packages with signup links for Vibe, Bots and the general catalog plus a Command Center information link. The owner signed in, restored the initial checkpoint from Core media and signed in again. Package checks, shortcuts and the final QCOW2 check passed. No online account was involved. The small work areas still need direct testing on the target VM products.
+
 ### Installed trial shortcuts
 
 Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
@@ -253,6 +266,17 @@ On December 25, a separate offline QEMU Desktop test at [the reviewed setup revi
 Each application started from its installed desktop entry as an ordinary user in a separate boot of the restored disk. The test matched a new X11 window to an executable installed by the selected package and checked it again after ten seconds. All four passed that startup check.
 
 An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
+
+A later [graphical installer test with a local owner](https://github.com/blastoinc/os/commit/18e1b70419e13c9187d3d97bb4619f2823cc55df) ran on a fresh 8 GiB amd64 virtual disk. The [private package exercise](APPS.md#check-private-product-installers) used a signed test bundle with four real applications, each selected from its own row. The test chose a password, signed in, verified the packages and signup shortcuts, cancelled a restore, confirmed a restore and signed in again. The disk passed its consistency check. Each launch then used a new temporary copy of the same restored disk.
+
+| Product | During setup | First boot and restored boot | Window after restore |
+| --- | --- | --- | --- |
+| Vibe | Install app and Vibe trial signup link | Package and link verified | Passed |
+| Bots | Install app and Bots trial signup link | Package and link verified | Passed |
+| Command Center | Install app | Package verified | Passed |
+| Node | Install app | Package verified | Passed |
+
+The separate general signup link was selected and checked on both boots. No individual Command Center or Node plan was assumed. The test matched the exact link commands and checked that no other optional package or setup link appeared. All four windows belonged to the local owner and to executables from the corresponding package. The guest had only loopback, so no signup or billing request was made.
 
 This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
 
