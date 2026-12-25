@@ -47,6 +47,17 @@ def wifi(run, values):
             "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
 
 
+def vm_host(run, values):
+    cpus = ("amd64", "arm64", "unknown")
+    args = (cpus[values["host"]], cpus[values["guest"]],
+            ("missing", "present", "unknown")[values["emulator"]],
+            ("access", "restricted", "missing", "unknown")[values["device"]],
+            ("native", "vm", "unknown")[values["inside"]])
+    code = run("virtualization", *args).split()[0]
+    return ("[unknown]", "[candidate]", "[cross]", "[device]",
+            "[nested]", "[restricted]", "[emulator]").index(code)
+
+
 def engine(run, values):
     args = (("ordinary", "privileged", "unknown")[values["account"]],
             ("restricted", "writable", "missing", "unknown")[values["socket"]],
@@ -207,6 +218,11 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-host": ("os.vm.host.v1", {
+        "host": span("cpu", 2), "guest": span("cpu", 2),
+        "emulator": span("emulator", 2), "device": span("kvm-access", 3),
+        "inside": span("environment", 2),
+    }, span("host-advice", 6), vm_host),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
