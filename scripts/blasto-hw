@@ -16,12 +16,17 @@ for interface in "$base"/class/net/*; do
         continue
     fi
     count=$((count+1))
+    # One wireless PHY may expose more than one RF-kill entry. Give an
+    # observed hardware block priority even if software is also blocking it.
     radio=unknown
-    for switch in "$interface"/phy80211/rfkill*/hard; do
-        [ -r "$switch" ] || continue
-        case "$(cat "$switch")" in
-            1) radio=blocked; break ;;
-            0) radio=open ;;
+    for switch in "$interface"/phy80211/rfkill*; do
+        [ -d "$switch" ] || continue
+        hard=$(cat "$switch/hard" 2>/dev/null) || hard=unknown
+        soft=$(cat "$switch/soft" 2>/dev/null) || soft=unknown
+        case "$hard/$soft" in
+            1/*) radio=blocked; break ;;
+            */1) radio=disabled ;;
+            0/0) if [ "$radio" = unknown ]; then radio=open; fi ;;
         esac
     done
     "$adviser" present "$radio" untested unknown

@@ -96,6 +96,9 @@ if dpkg --compare-versions "$tools" ge 0.4.0-1; then
     blasto-vm-host amd64 | grep -F '[emulator]'
 fi
 /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
+if dpkg --compare-versions "$tools" ge 0.5.0-1; then
+    /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
+fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
 test ! -e /usr/sbin/sshd
