@@ -29,6 +29,7 @@ import media_fixture
 import manifest_fixture
 import clean_fixture
 import inventory_fixture
+import download_fixture
 import preview_fixture
 import browser_fixture
 
@@ -289,6 +290,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "release-index": ("os.release.index.v1", {
+        "scenario": span("catalog-case", 38),
+    }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
@@ -357,6 +361,8 @@ def measure(path, target):
             return container_fixture.check(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
+        if tool == "download-index":
+            return download_fixture.measure(target, run, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":
