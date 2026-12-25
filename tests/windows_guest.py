@@ -118,6 +118,11 @@ def guest(console, password, restored):
     console.wait(b"BLASTO_SYSTEM_OK")
 
 
+def show_desktop(console, parent, folder, phase, password):
+    with VM["monitor"](parent) as execute:
+        VM["desktop_login"](console, execute, password, FAIL, folder / (phase + ".ppm"), None)
+
+
 def exercise(arch, profile, folder, phase, password, code, key=None, timeout=3600):
     parent, channel = socket.socketpair()
     failure_test = phase in ("occupied", "interrupt", "retry", "original")
@@ -180,7 +185,7 @@ def exercise(arch, profile, folder, phase, password, code, key=None, timeout=360
                 else:
                     guest(console, password, phase == "restored")
                     if desktop:
-                        VM["desktop_login"](console, parent, password, FAIL, folder / (phase + ".ppm"), None)
+                        show_desktop(console, parent, folder, phase, password)
                 if not desktop and phase != "interrupt":
                     VM["poweroff"](parent)
             console.wait()
