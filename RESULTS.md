@@ -209,6 +209,19 @@ The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67
 
 These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
 
+### Setup on small displays
+
+On December 25, 2026 UTC the [GTK test](tests/installer-ui.py) ran on an amd64 host with a simulated disk service. Each Xvfb work area passed with the normal font and again with Sans 16. All six product menus started on Skip. Tab reached every product, the general signup option, navigation, account fields and disk confirmation. The product notice was visible on entry. Only the matching disk phrase enabled installation. The test service received one installation request.
+
+| Work area in logical pixels | Window | Branding panel |
+| --- | --- | --- |
+| 640 × 448 | 600 × 384 | Hidden |
+| 800 × 568 | 760 × 504 | Narrow |
+| 814 × 648 | 774 × 584 | Full |
+| 1280 × 800 | 780 × 620 | Full |
+
+A separate [ARM64 QEMU run](https://github.com/blastoinc/os/commit/643fe2df516f56250c694b64aa587bcf9f4b11c2) used a 1280 × 800 display and fresh Desktop media. Setup created a local administrator and installed signed Vibe and Pulse test packages with signup links for Vibe, Bots and the general catalog plus a Command Center information link. The owner signed in, restored the initial checkpoint from Core media and signed in again. Package checks, shortcuts and the final QCOW2 check passed. No online account was involved. The small work areas still need direct testing on the target VM products.
+
 ### Installed trial shortcuts
 
 Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
