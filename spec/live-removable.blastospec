@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "operation": "os.live.removable.v1",
+  "revision": 1,
+  "purpose": "Exercise a read-only emulated USB boot from the existing hybrid ISO without attaching a physical device.",
+  "inputs": {
+    "scenario": {"min":0,"max":20,"unit":"removable-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"removable-result"},
+  "examples": [
+    {"id":"core","rule":"Use the matching Core ISO as the only removable disk.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Use the matching Desktop ISO.","inputs":{"scenario":1},"expected":1},
+    {"id":"absent","rule":"Require the ISO.","inputs":{"scenario":2},"expected":0},
+    {"id":"empty","rule":"Reject an empty ISO.","inputs":{"scenario":3},"expected":0},
+    {"id":"link","rule":"Reject symbolic links as media.","inputs":{"scenario":4},"expected":0},
+    {"id":"directory","rule":"Reject a directory in place of media.","inputs":{"scenario":5},"expected":0},
+    {"id":"docker","rule":"Refuse an unrelated Docker profile.","inputs":{"scenario":6},"expected":0},
+    {"id":"recovery","rule":"Refuse a recovery test disk as live media.","inputs":{"scenario":7},"expected":0},
+    {"id":"disc","rule":"Keep the original optical Core boot path.","inputs":{"scenario":8},"expected":2},
+    {"id":"disc-desktop","rule":"Keep the original optical Desktop boot path.","inputs":{"scenario":9},"expected":2},
+    {"id":"mode","rule":"Reject an unknown boot mode.","inputs":{"scenario":10},"expected":0},
+    {"id":"verified","rule":"Require the whole device and a successful guest USB check.","inputs":{"scenario":11},"expected":1},
+    {"id":"blank","rule":"Reject an empty console log.","inputs":{"scenario":12},"expected":0},
+    {"id":"missing","rule":"Require proof of USB in the guest.","inputs":{"scenario":13},"expected":0},
+    {"id":"no-source","rule":"Require early boot source evidence.","inputs":{"scenario":14},"expected":0},
+    {"id":"reversed","rule":"Require boot source before the guest check.","inputs":{"scenario":15},"expected":0},
+    {"id":"multiple","rule":"Reject multiple boot sources.","inputs":{"scenario":16},"expected":0},
+    {"id":"optical","rule":"Refuse evidence from the optical path.","inputs":{"scenario":17},"expected":0},
+    {"id":"partition","rule":"Refuse a partition in place of the exact whole disk.","inputs":{"scenario":18},"expected":0},
+    {"id":"duplicate","rule":"Reject duplicate guest markers.","inputs":{"scenario":19},"expected":0},
+    {"id":"partial","rule":"Require an exact guest result.","inputs":{"scenario":20},"expected":0}
+  ]
+}
