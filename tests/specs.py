@@ -5,8 +5,11 @@ import os
 from pathlib import Path
 import subprocess
 
+import installer_fixture
 import upstream_fixture
 import stack_fixture
+import setup_fixture
+import app_media_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -95,6 +98,16 @@ def transaction(run, values):
     return int(run("transaction", *args))
 
 
+def installer(run, values):
+    platform = ("live-virtual-disk", "physical")[values["platform"]]
+    profile = ("core", "desktop", "unknown")[values["profile"]]
+    state = ("candidate", "zeroed", "occupied", "unknown")[values["state"]]
+    reply = ("pending", "matched", "cancel")[values["reply"]]
+    result = run("install-action", platform, profile, str(values["size"]), state, reply)
+    return ("cancelled", "unsupported-machine", "unknown-profile", "too-small", "too-large",
+            "contains-data", "unverified", "confirm-disk", "check-entire-disk", "install-btrfs").index(result)
+
+
 def checkpoint(run, values):
     layout = ("btrfs-root-v1", "unknown")[values["layout"]]
     packages = ("consistent", "busy", "incomplete")[values["packages"]]
@@ -134,6 +147,12 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "apps-media": ("os.apps.media.v1", {
+        "scenario": span("app-media-case", 15),
+    }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-setup": ("os.apps.setup.v1", {
+        "scenario": span("setup-case", 24),
+    }, span("setup-result", 8), lambda run, v: run("setup", v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
@@ -149,6 +168,13 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-guard": ("os.install.guard.v1", {
+        "scenario": span("guard-case", 22),
+    }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
+    "install-action": ("os.install.action.v1", {
+        "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
+        "state": span("disk-state", 3), "reply": span("reply", 2),
+    }, span("disk-decision", 9), installer),
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
@@ -205,6 +231,12 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "app-media":
+            return app_media_fixture.exercise(target, *args)
+        if tool == "setup":
+            return setup_fixture.exercise(target, *args)
+        if tool == "guard":
+            return installer_fixture.guard(target, *args)
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
         if tool == "export":

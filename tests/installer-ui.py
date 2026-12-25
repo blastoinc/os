@@ -1,0 +1,150 @@
+#!/usr/bin/python3
+"""Run the real GTK interface with a fake client. Never open a disk or invoke sudo."""
+import os
+from pathlib import Path
+import runpy
+import subprocess
+from tempfile import TemporaryDirectory
+import sys
+import time
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "installer"))
+ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
+calls = []
+phrase = "INSTALL vda c8454570"
+
+
+def request(action, confirmation, progress, apps, trial):
+    calls.append((action, confirmation, apps.copy(), trial))
+    if action == "preview" and apps and len(calls) == 2:
+        raise RuntimeError("Missing dependency in test media")
+    if action == "preview":
+        catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
+                     "command-center": "Command Center", "core": "Core"}
+        return {"warning": "", "products": {
+            key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
+                  "version": "1" if key in ("vibe", "pulse") else None} for key, name in catalogue.items()},
+                "model": "VirtIO", "disk": "vda", "profile": "desktop",
+                "size": 8 * 1073741824, "confirmation": phrase}
+    if (action, confirmation) != ("install", phrase):
+        raise ValueError("Wrong confirmation")
+    progress("Creating a test checkpoint")
+    return {"checkpoint": "20261225T012345Z-abcdeffedcba"}
+
+
+def widgets(parent):
+    yield parent
+    if isinstance(parent, Gtk.Container):
+        for child in parent.get_children():
+            yield from widgets(child)
+
+
+def button(window, title):
+    for widget in widgets(window):
+        if isinstance(widget, Gtk.Button) and widget.get_label() == title:
+            return widget
+    return None
+
+
+def wait(window, title):
+    end = time.monotonic() + 12
+    while time.monotonic() < end:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        btn = button(window, title)
+        if btn and btn.get_mapped():
+            for _ in range(15):
+                time.sleep(0.01)
+                while Gtk.events_pending():
+                    Gtk.main_iteration_do(False)
+            return btn
+        time.sleep(0.01)
+    raise RuntimeError(f"No visible {title} button")
+
+
+def picture(window, name):
+    if os.getenv("BLASTO_UI_CAPTURE"):
+        surface = window.get_window()
+        width, height = window.get_size()
+        shot = Gdk.pixbuf_get_from_window(surface, 0, 0, width, height)
+        shot.savev(str(ROOT / "out" / f"{name}.png"), "png", [], [])
+
+
+# runpy returns a copy of the execution namespace. Replace only the test client.
+Installer = ui["Installer"]
+Installer.begin.__globals__["request"] = request
+with TemporaryDirectory() as tmp:
+    assets = Path(tmp)
+    subprocess.run([ROOT / "scripts/brand-assets", assets], check=True)
+    (assets / "lockup.png").rename(assets / "lockup-dark.png")
+    (assets / "horizon.png").rename(assets / "first-light.png")
+    window = Installer(assets)
+first = wait(window, "Continue")
+picture(window, "setup-review")
+settings = Gtk.Settings.get_default()
+settings.set_property("gtk-application-prefer-dark-theme", True)
+wait(window, "Continue")
+picture(window, "setup-dark")
+settings.set_property("gtk-application-prefer-dark-theme", False)
+wait(window, "Continue")
+assert calls == [("preview", "", {}, False)]
+first.clicked()
+skip = wait(window, "Skip all")
+picture(window, "setup-products")
+
+def menus():
+    return {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
+
+fields = menus()
+assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.values())
+assert not fields["Command Center"].set_active_id("install")
+assert fields["Vibe"].set_active_id("install")
+skip.clicked()
+wait(window, "Install Blasto OS")
+assert window.apps == {} and not window.trial
+wait(window, "Back").clicked()
+wait(window, "Skip all")
+fields = menus()
+assert fields["Vibe"].set_active_id("install")
+assert fields["Bots"].set_active_id("link")
+assert fields["Command Center"].set_active_id("link")
+signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+assert not signup.get_active()
+signup.set_active(True)
+wait(window, "Continue")
+picture(window, "setup-chosen")
+wait(window, "Continue").clicked()
+wait(window, "Edit choices").clicked()
+wait(window, "Skip all")
+assert not window.busy and menus()["Vibe"].get_active_id() == "install"
+wait(window, "Continue").clicked()
+wait(window, "Back").clicked()
+wait(window, "Skip all")
+assert menus()["Vibe"].get_active_id() == "install"
+assert menus()["Bots"].get_active_id() == "link"
+assert window.trial
+wait(window, "Continue").clicked()
+confirm = wait(window, "Install Blasto OS")
+picture(window, "setup-confirm")
+entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
+assert not confirm.get_sensitive()
+entry.set_text("INSTALL vda WRONG")
+assert not confirm.get_sensitive() and all(c[0] == "preview" for c in calls)
+entry.set_text(phrase)
+assert confirm.get_sensitive()
+confirm.clicked()
+assert window.busy
+wait(window, "Close")
+expected = {"vibe": "install", "bots": "link", "command-center": "link"}
+assert not window.busy
+assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, True)] + [
+    ("install", phrase, expected, True)]
+picture(window, "setup-complete")
+print("GTK skip, edit, missing dependency, review, confirmation, progress and completion passed")

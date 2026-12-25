@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.install.guard.v1",
+  "revision": 2,
+  "purpose": "Check the fixed virtual device, full byte scan and identity through partitioning and formatting.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"guard-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"guard-result"},
+  "examples": [
+    {"id":"zero","rule":"A full scan confirms every byte is zero.","inputs":{"scenario":0},"expected":0},
+    {"id":"end","rule":"Reject even one non-zero byte at the end.","inputs":{"scenario":1},"expected":1},
+    {"id":"start","rule":"Refuse a disk with an existing header.","inputs":{"scenario":2},"expected":1},
+    {"id":"read","rule":"A short read cannot confirm remaining sectors.","inputs":{"scenario":3},"expected":1},
+    {"id":"swapped","rule":"Refuse a device replaced after scanning.","inputs":{"scenario":4},"expected":1},
+    {"id":"wrong-major","rule":"A different kernel device number cannot be used.","inputs":{"scenario":5},"expected":1},
+    {"id":"wrong-confirmation","rule":"Cancel before reading on a different phrase.","inputs":{"scenario":6},"expected":1},
+    {"id":"occupied","rule":"Do not read or write a partitioned disk.","inputs":{"scenario":7},"expected":1},
+    {"id":"qemu","rule":"Recognize the explicit QEMU test tag.","inputs":{"scenario":8},"expected":0},
+    {"id":"untagged","rule":"Refuse an arbitrary VirtIO disk.","inputs":{"scenario":9},"expected":1},
+    {"id":"physical","rule":"No physical machine qualifies.","inputs":{"scenario":10},"expected":1},
+    {"id":"vendor","rule":"A mismatched Hyper-V vendor is ineligible.","inputs":{"scenario":11},"expected":1},
+    {"id":"unsupported","rule":"Unknown controllers do not qualify.","inputs":{"scenario":12},"expected":1},
+    {"id":"wrong-type","rule":"Reject a regular file at the expected device path.","inputs":{"scenario":13},"expected":1},
+    {"id":"locked","rule":"An exclusive-open failure must stop the process.","inputs":{"scenario":14},"expected":1},
+    {"id":"disk-sequence","rule":"Reject a reused device number even when the old name matches.","inputs":{"scenario":15},"expected":1},
+    {"id":"capacity","rule":"Reject a size change on the open disk.","inputs":{"scenario":16},"expected":1},
+    {"id":"mapping-busy","rule":"Never fall back to a raw path if loop setup fails.","inputs":{"scenario":17},"expected":1},
+    {"id":"removed-before-gpt","rule":"If detached after the scan, do not write a partition table.","inputs":{"scenario":18},"expected":1},
+    {"id":"removed-after-gpt","rule":"Stop before formatting if the disk changes after partitioning.","inputs":{"scenario":19},"expected":1},
+    {"id":"removed-after-fat","rule":"Refuse Btrfs creation if the disk changes after FAT setup.","inputs":{"scenario":20},"expected":1},
+    {"id":"mapping-changed","rule":"Reject a replacement of the temporary mapping.","inputs":{"scenario":21},"expected":1},
+    {"id":"held-open","rule":"Use the scanned descriptor through both formats and flushes.","inputs":{"scenario":22},"expected":0}
+  ]
+}

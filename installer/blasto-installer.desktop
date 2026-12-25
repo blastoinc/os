@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Blasto OS
+Comment=Install to an empty virtual disk with Btrfs snapshots
+Exec=/usr/bin/blasto-installer
+Icon=blasto-os
+Terminal=false
+Categories=System;

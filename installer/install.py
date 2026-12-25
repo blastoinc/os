@@ -1,0 +1,182 @@
+"""Offline installation onto the single blank virtual disk chosen in the live UI."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
+from products import apply, catalogue, prepare
+from target import LIVE, detect, verified_disk
+
+PAYLOAD = Path("/usr/lib/blasto-live/installed")
+REQUIRED = ("usr/sbin/blasto-checkpoint", "usr/lib/blasto/checkpoints.py",
+            "usr/lib/blasto/snapshot", "usr/lib/blasto/transaction",
+            "etc/apt/apt.conf.d/10blasto-checkpoint")
+
+
+@contextmanager
+def mounted(device, path, options):
+    path.mkdir(exist_ok=True, parents=True)
+    run("mount", "-o", options, device, path)
+    try:
+        yield path
+    finally:
+        run("umount", path)
+
+
+def copy_system(top):
+    root = top / "@root"
+    # Never copy the running overlay. Copy only from the immutable lower system.
+    exclude = (
+        "home/*", "root/*", "etc/machine-id", "var/lib/dbus/machine-id",
+        "var/lib/cloud/*", "etc/ssh/ssh_host_*", "var/lib/systemd/random-seed",
+        "var/lib/systemd/timesync/clock", "var/lib/systemd/network/*",
+        "var/lib/NetworkManager/*", "var/log/*", "tmp/*", "var/tmp/*", "var/lib/dhcp/*",
+        "var/lib/docker/*", "var/lib/containerd/*", "boot/efi/*", "var/cache/apt/archives/*.deb",
+        "var/lib/apt/lists/*", "etc/netplan/50-cloud-init.yaml")
+    create = ["tar", "-C", LIVE / "base", "--one-file-system", "--xattrs", "--acls",
+              "--numeric-owner", *("--exclude=./" + item for item in exclude), "-cpf", "-", "."]
+    with subprocess.Popen(create, stdout=subprocess.PIPE) as source:
+        try:
+            subprocess.run(["tar", "-C", root, "--xattrs", "--xattrs-include=*", "--acls",
+                            "--numeric-owner", "-xpf", "-"], stdin=source.stdout, check=True)
+        finally:
+            source.stdout.close()
+        require(source.wait() == 0, "The installation media could not be copied completely.")
+    (root / "etc/machine-id").write_text("")
+    (root / "var/lib/dbus").mkdir(parents=True, exist_ok=True)
+    (root / "var/lib/dbus/machine-id").symlink_to("/etc/machine-id")
+    (root / "etc/cloud/cloud-init.disabled").touch()
+    home = top / "@home/blasto"
+    home.mkdir(mode=0o750)
+    run("cp", "-a", root / "etc/skel/.", home.parent / "skeleton")
+    for path in (home.parent / "skeleton").iterdir():
+        path.rename(home / path.name)
+    (home.parent / "skeleton").rmdir()
+    for part in ("lxqt", "pcmanfm-qt"):
+        config = LIVE / "base/home/blasto/.config" / part
+        if config.is_dir():
+            shutil.copytree(config, home / ".config" / part)
+    run("chown", "-R", "blasto:blasto", home)
+    # A generic VM must work even when the NIC address changes.
+    netplan = root / "etc/netplan/90-blasto.yaml"
+    if not netplan.exists():
+        netplan.write_text("network:\n  version: 2\n  ethernets:\n    ethernet:\n"
+                           "      match: {name: 'e*'}\n      dhcp4: true\n")
+        netplan.chmod(0o600)
+
+
+def layout(top, uuid, esp_uuid):
+    root = top / "@root"
+    require(UUID.fullmatch(uuid) and len(esp_uuid) == 9, "Invalid filesystem identifiers")
+    mounts = {"@root": "/", "@home": "/home", "@log": "/var/log",
+              "@docker": "/var/lib/docker", "@containerd": "/var/lib/containerd"}
+    entries = []
+    for subvol, path in mounts.items():
+        (root / path.lstrip("/")).mkdir(exist_ok=True, parents=True)
+        entries.append(f"UUID={uuid} {path} btrfs defaults,subvol={subvol},compress=zstd:1 0 0")
+    (root / "boot/efi").mkdir(exist_ok=True, parents=True)
+    entries.append(f"UUID={esp_uuid} /boot/efi vfat umask=0077 0 2")
+    (root / "etc/fstab").write_text("\n".join(entries) + "\n")
+    (top / ".blasto-layout").write_text(f"btrfs-root-v1 {uuid}\n")
+    (root / "etc/blasto-root").write_text(uuid + "\n")
+
+
+def bootloader(root, esp, uuid, kernel, arch):
+    target, boot, serial = {
+        "amd64": ("x86_64-efi", "BOOTX64.EFI", "ttyS0"),
+        "arm64": ("arm64-efi", "BOOTAA64.EFI", "ttyAMA0"),
+    }[arch]
+    require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid), "Unexpected boot parameters")
+    # Resolve the root subvolume by name at every boot, including after a restore.
+    (root / "boot/blasto.cfg").write_text(
+        f"linux /@root/boot/vmlinuz-{kernel} root=UUID={uuid} rootfstype=btrfs "
+        f"rootflags=subvol=@root rw console=tty0 console={serial},115200 systemd.gpt_auto=0\n"
+        f"initrd /@root/boot/initrd.img-{kernel}\nboot\n")
+    destination = esp / "EFI/BOOT"
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir="/run") as folder:
+        config = Path(folder) / "grub.cfg"
+        config.write_text(f"search --no-floppy --fs-uuid --set=root {uuid}\n"
+                          "configfile /@root/boot/blasto.cfg\n")
+        run("grub-mkstandalone", "-O", target, "--locales=", "--fonts=", "--themes=",
+            "--modules=normal linux btrfs search search_fs_uuid part_gpt configfile",
+            "-o", destination / boot, f"boot/grub/grub.cfg={config}")
+    require((destination / boot).stat().st_size > 0, "Missing EFI fallback loader")
+
+
+def preflight():
+    for program in ("btrfs", "mkfs.btrfs", "mkfs.fat", "sfdisk", "grub-mkstandalone",
+                    "blockdev", "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
+        require(shutil.which(program), f"Missing installer prerequisite: {program}")
+    for name in REQUIRED:
+        require((PAYLOAD / name).is_file(), f"Missing target component {name}")
+    kernel = os.uname().release
+    arch = run("dpkg", "--print-architecture")
+    require(arch in ("amd64", "arm64") and KERNEL.fullmatch(kernel), "Unsupported kernel")
+    initrd = LIVE / f"base/boot/initrd.img-{kernel}"
+    require(initrd.is_file() and (LIVE / f"base/boot/vmlinuz-{kernel}").is_file(),
+            "Missing a matching kernel or initramfs.")
+    require("/btrfs.ko" in run("lsinitramfs", initrd), "The initramfs lacks a Btrfs driver.")
+    return kernel, arch
+
+
+def install(confirmation, progress, actions, trial):
+    kernel, arch = preflight()
+    disk = detect()
+    inventory, _ = catalogue(disk.profile, arch)
+    plan = prepare(actions, trial, disk, arch, inventory)
+    progress("Checking every block of the virtual disk")
+    with verified_disk(disk, confirmation) as view:
+        return initialize(view, kernel, arch, progress, plan)
+
+
+def initialize(view, kernel, arch, progress, plan):
+    progress("Creating the EFI partition and Btrfs filesystem")
+    table = ("label: gpt\n"
+             "start=2048, size=262144, type=U, name=BLASTO-EFI\n"
+             "type=L, name=BLASTO-SYSTEM\n")
+    view.check()
+    subprocess.run(["sfdisk", "--lock=yes", "--no-tell-kernel", view.path], input=table, text=True,
+                   stdout=subprocess.DEVNULL, check=True)
+    view.check()
+    run("blockdev", "--rereadpt", view.path)
+    run("udevadm", "settle", "--timeout=30")
+    efi, system = view.part(1), view.part(2)
+    for part in (efi, system):
+        require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name,
+                "Missing or unexpected virtual partition")
+    view.check()
+    run("mkfs.fat", "-F", "32", "-n", "BLASTO_EFI", efi)
+    view.check()
+    run("mkfs.btrfs", "-q", "-L", "BLASTO_SYSTEM", system)
+    run("udevadm", "settle", "--timeout=30")
+    view.check()
+    esp_uuid, uuid = [run("blkid", "-p", "-s", "UUID", "-o", "value", dev) for dev in (efi, system)]
+    view.check()
+    with tempfile.TemporaryDirectory(dir="/run") as work:
+        with mounted(system, Path(work) / "top", "subvolid=5,compress=zstd:1,nodev,nosuid") as top:
+            for name in SUBVOLUMES:
+                run("btrfs", "subvolume", "create", top / name)
+            (top / "@snapshots").chmod(0o700)
+            progress("Copying Debian and the Blasto tools from the read-only image")
+            copy_system(top)
+            layout(top, uuid, esp_uuid)
+            apply(top / "@root", plan, progress)
+            # This is the complete allowlist for the installed system. Never copy
+            # the live service, its passwordless rule or the active overlay.
+            for name in REQUIRED:
+                run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
+                    PAYLOAD / name, top / "@root" / name)
+            progress("Installing the UEFI bootloader")
+            view.check()
+            with mounted(efi, Path(work) / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
+                bootloader(top / "@root", esp, uuid, kernel, arch)
+            progress("Creating the first read-only checkpoint")
+            store = Store(top)
+            key = store.create(kernel, 128)
+            store.verify(key)
+            run("sync", "-f", top)
+    return key

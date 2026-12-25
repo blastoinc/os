@@ -11,7 +11,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
-- [ ] Exercise the common CLI and graphical installer and boot the installed disk.
+- [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
 - [ ] Compare both profiles with stock Debian and publish physical device results.
@@ -73,7 +73,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 ## 6. Mac and Windows VM release gate
 
 - [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
-- [ ] Provide CLI and GUI setup. Verify they use the same installation policy, never replace an existing disk silently and can cancel without modifying the target.
+- [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
 - [x] Test [Docker Engine, Compose and Buildx](RESULTS.md#developer-vm) in the optional developer VM with a local image. Exercise missing service and permission reports.
@@ -87,8 +87,8 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 
 ### Before item 1 — optional product setup
 
-- [ ] **Offer Blasto products during CLI and graphical setup.** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
-- [ ] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [x] **Offer [Blasto products during CLI and graphical setup](APPS.md).** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
+- [x] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)

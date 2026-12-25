@@ -7,9 +7,9 @@
 
 A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
 
-**Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). Core and LXQt Desktop boot from disk and from a read-only [live ISO](BUILD.md#live-iso) in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). Installer qualification is pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
+**Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). Core and LXQt Desktop boot from disk and from a read-only [live ISO](BUILD.md#live-iso) in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). [Install from the terminal or desktop](INSTALL.md) on a blank virtual disk and restore the first Btrfs checkpoint from live media. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [VM downloads](DOWNLOADS.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
 
@@ -58,11 +58,11 @@ Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native ad
 
 ## What we write in Blasto
 
-The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and a read-only installation preview. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
+The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and installation decisions shared by the CLI and GTK interfaces. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
 ### Optional Blasto products
 
-[Planned for setup](PLAN.md#before-item-1--optional-product-setup) before any AI work. Choose individual products such as Vibe, Bots, Pulse and Command Center or skip all of them. The service will offer available trials and set their terms. The OS will work without signup. See [package verification and trial behavior](APPS.md).
+During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
 
 ## Future ideas
 

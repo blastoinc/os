@@ -115,6 +115,8 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
+Desktop builds omit product packages by default. The [private bundle instructions](APPS.md#prepare-a-trusted-private-package-bundle) cover the optional build keyring, verified libraries and installer tests. Keep these images private. Build Core without the keyring.
+
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 
 This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
@@ -135,7 +137,7 @@ python3 tests/boot.py amd64 --live --profile desktop
 
 The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. The x86-64 live test schedules both vCPUs on one TCG thread after a repeated timer stall under host load. Legacy BIOS, Secure Boot and physical USB boot are unverified.
 
-The builder checks the shutdown disk against its local manifest. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a sparse copy in the temporary directory. This prototype is for evaluation in a new VM. No disk writer runs automatically.
+The builder checks the shutdown disk against its local manifest. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a sparse copy in the temporary directory. See the [installer and recovery guide](INSTALL.md) to test a blank virtual disk. No disk writer runs automatically.
 
 ## Evidence and measurements
 

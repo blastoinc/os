@@ -39,11 +39,11 @@ def images(text):
     return pins
 
 
-def package_path(package, arch, name):
-    require(arch in ARCHES and package in POOLS and
+def package_path(package, arch, name, pools=POOLS):
+    require(arch in ARCHES and package in pools and
             re.fullmatch(rf"{re.escape(package)}_{VERSION}_{arch}\.deb", name),
             f"Unexpected package or CPU {name!r}")
-    return f"pool/main/{POOLS[package]}/{name}"
+    return f"pool/main/{pools[package]}/{name}"
 
 
 def packages(text):

@@ -1,6 +1,6 @@
 # Btrfs system recovery
 
-**Btrfs system snapshots are required for release.** The [checkpoint store](recovery/checkpoints.py) and [Blasto space policy](src/snapshot.blasto) have passed isolated Linux tests in both amd64 and arm64 QEMU guests. The APT hook has also passed a [failed upgrade test](#apt-transaction-checkpoints) in both guests. Installation, recovery media and release qualification remain separate gates. This first implementation targets one virtual disk with UEFI. This choice keeps the ordinary APT workflow and uses copy-on-write storage for changed blocks. A fixed pair of full A/B system images would require separate update and capacity planning.
+**Btrfs system snapshots are required for release.** The [checkpoint store](recovery/checkpoints.py) and [Blasto space policy](src/snapshot.blasto) have passed isolated Linux tests in both amd64 and arm64 QEMU guests. The APT hook has also passed a [failed upgrade test](#apt-transaction-checkpoints) in both guests. The [live installer](INSTALL.md) creates the layout and can restore the system offline. Full release qualification is pending. This first implementation targets one virtual disk with UEFI. This choice keeps the ordinary APT workflow and uses copy-on-write storage for changed blocks. A fixed pair of full A/B system images would require separate update and capacity planning.
 
 ## Disk layout
 
@@ -48,7 +48,7 @@ A synthetic metadata reading of 63 MiB also caused refusal. A real full metadata
 
 ## APT transaction checkpoints
 
-The [staging helper](recovery/stage) installs a [pre-install hook](recovery/10blasto-checkpoint) in the target Btrfs system. Run it only as part of a controlled image build. An ordinary ext4 guest or live overlay is an unsupported target. The isolated tests below stage it inside a Btrfs chroot. Integration in the persistent image needs separate boot evidence.
+The [staging helper](recovery/stage) installs a [pre-install hook](recovery/10blasto-checkpoint) in the target Btrfs system. Run it only as part of a controlled image build. An ordinary ext4 guest or live overlay is an unsupported target. The isolated tests below stage it inside a Btrfs chroot. The [installer](INSTALL.md) copies the hook only into the installed root. Its presence and a full failed upgrade followed by a reboot are separate checks.
 
 1. Before handing a transaction to dpkg, APT passes archive paths to `blasto-checkpoint`. The hook adds each Installed-Size and rounded archive size. The [native estimator](src/transaction.blasto) rounds the total KiB up to MiB, adds 2 MiB per archive and 128 MiB for system work such as regenerating an initramfs. The [space gate](spec/recovery-checkpoint.blastospec) then applies the independent data and metadata reserves.
 2. The hook validates the active root UUID and mount layout, audits package state, creates a read-only checkpoint and verifies it before returning success. A failure stops the dpkg step. Estimates cannot predict all maintainer scripts or reserve space. Keep a separate backup.

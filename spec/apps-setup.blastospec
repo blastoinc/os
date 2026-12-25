@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.apps.setup.v1",
+  "revision": 1,
+  "purpose": "Verify offline package resolution, service-controlled signup links, opt-out and independence of recovery.",
+  "inputs": {
+    "scenario": {"min":0,"max":24,"unit":"setup-case"}
+  },
+  "output": {"min":0,"max":8,"unit":"setup-result"},
+  "examples": [
+    {"id":"skip","rule":"Default Desktop installation needs no app files.","inputs":{"scenario":0},"expected":0},
+    {"id":"links","rule":"Product information and service signup links remain distinct.","inputs":{"scenario":1},"expected":2},
+    {"id":"trial","rule":"A general trial link has no duration or credentials.","inputs":{"scenario":2},"expected":3},
+    {"id":"one","rule":"A verified native package can be installed individually.","inputs":{"scenario":3},"expected":4},
+    {"id":"mixed","rule":"Choose two packages and add a separate trial link.","inputs":{"scenario":4},"expected":5},
+    {"id":"unavailable","rule":"Stop a request for an absent app.","inputs":{"scenario":5},"expected":1},
+    {"id":"console","rule":"Core cannot open a trial page.","inputs":{"scenario":6},"expected":1},
+    {"id":"length","rule":"Reject a trial duration supplied instead of a Boolean.","inputs":{"scenario":7},"expected":1},
+    {"id":"space","rule":"Refuse installation before writing if the disk lacks headroom.","inputs":{"scenario":8},"expected":1},
+    {"id":"unmet","rule":"Reject a package with unsatisfied dependencies.","inputs":{"scenario":9},"expected":1},
+    {"id":"libraries","rule":"Resolve both verified Debian libraries without a network.","inputs":{"scenario":10},"expected":6},
+    {"id":"modified","rule":"Reject a modified runtime library.","inputs":{"scenario":11},"expected":1},
+    {"id":"missing-library","rule":"Reject a missing dependency file.","inputs":{"scenario":12},"expected":1},
+    {"id":"wrong-cpu","rule":"Refuse a runtime library for another CPU.","inputs":{"scenario":13},"expected":1},
+    {"id":"bad-bundle","rule":"Refuse native apps if the signed bundle is damaged.","inputs":{"scenario":14},"expected":1},
+    {"id":"skip-bad","rule":"Damaged optional media must still allow skipping all apps.","inputs":{"scenario":15},"expected":0},
+    {"id":"list","rule":"Recovery lists checkpoints without inspecting the product catalogue.","inputs":{"scenario":16},"expected":7},
+    {"id":"restore","rule":"Use the recovery service and its existing confirmation.","inputs":{"scenario":17},"expected":8},
+    {"id":"list-apps","rule":"Reject product options when listing checkpoints.","inputs":{"scenario":18},"expected":1},
+    {"id":"restore-trial","rule":"Reject trial requests when restoring a system.","inputs":{"scenario":19},"expected":1},
+    {"id":"duration","rule":"Never accept client-provided trial terms.","inputs":{"scenario":20},"expected":1},
+    {"id":"arbitrary","rule":"Reject a package path in place of a product ID.","inputs":{"scenario":21},"expected":1},
+    {"id":"tampered-link","rule":"Reject user-supplied web addresses.","inputs":{"scenario":22},"expected":1},
+    {"id":"conflict","rule":"Stop an invalid action on an otherwise valid product.","inputs":{"scenario":23},"expected":1},
+    {"id":"empty-core","rule":"An offline console installation can skip all products.","inputs":{"scenario":24},"expected":0}
+  ]
+}
