@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "operation": "os.windows.action.v1",
+  "revision": 1,
+  "purpose": "Measure the native live write gate for verified Windows reservations, cancellation, capacity and the final firmware handoff.",
+  "inputs": {
+    "platform": {"min":0,"max":1,"unit":"layout"},
+    "profile": {"min":0,"max":2,"unit":"profile"},
+    "capacity": {"min":0,"max":262144,"unit":"reservation-mib"},
+    "state": {"min":0,"max":4,"unit":"partition-state"},
+    "reply": {"min":0,"max":3,"unit":"confirmation"}
+  },
+  "output": {"min":0,"max":9,"unit":"decision"},
+  "examples": [
+    {"id":"inspect","rule":"Preview both reserved partitions without writing.","inputs":{"platform":0,"profile":0,"capacity":16384,"state":0,"reply":0},"expected":4},
+    {"id":"wrong-layout","rule":"Never apply the Windows path to an unrecognized layout.","inputs":{"platform":1,"profile":1,"capacity":32768,"state":0,"reply":1},"expected":1},
+    {"id":"unknown-profile","rule":"Reject an unsupported OS profile.","inputs":{"platform":0,"profile":2,"capacity":65536,"state":1,"reply":1},"expected":2},
+    {"id":"empty-size","rule":"Do not install an empty reservation.","inputs":{"platform":0,"profile":1,"capacity":0,"state":1,"reply":1},"expected":2},
+    {"id":"under-minimum","rule":"Reject a pair one MiB below the smallest offered size.","inputs":{"platform":0,"profile":0,"capacity":16383,"state":1,"reply":1},"expected":2},
+    {"id":"in-between","rule":"Reject an unoffered size.","inputs":{"platform":0,"profile":0,"capacity":16385,"state":1,"reply":1},"expected":2},
+    {"id":"over-maximum","rule":"Refuse a reservation above the largest choice.","inputs":{"platform":0,"profile":1,"capacity":131073,"state":1,"reply":1},"expected":2},
+    {"id":"largest","rule":"Accept the largest reviewed pair.","inputs":{"platform":0,"profile":1,"capacity":131072,"state":1,"reply":1},"expected":7},
+    {"id":"cancel","rule":"Cancellation wins over an invalid layout.","inputs":{"platform":1,"profile":1,"capacity":0,"state":4,"reply":2},"expected":0},
+    {"id":"incorrect","rule":"The user must supply the matching Windows code.","inputs":{"platform":0,"profile":0,"capacity":32768,"state":0,"reply":3},"expected":5},
+    {"id":"start-scan","rule":"Check both regions after confirmation.","inputs":{"platform":0,"profile":1,"capacity":16384,"state":0,"reply":1},"expected":6},
+    {"id":"data","rule":"Keep all data if either region is nonempty.","inputs":{"platform":0,"profile":0,"capacity":32768,"state":2,"reply":1},"expected":3},
+    {"id":"unknown","rule":"Unable to verify the two regions.","inputs":{"platform":0,"profile":1,"capacity":65536,"state":4,"reply":1},"expected":9},
+    {"id":"write","rule":"Allow only a checked, empty pair.","inputs":{"platform":0,"profile":0,"capacity":32768,"state":1,"reply":1},"expected":7},
+    {"id":"preview-write","rule":"Preview cannot write even an empty pair.","inputs":{"platform":0,"profile":1,"capacity":65536,"state":1,"reply":0},"expected":5},
+    {"id":"firmware","rule":"Register a choice only after both checkpoint and loader succeeded.","inputs":{"platform":0,"profile":1,"capacity":65536,"state":3,"reply":1},"expected":8},
+    {"id":"bad-firmware-consent","rule":"A wrong code cannot register a choice.","inputs":{"platform":0,"profile":0,"capacity":32768,"state":3,"reply":3},"expected":5},
+    {"id":"cancel-boot","rule":"Do not register a choice on cancellation.","inputs":{"platform":0,"profile":1,"capacity":131072,"state":3,"reply":2},"expected":0}
+  ]
+}

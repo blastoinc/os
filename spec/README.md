@@ -24,11 +24,17 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
+| [Dual-boot policy](windows-action.blastospec) | Limit the installer to the reviewed Windows reservation | Decision from the native Blasto policy on each CPU |
+| [Windows reservation data](windows-reserved-bytes.blastospec) | Detect stale data inside the new test partitions | Detached sparse VHDX files |
+| [Windows protective MBR](windows-mbr.blastospec) | Recognize the protective sector layout used by Windows and refuse hybrids | Sparse 256 GiB and 3 TiB GPT disks |
+| [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
+| [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
-| [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
+| [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
@@ -55,9 +61,11 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Linux release signing](release-signing.blastospec) | Sign ISO, VM image and APT metadata with the pinned GPG key | Signed and verified files or refusal |
+| [Windows release signing](windows-signing.blastospec) | Require Azure Artifact Signing variables before a Windows release | Present settings or refusal |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
+| [Guest package sources](release-guest-sources.blastospec) | Rebuild the local guest packages and preserve their inputs | Exact archive and package comparisons |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
@@ -73,10 +81,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Device | present, absent, unknown |
 | OCI scenario | matching image, other architecture, root user, truncated layer, modified layer, no layers |
 | Archive judgment | accepted, wrong target or user, bad size, digest mismatch, empty root |
-| Radio | open, blocked, unknown |
+| Radio | open, blocked, unknown, disabled |
 | Scan | passed, failed, untested |
 | Firmware | verified-usb, missing, unknown |
-| Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline |
+| Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline, disabled |
 | Profile | core, desktop, cancel, unsupported. Budget reports accept only the first two. |
 | Disk state | unverified, readonly, busy, partitioned, unknown |
 | Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
@@ -181,9 +189,11 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.release.signing.v1](release-signing.blastospec) revision 2 exercises the [Linux signing tool](../release/signing.py). The [cases](../tests/signing_fixture.py) cover ISO and VM signatures, missing credentials, a fingerprint mismatch, a changed checksum list, APT `InRelease` and `Release.gpg`, unsigned files, a different signer and reviewed container checksums. Output 1 means the files were signed and verified against the pinned fingerprint. Output 0 means refusal. Run the [independent signing test](../tests/check-linux-signing.py) with a throwaway key.
 
+[os.release.windows-signing.v1](windows-signing.blastospec) revision 1 exercises the [Windows credential check](../packaging/signing/check.sh). The [cases](../tests/windows_signing_fixture.py) cover a complete set of Azure variables, each missing variable, a whitespace value and an unset optional `AZURE_SIGNER_NAME`. Output 1 means every required Windows signing variable is present. Output 0 means refusal. Run the [independent Windows signing test](../tests/check-windows-signing.py) with fixture values. Authenticode signing and `Get-AuthenticodeSignature` checks run on the Windows CI and release hosts described in [code signing](../docs/CODE_SIGNING.md). The Linux checker cannot call that Windows API.
+
 ### Distribution inventory
 
-[os.release.preview.v1](preview-kit.blastospec) revision 3 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image. Case 38 rejects the isolated download test certificate on exported media.
+[os.release.preview.v1](preview-kit.blastospec) revision 4 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image. Cases 38–44 reject the isolated test certificate, embedded product metadata, stray EFI programs, Windows executables and accidental Windows mode. They exercise the new blank-disk marker and keep the earlier marker-free standard ISO path.
 
 [os.release.portable.v1](release-portable.blastospec) revision 1 checks the [portable ZIP](../release/portable.py) with the native ISO selector, actual compression, file digests and temporary inputs. The [fixture](../tests/portable_fixture.py) replaces disk inspection with a test inventory, then exercises the real manifest writer, ZIP reader and destination checks. Cases include altered files, missing notices, duplicate names, wrong metadata, archive damage and conflicting build options. Output 0 means refusal, 1 a verified ZIP, 2 a normal folder, 3 a repeatable ZIP and 4 invalid options rejected before a build starts.
 
@@ -274,7 +284,9 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ## Installed VM network tests
 
-[os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
+[os.vm.online-upgrade.v1](online-upgrade.blastospec) uses the [guest test](../tests/online_upgrade.py) and the [manual runner](../tests/connected-core). Cases 0–4 require an explicit Core internet test with recovery. Cases 5–18 check the simulated APT actions, package, release versions and guest CPU. Cases 19–22 require a single verified checkpoint. Cases 23–29 run the manual wrapper with stand-ins for the build and VM. Output 1 accepts a check and 0 refuses it. Run the [full guest exercise](../INSTALL.md#upgrade-one-debian-package-and-roll-back) to verify a real package upgrade.
+
+[os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. Revision 3 covers the [manual hosted check](../tests/connected-core) in cases 29–37. Test commands stand in for the real build and guest. This verifies the branch, event, architecture, fresh paths and error handling without connecting a VM. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
 
 
 ### Isolated Debian archive
@@ -283,7 +295,21 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ### First checkpoint and startup
 
-[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Output 0 means no fallback file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
+[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Revision 2 adds cases 20–23 for the dedicated Windows chooser and automatic partition expansion guards on both the running and saved roots. Output 0 means no new EFI file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
+
+### Windows dual boot
+
+[os.windows.kit.v1](windows-kit.blastospec) revision 1 tests a real compiled EXE, its media resource, the dedicated live policy, ZIP readback and build options. The [fixture](../tests/windows_kit_fixture.py) replaces the large guest and ISO inspection with temporary files. It never launches the wizard. Output 0 means refusal, 1 a valid live installer, 2 a matching Windows pair, 3 a verified ZIP and 4 a conflicting build request stopped before fetching anything. The [one-command build](../WINDOWS.md#build-one-windows-kit) exercises the real media separately.
+
+[os.windows.action.v1](windows-action.blastospec) revision 1 exercises [the native gate](../src/windows-action.blasto) on both architectures. The [trusted runner](../tests/specs.py) supplies the layout, edition, reserved MiB, validation state and consent. Results 0–3 cancel or refuse. Result 4 permits review, 5 needs confirmation, 6 permits a read of both partitions and 7 permits installation in the empty pair. Result 8 permits a new boot option after the checkpoint and loader. Result 9 rejects an unknown state. No result grants permission to write a partition table.
+
+[os.windows.reserved-bytes.v1](windows-reserved-bytes.blastospec) exercises the [detached test file reader](../tests/windows/InspectVhdx.py) with [QEMU VHDX fixtures](../tests/reserved_bytes_fixture.py). Output 0 means refusal. Outputs 1 and 2 report unallocated and explicit zero ranges separately. Output 3 includes actual payload bytes checked for zero. These host tests cover the first and last byte of an allocation, the sector bitmap slot, damaged mappings, invalid bounds and partial blocks. The live ISO still checks every byte through Linux on the actual target before either format.
+
+[os.windows.mbr.v1](windows-mbr.blastospec) revision 1 calls the live GPT reader on sparse disks with the two protective lengths, incorrect counts, damaged tables and hybrid MBRs. Output 1 means the inspected layout is valid and 0 means the reader refused it.
+
+[os.windows.live.v1](windows-live.blastospec) revision 3 measures the [handoff](../tests/windows_live_fixture.py). Cases 0–19 use the Windows planner and sparse GPT structures. Cases 20–37 exercise EFI records and the boot menu. Cases 38–44 check confirmation and byte ranges. Cases 45–54 inspect the actual loop configuration passed to simulated kernel calls. Cases 55–57 check the Debian growroot opt-out. Case 58 checks the full-width protective MBR used by Windows with the C# planner's installation code. Result 0 means refusal. Results 1 and 2 distinguish matching and mismatched handoff codes. Results 3 and 4 distinguish registration from preservation after a late change, 5 marks a valid menu, 6 a complete phrase, 7 a successful storage check and 8 a bounded mapping.
+
+The [VM exercise](../WINDOWS.md#reproduce-the-offline-vm-exercise) checks real disk writes, boot choices and Btrfs restoration on a generated disk. Its EFI sample program cannot establish Windows compatibility.
 
 ### EFI recovery
 
@@ -333,6 +359,10 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Debian source review
 
 [os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 requires the Debian keyring and a successful signed fixture check before measuring the real verifier's rejection of an unsigned release. A missing verifier stops the test. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
+
+### Blasto guest package sources
+
+[os.release.guest-sources.v1](release-guest-sources.blastospec) exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both package files and generated Rust. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
 
 ### Debian source archive
 

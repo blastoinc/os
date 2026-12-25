@@ -75,7 +75,19 @@ def installer(case):
         paths.append(menu)
     if case == 36:
         paths.append(menu)
-    preview.check_initrd(paths, "desktop" if desktop else "core")
+    kind = None
+    if case >= 40:
+        paths.append(preview.TARGET)
+        kind = b"blank\n"
+        if case == 41:
+            kind = b"windows\n"
+        if case == 42:
+            paths.append("install/usr/lib/blasto/windows-action")
+        if case == 43:
+            paths.append("install/tmp/test.efi")
+        if case == 44:
+            paths.append("install/usr/bin/BlastoSetup.exe")
+    preview.check_initrd(paths, "desktop" if desktop else "core", kind=kind)
 
 
 def state(case):

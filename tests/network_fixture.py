@@ -2,6 +2,8 @@
 from pathlib import Path
 import os
 import runpy
+import shutil
+import subprocess
 import tempfile
 from unittest.mock import patch
 
@@ -12,7 +14,51 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = runpy.run_path(str(ROOT / "tests/install-vm.py"))["launch"]
 
 
+def connected(arch, scenario, *choice):
+    """Run the hosted check with harmless build and guest stand-ins. No network access."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "scripts").mkdir()
+        (root / "tests").mkdir()
+        entry = root / "tests/connected-core"
+        shutil.copy(ROOT / "tests/connected-core", entry)
+        build = root / "scripts/build-iso"
+        build.write_text('#!/bin/bash\nprintf "build %s\\n" "$*"\nexit "$FAIL_BUILD"\n')
+        build.chmod(0o755)
+        (root / "tests/install-vm.py").write_text(
+            'import sys\nprint("guest", *sys.argv[1:])\nsys.exit(' + str(int(scenario == 36)) + ')\n')
+        env = dict(os.environ, GITHUB_EVENT_NAME={30: "pull_request", 31: "push"}.get(scenario, "workflow_dispatch"),
+                   GITHUB_REF="refs/heads/other" if scenario == 32 else "refs/heads/main",
+                   FAIL_BUILD=str(int(scenario == 35)))
+        if scenario in (34, 37):
+            (root / "out").mkdir()
+            if scenario == 34:
+                (root / "out" / f"installed-core-{arch}").mkdir()
+            else:
+                (root / "out" / arch).symlink_to("missing")
+        run = subprocess.run([entry, "unsupported" if scenario == 33 else arch, *choice], env=env, cwd=root,
+                             text=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+        steps = [f"build {arch} core",
+                 f"guest {arch} --profile core --network-test internet --recover --timeout 4800"]
+        if choice == ("upgrade",):
+            steps[1] += " --test-debian-upgrade"
+        elif choice not in ((), ("simulate",)):
+            assert run.returncode == 2 and not run.stdout
+            return 3
+        if scenario == 29:
+            assert run.returncode == 0 and run.stdout.splitlines()[:2] == steps
+            assert len(run.stdout.splitlines()) == 3 and "before and after restore" in run.stdout
+            return 2
+        if scenario in (35, 36):
+            assert run.returncode == 1 and run.stdout.splitlines() == steps[:scenario-34]
+        else:
+            assert run.returncode == 2 and not run.stdout
+        return 3
+
+
 def measure(arch, scenario):
+    if scenario >= 29:
+        return connected(arch, scenario)
     mode = "isolated"
     phase = "installed"
     owner = fresh = True

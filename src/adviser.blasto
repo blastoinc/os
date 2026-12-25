@@ -4,7 +4,7 @@ function classify(device: string, radio: string, scan: string, firmware: string)
     if (device !== "present" && device !== "absent" && device !== "unknown") {
         return "invalid";
     }
-    if (radio !== "blocked" && radio !== "open" && radio !== "unknown") {
+    if (radio !== "blocked" && radio !== "open" && radio !== "unknown" && radio !== "disabled") {
         return "invalid";
     }
     if (scan !== "passed" && scan !== "failed" && scan !== "untested") {
@@ -13,7 +13,10 @@ function classify(device: string, radio: string, scan: string, firmware: string)
     if (firmware !== "missing" && firmware !== "verified-usb" && firmware !== "unknown") {
         return "invalid";
     }
-    if (scan === "passed" && (device !== "present" || radio === "blocked" || firmware !== "unknown")) {
+    if (radio === "disabled" && device !== "present") {
+        return "conflict";
+    }
+    if (scan === "passed" && (device !== "present" || radio === "blocked" || radio === "disabled" || firmware !== "unknown")) {
         return "conflict";
     }
     if (firmware !== "unknown" && device === "present") {
@@ -21,6 +24,9 @@ function classify(device: string, radio: string, scan: string, firmware: string)
     }
     if (radio === "blocked") {
         return "switch";
+    }
+    if (radio === "disabled") {
+        return "disabled";
     }
     if (scan === "passed") {
         return "scanned";
@@ -56,6 +62,9 @@ function advice(result: string): string {
     if (result === "switch") {
         return "Wi-Fi is hardware blocked. Check the radio switch or airplane mode key.";
     }
+    if (result === "disabled") {
+        return "Wi-Fi is turned off in software. Check Wi-Fi and airplane mode in the network settings.";
+    }
     if (result === "failed") {
         return "Wi-Fi interface present but scan failed. Check radio state and retry.";
     }
@@ -86,6 +95,11 @@ test(classify("absent", "unknown", "untested", "verified-usb") === "offline");
 test(classify("absent", "unknown", "untested", "missing") === "firmware");
 test(classify("absent", "unknown", "untested", "unknown") === "absent");
 test(classify("present", "blocked", "untested", "unknown") === "switch");
+test(classify("present", "disabled", "untested", "unknown") === "disabled");
+test(classify("present", "disabled", "failed", "unknown") === "disabled");
+test(classify("present", "disabled", "passed", "unknown") === "conflict");
+test(classify("present", "disabled", "untested", "missing") === "conflict");
+test(classify("absent", "disabled", "untested", "unknown") === "conflict");
 test(classify("unknown", "unknown", "untested", "unknown") === "unavailable");
 test(classify("present", "blocked", "passed", "unknown") === "conflict");
 test(classify("absent", "unknown", "passed", "unknown") === "conflict");

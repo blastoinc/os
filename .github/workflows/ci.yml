@@ -1,6 +1,19 @@
 name: Test Blasto OS
 
 on:
+  workflow_dispatch:
+    inputs:
+      guest_cpu:
+        description: Allow a fresh Core guest on main to contact Debian before and after restore
+        required: true
+        type: choice
+        options: [amd64, arm64]
+      package_check:
+        description: Optionally upgrade one Debian package in the temporary VM and restore its previous version
+        required: false
+        type: choice
+        default: simulate
+        options: [simulate, upgrade]
   pull_request:
   push:
     branches: [main]
@@ -10,8 +23,9 @@ permissions:
 
 jobs:
   windows-setup:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,9 +33,32 @@ jobs:
       - name: Build Windows setup and exercise a disposable VHDX
         shell: powershell
         run: tests/windows/test.ps1
+      - name: Keep pull request and CI builds unsigned
+        shell: powershell
+        run: |
+          $exe = & .\scripts\windows-setup.ps1 | Select-Object -Last 1
+          $signature = Get-AuthenticodeSignature -LiteralPath $exe
+          if ($signature.Status -ne 'NotSigned') {
+            throw "CI must leave BlastoSetup.exe unsigned. Status: $($signature.Status)"
+          }
+          $failed = $false
+          try {
+            & .\packaging\signing\verify-windows.ps1 -Path $exe
+          } catch {
+            $failed = $true
+          }
+          if (!$failed) { throw 'The verifier accepted an unsigned CI executable.' }
+      - name: Exercise Authenticode verification with a throwaway certificate
+        shell: powershell
+        run: tests/windows/authenticode.ps1
   check:
     runs-on: ubuntu-24.04
     steps:
+      - name: Require main for connected guest tests
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Select main to run a connected guest."
+          exit 1
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -56,3 +93,22 @@ jobs:
         run: |
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
+      - name: Test a fresh Core guest against Debian before and after recovery
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        timeout-minutes: 180
+        env:
+          GUEST_CPU: ${{ inputs.guest_cpu }}
+          PACKAGE_CHECK: ${{ inputs.package_check || 'simulate' }}
+        run: |
+          export PATH="/usr/sbin:$PATH"
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-system-arm ovmf qemu-efi-aarch64 dosfstools mtools \
+            grub-common xorriso squashfs-tools cpio gzip seabios
+          # Use the same Debian keys as the build host, scoped to this runner.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/archive.deb" \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  $RUNNER_TEMP/archive.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/archive.deb" "$RUNNER_TEMP/archive"
+          keyring=/usr/share/keyrings/debian-archive-keyring.pgp
+          sudo install -m644 "$RUNNER_TEMP/archive$keyring" "$keyring"
+          tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"

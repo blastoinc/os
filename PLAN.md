@@ -11,7 +11,9 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify [DHCP after installation and rollback](RESULTS.md#installed-guest-networking) with a different emulated Ethernet address on both CPUs.
 - [x] Verify five [emulated Ethernet adapters](RESULTS.md#emulated-ethernet-adapters) with isolated DHCP on both Core ISOs.
 - [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
-- [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
+- [x] Verify [public DNS, HTTPS, signed APT indexes and an upgrade simulation](RESULTS.md#public-debian-updates) before and after rollback on both CPUs.
+- [ ] Apply a [package upgrade from Debian](INSTALL.md#upgrade-one-debian-package-and-roll-back) and restore the stable version on both CPUs.
+- [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
@@ -29,6 +31,9 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] [Cut power during Btrfs restore](RESULTS.md#power-loss-during-restore) before and after the root exchange and after sync. Verify the active root, independent home data, sign-in and recovery retry on each CPU.
 - [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
 - [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
+- [x] Reserve two partitions in a [Windows VHDX test](WINDOWS.md#developer-checks). Check the Windows planner against Linux and [exercise both boot choices and rollback in Core and Desktop](RESULTS.md#windows-dual-boot-fixture) using a test EFI program on amd64 and arm64.
+- [x] Cut power during a Core installation on each CPU. Verify the original firmware choice, refuse a partial installation on retry and audit the write map. See the [fixture results](RESULTS.md#windows-dual-boot-fixture).
+- [x] Build and recheck [paired Windows kits](RESULTS.md#paired-windows-kits) for both profiles on both CPUs. Reject a changed ISO.
 - [ ] Verify [Windows dual boot](WINDOWS.md) in a disposable Windows VM. Reserve free space, install only in the new partitions, start each OS, interrupt setup and confirm Windows can still start. Qualify physical PCs separately.
 - [ ] Validate redistribution terms and release signing.
 

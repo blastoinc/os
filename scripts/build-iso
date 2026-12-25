@@ -3,13 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 usage() {
-    echo 'Usage: scripts/build-iso amd64|arm64 core|desktop [--preview-zip]' >&2
+    echo 'Usage: scripts/build-iso amd64|arm64 core|desktop [--preview-zip|--windows-kit]' >&2
     exit 2
 }
-[[ $# == 2 || ( $# == 3 && $3 == --preview-zip ) ]] || usage
+[[ $# == 2 || ( $# == 3 && ( $3 == --preview-zip || $3 == --windows-kit ) ) ]] || usage
 if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_PRODUCT_URL ||
                    -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_DEV_PINS || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
-    echo 'Use standard media for a private preview ZIP.' >&2
+    echo 'Use standard media without application or Docker options for a private kit.' >&2
     exit 2
 fi
 arch=$1
@@ -39,6 +39,12 @@ flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
     echo "Move the previous $dir directory aside before a new build." >&2
     exit 1
 }
+if [[ ${3:-} == --windows-kit ]]; then
+    for path in "out/dual-$profile-$arch" "out/windows-kits/blasto-$profile-$arch-windows.zip"; do
+        [[ ! -e $path && ! -L $path ]] || { echo "Existing output: $path" >&2; exit 1; }
+    done
+    scripts/cache-boot --windows-test
+fi
 scripts/check
 scripts/fetch
 scripts/cache-boot
@@ -52,6 +58,11 @@ fi
 if [[ $profile == desktop ]]; then scripts/cache-profile "$arch" desktop; fi
 python3 tests/boot.py "$arch" --profile "$profile" --timeout 4800
 scripts/manifest "$arch" "$profile"
+if [[ ${3:-} == --windows-kit ]]; then
+    scripts/iso "$arch" "$profile" --windows
+    tests/windows-vm "$arch" "$profile" --timeout 4800
+    exec scripts/windows-kit "$arch" "$profile"
+fi
 scripts/iso "$arch" "$profile"
 python3 tests/boot.py "$arch" --profile "$profile" --live --timeout 1800
 (cd "$dir" && sha256sum -c "blasto-$profile-$arch.iso.sha256")

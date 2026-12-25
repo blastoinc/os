@@ -1,5 +1,6 @@
 """Unprivileged JSON client for the live environment only."""
 import json
+import re
 import resource
 import subprocess
 
@@ -8,6 +9,20 @@ BACKEND = ["/usr/bin/sudo", "-n", "--", "/usr/lib/blasto-live/action"]
 
 class BeforeWrite(RuntimeError):
     """Setup stopped before acquiring the disk for writing."""
+
+
+def review_space(plan):
+    pair = plan["windows"]
+    return (f"Use {pair['capacity']} MiB starting at {pair['start']} MiB. "
+            f"Format only {pair['boot']} (128 MiB boot) and {pair['system']} (Btrfs). "
+            "Put the Blasto menu first in the UEFI boot order. Windows starts by default after 10 seconds.")
+
+
+def confirmed(plan, value):
+    # The service verifies the code independently against both GPT copies.
+    if "windows" in plan:
+        return bool(re.fullmatch(re.escape(plan["confirmation"]) + r" [0-9A-F]{4}(?:-[0-9A-F]{4}){3}", value))
+    return value == plan["confirmation"]
 
 
 def edit_products(plan):

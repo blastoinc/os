@@ -81,7 +81,7 @@ class Disk:
                    state or self.state, "matched" if confirmation == self.confirmation else "pending")
 
 
-def detect():
+def detect(*, windows=False):
     require(os.geteuid() == 0, "The disk check requires the live installer service.")
     require(Path("/sys/firmware/efi").is_dir(), "Use a UEFI virtual machine.")
     require(run("findmnt", "-nro", "FSTYPE", "-M", "/") == "overlay", "Boot the live ISO first.")
@@ -89,18 +89,33 @@ def detect():
         fields = run("findmnt", "-nro", "FSTYPE,OPTIONS", "-M", LIVE / point).split()
         require(len(fields) == 2 and fields[0] == expected and "ro" in fields[1].split(","),
                 "Expected read-only Blasto installation media.")
-    machine = run("systemd-detect-virt", "--vm")
+    if windows:
+        observed = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True, text=True)
+        machine = observed.stdout.strip()
+        require((observed.returncode == 0 and machine in
+                 ("qemu", "kvm", "vmware", "microsoft", "oracle", "parallels")) or
+                (observed.returncode == 1 and machine == "none"), "Unsupported Windows host.")
+    else:
+        machine = run("systemd-detect-virt", "--vm")
     disks = [path for path in Path("/sys/block").iterdir() if DISK.fullmatch(path.name)]
-    require(len(disks) == 1, "Attach exactly one virtual hard disk to the VM.")
+    if windows:
+        medium = run("findmnt", "-nro", "SOURCE", "-M", LIVE / "media")
+        disks = [d for d in disks if not (medium == f"/dev/{d.name}" and
+                                        (d / "removable").read_text().strip() == "1")]
+    require(len(disks) == 1, "Attach exactly one target disk.")
     root, = disks
     name = root.name
     path = Path("/dev") / name
     model, vendor, serial = [run("lsblk", "-ndo", field, path) for field in ("MODEL", "VENDOR", "SERIAL")]
-    require(supported(machine, name, model, vendor, serial), "Unrecognized virtual disk. No writes allowed.")
+    if windows:
+        if machine == "none":
+            require(storage_driver(root) in ("nvme", "ahci"), "Unsupported Windows storage controller.")
+    else:
+        require(supported(machine, name, model, vendor, serial), "Unrecognized virtual disk. No writes allowed.")
     dev = (root / "dev").read_text().strip()
     seq = (root / "diskseq").read_text().strip()
     size = int((root / "size").read_text()) * 512
-    require(size > 0 and size % MIB == 0, "Invalid virtual disk size.")
+    require(size > 0 and (windows or size % MIB == 0), "Invalid disk size.")
     require((root / "ro").read_text().strip() == "0" and
             (root / "removable").read_text().strip() == "0" and not any((root / "holders").iterdir()),
             "The target must be a writable, fixed, unused virtual disk.")

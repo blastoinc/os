@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install alongside Windows
+Comment=Use only the two partitions reserved by Blasto Setup for Windows
+Exec=/usr/bin/blasto-installer
+Icon=blasto-os
+Terminal=false
+Categories=System;

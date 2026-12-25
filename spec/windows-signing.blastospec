@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "operation": "os.release.windows-signing.v1",
+  "revision": 1,
+  "purpose": "Require the Azure Artifact Signing variables before a Windows release signs BlastoSetup.exe, and allow an unset optional publisher name.",
+  "inputs": {
+    "scenario": {"min":0,"max":8,"unit":"windows-signing-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"signing-result"},
+  "examples": [
+    {"id":"ready","rule":"Accept a release check when every Azure signing variable is present.","inputs":{"scenario":0},"expected":1},
+    {"id":"missing-client","rule":"Refuse signing when AZURE_CLIENT_ID is missing.","inputs":{"scenario":1},"expected":0},
+    {"id":"missing-tenant","rule":"Refuse signing when AZURE_TENANT_ID is missing.","inputs":{"scenario":2},"expected":0},
+    {"id":"missing-subscription","rule":"Refuse signing when AZURE_SUBSCRIPTION_ID is missing.","inputs":{"scenario":3},"expected":0},
+    {"id":"missing-endpoint","rule":"Refuse signing when AZURE_SIGNING_ENDPOINT is missing.","inputs":{"scenario":4},"expected":0},
+    {"id":"missing-account","rule":"Refuse signing when AZURE_SIGNING_ACCOUNT is missing.","inputs":{"scenario":5},"expected":0},
+    {"id":"missing-profile","rule":"Refuse signing when AZURE_CERTIFICATE_PROFILE is missing.","inputs":{"scenario":6},"expected":0},
+    {"id":"blank-endpoint","rule":"Refuse a signing variable that is only whitespace.","inputs":{"scenario":7},"expected":0},
+    {"id":"optional-publisher","rule":"Accept the check when AZURE_SIGNER_NAME is unset.","inputs":{"scenario":8},"expected":1}
+  ]
+}
