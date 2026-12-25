@@ -1,0 +1,139 @@
+#!/bin/bash
+# Test seed for a disposable QEMU guest, never run on a host or user disk.
+set -euo pipefail
+systemd-detect-virt --vm | grep -Ex '(qemu|kvm)'
+test -f /mnt/seed/hook.tar.gz
+case "$(dpkg --print-architecture)" in
+    amd64) port=ttyS0 ;;
+    arm64) port=ttyAMA0 ;;
+    *) exit 1 ;;
+esac
+systemctl mask --runtime --now "serial-getty@$port.service"
+exec >"/dev/$port" 2>&1
+trap 'echo "BLASTO_APT_FAILED at $LINENO"' ERR
+pool=/mnt/seed/repo/pool/main
+for package in "$pool"/{l/lzo2,r/reiserfsprogs,b/btrfs-progs}/*.deb; do
+    dpkg-deb -x "$package" /
+done
+work=$(mktemp -d /var/tmp/blasto.XXXXXXXX)
+top=$work/top
+sys=$work/system
+mkdir "$top" "$sys"
+truncate -s 4G "$work/disk.img"
+mkfs.btrfs -q "$work/disk.img"
+mount -o loop,compress=zstd:1 "$work/disk.img" "$top"
+trap 'umount -R "$sys" || :; umount "$top"' EXIT
+device=$(findmnt -nro SOURCE -M "$top")
+uuid=$(blkid -s UUID -o value "$device")
+udevadm settle
+for volume in @root @home @log @docker @containerd @snapshots; do
+    btrfs subvolume create "$top/$volume"
+done
+chmod 700 "$top/@snapshots"
+printf 'btrfs-root-v1 %s\n' "$uuid" >"$top/.blasto-layout"
+mount -o subvol=@root "$device" "$sys"
+# The guest's root may be too small for another complete image. Keep just
+# the runtime and package database, with the same boot files and modules.
+cp -ax /{bin,boot,etc,lib,sbin,usr} "$sys"
+if [[ -L /lib64 ]]; then cp -a /lib64 "$sys"; fi
+mkdir -p "$sys"/{dev,proc,sys,run,tmp,root,home,var/{lib/{apt/lists/partial,containerd,docker},cache/apt/archives/partial,log,tmp}}
+cp -a /var/lib/dpkg "$sys/var/lib/"
+chmod 1777 "$sys/"{tmp,var/tmp}
+printf '%s\n' "$uuid" >"$sys/etc/blasto-root"
+echo 'test boot entry' >"$sys/boot/blasto.cfg"
+for item in dev proc sys; do mount --bind "/$item" "$sys/$item"; done
+mount -t tmpfs tmpfs "$sys/run"
+for item in home log docker containerd; do
+    case "$item" in
+        home) path=/home ;;
+        log) path=/var/log ;;
+        *) path=/var/lib/$item ;;
+    esac
+    mount -o "subvol=@$item" "$device" "$sys$path"
+done
+tar -C "$sys" -xzf /mnt/seed/hook.tar.gz
+# Recovery code belongs to the test medium, independent of the disrupted root.
+tar -C / -xzf /mnt/seed/hook.tar.gz ./usr/lib/blasto
+mkdir -p "$sys/run/empty-sources"
+touch "$sys/run/offline.list"
+echo BLASTO_APT_STAGED
+exec_in() { chroot "$sys" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
+checkpoint() { exec_in blasto-checkpoint --estimate-mib "$1"; }
+apt_install() {
+    exec_in apt-get -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/run/offline.list \
+        -o Dir::Etc::sourceparts=/run/empty-sources --no-install-recommends -y install "/var/tmp/$1.deb"
+}
+count() { find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+if checkpoint 0; then exit 1; fi
+exec_in python3 - <<'PY'
+import fcntl
+import subprocess
+for file in ("lock", "lock-frontend"):
+    with open("/var/lib/dpkg/" + file, "a") as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX)
+        result = subprocess.run(["blasto-checkpoint", "--estimate-mib", "128"], capture_output=True)
+        assert result.returncode and b"already in progress" in result.stderr
+PY
+[[ $(count) == 0 ]]
+checkpoint 128
+[[ $(count) == 1 ]]
+cp "$pool"/h/hello/*.deb "$sys/var/tmp/hello.deb"
+apt_install hello
+[[ $(count) == 2 ]]
+exec_in hello | grep -F 'Hello, world!'
+echo BLASTO_APT_PACKAGE_INSTALLED
+
+fixture() {
+    local dir="$work/$1-$3"
+    mkdir -p "$dir/DEBIAN"
+    cat >"$dir/DEBIAN/control" <<CTRL
+Package: blasto-fixture-$1
+Version: $3
+Architecture: all
+Installed-Size: $2
+Maintainer: Blasto Test <test@example.invalid>
+Description: Isolated package transaction fixture
+CTRL
+    mkdir -p "$dir/usr/share/blasto-fixtures"
+    echo "$3" >"$dir/usr/share/blasto-fixtures/$1"
+    if [[ $3 == 2 ]]; then
+        printf '#!/bin/sh\ntouch /var/tmp/%s.ran\nexit 1\n' "$1" >"$dir/DEBIAN/postinst"
+        chmod 755 "$dir/DEBIAN/postinst"
+    fi
+    dpkg-deb --build "$dir" "$sys/var/tmp/$1.deb"
+}
+fixture oversize 4194304 2
+if apt_install oversize >"$work/refusal" 2>&1; then exit 1; fi
+cat "$work/refusal"
+grep -q 'low-data' "$work/refusal"
+[[ $(count) == 2 && ! -e $sys/var/tmp/oversize.ran ]]
+echo BLASTO_APT_LOW_SPACE_REFUSED
+fixture interrupted 32 1
+apt_install interrupted
+[[ $(count) == 3 && $(cat "$sys/usr/share/blasto-fixtures/interrupted") == 1 ]]
+fixture interrupted 32 2
+cp -a "$sys/var/lib/dpkg/status" "$work/before"
+find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' >"$work/previous"
+if apt_install interrupted; then exit 1; fi
+[[ $(count) == 4 && -f $sys/var/tmp/interrupted.ran ]]
+[[ $(cat "$sys/usr/share/blasto-fixtures/interrupted") == 2 ]]
+exec_in dpkg --audit | grep -F blasto-fixture-interrupted
+echo preserved >"$sys/home/after"
+key=$(find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -Fxv -f "$work/previous")
+umount -R "$sys"
+trap 'umount "$top"' EXIT
+python3 - "$top" "$key" <<'PY'
+import sys
+sys.path.insert(0, "/usr/lib/blasto")
+from checkpoints import Store
+store = Store(sys.argv[1])
+key = sys.argv[2]
+print(store.restore(key, f"RESTORE {store.uuid} {key}"))
+PY
+cmp "$work/before" "$top/@root/var/lib/dpkg/status"
+[[ ! -e "$top/@root/var/tmp/interrupted.ran" && $(cat "$top/@home/after") == preserved ]]
+[[ $(cat "$top/@root/usr/share/blasto-fixtures/interrupted") == 1 ]]
+audit=$(dpkg --admindir="$top/@root/var/lib/dpkg" --audit)
+[[ -z $audit ]]
+chroot "$top/@root" /usr/bin/hello | grep -F 'Hello, world!'
+echo BLASTO_APT_PASSED

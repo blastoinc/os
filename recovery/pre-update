@@ -1,0 +1,109 @@
+#!/usr/bin/python3 -I
+"""Create a verified checkpoint before APT hands a transaction to dpkg."""
+import argparse
+from contextlib import contextmanager, ExitStack
+import fcntl
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, "/usr/lib/blasto")
+from checkpoints import Refused, Store, UUID, require, regular, run
+
+ESTIMATOR = "/usr/lib/blasto/transaction"
+
+
+def estimate(paths):
+    # APT's version 1 hook sends one local .deb filename per line.
+    count = installed = archives = 0
+    for line in paths:
+        name = line.removesuffix("\n")
+        path = Path(name)
+        require(path.is_absolute() and path.suffix == ".deb" and path.is_file(),
+                "Cannot estimate the proposed package transaction")
+        size = run("dpkg-deb", "-f", path, "Installed-Size")
+        require(re.fullmatch("[0-9]{1,10}", size), "Missing package Installed-Size")
+        count += 1
+        installed += int(size)
+        archives += (path.stat().st_size + 1023) // 1024
+        require(count <= 65535 and installed <= 4294967295 and archives <= 4294967295,
+                "Transaction exceeds the supported size")
+    mib = int(run(ESTIMATOR, str(count), str(installed), str(archives)))
+    require(mib > 0, "Unable to estimate package space")
+    return mib
+
+
+@contextmanager
+def manual_lock():
+    # Use the same POSIX record locks as apt/dpkg. APT holds its own locks
+    # when calling the pre-install hook. Never remove a package lock file.
+    with ExitStack() as locks:
+        for name in ("lock-frontend", "lock"):
+            fd = os.open("/var/lib/dpkg/" + name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o640)
+            locks.callback(os.close, fd)
+            try:
+                fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Refused("A package transaction is already in progress") from None
+        yield
+
+
+def validate():
+    uuid = regular(Path("/etc/blasto-root")).read_text().strip()
+    require(UUID.fullmatch(uuid), "Unexpected system UUID")
+    for path, name in (("/", "@root"), ("/boot", "@root"), ("/etc", "@root"),
+                       ("/var/lib/dpkg", "@root"), ("/var/lib/apt", "@root"),
+                       ("/usr/lib/modules", "@root"), ("/home", "@home"),
+                       ("/var/log", "@log"), ("/var/lib/docker", "@docker"),
+                       ("/var/lib/containerd", "@containerd")):
+        fields = run("findmnt", "-nro", "FSTYPE,FSROOT,UUID", "-T", path).split()
+        require(fields == ["btrfs", "/" + name, uuid], f"Unexpected mount at {path}")
+    return uuid
+
+
+def create(mib):
+    uuid = validate()
+    device = Path("/dev/disk/by-uuid") / uuid
+    require(device.is_block_device(), "Unknown root device")
+    kernel = os.uname().release
+    with tempfile.TemporaryDirectory(dir="/run") as temp:
+        run("mount", "-t", "btrfs", "-o", "subvolid=5,nodev,nosuid,noexec", device, temp)
+        try:
+            store = Store(temp)
+            require(store.uuid == uuid and
+                    run("btrfs", "inspect-internal", "rootid", store.root) ==
+                    run("btrfs", "inspect-internal", "rootid", "/"),
+                    "The mounted system is not the active root")
+            key = store.create(kernel, mib)
+            store.verify(key)
+            return key
+        finally:
+            run("umount", temp)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--estimate-mib", type=int, help="Manual checkpoint with an estimated space requirement")
+    mode.add_argument("--apt", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    require(os.geteuid() == 0, "Use the system administrator account")
+    if args.apt:
+        mib = estimate(sys.stdin)
+        key = create(mib)
+    else:
+        mib = args.estimate_mib
+        require(0 < mib <= 4294967295, "A positive MiB estimate is required")
+        with manual_lock():
+            key = create(mib)
+    print(f"Blasto checkpoint {key} verified (estimate {mib} MiB)", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Refused, OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Blasto checkpoint failed. Package changes stopped. {error}")

@@ -1,0 +1,2 @@
+// Run under APT's lock. A failed checkpoint must prevent the dpkg invocation.
+DPkg::Pre-Install-Pkgs {"/usr/sbin/blasto-checkpoint --apt";};

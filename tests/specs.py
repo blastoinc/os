@@ -78,6 +78,11 @@ def target_plan(run, values):
     raise ValueError(message)
 
 
+def transaction(run, values):
+    args = (str(values[key]) for key in ("count", "installed", "archives"))
+    return int(run("transaction", *args))
+
+
 def checkpoint(run, values):
     layout = ("btrfs-root-v1", "unknown")[values["layout"]]
     packages = ("consistent", "busy", "incomplete")[values["packages"]]
@@ -135,6 +140,9 @@ RUNNERS = {
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
+    "recovery-transaction": ("os.recovery.transaction.v1", {
+        "count": span("packages", 4294967295), "installed": KIB, "archives": KIB,
+    }, MIB, transaction),
     "recovery-checkpoint": ("os.recovery.checkpoint.v1", {
         "layout": span("layout", 1), "packages": span("packages", 2),
         "data": MIB, "metadata": MIB, "estimate": MIB,
