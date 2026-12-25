@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "operation": "os.apps.qualification.v1",
+  "revision": 1,
+  "purpose": "Verify installed packages, signup shortcuts and offline product startup on disposable Desktop VMs.",
+  "inputs": {
+    "scenario": {"min":0,"max":28,"unit":"qualification-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"qualification-result"},
+  "examples": [
+    {"id":"vibe","rule":"Match an installed Vibe package with a plan and general signup.","inputs":{"scenario":0},"expected":1},
+    {"id":"multiple","rule":"Check Vibe, Bots, Node and Command Center together.","inputs":{"scenario":1},"expected":2},
+    {"id":"info-only","rule":"Use the general service link for Command Center and Node.","inputs":{"scenario":2},"expected":3},
+    {"id":"full-set","rule":"Accept the five known desktop products with only confirmed plan links.","inputs":{"scenario":3},"expected":2},
+    {"id":"empty","rule":"Reject an empty selection.","inputs":{"scenario":4},"expected":0},
+    {"id":"duplicate","rule":"Refuse a repeated product.","inputs":{"scenario":5},"expected":0},
+    {"id":"unsupported","rule":"Refuse unknown products.","inputs":{"scenario":6},"expected":0},
+    {"id":"server","rule":"Exclude the Core server from desktop installation.","inputs":{"scenario":7},"expected":0},
+    {"id":"core","rule":"Require the Desktop profile.","inputs":{"scenario":8},"expected":0},
+    {"id":"cli","rule":"Require graphical setup.","inputs":{"scenario":9},"expected":0},
+    {"id":"existing","rule":"Reject a reused VM disk.","inputs":{"scenario":10},"expected":0},
+    {"id":"network","rule":"Reject direct networking.","inputs":{"scenario":11},"expected":0},
+    {"id":"restricted","rule":"Reject isolated network tests.","inputs":{"scenario":12},"expected":0},
+    {"id":"mirror","rule":"Reject a test package mirror.","inputs":{"scenario":13},"expected":0},
+    {"id":"combined","rule":"Exclude other exercises and data-only fixtures.","inputs":{"scenario":14},"expected":0},
+    {"id":"missing","rule":"Fail for a missing package.","inputs":{"scenario":15},"expected":0},
+    {"id":"extra","rule":"Fail if an unselected product is installed.","inputs":{"scenario":16},"expected":0},
+    {"id":"wrong-cpu","rule":"Require matching package architecture.","inputs":{"scenario":17},"expected":0},
+    {"id":"not-ready","rule":"Reject a package that is only unpacked.","inputs":{"scenario":18},"expected":0},
+    {"id":"two-builds","rule":"Reject duplicate installed builds.","inputs":{"scenario":19},"expected":0},
+    {"id":"no-signup","rule":"Require the general trial shortcut.","inputs":{"scenario":20},"expected":0},
+    {"id":"missing-plan","rule":"Fail for a missing product plan link.","inputs":{"scenario":21},"expected":0},
+    {"id":"unrequested","rule":"Do not invent a Command Center trial plan.","inputs":{"scenario":22},"expected":0},
+    {"id":"days","rule":"Reject client-side trial duration.","inputs":{"scenario":23},"expected":0},
+    {"id":"two-commands","rule":"Reject ambiguous browser commands.","inputs":{"scenario":24},"expected":0},
+    {"id":"new-window","rule":"Match a new normal window with an executable from this product.","inputs":{"scenario":25},"expected":4},
+    {"id":"old-window","rule":"Ignore a pre-existing window.","inputs":{"scenario":26},"expected":0},
+    {"id":"unrelated","rule":"Ignore a new window from a different package.","inputs":{"scenario":27},"expected":0},
+    {"id":"closed","rule":"Reject an app that exits during the observation period.","inputs":{"scenario":28},"expected":0}
+  ]
+}

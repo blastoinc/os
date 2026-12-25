@@ -19,6 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
 ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
+settings = Gtk.Settings.get_default()
+settings.set_property("gtk-enable-animations", False)
+if os.getenv("BLASTO_UI_LARGE_TEXT"):
+    settings.set_property("gtk-font-name", "Sans 16")
 sample = secrets.token_urlsafe(24)
 calls = []
 phrase = "INSTALL vda c8454570"
@@ -60,6 +64,49 @@ def button(window, title):
     return None
 
 
+def within(widget, parent):
+    x, y = widget.translate_coordinates(parent, 0, 0)
+    width, height = widget.get_allocated_width(), widget.get_allocated_height()
+    assert 0 <= x and 0 <= y and width > 0 and height > 0
+    assert x + width <= parent.get_allocated_width(), (x, width, parent.get_allocated_width())
+    assert y + height <= parent.get_allocated_height(), (y, height, parent.get_allocated_height())
+
+
+def check_display(window):
+    display = window.get_display()
+    monitor = display.get_primary_monitor() or display.get_monitor(0)
+    usable = monitor.get_workarea()
+    width, height = window.get_size()
+    assert width <= usable.width - 40 and height <= usable.height - 64, (width, height)
+    for widget in widgets(window):
+        if isinstance(widget, Gtk.Button) and not widget.is_ancestor(window.area):
+            within(widget, window)
+
+
+def tab_through(window, fields):
+    # Move with GTK's forward traversal, including combo boxes that delegate
+    # focus to an internal button. The viewport should follow each control.
+    pending = set(fields)
+    window.set_focus(None)
+    for _ in range(32):
+        if not window.child_focus(Gtk.DirectionType.TAB_FORWARD):
+            break
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        focus = window.get_focus()
+        if focus:
+            for widget in list(pending):
+                if focus == widget or focus.is_ancestor(widget):
+                    if widget.is_ancestor(window.area):
+                        within(widget, window.area.get_child())
+                    else:
+                        within(widget, window)
+                    pending.remove(widget)
+        if not pending:
+            return
+    raise AssertionError([w.get_accessible().get_name() for w in pending])
+
+
 def wait(window, title):
     end = time.monotonic() + 12
     while time.monotonic() < end:
@@ -71,6 +118,7 @@ def wait(window, title):
                 time.sleep(0.01)
                 while Gtk.events_pending():
                     Gtk.main_iteration_do(False)
+            check_display(window)
             return btn
         time.sleep(0.01)
     raise RuntimeError(f"No visible {title} button")
@@ -95,7 +143,6 @@ with TemporaryDirectory() as tmp:
     window = Installer(assets)
 first = wait(window, "Continue")
 picture(window, "setup-review")
-settings = Gtk.Settings.get_default()
 settings.set_property("gtk-application-prefer-dark-theme", True)
 wait(window, "Continue")
 picture(window, "setup-dark")
@@ -104,6 +151,8 @@ wait(window, "Continue")
 assert calls == [("preview", "", {}, False)]
 first.clicked()
 skip = wait(window, "Skip all")
+notice, = [w for w in widgets(window) if isinstance(w, Gtk.Label) and "Links never start a trial." in w.get_text()]
+within(notice, window.area.get_child())
 picture(window, "setup-products")
 
 def menus():
@@ -111,6 +160,9 @@ def menus():
 
 fields = menus()
 assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.values())
+signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+tab_through(window, [*fields.values(), signup, skip, button(window, "Back"), button(window, "Continue")])
+assert all(f.get_active_id() == "skip" for f in fields.values()) and not signup.get_active()
 assert not fields["Command Center"].set_active_id("install")
 assert not fields["Command Center"].set_active_id("install-link")
 assert not fields["Bots"].set_active_id("install-link")
@@ -124,6 +176,7 @@ preview, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
 assert not preview.get_active()
 fields = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 assert len(fields) == 2 and all(not w.get_visibility() for w in fields)
+tab_through(window, [*fields, preview, review, button(window, "Cancel"), button(window, "Back")])
 fields[0].set_text(sample)
 review.clicked()
 assert button(window, "Install Blasto OS") is None
@@ -175,8 +228,10 @@ entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()
 entry.set_text("INSTALL vda WRONG")
 assert not confirm.get_sensitive() and all(c[0] == "preview" for c in calls)
+tab_through(window, [entry, button(window, "Cancel"), button(window, "Back")])
 entry.set_text(phrase)
 assert confirm.get_sensitive()
+tab_through(window, [entry, confirm])
 confirm.clicked()
 assert window.busy
 wait(window, "Close")
@@ -185,4 +240,4 @@ assert not window.busy
 assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, True)] + [
     ("install", phrase, expected, True)]
 picture(window, "setup-complete")
-print("GTK skip, edit, missing dependency, review, confirmation, progress and completion passed")
+print("GTK geometry, tab order, skip, edit, missing dependency, review, confirmation, progress and completion passed")

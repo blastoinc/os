@@ -11,6 +11,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
+| [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
 | [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
@@ -25,11 +26,13 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing the EFI file | First boot file published or setup stopped |
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
@@ -90,6 +93,10 @@ base=$(mktemp)
 git show origin/main:spec/resources-budget.blastospec > "$base"
 blasto spec check spec/resources-budget.blastospec --against "$base"
 ```
+
+### Installer display
+
+[os.install.layout.v1](install-layout.blastospec) checks the [GTK sizing decision](../installer/layout.py) in logical pixels. The work area already excludes desktop panels. Result 0 rejects unavailable dimensions. Results 1, 2 and 3 omit the artwork, show the compact sidebar or show the standard sidebar. The [display tests](../tests/installer-ui.py) exercise the actual widgets, keyboard traversal and disk confirmation separately.
 
 ### Installation gate
 
@@ -222,6 +229,10 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 [os.vm.debian-mirror.v1](debian-mirror.blastospec) tests [archive preparation](../tests/guest_mirror.py) and the [reader](../tests/mirror_http.py). The [fixture](../tests/mirror_fixture.py) substitutes the signature verifier on generated documents. Cases 0–17 cover admission of the three suites and one package. Cases 18–27 cover the exact file list and responses. Outputs 0–4 mean rejected preparation, ready, rejected request, delivered package and delivered metadata. Test the real signatures with the [installed guest procedure](../INSTALL.md#test-a-local-debian-mirror).
 
+### First checkpoint and startup
+
+[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Output 0 means no fallback file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
+
 ### EFI recovery
 
 `os.recovery.efi.v1` revision 1 covers the native decision, menu, root and FAT
@@ -241,6 +252,10 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Public signup check
 
 [os.apps.public-signup.v1](apps-public-signup.blastospec) measures native trial links against [local responses](../tests/trial_service_fixture.py). It exercises changed or missing defaults, a fallback catalog, extra and missing plans, ambiguous responses, service outages, unexpected destinations and page changes. Result 0 is an incomplete check, 1 reports the supplied default, 2 flags a fallback catalog and 3 records that the service supplied no default. The [separate public test](../APPS.md#check-public-trial-pages) is read-only and opt-in. No result can confer eligibility.
+
+### Private desktop applications
+
+[os.apps.qualification.v1](apps-qualification.blastospec) exercises the [offline product checks](../tests/qualify_products.py) using the native selector, generated menu entries and temporary package and window records. Cases 0–3 cover single, mixed and full selections. Cases 4–14 reject invalid or incompatible requests. Cases 15–24 check missing, unexpected or ambiguous packages and signup links. Cases 25–28 distinguish a new stable product window from old, unrelated and closed windows. Outputs 0–4 mean refusal, a single app with a plan, multiple apps with plans, general signup only and a matching stable window. Use the [private VM exercise](../APPS.md#check-private-product-installers) to test real application startup.
 
 ### Home storage packages
 

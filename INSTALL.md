@@ -19,6 +19,10 @@ Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are prel
 
 ## Use graphical or terminal setup
 
+The graphical installer adjusts to the space available in the VM. At 800 × 600 it uses a smaller sidebar. On narrower displays it drops the artwork. Use Tab and Shift+Tab to move between controls. Use the arrow keys to change a product selection. If the text needs more room, scroll through the details before continuing. The action buttons stay at the bottom of the window.
+
+![Compact installer with sample product selections on a simulated 800 × 600 desktop](evidence/amd64/compact-products.png)
+
 In LXQt open **Install Blasto OS** from System Tools or run `blasto-installer` in QTerminal. Review the disk name, model, capacity and partitions. Select **Cancel** to leave the disk alone.
 
 On either edition, run the following in the live session to review the disk, then start the interactive installer.
@@ -55,7 +59,7 @@ The [native policy](src/install-action.blasto) and privileged live service are s
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
 
-**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), installs a UEFI loader and creates a verified read-only checkpoint. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
+**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), prepares the boot menu and verifies a read-only checkpoint. Setup checks the installed boot files against the checkpoint and flushes the Btrfs filesystem before putting the UEFI loader on the EFI partition. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
 
@@ -80,13 +84,17 @@ Install `python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape desktop-file-utils` for t
 scripts/check
 desktop-file-validate installer/blasto-installer.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
+xvfb-run -a -s '-screen 0 800x568x24' /usr/bin/python3 tests/installer-ui.py
+BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24' /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
 python3 tests/check-owner.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-Repeat the commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial.
+
+Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
 ```sh
 python3 tests/install-vm.py amd64 --apt-recover
@@ -98,6 +106,17 @@ The owner tests generate a temporary password and verify console login and `sudo
 Run the separate [Docker recovery test](CONTAINERS.md#check-container-data-after-rollback) on a fresh Core disk to check that a local image and named volume survive a system restore.
 
 Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.
+
+### Interrupt the first checkpoint
+
+Build each Core ISO, then install `dosfstools`, `mtools` and `qemu-utils` on the Linux test host. Run these commands as a regular user.
+
+```sh
+python3 tests/interrupted-install.py amd64
+python3 tests/interrupted-install.py arm64
+```
+
+The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
 
 ## Test a storage controller
 

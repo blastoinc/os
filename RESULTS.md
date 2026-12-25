@@ -182,6 +182,23 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
 
+## Power loss during setup
+
+The [first-checkpoint test](INSTALL.md#interrupt-the-first-checkpoint) ran on December 25, 2026 UTC with [these Core ISOs and VM controls](https://github.com/blastoinc/os/commit/6b5a51098c825ff52dd5950773b2b0210fbae9ef). Both QEMU runs used a fresh 4 GiB disk, UEFI firmware and no network. The host paused and terminated the VM when the installer announced the first read-only checkpoint.
+
+| Check after interruption | amd64 | arm64 |
+| --- | --- | --- |
+| QCOW2 check and read-only FAT check | Passed | Passed |
+| Entries on the EFI partition | None | None |
+| Retry on a new overlay of the interrupted disk | Refused, contains data | Refused, contains data |
+| Logical sectors changed by retry | 0 | 0 |
+
+Both [repeat tests](https://github.com/blastoinc/os/commit/4638bb24e4f00e4dd0f4a2b0a7c27619707fc2bc) required the QEMU process to exit from SIGKILL. They used the same media and reproduced the empty EFI partition, specific refusal and full disk comparison.
+
+Separate fresh installs from the same two Core images completed setup and booted without the ISO. Both the [amd64](https://github.com/blastoinc/os/commit/834fc612b39bfdffce768ef13a152e34dc9745d5) and [arm64](https://github.com/blastoinc/os/commit/d9bbcb3e397d52aa50fa9c324dede0da3f14663a) runs removed the fallback file on the test disk, cancelled a repair, confirmed a repair from live media and booted from the repaired disk. Both final QCOW2 checks passed.
+
+The interruption test covers the checkpoint stage. It leaves an incomplete disk for inspection. It does not prove recovery during a write to the FAT partition or resilience to faults in a physical storage device.
+
 ## Missing EFI boot file
 
 On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missing-efi-loader) passed on two fresh offline QEMU Core VMs at [83933fd](https://github.com/blastoinc/os/commit/83933fd950c063739ed53d01074a0f0eb41cd2ef). Each installer created a 4 GiB virtual system disk with a local owner. The guest saved a copy of the fallback loader and removed it from the 128 MiB FAT partition.
@@ -213,6 +230,19 @@ The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67
 
 These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
 
+### Setup on small displays
+
+On December 25, 2026 UTC the [GTK test](tests/installer-ui.py) ran on an amd64 host with a simulated disk service. Each Xvfb work area passed with the normal font and again with Sans 16. All six product menus started on Skip. Tab reached every product, the general signup option, navigation, account fields and disk confirmation. The product notice was visible on entry. Only the matching disk phrase enabled installation. The test service received one installation request.
+
+| Work area in logical pixels | Window | Branding panel |
+| --- | --- | --- |
+| 640 × 448 | 600 × 384 | Hidden |
+| 800 × 568 | 760 × 504 | Narrow |
+| 814 × 648 | 774 × 584 | Full |
+| 1280 × 800 | 780 × 620 | Full |
+
+A separate [ARM64 QEMU run](https://github.com/blastoinc/os/commit/643fe2df516f56250c694b64aa587bcf9f4b11c2) used a 1280 × 800 display and fresh Desktop media. Setup created a local administrator and installed signed Vibe and Pulse test packages with signup links for Vibe, Bots and the general catalog plus a Command Center information link. The owner signed in, restored the initial checkpoint from Core media and signed in again. Package checks, shortcuts and the final QCOW2 check passed. No online account was involved. The small work areas still need direct testing on the target VM products.
+
 ### Installed trial shortcuts
 
 Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
@@ -236,6 +266,17 @@ On December 25, a separate offline QEMU Desktop test at [the reviewed setup revi
 Each application started from its installed desktop entry as an ordinary user in a separate boot of the restored disk. The test matched a new X11 window to an executable installed by the selected package and checked it again after ten seconds. All four passed that startup check.
 
 An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
+
+A later [graphical installer test with a local owner](https://github.com/blastoinc/os/commit/18e1b70419e13c9187d3d97bb4619f2823cc55df) ran on a fresh 8 GiB amd64 virtual disk. The [private package exercise](APPS.md#check-private-product-installers) used a signed test bundle with four real applications, each selected from its own row. The test chose a password, signed in, verified the packages and signup shortcuts, cancelled a restore, confirmed a restore and signed in again. The disk passed its consistency check. Each launch then used a new temporary copy of the same restored disk.
+
+| Product | During setup | First boot and restored boot | Window after restore |
+| --- | --- | --- | --- |
+| Vibe | Install app and Vibe trial signup link | Package and link verified | Passed |
+| Bots | Install app and Bots trial signup link | Package and link verified | Passed |
+| Command Center | Install app | Package verified | Passed |
+| Node | Install app | Package verified | Passed |
+
+The separate general signup link was selected and checked on both boots. No individual Command Center or Node plan was assumed. The test matched the exact link commands and checked that no other optional package or setup link appeared. All four windows belonged to the local owner and to executables from the corresponding package. The guest had only loopback, so no signup or billing request was made.
 
 This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
 

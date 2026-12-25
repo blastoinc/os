@@ -10,6 +10,7 @@ import storage_fixture
 import network_fixture
 import mirror_fixture
 import efi_fixture
+import activation_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -37,6 +38,7 @@ import download_fixture
 import preview_fixture
 import removable_fixture
 import browser_fixture
+import qualification_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -179,6 +181,9 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "install-activation": ("os.install.activation.v1", {
+        "scenario": span("activation-case", 19),
+    }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
@@ -194,6 +199,9 @@ RUNNERS = {
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-qualification": ("os.apps.qualification.v1", {
+        "scenario": span("qualification-case", 28),
+    }, span("qualification-result", 4), lambda run, v: run("qualification", v["scenario"])),
     "apps-browser": ("os.apps.browser.v1", {
         "scenario": span("browser-case", 29),
     }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
@@ -224,6 +232,9 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-layout": ("os.install.layout.v1", {
+        "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
+    }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
     "install-storage": ("os.vm.install-storage.v1", {
         "scenario": span("storage-case", 19),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
@@ -339,10 +350,14 @@ def measure(path, target):
             return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
+        if tool == "qualification":
+            return qualification_fixture.measure(target, run, *args)
         if tool == "apps-browser":
             return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "activation":
+            return activation_fixture.measure(target, run, *args)
         if tool == "efi-recovery":
             return efi_fixture.measure(target, run, *args)
         if tool == "kernel-menu":
