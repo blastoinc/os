@@ -12,6 +12,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
+| [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
@@ -152,9 +153,15 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
 
+[os.release.cli-inventory.v1](release-cli-inventory.blastospec) checks the [container reader](../release/cli_inventory.py) for each CPU. Cases 0–18 use actual native tool packages, temporary Debian status records, package notices and license aliases. Cases 19–26 match the two [generated image formats](../tests/cli_inventory_fixture.py) and require the exact local checksums. Outputs 0–3 mean refusal, collected records, missing notices for review and matching manifests. The disk reader shares the same package query and report tables. Its disk and boot checks still apply independently.
+
 ### Live media
 
 `os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
+
+### Removable live media
+
+[os.live.removable.v1](live-removable.blastospec) checks the [QEMU launcher](../scripts/vm) with synthetic ISO paths and a temporary argument recorder. Cases 0–10 check USB and optical attachment, missing media, directories, symlinks and unsupported modes. Cases 11–22 check serial evidence. Revision 2 recognizes a carriage return after a terminal mode change. The [host runner](../tests/removable_fixture.py) reports 0 for refusal, 1 for USB and 2 for optical. Use [the guest exercise](../BUILD.md#boot-the-iso-from-emulated-usb-storage) for full boot coverage.
 
 ### Fresh live filesystem
 
