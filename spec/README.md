@@ -12,6 +12,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
+| [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
@@ -157,6 +158,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.release.preview.v1](preview-kit.blastospec) revision 2 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image.
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
+
+[os.release.cli-inventory.v1](release-cli-inventory.blastospec) checks the [container reader](../release/cli_inventory.py) for each CPU. Cases 0–18 use actual native tool packages, temporary Debian status records, package notices and license aliases. Cases 19–26 match the two [generated image formats](../tests/cli_inventory_fixture.py) and require the exact local checksums. Outputs 0–3 mean refusal, collected records, missing notices for review and matching manifests. The disk reader shares the same package query and report tables. Its disk and boot checks still apply independently.
 
 ### Live media
 
