@@ -183,6 +183,36 @@ Each command runs two offline UEFI boots with a fresh firmware state. It attache
 
 This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
 
+#### Test a private ZIP after transfer
+
+Verify the [ZIP from the builder](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) against its original SHA-256 before opening it. In a separate checkout of the same revision, put the verified local ZIP in `out/previews`. The commands below take only the ISO and its checksum from the archive, then use the test scripts from Git. Run them on Linux with the [host tools](#host-prerequisites) and `unzip`. Change `arch` to `amd64` for Intel or AMD and `profile` to `core` for the console edition.
+
+```bash
+set -euo pipefail
+arch=arm64
+profile=desktop
+name=blasto-$profile-$arch
+folder=$name-preview
+zip=$PWD/out/previews/$folder.zip
+testdir=$(mktemp -d)
+git archive HEAD scripts tests vm | tar -xf - -C "$testdir"
+dir=$testdir/out/$arch
+if [[ $profile == desktop ]]; then
+    dir=$testdir/out/desktop-$arch
+fi
+mkdir -p "$dir"
+unzip -p "$zip" "$folder/$name.iso" > "$dir/$name.iso"
+digest=$(unzip -p "$zip" "$folder/SHA256SUMS" | awk -v iso="$name.iso" '$2 == iso {print $1}')
+[[ $digest =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "$digest" "$name.iso" > "$dir/iso.sha256"
+(cd "$dir" && sha256sum --check --strict iso.sha256)
+(cd "$testdir" && python3 tests/boot.py "$arch" --profile "$profile" --live-usb --timeout 2700)
+(cd "$dir" && sha256sum --check --strict iso.sha256)
+printf 'Private test evidence in %s\n' "$dir"
+```
+
+Check `live-usb.log` and `live-usb-repeat.log` for `BLASTO_USB_READY`, `BLASTO_SESSION_READY` and `BLASTO_OFFLINE_OK`. Keep raw logs and captures private. See the [boot results](RESULTS.md#booting-the-extracted-isos).
+
 ### Test Desktop input and sound
 
 Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.
