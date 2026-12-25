@@ -17,6 +17,7 @@ import channel_fixture
 import stack_fixture
 import setup_fixture
 import app_media_fixture
+import trial_service_fixture
 import docker_bundle_fixture
 import recovery_fixture
 import power_update_fixture
@@ -33,6 +34,7 @@ import clean_fixture
 import inventory_fixture
 import download_fixture
 import preview_fixture
+import browser_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -147,7 +149,7 @@ def checkpoint(run, values):
 
 def app_selection(run, values):
     product = ("vibe", "pulse", "bots", "node", "command-center", "core", "unknown")[values["product"]]
-    action = ("skip", "link", "install", "unknown")[values["choice"]]
+    action = ("skip", "link", "install", "unknown", "install-link")[values["choice"]]
     edition = ("core", "desktop", "unknown")[values["edition"]]
     cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
     bundle = ("absent", "amd64", "arm64", "unknown")[values["bundle"]]
@@ -156,7 +158,7 @@ def app_selection(run, values):
     actual = run("app-choice", product, action, edition, cpu, bundle)
     return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
             "desktop-required", "unknown-cpu", "unknown-action", "no-package",
-            "wrong-package-cpu").index(actual)
+            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page").index(actual)
 
 
 def download(run, values):
@@ -184,12 +186,18 @@ RUNNERS = {
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
+    "apps-public-signup": ("os.apps.public-signup.v1", {
+        "scenario": span("public-signup-case", 33),
+    }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-browser": ("os.apps.browser.v1", {
+        "scenario": span("browser-case", 29),
+    }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
-        "scenario": span("setup-case", 33),
-    }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
+        "scenario": span("setup-case", 42),
+    }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
     "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
         "scenario": span("power-case", 25),
     }, span("power-result", 2), lambda run, v: power_update_fixture.exercise(v["scenario"])),
@@ -231,7 +239,7 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 44),
+        "scenario": span("clean-case", 49),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
@@ -260,9 +268,9 @@ RUNNERS = {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-selection": ("os.apps.selection.v1", {
-        "product": span("app", 6), "choice": span("app-choice", 3),
+        "product": span("app", 6), "choice": span("app-choice", 4),
         "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
-    }, span("app-action", 8), app_selection),
+    }, span("app-action", 10), app_selection),
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
@@ -317,8 +325,12 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "public-signup":
+            return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
+        if tool == "apps-browser":
+            return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
         if tool == "efi-recovery":

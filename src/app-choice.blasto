@@ -25,7 +25,10 @@ function choose(product: string, action: string, profile: string, cpu: string, b
         }
         return `https://blasto.dev/trial/?plan=${product}`;
     }
-    if (action !== "install") {
+    if (action === "install-link" && product !== "vibe" && product !== "bots" && product !== "pulse") {
+        return "no-trial-page";
+    }
+    if (action !== "install" && action !== "install-link") {
         return "unknown-action";
     }
     if (product === "core" || bundle === "absent") {
@@ -33,6 +36,9 @@ function choose(product: string, action: string, profile: string, cpu: string, b
     }
     if (bundle !== cpu) {
         return "wrong-package-cpu";
+    }
+    if (action === "install-link") {
+        return `${product}-desktop https://blasto.dev/trial/?plan=${product}`;
     }
     return `${product}-desktop`;
 }
@@ -49,3 +55,8 @@ test(choose("core", "install", "desktop", "amd64", "amd64") === "no-package");
 test(choose("pulse", "install", "desktop", "arm64", "absent") === "no-package");
 test(choose("vibe", "link", "core", "amd64", "absent") === "desktop-required");
 test(choose("unknown", "link", "desktop", "amd64", "absent") === "unknown-product");
+test(choose("vibe", "install-link", "desktop", "amd64", "amd64") === "vibe-desktop https://blasto.dev/trial/?plan=vibe");
+test(choose("pulse", "install-link", "desktop", "arm64", "arm64") === "pulse-desktop https://blasto.dev/trial/?plan=pulse");
+test(choose("bots", "install-link", "desktop", "amd64", "absent") === "no-package");
+test(choose("node", "install-link", "desktop", "amd64", "amd64") === "no-trial-page");
+test(choose("bots", "install-link", "desktop", "amd64", "arm64") === "wrong-package-cpu");
