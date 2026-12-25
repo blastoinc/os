@@ -94,7 +94,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Blasto package updates
 
-[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
+[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, missing or truncated payloads, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
 
 ### Offline recovery
 

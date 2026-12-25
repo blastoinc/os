@@ -59,6 +59,12 @@ def measure(arch, scenario):
         if scenario == 7:
             path.unlink()
             path.symlink_to(ROOT / f"out/blasto-hw-{arch}.deb")
+        if scenario in (22, 23):
+            data = path.read_bytes()
+            # Keep the valid control archive. Remove all or part of the final data member.
+            member = data.index(b"data.tar.")
+            path.write_bytes(data[:member if scenario == 22 else (len(data) + member) // 2])
+            assert subprocess.check_output(["dpkg-deb", "--field", path, "Package"], timeout=30) == b"blasto-hw\n"
         if scenario == 17:
             fixture(root / "extra", arch, root / "other.deb", 4)
         try:

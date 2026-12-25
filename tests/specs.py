@@ -164,7 +164,7 @@ RUNNERS = {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
     "updates-channel": ("os.updates.channel.v1", {
-        "scenario": span("channel-case", 21),
+        "scenario": span("channel-case", 23),
     }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),

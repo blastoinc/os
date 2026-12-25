@@ -2,7 +2,7 @@
 
 This is a **local staging workflow**. There is no public update endpoint, production certificate or automatic enrollment. Debian continues to supply the kernel, drivers and the rest of Debian through the [existing sources](../UPDATES.md).
 
-The [builder](channel.py) accepts only the first-party `blasto-hw` package for amd64 and arm64. Both files must have the same version, matching architecture fields and valid `Installed-Size` values for [Btrfs checkpoints](../RECOVERY.md#apt-transaction-checkpoints). The signed metadata binds the package indexes to exact SHA-256 digests. The indexes bind the package names to the approved bytes. This channel excludes commercial product installers, service accounts, trial grants and Debian mirrors.
+The [builder](channel.py) accepts only the first-party `blasto-hw` package for amd64 and arm64. Both files must have the same version, matching architecture fields and valid `Installed-Size` values for [Btrfs checkpoints](../RECOVERY.md#apt-transaction-checkpoints). The builder also checks that dpkg can list the data archive of each captured package. The signed metadata binds the package indexes to exact SHA-256 digests. The indexes bind the package names to the approved bytes. This channel excludes commercial product installers, service accounts, trial grants and Debian mirrors.
 
 ## Build and review
 

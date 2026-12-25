@@ -39,12 +39,15 @@ def digest(data):
 
 
 def control(data, arch):
-    # Read the fields of the same bytes whose digest will go in Packages.
+    # Inspect both archives in the same captured bytes whose digest goes in Packages.
     with TemporaryDirectory() as work:
         path = Path(work) / "tool.deb"
         path.write_bytes(data)
         text = subprocess.check_output(["dpkg-deb", "--field", path], text=True, timeout=30,
                                        stdin=subprocess.DEVNULL)
+        probe = subprocess.run(["dpkg-deb", "--contents", path], timeout=30, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        require(probe.returncode == 0, f"Unreadable Debian package payload for {arch}")
     fields = {}
     for line in text.splitlines():
         key, colon, value = line.partition(": ")
