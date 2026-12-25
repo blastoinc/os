@@ -7,9 +7,11 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | File | Decision | Observable output |
 | --- | --- | --- |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
 
-The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB directly.
+The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB for resource samples and MiB for installation capacity.
 
 | Field | Values in order |
 | --- | --- |
@@ -18,7 +20,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Scan | passed, failed, untested |
 | Firmware | verified-usb, missing, unknown |
 | Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline |
-| Profile | core, desktop |
+| Profile | core, desktop, cancel, unsupported. Budget reports accept only the first two. |
+| Disk state | unverified, readonly, busy, partitioned, unknown |
+| Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
+| Live status | temporary, invalid sample |
 | Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
 
 ## How the check works

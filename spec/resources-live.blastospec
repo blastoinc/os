@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "operation": "os.resources.live.v1",
+  "revision": 1,
+  "purpose": "Label live storage as temporary, excluding the installed capacity targets.",
+  "inputs": {
+    "total": {"min":0,"max":4294967295,"unit":"kib"},
+    "available": {"min":0,"max":4294967295,"unit":"kib"},
+    "disk": {"min":0,"max":4294967295,"unit":"kib"}
+  },
+  "output": {"min":0,"max":1,"unit":"live-status"},
+  "examples": [
+    {"id":"live","rule":"Show the measured temporary storage and omit the installed disk verdict.","inputs":{"total":1048576,"available":820000,"disk":4096},"expected":0},
+    {"id":"large","rule":"Even large temporary storage use is never graded as installed.","inputs":{"total":2097152,"available":1,"disk":8388608},"expected":0},
+    {"id":"one","rule":"Accept the smallest valid sample.","inputs":{"total":1,"available":0,"disk":1},"expected":0},
+    {"id":"no-disk","rule":"Reject a zero disk reading.","inputs":{"total":1,"available":1,"disk":0},"expected":1},
+    {"id":"invalid","rule":"Reject a memory observation that exceeds total RAM.","inputs":{"total":1024,"available":1025,"disk":1},"expected":1}
+  ]
+}

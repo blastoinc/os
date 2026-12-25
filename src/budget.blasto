@@ -3,6 +3,9 @@ function status(profile: string, total: u64, available: u64, disk: u64): string 
     if (total === 0 || available > total || disk === 0) {
         return "invalid sample";
     }
+    if (profile === "live") {
+        return "live session, installed disk use unavailable";
+    }
     if (profile !== "core" && profile !== "desktop") {
         return "unknown profile";
     }
@@ -26,7 +29,11 @@ function main(profile: string, total: u64, available: u64, disk: u64): void {
     const result = status(profile, total, available, disk);
     if (total >= available && total > 0 && disk > 0) {
         const used = total - available;
-        console.log(`Memory ${used} KiB | Disk ${disk} KiB`);
+        if (profile === "live") {
+            console.log(`Memory ${used} KiB | Temporary storage ${disk} KiB`);
+        } else {
+            console.log(`Memory ${used} KiB | Disk ${disk} KiB`);
+        }
     }
     console.log(`Current sample | ${result}`);
 }
@@ -41,3 +48,4 @@ test(status("core", 1, 2, 3) === "invalid sample");
 test(status("core", 0, 0, 1) === "invalid sample");
 test(status("core", 1, 0, 0) === "invalid sample");
 test(status("other", 1, 0, 1) === "unknown profile");
+test(status("live", 100, 1, 100) === "live session, installed disk use unavailable");
