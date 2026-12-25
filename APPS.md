@@ -41,7 +41,7 @@ blasto-install --preview --app vibe --app bots --link command-center --trial
 blasto-install --app vibe --app bots --link command-center --trial
 ```
 
-The [native selection policy](src/app-choice.blasto) checks the action, product, edition and CPU. The [installer](installer/products.py) simulates an offline APT transaction against the immutable base and checks available space. If an app requires an unavailable dependency, change the selection or skip it. Setup installs selected packages and necessary bundled libraries into the new root before taking the first Btrfs checkpoint. A package failure after partitioning stops setup. Use another fresh disk for a retry.
+The [native selection policy](src/app-choice.blasto) checks the action, product, edition and CPU. The [installer](installer/products.py) simulates an offline APT transaction against the immutable base and checks available space. If an app requires an unavailable dependency, change the selection or skip it. Setup follows APT’s unpack and configuration order. It configures required pre-dependencies before unpacking the apps that need them. It installs selected packages and necessary bundled libraries into the new root before taking the first Btrfs checkpoint. A package failure after partitioning stops setup. Use another fresh disk for a retry.
 
 After reboot, look for the selected entries in the app menu. The **Blasto trial signup** shortcut opens the service in the default browser. You need a network connection only to visit the service. The installer never opens it automatically.
 
