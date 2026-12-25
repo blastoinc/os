@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  windows-setup:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Windows setup and exercise a disposable VHDX
+        shell: powershell
+        run: tests/windows/test.ps1
   check:
     runs-on: ubuntu-24.04
     steps:
@@ -21,7 +31,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
             python3 curl xz-utils qemu-user qemu-utils debian-archive-keyring \
-            gnupg e2fsprogs
+            gnupg e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
           curl -fsSL -o /tmp/sqv.deb \
             https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb
           echo "97760aa17acceee0cace13d9edbed781d891b43e0dec0d6ddc4bd5e4c3ac65aa  /tmp/sqv.deb" \
