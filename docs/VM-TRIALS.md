@@ -1,0 +1,59 @@
+# Mac and Windows VM test sheet
+
+Use this sheet for one exact [Blasto OS build](../DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). Run each combination on the named host product. Record QEMU results [separately](../RESULTS.md). An imported virtual disk, a booted ISO and a working installed system answer different questions.
+
+## Estimate the work
+
+For a first budget, allow for **six host and product combinations**. Testing Core and Desktop twice each gives 24 fresh installs across the six rows. That assumes both editions will be offered on each host and the [second test uses a clean VM](../PLAN.md#6-mac-and-windows-vm-release-gate). It excludes retests, release signing, hardware trials, Windows dual boot and optional product services.
+
+| Physical host | VM product | Guest CPU | Core A | Core B | Desktop A | Desktop B |
+| --- | --- | --- | --- | --- | --- | --- |
+| Apple silicon Mac | Parallels Desktop | arm64 | — | — | — | — |
+| Apple silicon Mac | VMware Fusion | arm64 | — | — | — | — |
+| Intel Mac | Compatible Parallels Desktop | amd64 | — | — | — | — |
+| Intel Mac | Compatible VMware Fusion | amd64 | — | — | — | — |
+| Intel or AMD Windows PC | VMware Workstation | amd64 | — | — | — | — |
+| Intel or AMD Windows PC | Hyper-V Generation 2 | amd64 | — | — | — | — |
+
+Copy the sheet before testing. A dash means untested. Use **passed**, **failed** or **blocked** and link each cell to a private test record. If a product version is unavailable, leave that row blocked. A passed cell covers only its exact build and configuration.
+
+For each product, time a first run of both editions. Track hands-on minutes separately from downloads, builds and unattended restarts. Double the sum of those first-run hands-on minutes to estimate two passes, divide by 60 for hours, then add time for failed cases. Parallel testing can shorten elapsed time. Record additional licenses, machines and hosted runner costs separately. QEMU boot timings alone cannot predict this budget.
+
+## Before the first boot
+
+- Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep a matching Core ISO for recovery.
+- Use a **new disposable VM** with UEFI, two virtual CPUs, 4 GiB RAM and a blank 24 GiB virtual disk with 512-byte logical sectors. Start offline with shared folders and physical disk passthrough off. For ARM64 try NVMe first. The current ARM64 kernel lacks VMware PVSCSI.
+- Keep host security settings intact. If the VM requires signed media, record a blocker for this unsigned test. Do not change host firmware, alter disk identifiers or attach a real drive.
+- Install from the ISO. Leave optional vendor integration tools out of the first run. Try them separately and record the version and any changes.
+
+## Test each installation
+
+1. **Live session.** Verify the expected CPU and UEFI boot. Run `blasto-guest` and `blasto-install --preview`. Compare the guest’s controller, model, disk size and layout with the VM settings. [Stop on an unrecognized target or any mismatch](../INSTALL.md#inspect-a-vm-before-setup).
+2. **Cancel.** Start the terminal installer on Core or the graphical installer on Desktop. Cancel before confirmation. Repeat the read-only preview and confirm the same blank disk is still offered.
+3. **Install offline.** [Install](../INSTALL.md#use-graphical-or-terminal-setup) only on the new VM disk, using a local owner. Skip all optional products. Shut down, eject the ISO and start from the virtual disk. Sign in, reboot and sign in again.
+4. **Use the system.** Check keyboard input, console output, time and shutdown. On Desktop check pointer, screen resizing, sound and Firefox with a local page. Try [Common Apps](../INSTALL.md#choose-common-apps) once, add an offline Firefox shortcut and reopen the guide from the menu. Record behavior before and after guest tools separately.
+5. **Test networking.** Connect only to a trusted test network. Check DHCP, DNS and HTTPS. Refresh Debian’s signed indexes and [review the proposed upgrade](../UPDATES.md#updating-a-running-system). Record the actual package versions if applying an update. Verify reboot and `dpkg --audit`. A successful simulation alone does not verify an upgrade.
+6. **Test rollback.** In Common Apps, confirm htop on Core or Calculator on Desktop was absent. Install that app, verify it runs and note its pre-install checkpoint privately. Create a new, nonsensitive text file in home **after** installation. Disconnect the network and shut down.
+7. **Restore offline.** Boot the matching Core ISO. Follow [Restore a checkpoint](../INSTALL.md#restore-a-checkpoint) and use only the verified checkpoint immediately before the app installation. Stop on any ambiguity. Eject the ISO and restart. The package should be absent and the new text file should still open. Shortcuts in home can survive their applications.
+8. **Repeat steps 1–7 on B.** Use a fresh VM with its own new disk. A clone of an installed VM skips the part of setup being tested. Use the [release checklist](../PLAN.md#5-release-and-recovery-checks) for signing, Secure Boot and separate failure drills.
+
+## Private record for one cell
+
+| Field | Observation |
+| --- | --- |
+| Test date, build commit, edition, CPU, run A or B | |
+| ZIP, installation ISO and recovery ISO SHA-256 | |
+| Host model family, host OS and version | |
+| VM product, exact version and guest tools | |
+| UEFI, VM Secure Boot state, virtual CPU count and RAM | |
+| Disk controller, logical sector size, capacity and storage driver | |
+| Network adapter, graphics and display resolution | |
+| Live session, read-only preview and cancellation | |
+| Offline installation, first sign-in, second sign-in and shutdown | |
+| Keyboard, pointer, resize, audio and browser where applicable | |
+| DHCP, DNS, HTTPS, signed indexes and update result | |
+| Selected app, checkpoint, offline restore and home file | |
+| Result, first failing step, repeatability and next test | |
+| Hands-on minutes, unattended minutes and extra costs | |
+
+Keep raw logs, prompts, disk IDs, network addresses, invitation codes, credentials and account details out of public reports. A public summary can include versions, settings, artifact hashes and sanitized results. Never upload private builds or Windows installer kits. [Dual boot inside a disposable Windows guest](../WINDOWS.md#prepare-the-disposable-windows-guest) is a separate test.
