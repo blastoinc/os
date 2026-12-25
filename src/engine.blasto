@@ -1,0 +1,39 @@
+// Diagnose the optional preview VM without sending any request to Docker.
+function report(account: string, socket: string, service: string, compose: string, buildx: string): string {
+    if (account === "privileged" || socket === "writable") {
+        return "[access] This account has elevated access. Check the preview account and Docker socket permissions.";
+    }
+    if (account !== "ordinary" || service === "unknown" || socket === "unknown") {
+        return "[unknown] Could not verify the preview account, service or socket.";
+    }
+    if (service === "inactive") {
+        return "[inactive] Docker Engine is inactive. Check systemctl status docker.";
+    }
+    if (service !== "active" || socket !== "restricted") {
+        return "[socket] Cannot confirm a restricted local Docker socket.";
+    }
+    if (compose !== "present" && buildx !== "present") {
+        return "[plugins] Compose and Buildx could not be verified.";
+    }
+    if (compose !== "present") {
+        return "[compose] The Compose plugin could not be verified.";
+    }
+    if (buildx !== "present") {
+        return "[buildx] The Buildx plugin could not be verified.";
+    }
+    return "[restricted] Docker is active. Compose and Buildx are present. This account cannot write to the system socket.";
+}
+
+function main(account: string, socket: string, service: string, compose: string, buildx: string): void {
+    console.log(report(account, socket, service, compose, buildx));
+}
+
+test(report("ordinary", "restricted", "active", "present", "present").includes("[restricted]") === true);
+test(report("ordinary", "writable", "active", "present", "present").includes("[access]") === true);
+test(report("privileged", "restricted", "active", "present", "present").includes("[access]") === true);
+test(report("ordinary", "missing", "inactive", "present", "present").includes("[inactive]") === true);
+test(report("ordinary", "missing", "active", "present", "present").includes("[socket]") === true);
+test(report("ordinary", "restricted", "active", "missing", "missing").includes("[plugins]") === true);
+test(report("ordinary", "restricted", "active", "present", "missing").includes("[buildx]") === true);
+test(report("ordinary", "restricted", "active", "missing", "present").includes("[compose]") === true);
+test(report("ordinary", "unknown", "active", "present", "present").includes("[unknown]") === true);

@@ -46,6 +46,17 @@ def wifi(run, values):
             "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
 
 
+def engine(run, values):
+    args = (("ordinary", "privileged", "unknown")[values["account"]],
+            ("restricted", "writable", "missing", "unknown")[values["socket"]],
+            ("active", "inactive", "unknown")[values["service"]],
+            ("missing", "present")[values["compose"]],
+            ("missing", "present")[values["buildx"]])
+    code = run("engine", *args).split()[0]
+    return ("[restricted]", "[access]", "[unknown]", "[inactive]", "[socket]",
+            "[plugins]", "[compose]", "[buildx]").index(code)
+
+
 def budget(run, values):
     profile = ("core", "desktop")[values["profile"]]
     args = [str(values[key]) for key in ("total", "available", "disk")]
@@ -192,6 +203,11 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "docker-preview": ("os.docker.preview.v1", {
+        "account": span("account-access", 2), "socket": span("socket-access", 3),
+        "service": span("daemon-state", 2), "compose": span("availability", 1),
+        "buildx": span("availability", 1),
+    }, span("docker-report", 7), engine),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),

@@ -2,6 +2,8 @@
 
 Build the diagnostic CLI for **linux/amd64** and **linux/arm64** from the [native tools](BUILD.md). The image uses a pinned Debian 13 slim manifest, the Blasto hardware adviser, a shell and a report for the current container. Its default user is UID and GID 65534. It shares the host kernel. Desktop startup, disk installation, Btrfs recovery and the Docker daemon belong in a VM or on a host.
 
+To run Docker Engine **inside** Blasto OS, build the [developer VM](BUILD.md#docker-engine-guest). It includes Compose and Buildx. The [local guest checks](RESULTS.md#developer-vm) require no registry or account.
+
 ## Local build and test
 
 Use a Linux amd64 build host, Docker Engine 29 with Buildx and a static `qemu-aarch64` for the ARM smoke test. Only use a trusted local Docker daemon. The Docker client must be able to bind mount that emulator on the daemon's host. Allow access to the official Debian image for the first build. Install the Debian packages `skopeo`, `umoci` and `proot` to verify the offline downloads. PRoot needs permission to trace its own test processes.

@@ -5,7 +5,7 @@ arch=${1:?usage: scripts/seed amd64|arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop || $profile == recovery ]]
+[[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
@@ -25,6 +25,11 @@ if [[ $profile == desktop ]]; then
     mkdir "$stage/artwork"
     scripts/brand-assets "$stage/artwork"
     extras+=("$stage/install" "$stage/artwork")
+elif [[ $profile == docker ]]; then
+    cp vm/docker-test "$stage/install"
+    cp "out/engine-$arch" "$stage/engine"
+    cp scripts/blasto-docker "$stage/"
+    extras+=("$stage"/{install,engine,blasto-docker})
 elif [[ $profile == recovery ]]; then
     cp vm/kernel-test "$stage/install"
     extras+=("$stage/install")
