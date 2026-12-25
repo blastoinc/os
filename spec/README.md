@@ -281,8 +281,7 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Debian source review
 
-[os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 sends unsigned text to the real Debian verifier. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
-
+[os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 requires the Debian keyring and a successful signed fixture check before measuring the real verifier's rejection of an unsigned release. A missing verifier stops the test. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
 
 ### Debian source archive
 
