@@ -6,9 +6,14 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 
 | File | Decision | Observable output |
 | --- | --- | --- |
+| [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
+| [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
+| [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
+| [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
@@ -92,6 +97,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.
 
+### Blasto package updates
+
+[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, missing or truncated payloads, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
+
 ### Offline recovery
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
@@ -131,3 +140,18 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 Revision 2 includes two signed lists that match deliberately incomplete archives with readable control fields. The runner verifies the signatures and digests separately before checking refusal.
 
 [os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.
+
+### Products during installation
+
+[os.apps.media.v1](apps-media.blastospec) tests explicit build opt-in, publisher verification, CPU, media paths, cache integrity and copy boundaries. Output 0 means no packages, 1 means a refusal and 2 means a verified bundle with both matching runtime files. The [fixture](../tests/app_media_fixture.py) supplies isolated library digests. Real builds verify the Debian index and files separately.
+
+[os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup. Revision 2 adds cases 25–33 for early configuration of app and runtime pre-dependencies and malformed APT sequences. The runner unpacks and configures generated packages without maintainer scripts into a temporary, unprivileged dpkg database. It checks file contents and final package status.
+
+| Result | Meaning |
+| --- | --- |
+| 0–3 | Skip, refuse, create product links, create a general trial link |
+| 4–6 | Accept one package, accept multiple packages and links, resolve the two offline libraries |
+| 7–8 | List checkpoints, restore a checkpoint |
+| 9 | Both pre-dependency and dependent successfully configured |
+
+The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK controls. VM tests are still required for writes, package state and recovery.

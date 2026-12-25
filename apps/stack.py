@@ -159,10 +159,14 @@ def write_links(root, links):
         directory = root / "usr/local/share/applications"
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f"blasto-{name}-setup.desktop"
-        label = "trial signup" if name in TRIAL_PAGES else "information"
+        if name == "trial":
+            title = "Blasto trial signup"
+        else:
+            label = "trial signup" if name in TRIAL_PAGES else "information"
+            title = f"Blasto {PRODUCTS[name]} {label}"
         with path.open("x") as dest:
             dest.write("[Desktop Entry]\nType=Application\n"
-                       f"Name=Blasto {PRODUCTS[name]} {label}\n"
+                       f"Name={title}\n"
                        "Comment=Open blasto.dev in your browser\n"
                        f'Exec=/usr/bin/xdg-open "{url}"\n'
                        "Icon=blasto-os\nCategories=Network;\nTerminal=false\n")

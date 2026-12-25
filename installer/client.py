@@ -5,10 +5,11 @@ import subprocess
 BACKEND = ["/usr/bin/sudo", "-n", "--", "/usr/lib/blasto-live/action"]
 
 
-def request(op, confirmation="", progress=print):
+def request(op, confirmation="", progress=print, apps=None, trial=False):
     result = None
     with subprocess.Popen(BACKEND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
-        proc.stdin.write(json.dumps({"action": op, "confirmation": confirmation}) + "\n")
+        data = {"action": op, "confirmation": confirmation, "apps": {} if apps is None else apps, "trial": trial}
+        proc.stdin.write(json.dumps(data) + "\n")
         proc.stdin.close()
         for line in proc.stdout:
             response = json.loads(line)

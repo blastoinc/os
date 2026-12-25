@@ -1,0 +1,25 @@
+#!/usr/bin/python3 -I
+"""Prepare a local data-only test bundle in a clean development checkout."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from stack_fixture import FIXTURES, fixture
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("arch", choices=["amd64", "arm64"])
+args = parser.parse_args()
+if os.geteuid() == 0:
+    parser.error("Use an unprivileged build account")
+os.umask(0o077)
+with TemporaryDirectory() as work:
+    source = Path(work) / "sample"
+    fixture(source, args.arch)
+    subprocess.run([ROOT / "scripts/stage-stack", args.arch, source,
+                    "--keyring", FIXTURES / "publisher.asc"], check=True)
+print("Test data only. Keep these fixtures off release media.")

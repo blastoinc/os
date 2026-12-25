@@ -1,0 +1,10 @@
+#!/bin/bash
+# Download optional Debian libraries without installing anything on the host.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $EUID != 0 && $# == 1 && ( $1 == amd64 || $1 == arm64 ) ]] || {
+    echo 'Usage as an unprivileged build user: scripts/cache-app-runtime amd64|arm64' >&2; exit 2
+}
+exec 9>out/cache/fetch.lock
+flock -n 9 || { echo 'A download is already running.' >&2; exit 1; }
+python3 vm/optional.py "$1"

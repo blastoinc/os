@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "installer"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "recovery"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps"))
 from checkpoints import Refused
 import binding
 import install
@@ -156,7 +157,7 @@ def guard(arch, scenario):
                 with target.verified_disk(disk, answer) as view:
                     if scenario >= 18:
                         try:
-                            install.initialize(view, "6.1", arch, after_scan)
+                            install.initialize(view, "6.1", arch, after_scan, None)
                         except Formatted:
                             assert writes == ["sfdisk", "mkfs.fat", "mkfs.btrfs"]
             except (Refused, BlockingIOError):

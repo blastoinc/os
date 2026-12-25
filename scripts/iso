@@ -56,6 +56,7 @@ fi
 test -s "$work/iso/blasto/vmlinuz"
 python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
 installer/stage "$arch" "$work/early" "$profile"
+scripts/media-apps "$arch" "$profile" "$work/iso/blasto"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"
