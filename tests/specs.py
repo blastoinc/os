@@ -49,6 +49,7 @@ import signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import windows_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -379,6 +380,9 @@ RUNNERS = {
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
+    "windows-setup": ("os.windows.prepare.v1", {
+        "scenario": span("windows-setup-case", 45),
+    }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -489,6 +493,8 @@ def measure(path, target):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
+        if tool == "windows-setup":
+            return windows_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":

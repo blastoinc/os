@@ -2,6 +2,8 @@
 
 Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
 
+The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages.
+
 ## Native tools
 
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux release signing is described in [code signing](docs/CODE_SIGNING.md).

@@ -13,6 +13,7 @@ These working assumptions allow development to continue. Record the answer and e
 
 | Question | Working choice | When to revisit |
 | --- | --- | --- |
+| Which Windows layouts need dual boot first? | Start with one UEFI/GPT disk, one unencrypted NTFS Windows volume and a backup. Use Windows Disk Management for any shrink. | After testing both boot choices and failure recovery on disposable Windows VMs, review BitLocker and additional layouts. |
 | Which physical machines should qualify first? | Start with a 64-bit Intel laptop, AMD desktop and ARM64 UEFI machine. Track Raspberry Pi 5 separately. | Before claiming hardware support, record exact models and firmware. |
 | How should the browser be delivered? | Measure Debian's firefox-esr package and all runtime dependencies. | Before committing to desktop size targets. |
 | How much of the system should Blasto own? | Put product decisions in Blasto. Keep the Linux kernel, drivers and existing package services. | Revisit when native APIs for device access and process control have been tested. |

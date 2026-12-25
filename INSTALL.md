@@ -6,6 +6,8 @@ Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use 
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
+For a Windows installation on the same disk, see the [dual-boot development guide](WINDOWS.md). Never use the whole-disk installer for this.
+
 ## Prepare a virtual machine
 
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.

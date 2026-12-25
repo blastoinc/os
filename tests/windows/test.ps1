@@ -1,0 +1,59 @@
+# Exercise the production planner and Storage provider on a unique temporary VHDX.
+# This test never queries, resizes, reformats or selects the runner's boot volume.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$folder = Join-Path ([IO.Path]::GetTempPath()) ("blasto-" + [Guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $folder
+$exe = Join-Path $folder 'BlastoSetup.exe'
+$test = Join-Path $folder 'VhdTests.exe'
+$image = Join-Path $folder 'fixture.vhdx'
+$script = Join-Path $folder 'create.txt'
+$flags = @('/nologo', '/warnaserror+', '/platform:anycpu', '/r:System.Management.dll')
+& $compiler @flags /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll '/resource:branding/blasto-mark-solid-512.png,blasto.mark' "/out:$exe" windows\*.cs
+if ($LASTEXITCODE) { throw 'Windows setup compilation failed' }
+& $compiler @flags "/out:$test" windows\Reservation.cs windows\WindowsStorage.cs tests\windows\VirtualDisk.cs
+if ($LASTEXITCODE) { throw 'VHD test compilation failed' }
+
+function Get-TestDisk {
+    $file = Get-DiskImage -ImagePath $image
+    $disk = @($file | Get-Disk)
+    if (!$file.Attached -or $disk.Count -ne 1 -or $disk[0].BusType -ne 'File Backed Virtual' -or
+        $disk[0].IsBoot -ne $false -or $disk[0].IsSystem -ne $false -or $disk[0].Size -ne 96GB) {
+        throw 'Expected a single, newly created, non-system virtual test disk'
+    }
+    return $disk[0]
+}
+
+try {
+    if ($image -notmatch '^[a-zA-Z]:\\[A-Za-z0-9. _\\-]+$') { throw 'Unexpected temp path' }
+    # Use diskpart only to create and attach this file. Never select a numbered disk.
+    @("create vdisk file=""$image"" maximum=98304 type=expandable", 'attach vdisk') |
+        Set-Content -LiteralPath $script -Encoding ASCII
+    & "$env:WINDIR\System32\diskpart.exe" /s $script
+    if ($LASTEXITCODE) { throw 'Could not create temporary VHDX' }
+    $raw = Get-TestDisk
+    if ($raw.PartitionStyle -ne 'RAW') { throw 'Expected a fresh virtual disk' }
+    Initialize-Disk -InputObject $raw -PartitionStyle GPT
+    $disk = Get-TestDisk
+    if ($disk.PartitionStyle -ne 'GPT' -or !$disk.Guid) { throw 'Missing GPT identity' }
+    $msr = '{e3c9e316-0b5c-4db8-817d-f92df00215ae}'
+    if (!(Get-Partition -DiskId $disk.UniqueId -ErrorAction SilentlyContinue | Where-Object GptType -eq $msr)) {
+        $null = New-Partition -InputObject $disk -Offset 320MB -Size 16MB -GptType $msr
+    }
+    $null = New-Partition -InputObject $disk -Offset 48MB -Size 256MB -GptType '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
+    $null = New-Partition -InputObject $disk -Offset 1GB -Size 48GB -GptType '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}'
+    $null = New-Partition -InputObject $disk -Offset 49GB -Size 1GB -GptType '{de94bba4-06d1-4d40-a16a-bfd50179d6ac}'
+    $current = Get-TestDisk
+    if ($current.Guid -ne $disk.Guid -or $current.NumberOfPartitions -ne 4) { throw 'Invalid test layout' }
+    & $test $current.Guid
+    if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
+    $after = Get-TestDisk
+    if ($after.Guid -ne $disk.Guid -or $after.NumberOfPartitions -ne 6) { throw 'Unexpected final layout' }
+}
+finally {
+    if (Test-Path -LiteralPath $image) {
+        if ((Get-DiskImage -ImagePath $image).Attached) { Dismount-DiskImage -ImagePath $image | Out-Null }
+        Remove-Item -LiteralPath $image
+    }
+}
