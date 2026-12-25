@@ -28,6 +28,12 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Desktop power notices
+
+On December 25, 2026 UTC, we tested the [VM power defaults](INSTALL.md#power-settings-during-sign-in) on new x86-64 and ARM64 QEMU Desktop builds. Neither virtual machine exposed a power supply or a lid. On both architectures the offline source boot and both subsequent live ISO boots started LXQt power management without writing its first-run key to the user's settings. The last configuration directory contained the VM defaults and idle monitoring remained enabled. Each live boot also rendered six distinct Common Apps activity icons.
+
+The fixture tests cover machines with a battery, an AC adapter or a lid. A separate x86-64 Qt settings test checked precedence with existing user settings. Physical laptops and the required commercial hypervisors still need direct tests.
+
 ### Native hosts and acceleration
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
@@ -406,7 +412,9 @@ On December 25, 2026 UTC, we ran [the connected test](INSTALL.md#run-the-interne
 
 We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
 
-These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+We repeated the Desktop calculation with the [SVG loader](vm/desktop.packages) for the six activity icons. The 16 optional choices together required 359 new packages on x86-64 and 357 on ARM64. Debian reported 537.4 MiB to download and 2,071.1 MiB to install on x86-64, and 498.7 MiB and 2,056.2 MiB respectively on ARM64.
+
+The package estimates alone cannot establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
 
 ## Encrypted storage package checks
 

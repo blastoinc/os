@@ -95,6 +95,11 @@ def measure(arch, case):
                     entries += f"python3-gi\t1\t{arch}\n"
                 if case != 44:
                     entries += f"gir1.2-gtk-3.0\t1\t{arch}\n"
+                if case != 54:
+                    target = ("arm64" if arch == "amd64" else "amd64") if case == 55 else arch
+                    entries += f"librsvg2-common\t1\t{target}\n"
+                if case != 56:
+                    entries += f"adwaita-icon-theme\t1\t{arch if case == 57 else 'all'}\n"
                 for n, name in enumerate(("pkexec", "xdg-user-dirs"), 50):
                     if case != n:
                         target = ("arm64" if arch == "amd64" else "amd64") if case == n + 2 else arch

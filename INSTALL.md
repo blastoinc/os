@@ -19,6 +19,10 @@ For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS
 
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
+### Power settings during sign-in
+
+On a recognized VM without a battery, power supply or lid, Desktop uses [session defaults](desktop/vm-power.conf) to keep LXQt power notices from covering the installer or app guide. Idle monitoring stays on. The [login check](desktop/vm-power) runs on the current machine, so a laptop or a VM with a power device keeps normal detection. Your own LXQt settings have priority. These defaults do not change the host or turn off other notifications.
+
 ### Inspect a VM before setup
 
 In the live session, open **Blasto VM Check** in LXQt or run the following command in a terminal. It needs no administrator access.
@@ -133,7 +137,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · Firefox ESR | Already installed | Included | Already installed | Included |
 | Desktop · Chromium | 120 MiB | 389 MiB | 113 MiB | 386 MiB |
 | Desktop · GNOME Web | 73 MiB | 283 MiB | 67 MiB | 283 MiB |
-| Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
+| Desktop · all 16 optional apps | 537 MiB | 2,071 MiB | 499 MiB | 2,056 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
 Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
