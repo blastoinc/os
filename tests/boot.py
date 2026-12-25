@@ -111,6 +111,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     else:
                         done = all(marker in data for marker in (
                             b"BLASTO_INSTALLING", b"BLASTO_BASE Debian", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
+            if b"failed schema validation" in data:
+                raise RuntimeError(f"Invalid cloud-config in {path}")
             if mode == "live" and b"BLASTO_LIVE_OVERLAY" not in data:
                 raise RuntimeError(f"Live overlay missing, see {path}")
             if proc.wait(timeout=10) or not done or failed or (mode != "provision" and ready is None):
