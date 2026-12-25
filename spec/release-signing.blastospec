@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.signing.v1",
-  "revision": 1,
-  "purpose": "Sign ISO and VM images plus APT metadata with the pinned Linux GPG key, and refuse a release when credentials or signatures are missing.",
+  "revision": 2,
+  "purpose": "Sign ISO and VM images plus APT metadata with the pinned Linux GPG key, keep reviewed container checksums, and refuse a release when credentials or signatures are missing.",
   "inputs": {
-    "scenario": {"min":0,"max":10,"unit":"signing-case"}
+    "scenario": {"min":0,"max":12,"unit":"signing-case"}
   },
   "output": {"min":0,"max":1,"unit":"signing-result"},
   "examples": [
@@ -18,6 +18,8 @@
     {"id":"apt","rule":"Sign APT Release metadata as InRelease and Release.gpg.","inputs":{"scenario":7},"expected":1},
     {"id":"changed-release","rule":"Reject APT metadata changed after signing.","inputs":{"scenario":8},"expected":0},
     {"id":"unsigned","rule":"Refuse unsigned ISO and VM images.","inputs":{"scenario":9},"expected":0},
-    {"id":"wrong-signer","rule":"Refuse signatures from a different key.","inputs":{"scenario":10},"expected":0}
+    {"id":"wrong-signer","rule":"Refuse signatures from a different key.","inputs":{"scenario":10},"expected":0},
+    {"id":"containers","rule":"Keep container checksums in a reviewed SHA256SUMS list.","inputs":{"scenario":11},"expected":1},
+    {"id":"changed-container","rule":"Refuse a container checksum that does not match the archive.","inputs":{"scenario":12},"expected":0}
   ]
 }

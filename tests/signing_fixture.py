@@ -1,4 +1,5 @@
 """Measure Linux release signing decisions with a throwaway key."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -80,8 +81,26 @@ def measure(arch, scenario):
                 signing.sign_apt(apt / "Release")
                 signing.verify_apt(apt / "Release")
                 return 1
+            if scenario in (11, 12):
+                container = artifacts / f"blasto-cli-{arch}.docker.tar"
+                container.write_bytes(b"container " + arch.encode())
+                digest = hashlib.sha256(container.read_bytes()).hexdigest()
+                if scenario == 12:
+                    digest = "0" * 64
+                rows = []
+                for path in (artifacts / f"blasto-core-{arch}.qcow2",
+                             artifacts / f"blasto-desktop-{arch}.iso", container):
+                    value = digest if path == container else hashlib.sha256(path.read_bytes()).hexdigest()
+                    rows.append(f"{value}  {path.name}\n")
+                (artifacts / "SHA256SUMS").write_text("".join(rows))
             signing.sign_artifacts(artifacts)
             signing.verify_artifacts(artifacts)
+            if scenario == 11:
+                require_sums = (artifacts / "SHA256SUMS").read_text()
+                if f"blasto-cli-{arch}.docker.tar" not in require_sums:
+                    return 0
+                if (artifacts / f"blasto-cli-{arch}.docker.tar.asc").exists():
+                    return 0
             return 1
         except (OSError, ValueError, subprocess.SubprocessError):
             return 0

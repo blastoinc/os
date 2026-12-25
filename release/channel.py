@@ -126,13 +126,25 @@ def assemble(directory, files, signed_path, detached_path, keyring, now):
         signature.write_bytes(detached)
         subprocess.run(["sqv", "--keyring", ring, "--cleartext", "--output", clear, message],
                        check=True, timeout=30, stdin=subprocess.DEVNULL)
-        plaintext = read(clear, 65536)
-        # sqv writes the clearsigned body without the Release file's final newline.
-        if not plaintext.endswith(b"\n"):
-            plaintext += b"\n"
-            clear.write_bytes(plaintext)
-        subprocess.run(["sqv", "--keyring", ring, "--signature-file", signature, clear],
-                       check=True, timeout=30, stdin=subprocess.DEVNULL)
+        recovered = read(clear, 65536)
+        # sqv drops a trailing newline from clearsigned text. Keep the bytes
+        # that the detached signature actually covers.
+        candidates = [recovered]
+        if recovered.endswith(b"\n"):
+            candidates.append(recovered[:-1])
+        else:
+            candidates.append(recovered + b"\n")
+        plaintext = None
+        for candidate in candidates:
+            clear.write_bytes(candidate)
+            checked = subprocess.run(
+                ["sqv", "--keyring", ring, "--signature-file", signature, clear],
+                timeout=30, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+            if checked.returncode == 0:
+                plaintext = candidate
+                break
+        require(plaintext is not None, "Release.gpg does not match the signed Release metadata")
         compare_release(plaintext, files, now)
         candidate = temporary / "archive"
         published = {**files, f"{DIST}/Release": plaintext, f"{DIST}/InRelease": signed,

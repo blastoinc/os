@@ -47,7 +47,7 @@ Keep an independently obtained public keyring for `assemble` and for [download v
 
 [Test Blasto OS](../.github/workflows/ci.yml) runs on pull requests with no signing secrets. It uses a throwaway key for the signing tests.
 
-[Sign Blasto OS release](../.github/workflows/release.yml) is a manual signing run. It checks the environment settings first. If one is missing, the job fails and names the setting. It uploads signed files as a workflow artifact. It does not publish a GitHub Release.
+[Sign Blasto OS release](../.github/workflows/release.yml) is a manual signing run. It downloads the unsigned ISO and VM images from an earlier workflow run, then checks the environment settings. If one setting is missing, the job fails and names the setting. It uploads signed files as a workflow artifact. It does not publish a GitHub Release.
 
 ## Check a download
 

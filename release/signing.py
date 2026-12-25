@@ -11,6 +11,10 @@ from tempfile import TemporaryDirectory
 
 ARTIFACT = re.compile(
     r"blasto-(core|desktop)-(amd64|arm64)\.(iso|qcow2|vmdk|vdi|vhdx)$")
+DOWNLOAD = re.compile(
+    r"blasto-(?:cli\.oci\.tar|cli-(?:amd64|arm64)\.docker\.tar|"
+    r"(?:core|desktop)-(?:amd64|arm64)\.(?:iso|qcow2|vmdk|vdi|vhdx))$")
+SUM_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9._+-]+)\n")
 SETTINGS = ("LINUX_GPG_PRIVATE_KEY", "LINUX_GPG_PASSPHRASE", "LINUX_GPG_FINGERPRINT")
 PUBLIC_KEY = "blasto-release-key.asc"
 LIMIT = 16 * 1024 * 1024
@@ -58,18 +62,23 @@ def digest(path):
     return value
 
 
-def artifacts(directory):
+def downloads(directory):
     require(directory.is_dir() and not directory.is_symlink(), "Expected a local artifact directory")
     found = []
     for path in sorted(directory.iterdir(), key=lambda item: item.name):
         if path.name.endswith(".asc") or path.name in {PUBLIC_KEY, "SHA256SUMS", "downloads.json"}:
             continue
-        if ARTIFACT.fullmatch(path.name):
+        if DOWNLOAD.fullmatch(path.name):
             found.append(ordinary(path))
         elif path.suffix in DISK_SUFFIXES:
             raise ValueError(f"Unexpected disk image name: {path.name}")
-    require(found, "Expected at least one ISO or VM image")
+    require(any(ARTIFACT.fullmatch(path.name) for path in found),
+            "Expected at least one ISO or VM image")
     return found
+
+
+def artifacts(directory):
+    return [path for path in downloads(directory) if ARTIFACT.fullmatch(path.name)]
 
 
 def checksum_bytes(directory, files):
@@ -80,15 +89,37 @@ def checksum_bytes(directory, files):
     return "".join(rows).encode("ascii")
 
 
+def reviewed_sums(directory, files):
+    sums = ordinary(directory / "SHA256SUMS", LIMIT)
+    data = sums.read_bytes()
+    require(data.endswith(b"\n"), "SHA256SUMS does not match the ISO and VM images")
+    listed = {}
+    for line in data.decode("ascii").splitlines(keepends=True):
+        match = SUM_LINE.fullmatch(line)
+        require(match, "SHA256SUMS does not match the ISO and VM images")
+        digest_hex, name = match.groups()
+        require(name not in listed, "SHA256SUMS does not match the ISO and VM images")
+        listed[name] = digest_hex
+    expected = {path.name for path in files}
+    catalog = directory / "downloads.json"
+    if catalog.exists() or catalog.is_symlink():
+        expected.add("downloads.json")
+        require(listed.get("downloads.json") == digest(ordinary(catalog, LIMIT)),
+                "SHA256SUMS does not match the ISO and VM images")
+    require(set(listed) == expected, "SHA256SUMS does not match the ISO and VM images")
+    for path in files:
+        require(listed[path.name] == digest(path),
+                "SHA256SUMS does not match the ISO and VM images")
+    return sums
+
+
 def checksums(directory, files):
-    encoded = checksum_bytes(directory, files)
     sums = directory / "SHA256SUMS"
     if sums.exists() or sums.is_symlink():
-        require(ordinary(sums, LIMIT).read_bytes() == encoded,
-                "SHA256SUMS does not match the ISO and VM images")
-    else:
-        with sums.open("xb") as dest:
-            dest.write(encoded)
+        return reviewed_sums(directory, files)
+    encoded = checksum_bytes(directory, files)
+    with sums.open("xb") as dest:
+        dest.write(encoded)
     return sums
 
 
@@ -210,27 +241,27 @@ def remove_outputs(paths):
 
 
 def sign_artifacts(directory):
-    files = artifacts(directory)
+    files = downloads(directory)
+    images = [path for path in files if ARTIFACT.fullmatch(path.name)]
     sums = checksums(directory, files)
-    outputs = [directory / f"{path.name}.asc" for path in (*files, sums)]
+    outputs = [directory / f"{path.name}.asc" for path in (*images, sums)]
     outputs.append(directory / PUBLIC_KEY)
     try:
         with KeySession() as keys:
-            for path in (*files, sums):
+            for path in (*images, sums):
                 keys.detach(path, directory / f"{path.name}.asc")
             keys.export_public(directory / PUBLIC_KEY)
             verify_artifacts(directory, keys)
     except Exception:
         remove_outputs(outputs)
         raise
-    print(f"Signed {len(files)} ISO or VM image(s) and SHA256SUMS with {require_credentials()}.")
+    print(f"Signed {len(images)} ISO or VM image(s) and SHA256SUMS with {require_credentials()}.")
 
 
 def verify_artifacts(directory, keys=None):
-    files = artifacts(directory)
-    sums = ordinary(directory / "SHA256SUMS", LIMIT)
-    require(sums.read_bytes() == checksum_bytes(directory, files),
-            "SHA256SUMS does not match the ISO and VM images")
+    files = downloads(directory)
+    images = [path for path in files if ARTIFACT.fullmatch(path.name)]
+    sums = reviewed_sums(directory, files)
     public = ordinary(directory / PUBLIC_KEY, LIMIT)
     owned = keys is None
     session = KeySession() if owned else None
@@ -241,7 +272,7 @@ def verify_artifacts(directory, keys=None):
         else:
             require(public.read_bytes().startswith(b"-----BEGIN PGP PUBLIC KEY BLOCK-----"),
                     "Expected the armored public release key")
-        for path in (*files, sums):
+        for path in (*images, sums):
             active.verify_detached(directory / f"{path.name}.asc", path)
         subprocess.run(["sha256sum", "--check", "--strict", "SHA256SUMS"], cwd=directory,
                        check=True, timeout=120, stdin=subprocess.DEVNULL)

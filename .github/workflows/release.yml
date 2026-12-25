@@ -3,19 +3,34 @@ name: Sign Blasto OS release
 on:
   workflow_dispatch:
     inputs:
+      source_run_id:
+        description: Workflow run ID that uploaded the unsigned release files
+        type: string
+        required: true
+      source_artifact:
+        description: Artifact name that holds the unsigned ISO and VM images
+        type: string
+        required: true
+        default: unsigned-linux-release
       artifacts:
-        description: Directory of ISO and VM images to sign
+        description: Directory that receives the downloaded ISO and VM images
         type: string
         required: true
         default: out/release
       apt_release:
-        description: Optional APT Release file to sign
+        description: Optional APT Release file to sign after download
+        type: string
+        required: false
+        default: ""
+      apt_artifact:
+        description: Optional separate artifact that holds the APT Release file
         type: string
         required: false
         default: ""
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   sign:
@@ -35,6 +50,30 @@ jobs:
           LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
           LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
         run: bash packaging/signing/check.sh
+      - name: Download the unsigned ISO and VM images
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.source_artifact }}
+          path: ${{ inputs.artifacts }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.source_run_id }}
+      - name: Download the unsigned APT metadata
+        if: inputs.apt_release != '' && inputs.apt_artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apt_artifact }}
+          path: ${{ inputs.artifacts }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.source_run_id }}
+      - name: Require the downloaded release files
+        env:
+          ARTIFACTS: ${{ inputs.artifacts }}
+          APT_RELEASE: ${{ inputs.apt_release }}
+        run: |
+          test -d "$ARTIFACTS"
+          if [ -n "$APT_RELEASE" ]; then
+            test -f "$APT_RELEASE"
+          fi
       - name: Sign ISO and VM images
         env:
           LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}

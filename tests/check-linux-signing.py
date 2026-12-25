@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Test Linux GPG signing offline with a throwaway key. Needs no real credentials."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -73,6 +74,22 @@ def exercise(work):
             fail("missing public release key")
         (signed / "SHA256SUMS").write_bytes((signed / "SHA256SUMS").read_bytes() + b"changed\n")
         invoke([TOOL, "verify", signed], signed_env, refuse=True)
+
+        mixed = work / "mixed"
+        fixture(mixed)
+        container = mixed / "blasto-cli-amd64.docker.tar"
+        container.write_bytes(b"sample container\n")
+        rows = []
+        for path in (mixed / "blasto-core-arm64.qcow2", container, mixed / "blasto-desktop-amd64.iso"):
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            rows.append(f"{digest}  {path.name}\n")
+        (mixed / "SHA256SUMS").write_text("".join(sorted(rows, key=lambda row: row.split()[1])))
+        invoke([TOOL, "artifacts", mixed], signed_env)
+        invoke([TOOL, "verify", mixed], signed_env)
+        if "blasto-cli-amd64.docker.tar" not in (mixed / "SHA256SUMS").read_text():
+            fail("dropped the container checksum")
+        if (mixed / "blasto-cli-amd64.docker.tar.asc").exists():
+            fail("signed a container archive as a disk image")
 
         rejected = work / "rejected"
         fixture(rejected)

@@ -88,9 +88,12 @@ def exercise(directory, guest_input=None):
 
         def sign(content, filename, detached="Release.gpg"):
             clear = directory / "Release"
-            clear.write_bytes(content)
             dest = directory / filename
             signature = directory / detached
+            for path in (clear, dest, signature):
+                if path.exists():
+                    path.unlink()
+            clear.write_bytes(content)
             gpg("--digest-algo", "SHA256", "--output", dest, "--clearsign", clear)
             gpg("--digest-algo", "SHA256", "--armor", "--output", signature, "--detach-sign", clear)
             return dest, signature
@@ -139,6 +142,12 @@ def exercise(directory, guest_input=None):
         assemble(signed, detached=detached, error=True)
         assert not repo.exists()
         package.write_bytes(original)
+        bare = directory / "bare-release"
+        bare.write_bytes(prepared.rstrip(b"\n"))
+        bare_signed, bare_gpg = sign(bare.read_bytes(), "bare-inrelease", "bare.gpg")
+        assemble(bare_signed, detached=bare_gpg)
+        assert (repo / channel.DIST / "Release").read_bytes().rstrip(b"\n") == prepared.rstrip(b"\n")
+        repo.rename(directory / "bare-channel")
         assemble(signed, detached=detached)
         assemble(signed, detached=detached, error=True)
         assert (repo / channel.DIST / "InRelease").read_bytes() == signed.read_bytes()
