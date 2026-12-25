@@ -201,7 +201,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Live media
 
-`os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
+`os.live.boot.v1` revision 2 inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Core and Desktop each require two virtual CPUs on one TCG thread on both architectures. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
 ### Removable live media
 

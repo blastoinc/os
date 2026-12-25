@@ -57,19 +57,18 @@ case "$mode" in
         fi
         firmware=$dir/live-vars.fd
         cp --remove-destination "$vars" "$firmware"
+        # Keep both vCPUs on one TCG thread for live boots. Concurrent
+        # emulation has stalled in ARM firmware and early x86 timer setup.
+        accel=tcg,thread=single
         if [[ $mode == live-usb ]]; then
             # Attach the ISO itself as a read-only removable device. Never
             # expose a host USB controller or a physical disk to this test.
-            accel=tcg,thread=single
             storage=(-device qemu-xhci,id=controller
                      -drive "if=none,id=stick,format=raw,readonly=on,file=$medium"
                      -device usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1)
         else
             storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$medium")
             if [[ $arch == amd64 ]]; then
-                # Keep both vCPUs on one TCG thread. With concurrent emulators we
-                # observed x86 timer stalls during early input-controller setup.
-                accel=tcg,thread=single
                 storage+=(-device "ide-cd,drive=cd,bus=ide.0")
             else
                 storage+=(-device virtio-scsi-pci -device "scsi-cd,drive=cd")
@@ -91,7 +90,6 @@ if [[ $profile != core ]]; then
             # No audio input or host sound service. The test reads the guest
             # output from a private WAV file after QEMU has closed it.
             display=none
-            accel=tcg,thread=single
             [[ ${BLASTO_QMP_FD:-} =~ ^[0-9]+$ && ${3:-} =~ ^devices-[a-f0-9]{16}$ ]]
             mkdir -m 700 "$dir/$3"
             args+=(-device qemu-xhci,id=usb
