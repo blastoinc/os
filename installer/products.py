@@ -9,6 +9,7 @@ import tempfile
 
 from checkpoints import require
 import engine_setup
+import home_setup
 from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
                    decide, packages, regular, write_links)
 from target import LIVE, MIB
@@ -29,6 +30,7 @@ class Plan:
     files: dict = field(default_factory=dict)
     steps: tuple = ()
     docker: bool = False
+    system_mib: int = 0
 
 
 def catalogue(profile, arch):
@@ -146,15 +148,22 @@ def batches(plan):
 
 
 def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
-            docker=False, login="review"):
+            docker=False, login="review", encrypted=False):
     plan = select(actions, trial, disk.profile, arch, inventory, policy)
     require(type(docker) is bool, "Invalid Docker choice.")
-    if not plan.apps and not docker:
+    require(type(encrypted) is bool and (not encrypted or login in ("owner", "review")),
+            "Encrypted home requires a password-protected owner.")
+    if not plan.apps and not docker and not encrypted:
         return plan
     files = dependencies(plan.apps, arch, BASE, RUNTIME)
     files.update({name + "-desktop": item for name, item in plan.apps.items()})
     if docker:
         files.update(engine_setup.packages(arch, login))
+    system_mib = 0
+    if encrypted:
+        storage = home_setup.packages(arch)
+        system_mib = home_setup.select(disk.size, len(storage)).system_mib
+        files.update(storage)
     stats = os.statvfs(BASE)
     used = (stats.f_blocks - stats.f_bfree) * stats.f_frsize
     installed = sum(p.kib for p in files.values())
@@ -162,19 +171,23 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
     estimate = int(subprocess.check_output([*estimator, str(len(files)), str(installed), str(archives)],
                                             timeout=15))
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
-    require(estimate > 0 and used + (estimate + 128 + 1024) * MIB <= disk.size,
+    usable = system_mib * MIB if encrypted else disk.size - 128 * MIB
+    require(estimate > 0 and used + (estimate + 1024) * MIB <= usable,
             "Use a larger disk or select fewer packages.")
-    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker)
+    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker, system_mib)
 
 
 def apply(root, plan, progress):
     """Install authenticated packages into the new root before the first checkpoint."""
-    if plan.apps or plan.docker:
+    if plan.apps or plan.docker or plan.system_mib:
         expected = {name + "-desktop" for name in plan.apps}
         labels = [PRODUCTS[name] for name in plan.apps]
         if plan.docker:
             expected.update(engine_setup.NAMES)
             labels.append("Docker Engine, Compose and Buildx")
+        if plan.system_mib:
+            expected.update(home_setup.NAMES)
+            labels.append("encrypted home support")
         require(plan.steps and set(plan.files) - LIBRARIES == expected,
                 "The package plan has not passed dependency checks.")
         progress("Installing " + ", ".join(labels))

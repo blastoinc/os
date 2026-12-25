@@ -31,6 +31,10 @@ if [[ -v BLASTO_APP_KEYRING ]]; then
     [[ $profile == desktop && -n $BLASTO_APP_KEYRING ]] || usage
     scripts/cache-app-runtime "$arch"
 fi
+if [[ -v BLASTO_INCLUDE_ENCRYPTION ]]; then
+    [[ $BLASTO_INCLUDE_ENCRYPTION == 1 ]] || usage
+    scripts/home-packages "$arch" --fetch
+fi
 if [[ -v BLASTO_INCLUDE_DOCKER ]]; then
     [[ $BLASTO_INCLUDE_DOCKER == 1 ]] || usage
     scripts/cache-profile "$arch" docker

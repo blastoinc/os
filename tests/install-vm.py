@@ -19,6 +19,7 @@ import time
 
 from boot import poweroff
 import guest_network
+import encrypted_home
 import trial_browser
 import storage
 import docker_recovery
@@ -152,14 +153,14 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password, engine):
+def graphical_install(console, parent, folder, failure, apps, password, engine, unlock):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     # Keep the failure handler on the command line. A command queued after
     # the terminator would be consumed as the first /dev/tty reply by GTK.
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
-                 (b" --install-docker" if engine else b"") +
+                 (b" --install-docker" if engine else b"") + (b" --encrypt-home" if unlock else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
@@ -173,6 +174,9 @@ def graphical_install(console, parent, folder, failure, apps, password, engine):
             if stage == "login" and password:
                 console.wait(b"BLASTO_GUI_SECRET ")
                 console.send(password)
+                if unlock:
+                    console.wait(b"BLASTO_GUI_UNLOCK ")
+                    console.send(unlock)
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
@@ -303,7 +307,8 @@ def repair_test(console, arch, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None):
+        network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
+        unlock=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -333,6 +338,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 proc.stdin.write(b"\x1b[B\r")
                 proc.stdin.flush()
             if not live and password:
+                if unlock:
+                    encrypted_home.unlock(console, unlock)
                 sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
             console.send(b"stty -echo; export TERM=dumb")
@@ -344,6 +351,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
+                if unlock:
+                    encrypted_home.locked(console, failure)
                 key = (folder / ("update-checkpoint" if apt or kernel or docker else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
@@ -360,8 +369,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.send(answer)
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
+                if unlock:
+                    encrypted_home.locked(console, failure)
             elif gui:
-                graphical_install(console, parent, folder, failure, apps, password, engine)
+                graphical_install(console, parent, folder, failure, apps, password, engine, unlock)
             elif phase == "install":
                 options = b""
                 if link:
@@ -373,12 +384,17 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                         options += b" --app pulse"
                 if engine:
                     options += b" --docker"
+                if unlock:
+                    options += b" --encrypt-home"
                 if not password:
                     options += b" --preview-account"
                 command = b"blasto-install" + options + failure
                 name = storage.identity(controller or "virtio")[0].encode()
-                challenge = rb"(?:^|[\r\n])(INSTALL " + name + rb" [0-9a-f]{8})\r?\n"
+                suffix = b" HOME" if unlock else b""
+                challenge = rb"(?:^|[\r\n])(INSTALL " + name + rb" [0-9a-f]{8}" + suffix + rb")\r?\n"
                 console.send(command)
+                if unlock:
+                    console.wait(b"LUKS2 protects /home only")
                 if engine:
                     console.wait(b"Install Docker Engine, Compose and Buildx")
                 console.wait(challenge)
@@ -392,6 +408,11 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     console.send(password)
                     console.wait(b"Repeat the local password: ")
                     console.send(password)
+                if unlock:
+                    console.wait(rb"Unlock passphrase for /home .*: ")
+                    console.send(unlock)
+                    console.wait(b"Repeat the unlock passphrase: ")
+                    console.send(unlock)
                 key = console.wait(rb"Read-only checkpoint ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
                 (folder / "checkpoint").write_bytes(key)
                 console.wait(b"start the VM from its virtual disk")
@@ -427,6 +448,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
+                if unlock:
+                    encrypted_home.verify(console, phase, failure)
                 if engine:
                     console.send(b"for i in {1..120}; do systemctl is-active --quiet docker.service "
                                  b"&& test -S /run/docker.sock && break; sleep 1; done; "
@@ -458,13 +481,16 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             else:
                 poweroff(parent)
             console.wait()
-            if password and password in private.getvalue():
+            if any(value and value in private.getvalue() for value in (password, unlock)):
                 raise RuntimeError("Console input was echoed")
             if proc.wait(timeout=20):
                 raise RuntimeError("Emulator failed")
         finally:
             if password:
-                log.write(private.getvalue().replace(password, b"[redacted]"))
+                output = private.getvalue().replace(password, b"[redacted]")
+                if unlock:
+                    output = output.replace(unlock, b"[redacted]")
+                log.write(output)
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -499,6 +525,8 @@ def main():
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     recovery.add_argument("--docker-recover", action="store_true",
                           help="Restore the OS and verify a later Docker image and volume survive")
+    parser.add_argument("--encrypt-home", action="store_true",
+                        help="Exercise a separate LUKS2 home, owner sign-in and locked-home recovery")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install Core and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror"), default="offline",
@@ -518,6 +546,13 @@ def main():
             parser.error("Debian mirror tests require a fresh Core disk")
         args.recover = True
     transaction = args.apt_recover or args.kernel_recover or args.docker_recover
+    if args.encrypt_home:
+        try:
+            encrypted_home.validate(not args.boot_only, transaction, args.storage, args.efi_repair,
+                                    args.test_trial_link, args.network_test)
+        except ValueError as error:
+            parser.error(str(error))
+        args.owner = args.recover = True
     if args.install_docker:
         if transaction or args.efi_repair or args.test_trial_link or args.storage:
             parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
@@ -554,6 +589,7 @@ def main():
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
+                 unlock=secrets.token_hex(16).encode() if args.encrypt_home else None,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage,
                  efi=args.efi_repair,
@@ -576,6 +612,8 @@ def main():
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
             size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover or args.install_docker) else "8G"
+            if args.encrypt_home:
+                size = "12G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)

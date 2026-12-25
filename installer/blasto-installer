@@ -14,6 +14,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 sys.path.insert(0, "/usr/lib/blasto-live")
 from client import request
 import owner
+import home_choice
 from layout import layout
 
 BASE = """
@@ -161,6 +162,7 @@ class Installer(Gtk.Window):
         self.apps = {}
         self.trial = False
         self.docker = False
+        self.encrypted = False
         self.checking = None
         self.page("VIRTUAL MACHINE", "Checking the target", "Looking for one new virtual disk.")
         self.show_all()
@@ -177,6 +179,13 @@ class Installer(Gtk.Window):
         card.pack_start(text("128 MiB EFI boot partition\nBtrfs system with read-only snapshots"), False, False, 0)
         self.body.pack_start(card, False, False, 0)
         self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
+        if plan.get("home_system_mib"):
+            secure = Gtk.CheckButton.new_with_label("Encrypt my home folder with LUKS2")
+            secure.get_child().set_line_wrap(True)
+            secure.set_active(self.encrypted)
+            secure.connect("toggled", lambda widget: setattr(self, "encrypted", widget.get_active()))
+            self.body.pack_start(secure, False, False, 0)
+            self.body.pack_start(text(home_choice.NOTICE), False, False, 0)
         if plan.get("docker"):
             docker = Gtk.CheckButton.new_with_label("Install Docker Engine, Compose and Buildx")
             docker.get_child().set_line_wrap(True)
@@ -232,7 +241,7 @@ class Installer(Gtk.Window):
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.right.pack_end(row, False, False, 0)
-        for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip Blasto apps" if self.docker else "Skip all", skip),
+        for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip Blasto apps" if self.docker or self.encrypted else "Skip all", skip),
                                 ("Continue", lambda: go(self.check_products))):
             button = Gtk.Button.new_with_label(label)
             button.connect("clicked", lambda _, callback=callback: callback())
@@ -244,7 +253,7 @@ class Installer(Gtk.Window):
         self.show_all()
 
     def check_products(self, plan):
-        if not self.apps and not self.trial and not self.docker:
+        if not self.apps and not self.trial and not self.docker and not self.encrypted:
             self.login(plan)
             return
         self.checking = plan
@@ -254,7 +263,8 @@ class Installer(Gtk.Window):
 
         def ready(updated):
             if (updated["confirmation"] != plan["confirmation"] or updated["products"] != plan["products"]
-                    or updated.get("docker") != plan.get("docker")):
+                    or updated.get("docker") != plan.get("docker")
+                    or updated.get("home_system_mib") != plan.get("home_system_mib")):
                 self.checking = None
                 self.failed("The disk or available products changed. Check the target again.")
                 return
@@ -270,7 +280,10 @@ class Installer(Gtk.Window):
         fields = []
         grid = Gtk.Grid(column_spacing=16, row_spacing=10)
         self.body.pack_start(grid, False, False, 0)
-        for index, label in enumerate(("Password", "Repeat password")):
+        labels = ["Password", "Repeat password"]
+        if self.encrypted:
+            labels.extend(("Unlock /home", "Repeat unlock"))
+        for index, label in enumerate(labels):
             grid.attach(text(label, width=18), 0, index, 1, 1)
             entry = Gtk.Entry()
             entry.set_hexpand(True)
@@ -279,15 +292,19 @@ class Installer(Gtk.Window):
             entry.get_accessible().set_name(label)
             grid.attach(entry, 1, index, 1, 1)
             fields.append(entry)
+        if self.encrypted:
+            self.body.pack_start(text(home_choice.PROMPT), False, False, 0)
         note = text("Your password is separate from any Blasto service.")
         self.body.pack_start(note, False, False, 0)
         preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
-        preview.set_sensitive(not self.docker)
+        preview.set_sensitive(not self.docker and not self.encrypted)
         preview.get_child().set_line_wrap(True)
         self.body.pack_start(preview, False, False, 0)
         warning = ("Docker requires a password. Go back to the disk review to remove Docker."
                    if self.docker else "Automatic login gives anyone at the console access to files. "
                    "It disables password sign-in and administrator access.")
+        if self.encrypted:
+            warning = "Encrypted home requires a local administrator. Automatic login is unavailable."
         self.body.pack_start(text(warning), False, False, 0)
 
         def change(_):
@@ -302,23 +319,30 @@ class Installer(Gtk.Window):
                 note.set_text("The passwords do not match.")
                 return
             account = {"mode": "preview" if preview.get_active() else "owner", "password": password}
+            unlock = None
             try:
                 owner.check(account)
+                if self.encrypted:
+                    unlock = fields[2].get_text()
+                    if unlock != fields[3].get_text():
+                        raise ValueError("The unlock passphrases do not match.")
+                    home_choice.select(plan["size"], 3, account["mode"], unlock, password)
             except ValueError as error:
                 note.set_text(str(error))
+                fields[0].grab_focus()
                 return
             except (OSError, RuntimeError, subprocess.SubprocessError):
                 note.set_text("Local sign-in validation is unavailable.")
                 return
             for entry in fields:
                 entry.set_text("")
-            self.confirm(plan, account)
+            self.confirm(plan, account, unlock)
 
         preview.connect("toggled", change)
         self.actions("Review setup", advance, "Cancel", lambda: self.products(plan))
         fields[0].grab_focus()
 
-    def confirm(self, plan, account):
+    def confirm(self, plan, account, unlock):
         self.page("STEP 4 OF 4", "Confirm installation",
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
@@ -334,23 +358,27 @@ class Installer(Gtk.Window):
             summary.append("Install Docker Engine, Compose and Buildx. Start Docker at boot.")
         if not summary:
             summary.append("Skip all optional products.")
+        if self.encrypted:
+            summary.append(f"Btrfs system {plan['home_system_mib']} MiB. Encrypt the remaining space for /home.")
+            summary.append(home_choice.NOTICE)
         summary.append("Local administrator with password" if account["mode"] == "owner" else
                        "Automatic login without administrator access")
         self.body.pack_start(text("\n".join(summary)), False, False, 0)
-        challenge = text(plan["confirmation"], "code")
+        phrase = home_choice.phrase(plan["confirmation"], self.encrypted)
+        challenge = text(phrase, "code")
         self.body.pack_start(challenge, False, False, 0)
         entry = Gtk.Entry()
         entry.set_placeholder_text("Enter the confirmation phrase")
         entry.get_accessible().set_name("Disk confirmation")
         self.body.pack_start(entry, False, False, 0)
         self.body.pack_start(text("Cancel to leave the virtual disk unchanged."), False, False, 0)
-        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text(), account), "Cancel",
+        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text(), account, unlock), "Cancel",
                               lambda: self.login(plan))
         button.set_sensitive(False)
-        entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == plan["confirmation"]))
+        entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == phrase))
         entry.grab_focus()
 
-    def write_disk(self, phrase, account):
+    def write_disk(self, phrase, account, unlock):
         self.busy = True
         self.page("INSTALLING", "Setting up Blasto OS", "Keep this VM running until setup finishes.")
         self.activity = text("Preparing the virtual disk")
@@ -359,7 +387,7 @@ class Installer(Gtk.Window):
         spinner.start()
         self.body.pack_start(spinner, False, False, 0)
         self.show_all()
-        self.begin("install", phrase, self.done, account)
+        self.begin("install", phrase, self.done, account, unlock)
 
     def done(self, result):
         self.busy = False
@@ -385,11 +413,14 @@ class Installer(Gtk.Window):
             self.body.pack_start(text("Check the virtual disk before trying again. Setup may have written a partial system."), False, False, 0)
         self.actions("Check again", self.start_preview, "Close")
 
-    def begin(self, op, phrase, complete, account=None):
+    def begin(self, op, phrase, complete, account=None, unlock=None):
         def worker():
             try:
+                extra = {"encrypted": True} if self.encrypted else {}
+                if unlock is not None:
+                    extra["unlock"] = unlock
                 result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
-                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker)
+                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker, **extra)
                 GLib.idle_add(complete, result)
             except (ValueError, OSError, RuntimeError) as error:
                 GLib.idle_add(self.failed, str(error))

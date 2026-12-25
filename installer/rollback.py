@@ -17,9 +17,11 @@ def filesystem(disk):
     run("udevadm", "settle", "--timeout=30")
     parts = {p.name for p in (Path("/sys/block") / disk.name).iterdir()
              if p.is_dir() and (p / "partition").exists()}
-    require(parts == {disk.part(1).name, disk.part(2).name}, "Unexpected virtual disk layout.")
-    for part, label, kind in ((disk.part(1), "BLASTO-EFI", "vfat"),
-                              (disk.part(2), "BLASTO-SYSTEM", "btrfs")):
+    expected = [(disk.part(1), "BLASTO-EFI", "vfat"), (disk.part(2), "BLASTO-SYSTEM", "btrfs")]
+    if disk.part(3).name in parts:
+        expected.append((disk.part(3), "BLASTO-HOME", "crypto_LUKS"))
+    require(parts == {dev.name for dev, _, _ in expected}, "Unexpected virtual disk layout.")
+    for part, label, kind in expected:
         require(run("lsblk", "-ndo", "PKNAME", part) == disk.name,
                 f"Unexpected parent disk for {part}.")
         require(run("lsblk", "-ndo", "PARTLABEL", part) == label,
@@ -32,6 +34,19 @@ def filesystem(disk):
     uuid = run("blkid", "-p", "-s", "UUID", "-o", "value", disk.part(2))
     require(UUID.fullmatch(uuid), "Unknown filesystem ID.")
     return uuid
+
+
+def check_home(view, store):
+    # Recovery never asks for an unlock passphrase or opens the home mapping.
+    part = view.part(3)
+    if not store.home:
+        require(not part.exists() and not part.is_symlink(), "Unexpected home partition.")
+        return
+    view.check()
+    require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name and
+            run("blkid", "-p", "-s", "TYPE", "-o", "value", part) == "crypto_LUKS" and
+            run("blkid", "-p", "-s", "UUID", "-o", "value", part) == store.home[0],
+            "Encrypted home partition does not match this system.")
 
 
 @contextmanager
@@ -48,6 +63,7 @@ def access(disk, uuid, write=False):
                 part, Path(work) / "top", options) as top:
             store = Store(top)
             require(store.uuid == uuid, "Unexpected filesystem.")
+            check_home(view, store)
             store.offline()
             yield store
 
