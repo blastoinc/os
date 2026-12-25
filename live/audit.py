@@ -6,6 +6,27 @@ import subprocess
 import sys
 
 
+# The OS tools and branding are separate from the products served by Blasto.
+# Reject residual package records too. A removed package can leave configuration.
+PRODUCTS = {"vibe", "bots", "pulse", "node", "command-center", "core", "admin", "stack-installer",
+            "core-safety", "blasto-stack", "blasto-stack-installer"}
+PRODUCTS |= {name + "-desktop" for name in PRODUCTS} | {"blasto-" + name for name in PRODUCTS}
+
+
+def check_products(records):
+    for name in records:
+        if name.split(":")[0] in PRODUCTS:
+            raise ValueError("Rebuild from a clean base without Blasto product packages")
+
+
+def check_installer_paths(names):
+    for path in names:
+        target = Path(path.lower())
+        if (target.suffix in (".deb", ".appimage", ".rpm") or
+                {"app-runtime", "apps", "stack-installer", "blasto-stack"} & set(target.parts)):
+            raise ValueError("Product packages do not belong in the live installer")
+
+
 def check_bytes(image, marker):
     if not re.fullmatch(b"[0-9a-f]{32}", marker):
         raise ValueError("Expected the provisioned build machine identity")
@@ -50,6 +71,7 @@ def verify_source(text, profile, arch, packages, version):
             if not any(row.startswith(key + "\t") and row.endswith("\t" + cpu)
                        for row in packages.splitlines()):
                 raise ValueError(f"Rebuild Desktop with {key} for {cpu}")
+    check_products(line.split("\t", 1)[0] for line in packages.splitlines())
     rows = [line for line in packages.splitlines() if line.startswith("blasto-hw\t")]
     if (profile not in ("core", "desktop") or arch not in ("amd64", "arm64")
             or not identity <= set(text.splitlines())
@@ -58,7 +80,9 @@ def verify_source(text, profile, arch, packages, version):
 
 
 def audit(mode, image, state, *args):
-    fingerprint = hashlib.sha256(read(image, "/var/lib/dpkg/status")).digest()
+    status = read(image, "/var/lib/dpkg/status")
+    check_products(line[9:].strip().decode("ascii") for line in status.splitlines() if line.startswith(b"Package: "))
+    fingerprint = hashlib.sha256(status).digest()
     if mode == "before":
         profile, arch, listing = args
         version = subprocess.check_output(["dpkg-deb", "-f", f"out/blasto-hw-{arch}.deb", "Version"],
