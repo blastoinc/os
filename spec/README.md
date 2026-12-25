@@ -1,0 +1,66 @@
+# BlastoSpec rules for Blasto OS
+
+Each file covers one decision. The [repository rules](../AGENTS.md) and [PR template](../.github/pull_request_template.md) require a BlastoSpec review on every change.
+
+Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh executables and uses the native [Blasto 0.7.0 checker](https://github.com/blastoinc/blasto/blob/v0.7.0/spec/README.md). It works offline after installing the toolchain.
+
+| File | Decision | Observable output |
+| --- | --- | --- |
+| [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
+| [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
+| [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
+
+The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB for resource samples and MiB for installation capacity.
+
+| Field | Values in order |
+| --- | --- |
+| Boot mode | offline, isolated, provision, unknown |
+| Disk entry | absent, regular file, dangling symlink |
+| Connection | offline, restricted, disk occupied, unknown mode |
+| Device | present, absent, unknown |
+| OCI scenario | matching image, other architecture, root user, truncated layer, modified layer, no layers |
+| Archive judgment | accepted, wrong target or user, bad size, digest mismatch, empty root |
+| Radio | open, blocked, unknown |
+| Scan | passed, failed, untested |
+| Firmware | verified-usb, missing, unknown |
+| Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline |
+| Profile | core, desktop, cancel, unsupported. Budget reports accept only the first two. |
+| Disk state | unverified, readonly, busy, partitioned, unknown |
+| Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
+| Live status | temporary, invalid sample |
+| Product | Parallels, installer, UTM, QEMU, Fusion, Workstation, Hyper-V, VirtualBox, Docker, unknown |
+| CPU | amd64, arm64, unknown |
+| Edition | Core, Desktop, CLI, unknown |
+| Artifact | ISO, QCOW2, VMDK, VHDX, VDI, Docker tar, CLI only, unplanned platform, unknown CPU, unknown product, unknown edition |
+| Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
+
+## How the check works
+
+[The runner](../tests/specs.py) requests an answer-free plan for each operation, verifies the interface and uses those arguments to run the program. It runs native programs on amd64 and under QEMU user mode for arm64. The VM adapter records each architecture's QEMU arguments in a private test directory. Real boots are a separate check. OCI checks run on the build host with separate descriptors for each target. The checker compares the resulting reports in `out/spec/` with the examples. The check fails on an unknown operation, a missing file, an unrecognized output or an incomplete report.
+
+To inspect a decision or verify a single report after running the suite, use these commands.
+
+```sh
+blasto spec check spec/hardware-wifi.blastospec --plan
+blasto spec check spec/hardware-wifi.blastospec --results out/spec/hardware-wifi-arm64.json --target arm64
+```
+
+## Changing a rule
+
+Use a separate file and adapter for each new operation. Preserve case IDs when the scenario is the same. A changed interface that breaks existing callers needs a new operation ID. For an existing rule, compare the candidate against the reviewed baseline before merging.
+
+```sh
+base=$(mktemp)
+git show origin/main:spec/resources-budget.blastospec > "$base"
+blasto spec check spec/resources-budget.blastospec --against "$base"
+```
+
+Exit code 3 means a decision needs review. Explain the difference in the PR, update the revision, run the new examples and obtain Codex review. Keep open questions in [QUESTIONS.md](../QUESTIONS.md). Never substitute a successful syntax check for measured results. Run system tests separately for actual boots, installations and snapshots.
+
+### Disk exports
+
+`os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.

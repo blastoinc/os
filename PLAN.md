@@ -6,11 +6,13 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 
 - [x] Define architecture, budgets and release criteria.
 - [x] Build and test the native Blasto adviser on amd64 and arm64 ([test instructions](BUILD.md), ARM64 via QEMU user mode).
-- [ ] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
-- [ ] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot.
+- [x] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
+- [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
-- [ ] Exercise a desktop session and installer on disposable disks.
-- [ ] Measure idle resources and publish physical device results.
+- [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [ ] Exercise the common CLI and graphical installer and boot the installed disk.
+- [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
+- [ ] Measure Desktop, compare with stock Debian and publish physical device results.
 - [ ] Verify system rollback with [Btrfs snapshots](RECOVERY.md) on both architectures.
 - [ ] Validate redistribution terms and release signing.
 
@@ -68,7 +70,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 - [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
 - [ ] Provide CLI and GUI setup. Verify they use the same installation policy, never replace an existing disk silently and can cancel without modifying the target.
-- [ ] Validate disk exports independently of the hypervisor. Check virtual sizes and logical contents after conversion.
+- [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
 - [ ] Test Docker Engine, Compose and Buildx separately from the base system with a local test image. Check failure messages where a daemon or permission is unavailable.
 - [ ] Document optional VM hosting and hardware acceleration separately from running Blasto OS as a guest.

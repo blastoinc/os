@@ -20,21 +20,8 @@ if [ "$mode" = offline ]; then
 fi
 test ! -e /dev/disk/by-label/CIDATA
 test ! -e /dev/disk/by-label/BLASTOAPPS
-if [ "$profile" = docker ]; then
-    test -z "$(ls /sys/class/net | grep -vE '^(lo|docker0)$' || true)"
-    # The login prompt can appear while the daemon is still starting.
-    for attempt in {1..120}; do
-        if systemctl is-active --quiet docker; then break; fi
-        if systemctl is-failed --quiet docker; then break; fi
-        sleep 1
-    done
-    systemctl is-active docker
-    docker compose version
-    docker buildx version
-    test ! -w /var/run/docker.sock
-else
-    test "$(ls /sys/class/net)" = lo
-fi
+test "$(ls /sys/class/net)" = lo
+test "$(dpkg-query -W -f='${Status}' btrfs-progs)" = 'install ok installed'
 test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
 if command -v rustc || command -v blasto; then exit 1; fi
@@ -64,6 +51,7 @@ if [ "$profile" = desktop ]; then
     fi
     xprop -root _NET_SUPPORTING_WM_CHECK | grep 'window id'
     xrandr --current
+    python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; assert Gtk.get_major_version() == 3'
     systemctl is-active NetworkManager
     nmcli -t general status
     systemctl --user is-active pipewire.socket

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Create local installation archives. Do not push tags or overwrite a prior build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p out
+exec 9>out/archives.lock
+flock -n 9 || exit 1
+[[ ! -e out/containers && ! -L out/containers ]] || { echo "Move out/containers aside first." >&2; exit 1; }
+stage=$(mktemp -d out/containers.XXXXXX)
+trap 'rm -rf "$stage"' EXIT
+for arch in amd64 arm64; do
+    docker image save --output "$stage/blasto-cli-$arch.docker.tar" "blasto-os:local-$arch"
+done
+python3 container/archive.py "$stage"
+(cd "$stage"; sha256sum ./*.tar > SHA256SUMS; sha256sum -c SHA256SUMS)
+mv -T "$stage" out/containers
+trap - EXIT

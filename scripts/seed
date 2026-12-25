@@ -5,7 +5,7 @@ arch=${1:?usage: scripts/seed amd64|arm64}
 [[ $arch == amd64 || $arch == arm64 ]]
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
+[[ $profile == core || $profile == desktop || $profile == recovery ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
@@ -17,6 +17,12 @@ mkdir -p "$dist/main/binary-$arch" "$pool"
 cp out/cache/InRelease "$dist"
 cp "out/cache/$arch/Packages.xz" "$dist/main/binary-$arch/"
 cp "out/cache/$arch/hello_2.10-5_$arch.deb" "$pool/"
+for path in b/btrfs-progs l/lzo2 r/reiserfsprogs; do
+    mkdir -p "$stage/repo/pool/main/$path"
+done
+cp "out/cache/$arch"/btrfs-progs_*.deb "$stage/repo/pool/main/b/btrfs-progs/"
+cp "out/cache/$arch"/liblzo2-2_*.deb "$stage/repo/pool/main/l/lzo2/"
+cp "out/cache/$arch"/libreiserfscore0t64_*.deb "$stage/repo/pool/main/r/reiserfsprogs/"
 cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
 cp vm/{user-data,provision} "$stage"
 printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
@@ -29,9 +35,6 @@ if [[ $profile == desktop ]]; then
     cp desktop/install "$stage/"
     XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache" inkscape desktop/horizon.svg --export-filename="$stage/horizon.png"
     extras+=("$stage"/{install,horizon.png})
-elif [[ $profile == docker ]]; then
-    cp vm/docker-test "$stage/install"
-    extras+=("$stage/install")
 elif [[ $profile == recovery ]]; then
     cp vm/kernel-test "$stage/install"
     extras+=("$stage/install")

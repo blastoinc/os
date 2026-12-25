@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Measure the native tools with answer-free BlastoSpec plans on both targets."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from vm_fixture import connection
+import container_fixture
+import exports
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "out"
+TARGETS = {
+    "amd64": [],
+    "arm64": ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
+}
+
+
+def execute(*cmd):
+    result = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE, timeout=30)
+    if result.returncode:
+        raise SystemExit(f"{cmd[0]} exited {result.returncode}: {result.stdout.strip()}")
+    return result.stdout.strip()
+
+
+def span(unit, maximum):
+    return {"min": 0, "max": maximum, "unit": unit}
+
+
+def wifi(run, values):
+    args = (
+        ("present", "absent", "unknown")[values["device"]],
+        ("open", "blocked", "unknown")[values["radio"]],
+        ("passed", "failed", "untested")[values["scan"]],
+        ("verified-usb", "missing", "unknown")[values["firmware"]],
+    )
+    code = run("adviser", *args).split()[0]
+    return ("[absent]", "[switch]", "[unavailable]", "[untested]", "[failed]",
+            "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
+
+
+def budget(run, values):
+    profile = ("core", "desktop")[values["profile"]]
+    args = [str(values[key]) for key in ("total", "available", "disk")]
+    lines = run("budget", profile, *args).splitlines()
+    result = lines[-1].removeprefix("Current sample | ")
+    return ("within target", "memory above target", "disk above target",
+            "memory and disk above target", "invalid sample").index(result)
+
+
+def live(run, values):
+    args = [str(values[key]) for key in ("total", "available", "disk")]
+    lines = run("budget", "live", *args).splitlines()
+    if lines == ["Current sample | invalid sample"]:
+        return 1
+    used = values["total"] - values["available"]
+    if lines != [f"Memory {used} KiB | Temporary storage {args[2]} KiB",
+                 "Current sample | live session, installed disk use unavailable"]:
+        raise ValueError(lines)
+    return 0
+
+
+def target_plan(run, values):
+    profile = ("core", "desktop", "cancel", "unsupported")[values["profile"]]
+    state = ("unverified", "readonly", "busy", "partitioned", "unknown")[values["state"]]
+    message = run("plan-fixture", profile, str(values["size"]), state)
+    prefixes = ("Cancelled.", "Choose core,", "Stop. This disk is read-only.",
+                "Stop. Another block device depends", "Stop. Existing partitions",
+                "Stop. Cannot verify", "Stop. The ", "Capacity check passed. Contents and mount state remain unverified.")
+    for index, prefix in enumerate(prefixes):
+        if message.startswith(prefix):
+            return index
+    raise ValueError(message)
+
+
+def download(run, values):
+    product = ("parallels", "installer", "utm", "qemu", "fusion", "workstation",
+               "hyper-v", "virtualbox", "docker", "unknown")[values["product"]]
+    cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
+    edition = ("core", "desktop", "cli", "unknown")[values["edition"]]
+    name = run("download", product, cpu, edition)
+    choices = [f"blasto-{edition}-{cpu}.{extension}" for extension in ("iso", "qcow2", "vmdk", "vhdx", "vdi")]
+    choices.extend((f"blasto-cli-{cpu}.docker.tar", "cli-only", "unplanned-platform",
+                    "unknown-architecture", "unknown-product", "unknown-edition"))
+    return choices.index(name)
+
+
+# Keep executable selection and the accepted ranges independent of the spec data.
+KIB = span("kib", 4294967295)
+RUNNERS = {
+    "release-export": ("os.release.export.v1", {
+        "scenario": span("export-case", 8),
+    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "vm-connection": ("os.vm.connection.v1", {
+        "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
+    }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
+    "container-archive": ("os.container.archive.v1", {
+        "scenario": span("oci-scenario", 5),
+    }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-target": ("os.install.target.v1", {
+        "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
+    }, span("plan", 7), target_plan),
+    "resources-live": ("os.resources.live.v1", {
+        "total": KIB, "available": KIB, "disk": KIB,
+    }, span("live-status", 1), live),
+    "hardware-wifi": ("os.hardware.wifi.v1", {
+        "device": span("device-state", 2), "radio": span("radio-state", 2),
+        "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
+    }, span("advice", 8), wifi),
+    "release-download": ("os.release.download.v1", {
+        "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
+    }, span("artifact", 10), download),
+    "resources-budget": ("os.resources.budget.v1", {
+        "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
+    }, span("budget-status", 4), budget),
+}
+
+
+def measure(path, target):
+    operation, inputs, output, observe = RUNNERS[path.stem]
+    cmd = ("blasto", "spec", "check", path)
+    plan = json.loads(execute(*cmd, "--plan"))
+    if (plan["version"], plan["operation"], plan["inputs"], plan["output"]) != (
+            2, operation, inputs, output):
+        raise SystemExit(f"Unsupported interface for {path.name}")
+
+    def run(tool, *args):
+        if tool == "export":
+            return exports.exercise(target, *args)
+        if tool == "vm":
+            return connection(target, *args)
+        if tool == "container":
+            return container_fixture.check(target, *args)
+        return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
+
+    results = []
+    for case in plan.pop("cases"):
+        values = case["inputs"]
+        actual = observe(run, values)
+        results.append({"id": case["id"], "inputs": values, "actual": actual})
+    report = OUT / "spec" / f"{path.stem}-{target}.json"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(dict(plan, target=target, results=results), indent=2) + "\n")
+    checked = json.loads(execute(*cmd, "--results", report, "--target", target))
+    if (not results or checked.get("state") != "examples-match"
+            or checked.get("examples") != len(results) or checked.get("target") != target):
+        raise SystemExit(f"Missing or skipped results: {checked}")
+    print(f"{path.name} | {target} | {len(results)} matched")
+
+
+def main():
+    paths = sorted((ROOT / "spec").rglob("*.blastospec"))
+    required = {ROOT / "spec" / f"{name}.blastospec" for name in RUNNERS}
+    if not paths or set(paths) != required:
+        raise SystemExit(f"Each BlastoSpec needs a runner and vice versa: {set(paths) ^ required}")
+    for path in paths:
+        for target in TARGETS:
+            measure(path, target)
+
+
+if __name__ == "__main__":
+    main()

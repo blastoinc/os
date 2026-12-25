@@ -3,60 +3,60 @@
   "profile": "core",
   "samples": [
     {
-      "ready_seconds": 58.97,
-      "memory_KiB": 239920,
-      "disk_KiB": 446862,
+      "ready_seconds": 97.82,
+      "memory_KiB": 230136,
+      "disk_KiB": 817452,
       "swap_KiB": 0,
-      "busy_percent": 0.25
+      "busy_percent": 1.1
     },
     {
-      "ready_seconds": 43.33,
-      "memory_KiB": 226372,
-      "disk_KiB": 450018,
+      "ready_seconds": 134.87,
+      "memory_KiB": 215660,
+      "disk_KiB": 817452,
       "swap_KiB": 0,
-      "busy_percent": 0.35
+      "busy_percent": 2.09
     },
     {
-      "ready_seconds": 85.82,
-      "memory_KiB": 235364,
-      "disk_KiB": 453206,
+      "ready_seconds": 139.89,
+      "memory_KiB": 214740,
+      "disk_KiB": 817452,
       "swap_KiB": 0,
-      "busy_percent": 0.4
+      "busy_percent": 1.98
     },
     {
-      "ready_seconds": 58.54,
-      "memory_KiB": 233760,
-      "disk_KiB": 456390,
+      "ready_seconds": 128.9,
+      "memory_KiB": 220520,
+      "disk_KiB": 817460,
       "swap_KiB": 0,
-      "busy_percent": 0.5
+      "busy_percent": 1.1
     },
     {
-      "ready_seconds": 80.31,
-      "memory_KiB": 235712,
-      "disk_KiB": 459562,
+      "ready_seconds": 110.98,
+      "memory_KiB": 216172,
+      "disk_KiB": 817460,
       "swap_KiB": 0,
-      "busy_percent": 0.55
+      "busy_percent": 1.1
     }
   ],
   "median": {
-    "ready_seconds": 58.97,
-    "memory_KiB": 235364,
-    "disk_KiB": 453206,
+    "ready_seconds": 128.9,
+    "memory_KiB": 216172,
+    "disk_KiB": 817452,
     "swap_KiB": 0,
-    "busy_percent": 0.4
+    "busy_percent": 1.1
   },
   "min": {
-    "ready_seconds": 43.33,
-    "memory_KiB": 226372,
-    "disk_KiB": 446862,
+    "ready_seconds": 97.82,
+    "memory_KiB": 214740,
+    "disk_KiB": 817452,
     "swap_KiB": 0,
-    "busy_percent": 0.25
+    "busy_percent": 1.1
   },
   "max": {
-    "ready_seconds": 85.82,
-    "memory_KiB": 239920,
-    "disk_KiB": 459562,
+    "ready_seconds": 139.89,
+    "memory_KiB": 230136,
+    "disk_KiB": 817460,
     "swap_KiB": 0,
-    "busy_percent": 0.55
+    "busy_percent": 2.09
   }
 }

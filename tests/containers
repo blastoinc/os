@@ -1,0 +1,18 @@
+#!/bin/bash
+# Run the actual CLI payload without a network or writable root.
+set -euo pipefail
+opts=(--rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges)
+for arch in amd64 arm64; do
+    tag="blasto-os:local-$arch"
+    [[ $(docker image inspect -f '{{.Architecture}} {{.Config.User}}' "$tag") == "$arch 65534:65534" ]]
+    emulator=()
+    if [[ $arch == arm64 && $(uname -m) == x86_64 ]]; then
+        # The default Linux build host can use Debian's static qemu-user.
+        emulator+=(--mount "type=bind,src=$(command -v qemu-aarch64),dst=/qemu-arm64,readonly" --entrypoint /qemu-arm64)
+    fi
+    run=(docker run --platform "linux/$arch" "${opts[@]}" "${emulator[@]}" "$tag")
+    "${run[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
+    "${run[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
+    "${run[@]}" /bin/sh -ec 'test -r /usr/share/doc/blasto-hw/copyright && test -r /usr/share/doc/blasto-hw/NOTICE && test ! -e /usr/bin/blasto-recovery && test ! -e /usr/bin/blasto-plan'
+    echo "$arch container passed"
+done

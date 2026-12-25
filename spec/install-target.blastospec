@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "operation": "os.install.target.v1",
+  "revision": 1,
+  "purpose": "Decide whether a read-only disk preview can report sufficient capacity. No outcome authorizes a write.",
+  "inputs": {
+    "profile": {"min":0,"max":3,"unit":"profile"},
+    "size": {"min":0,"max":4294967295,"unit":"mib"},
+    "state": {"min":0,"max":4,"unit":"disk-state"}
+  },
+  "output": {"min":0,"max":7,"unit":"plan"},
+  "examples": [
+    {"id":"core-small","rule":"Core needs at least 4096 MiB.","inputs":{"profile":0,"size":4095,"state":0},"expected":6},
+    {"id":"core-minimum","rule":"At 4096 MiB, report capacity only.","inputs":{"profile":0,"size":4096,"state":0},"expected":7},
+    {"id":"desktop-small","rule":"Desktop needs at least 8192 MiB.","inputs":{"profile":1,"size":8191,"state":0},"expected":6},
+    {"id":"desktop-minimum","rule":"At 8192 MiB, leave contents and mounts unverified.","inputs":{"profile":1,"size":8192,"state":0},"expected":7},
+    {"id":"read-only","rule":"A read-only device is unsuitable even with enough space.","inputs":{"profile":1,"size":8192,"state":1},"expected":2},
+    {"id":"in-use","rule":"Refuse disks held by another device.","inputs":{"profile":0,"size":8192,"state":2},"expected":3},
+    {"id":"partitions","rule":"Refuse to use an existing partition layout.","inputs":{"profile":0,"size":8192,"state":3},"expected":4},
+    {"id":"unknown","rule":"Missing disk information cannot establish capacity.","inputs":{"profile":1,"size":16384,"state":4},"expected":5},
+    {"id":"zero","rule":"An unavailable capacity reading is invalid.","inputs":{"profile":0,"size":0,"state":0},"expected":5},
+    {"id":"cancel","rule":"Cancel even when the device is busy.","inputs":{"profile":2,"size":4000,"state":2},"expected":0},
+    {"id":"other","rule":"Ask the user to choose a supported profile.","inputs":{"profile":3,"size":8192,"state":0},"expected":1}
+  ]
+}

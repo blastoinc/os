@@ -1,3 +1,5 @@
+import { minimumMiB, plan } from "./plan.blasto";
+
 // Read-only preflight. This program never opens a block device or modifies a disk.
 function validName(name: string): boolean {
     return rust(boolean) {
@@ -44,42 +46,6 @@ function diskStateAt(directory: string, name: string): string {
     };
 }
 
-function minimumMiB(profile: string): u64 {
-    if (profile === "core") {
-        return 4096;
-    }
-    if (profile === "desktop") {
-        return 8192;
-    }
-    return 0;
-}
-
-function plan(profile: string, sizeMiB: u64, state: string): string {
-    if (profile === "cancel") {
-        return "Cancelled. No changes made.";
-    }
-    const required = minimumMiB(profile);
-    if (required === 0) {
-        return "Choose core, desktop or cancel.";
-    }
-    if (state === "readonly") {
-        return "Stop. This disk is read-only.";
-    }
-    if (state === "busy") {
-        return "Stop. Another block device depends on this disk.";
-    }
-    if (state === "partitioned") {
-        return "Stop. Existing partitions detected. Keep the current layout and back up data.";
-    }
-    if (state !== "unverified" || sizeMiB === 0) {
-        return "Stop. Cannot verify this disk. Supply a whole disk name such as vda.";
-    }
-    if (sizeMiB < required) {
-        return `Stop. The ${profile} preview needs at least ${required} MiB including update space.`;
-    }
-    return "Capacity check passed. Contents and mount state remain unverified. Review the disk in an installer before any write.";
-}
-
 function main(profile: string, disk: string): void {
     console.log("Blasto OS | Installation preview | Read only");
     if (minimumMiB(profile) === 0) {
@@ -98,14 +64,3 @@ test(validName("vda") === true);
 test(validName("nvme0n1") === true);
 test(validName("../../etc") === false);
 test(validName("") === false);
-test(plan("cancel", 0, "unknown").includes("Cancelled") === true);
-test(plan("bad", 8192, "unverified").includes("Choose") === true);
-test(plan("desktop", 8191, "unverified").includes("8192") === true);
-test(plan("desktop", 8192, "unverified").includes("remain unverified") === true);
-test(plan("core", 4096, "unverified").includes("Capacity check passed") === true);
-test(plan("core", 4095, "unverified").includes("4096") === true);
-test(plan("core", 9000, "readonly").includes("read-only") === true);
-test(plan("core", 9000, "busy").includes("depends") === true);
-test(plan("core", 9000, "partitioned").includes("Existing partitions") === true);
-test(plan("core", 9000, "unknown").includes("Cannot verify") === true);
-test(plan("core", 0, "unverified").includes("Stop") === true);

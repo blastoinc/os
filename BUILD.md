@@ -1,6 +1,6 @@
 # Build the Blasto OS tools
 
-Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils and qemu-user.
+Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img and qemu-io.
 
 ## Native tools
 
@@ -9,8 +9,7 @@ Install [Rust](https://rustup.rs/) and [Blasto 0.7.0](https://github.com/blastoi
 ```sh
 rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu
 export RUSTUP_TOOLCHAIN=1.90.0
-scripts/build-tools
-python3 tests/check-tools.py
+scripts/check
 ```
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
@@ -30,11 +29,19 @@ Try the fixture `out/adviser-amd64 present open failed unknown`. The final field
 
 ## Resource report
 
-Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. A live boot reports the storage used by its temporary session and skips installed-disk grading. This command alone cannot establish a benchmark.
+Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.
+
+A live session labels overlay usage as temporary. It cannot establish installed disk usage. Failed or invalid storage readings return a nonzero status.
+
+## Read-only disk preview
+
+Use `blasto-plan core vda` or `blasto-plan desktop vda` in a guest. Supply a whole disk name without `/dev/`. The preview reads Linux sysfs and refuses unknown, busy, partitioned and read-only devices. It checks for at least 4 GiB for Core or 8 GiB for Desktop. A capacity result leaves contents and mounts unverified. The preview never opens a disk or grants permission to format it.
+
+The [BlastoSpec runner](spec/README.md) uses a separate test program with synthetic observations. The Debian package ships only the read-only preview and system reports. Check the package with `dpkg-deb --contents out/blasto-hw-amd64.deb`.
 
 ## Debian guest migration
 
-These builds use the [Debian 13 generic images from 20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/) for amd64 and arm64. Keep the original upstream images read-only. Move old prototype output directories aside before using this checkout. The standard Debian kernels have matching initramfs images. The generic images have an ext4 root at sector 262144. The [Btrfs layout](RECOVERY.md) is a separate installer requirement.
+These builds use the [Debian 13 generic images from 20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/) for amd64 and arm64. Keep the original upstream images read-only. Move old prototype output directories aside before using this checkout. The standard Debian kernels have matching initramfs images. Installing Btrfs tools enables the next round of recovery tests. The generic images have an ext4 root at sector 262144. The [Btrfs layout](RECOVERY.md) is a separate installer requirement.
 
 **Use disposable VMs only.** The console signs in a local preview user automatically. The password is locked. Do not expose the console, store sensitive files on these disks or copy initialized images to physical devices.
 
@@ -58,8 +65,8 @@ python3 tests/boot.py arm64
 ```
 
 1. The fetcher checks the pinned [image digests](vm/images.sha512), [APT metadata and test packages](vm/sources.sha256). It verifies Debian's signed InRelease with the build host's archive keyring. A Debian point release may change these files. Review and refresh the set together on a branch if the pins expire. Never skip verification.
-2. QEMU boots a copy of the cloud image with read-only NoCloud media. The guest installs the Blasto package, uses Debian's own signed archive metadata to install GNU hello from the attached media, and checks DHCP and local gateway name resolution on a restricted virtual network. External DNS and internet access are outside this test.
-3. Setup removes the SSH server, disables cloud-init for subsequent boots and powers down. The next boot uses the same disk and UEFI variables without a network interface or setup media. It verifies the architecture, Debian release, unprivileged login, package persistence, disk preflight and diagnostics. QEMU's control channel sends a power button event after the checks.
+2. QEMU boots a copy of the cloud image with read-only NoCloud media. The guest installs the Blasto package, uses Debian's own signed archive metadata to install Btrfs tools and GNU hello from the attached media, and checks DHCP and local gateway name resolution on a restricted virtual network. External DNS and internet access are outside this test.
+3. Setup removes the SSH server, disables cloud-init for subsequent boots and powers down. The next boot uses the same disk and UEFI variables without a network interface or setup media. It verifies the architecture, Debian release, unprivileged login, package persistence, disk preflight and diagnostics. After the checks QEMU sends a power button event for console guests. Desktop tests request a clean shutdown through LXQt, which handles the power button itself.
 
 Logs are under `out/<arch>/`. Use `--offline-only` to repeat the second boot. The launcher refuses to replace a VM disk or start two sessions in the same directory. Move the output directory aside once the guest is off to provision another VM.
 
@@ -75,13 +82,6 @@ python3 tests/boot.py amd64 --profile desktop --timeout 4800
 ```
 
 Desktop adds Xorg, LXQt, Openbox, PCManFM-Qt, QTerminal, Firefox ESR, NetworkManager and PipeWire. The graphical session starts on tty1. The smoke test checks the window manager, panel, file manager, desktop resolution and network service. It asks Firefox to render a local page offline and captures the guest screen as `out/desktop-amd64/offline.ppm`. Try `BLASTO_PROFILE=desktop scripts/vm amd64 offline` on a local Linux desktop. **Blasto System Report** is in the application menu.
-
-```sh
-scripts/cache-profile amd64 docker
-python3 tests/boot.py amd64 --profile docker
-```
-
-Docker runs inside the developer guest. The test imports a temporary local image containing the Blasto adviser and its runtime libraries. Compose runs the adviser as a non-root UID with a read-only filesystem, no network and no registry pull. It removes the image and checks the preview user is outside the Docker group. The offline boot checks the service, Compose, Buildx and socket access. The preview user cannot control the privileged daemon. See [open decisions](QUESTIONS.md) on rootless use.
 
 ```sh
 scripts/cache-profile amd64 recovery

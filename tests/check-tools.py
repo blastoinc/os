@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run from the repo root after scripts/build-tools on Linux amd64."""
 import itertools
+import json
 import os
 import pathlib
 import subprocess
@@ -75,6 +76,17 @@ def recovery():
     print("Recovery report ran on both architectures")
 
 
+def packages():
+    for arch in ["amd64", "arm64"]:
+        package = OUT / f"blasto-hw-{arch}.deb"
+        assert run("dpkg-deb", "-f", package, "Architecture").strip() == arch
+        contents = run("dpkg-deb", "-c", package)
+        assert "plan-fixture" not in contents
+        assert "blasto-plan -> ../lib/blasto/install" in contents
+        assert "/copyright" in contents and "/NOTICE" in contents
+    print("Both guest packages contain the preview and notices without test fixtures")
+
+
 def install_plans():
     for profile, target, expected in [
         ("core", "missing-blasto-disk", "Cannot verify"),
@@ -105,10 +117,12 @@ def disk_states(root):
             (disk / "vdc1/partition").write_text("1\n")
         if state == "busy":
             (disk / "holders/dm-0").mkdir()
-        checks.append(f'test(diskStateAt("{root}", "{name}") === "{state}");')
-    extra = root / "disks.tests"
-    extra.write_text("\n".join(checks) + "\n")
-    run("blasto", "test", "src/install.blasto", "--extra-tests", extra)
+        checks.append(f'test(diskStateAt({json.dumps(str(root))}, "{name}") === "{state}");')
+    # Blasto 0.7.0 does not combine --extra-tests with module imports.
+    source = root / "install.blasto"
+    (root / "plan.blasto").write_bytes(pathlib.Path("src/plan.blasto").read_bytes())
+    source.write_text(pathlib.Path("src/install.blasto").read_text() + "\n".join(checks) + "\n")
+    run("blasto", "test", source)
     print(f"{len(checks)} Blasto disk fixtures passed")
 
 
@@ -119,6 +133,8 @@ def status_reports(root):
     for rows, code, expected in [
         ("/ 1024\n/boot 144\n/boot/efi 32", 0, "Disk 1200 KiB"),
         ("/ 400\n/run/live/media 2048\n/run/live/base 8192", 0, "Temporary storage 400 KiB"),
+        ("/ 400\n/run/live/medium 2048", 0, "Temporary storage 400 KiB"),
+        ("/ 400\n/run/live/medium-backup 2048", 0, "Disk 400 KiB"),
         ("/ 1024", 1, None), ("/boot 100", 0, None), ("/ bad", 0, None),
     ]:
         df.write_text(f"#!/bin/sh\necho '{rows}'\nexit {code}\n")
@@ -131,7 +147,7 @@ def status_reports(root):
                 assert "within target" not in result.stdout
         else:
             assert result.returncode != 0 and "within target" not in result.stdout
-    print("5 status fixtures passed")
+    print("7 status fixtures passed")
 
 
 def probe(root):
@@ -162,6 +178,7 @@ if __name__ == "__main__":
     compare()
     budgets()
     recovery()
+    packages()
     install_plans()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))

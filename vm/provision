@@ -25,18 +25,23 @@ opts=(-q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/run/test.list -o Dir::Etc::
       -o Dir::State::lists=/run/test-lists -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false)
 mkdir -p /run/test-lists/partial /run/no-sources
 apt-get "${opts[@]}" update
-apt-get "${opts[@]}" -y --no-install-recommends install hello
+export DEBIAN_FRONTEND=noninteractive
+# Optional profiles already carry btrfs-progs on their package drive.
+# Install it just once to avoid building a second initramfs.
+base=(hello)
+if [[ ! -f /mnt/seed/packages.sha256 ]]; then base+=(btrfs-progs); fi
+apt-get "${opts[@]}" -y --no-install-recommends install "${base[@]}"
 hello
 ip -4 -o addr show scope global | grep ' dynamic '
 getent hosts _gateway
 echo BLASTO_DHCP
 # Preview machines use a local console only.
-export DEBIAN_FRONTEND=noninteractive
 dpkg --purge openssh-server openssh-sftp-server
 if [[ -f /mnt/seed/packages.sha256 ]]; then
     bash /mnt/seed/install-packages
     bash /mnt/seed/install
 fi
+btrfs --version
 audit=$(dpkg --audit)
 if [[ -n $audit ]]; then echo "$audit" >&2; exit 1; fi
 runuser -u blasto -- blasto-status

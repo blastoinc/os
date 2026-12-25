@@ -22,9 +22,14 @@ while read -r hash path; do
     case "$path" in
         InRelease) remote=dists/trixie/InRelease ;;
         */Packages.xz) remote="dists/trixie/main/binary-${path%/*}/Packages.xz" ;;
+        */btrfs-progs_*.deb) remote="pool/main/b/btrfs-progs/${path##*/}" ;;
+        */liblzo2-2_*.deb) remote="pool/main/l/lzo2/${path##*/}" ;;
+        */libreiserfscore0t64_*.deb) remote="pool/main/r/reiserfsprogs/${path##*/}" ;;
         */hello*.deb) remote="pool/main/h/hello/${path##*/}" ;;
         *) exit 2 ;;
     esac
     get "https://deb.debian.org/debian/$remote" "$path" "$hash" sha256sum
 done < ../../vm/sources.sha256
-sqv --keyring /usr/share/keyrings/debian-archive-keyring.pgp --cleartext --output - InRelease >/dev/null
+verification=$(mktemp -d)
+trap 'rm -rf "$verification"' EXIT
+sqv --keyring /usr/share/keyrings/debian-archive-keyring.pgp --cleartext --output "$verification/Release" InRelease

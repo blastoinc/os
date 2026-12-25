@@ -20,7 +20,7 @@ case "$arch" in
 esac
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
+[[ $profile == core || $profile == desktop || $profile == recovery ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
@@ -47,9 +47,14 @@ case "$mode" in
     live)
         [[ $profile == desktop || $profile == core ]]
         memory=2048
+        medium=$dir/blasto-$profile-$arch.iso
+        if [[ ! -s $medium || ! -f $medium || -L $medium ]]; then
+            echo "A regular live ISO is required." >&2
+            exit 1
+        fi
         firmware=$dir/live-vars.fd
-        cp "$vars" "$firmware"
-        storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$dir/blasto-$profile-$arch.iso")
+        cp --remove-destination "$vars" "$firmware"
+        storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$medium")
         if [[ $arch == amd64 ]]; then
             storage+=(-device "ide-cd,drive=cd,bus=ide.0")
         else

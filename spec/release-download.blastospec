@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "operation": "os.release.download.v1",
+  "revision": 1,
+  "purpose": "Select a planned local filename from the VM product, guest architecture and edition. A filename does not indicate qualification.",
+  "inputs": {
+    "product": {"min":0,"max":9,"unit":"product"},
+    "cpu": {"min":0,"max":2,"unit":"cpu"},
+    "edition": {"min":0,"max":3,"unit":"edition"}
+  },
+  "output": {"min":0,"max":10,"unit":"artifact"},
+  "examples": [
+    {"id":"apple-parallels","rule":"Choose the ARM64 desktop ISO for a Parallels VM on Apple silicon.","inputs":{"product":0,"cpu":1,"edition":1},"expected":0},
+    {"id":"intel-parallels","rule":"Choose the amd64 ISO on an Intel Mac.","inputs":{"product":0,"cpu":0,"edition":1},"expected":0},
+    {"id":"installer","rule":"Core uses the architecture-specific UEFI ISO.","inputs":{"product":1,"cpu":0,"edition":0},"expected":0},
+    {"id":"utm","rule":"Choose a QCOW2 for an ARM64 UTM guest.","inputs":{"product":2,"cpu":1,"edition":1},"expected":1},
+    {"id":"linux","rule":"QEMU uses a Core QCOW2.","inputs":{"product":3,"cpu":0,"edition":0},"expected":1},
+    {"id":"fusion-arm","rule":"Prefer a UEFI installer for Fusion on Apple silicon.","inputs":{"product":4,"cpu":1,"edition":1},"expected":0},
+    {"id":"fusion-intel","rule":"Choose a VMware disk for Fusion on Intel.","inputs":{"product":4,"cpu":0,"edition":0},"expected":2},
+    {"id":"workstation","rule":"Choose an amd64 VMware disk on Windows.","inputs":{"product":5,"cpu":0,"edition":1},"expected":2},
+    {"id":"windows","rule":"Hyper-V Generation 2 uses VHDX.","inputs":{"product":6,"cpu":0,"edition":1},"expected":3},
+    {"id":"virtualbox","rule":"Use a VDI disk on an x86-64 host.","inputs":{"product":7,"cpu":0,"edition":1},"expected":4},
+    {"id":"container","rule":"Docker CLI archives are separate from boot media.","inputs":{"product":8,"cpu":1,"edition":2},"expected":5},
+    {"id":"wrong-docker-edition","rule":"Do not suggest a Docker image for a desktop installation.","inputs":{"product":8,"cpu":0,"edition":1},"expected":6},
+    {"id":"windows-arm","rule":"Do not imply a Windows ARM guest target.","inputs":{"product":6,"cpu":1,"edition":1},"expected":7},
+    {"id":"wrong-cpu","rule":"Reject an unknown CPU.","inputs":{"product":1,"cpu":2,"edition":0},"expected":8},
+    {"id":"wrong-product","rule":"Reject an unknown product.","inputs":{"product":9,"cpu":0,"edition":0},"expected":9},
+    {"id":"wrong-edition","rule":"Reject an unknown installer profile.","inputs":{"product":1,"cpu":0,"edition":3},"expected":10}
+  ]
+}
