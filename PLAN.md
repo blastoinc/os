@@ -18,6 +18,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify [Btrfs checkpoint and restore operations](RECOVERY.md#reproduce-the-isolated-tests) inside both QEMU guests.
 - [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.
 - [x] Verify a [failed APT upgrade, offline rollback and reboot](RESULTS.md#installed-upgrade-recovery) on installed amd64 and arm64 Core VMs.
+- [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
 - [ ] Validate redistribution terms and release signing.
 
 ## 1. Prove the Blasto toolchain on Linux
@@ -90,6 +91,7 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 
 - [x] **Offer [Blasto products during CLI and graphical setup](APPS.md).** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
 - [x] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [x] **Check private amd64 startup.** Install Vibe, Bots, Command Center and Node together and [open each after rollback](RESULTS.md#private-amd64-application-startup) in an offline Desktop VM.
 - [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)

@@ -91,4 +91,4 @@ BLASTO_APP_KEYRING="$PWD/tests/fixtures/apps/publisher.asc" scripts/build-iso am
 python3 tests/install-vm.py amd64 --profile desktop --gui --fixture-apps --recover
 ```
 
-Repeat with `arm64` and use a separate fresh target without `--gui` for terminal setup. The guest has no network adapter. Check the expected packages, absent packages, signup and information links after installation and again after restoring the checkpoint. Real app launches and the invitation and billing flows need separate service-owner tests.
+Repeat with `arm64` and use a separate fresh target without `--gui` for terminal setup. The guest has no network adapter. Check the expected packages, absent packages, signup and information links after installation and again after restoring the checkpoint. See the [separate private amd64 results](RESULTS.md#private-amd64-application-startup) for app startup. Production packages on each CPU and signup, eligibility and expiry with a service test account still need verification.
