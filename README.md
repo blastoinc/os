@@ -30,6 +30,10 @@ Use the image matching the VM's CPU architecture. Mac and Windows are VM hosts. 
 
 Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `apt search`, `apt install` and `systemctl status` carry over. Choose packages built for Debian 13 and your CPU architecture. Avoid mixing Ubuntu repositories, PPAs or arbitrary Ubuntu .deb files into Debian. A compatible filename alone says little about library dependencies.
 
+### Updates
+
+Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. A separate signed Blasto package channel is still pending.
+
 ## What we want to improve
 
 | Common frustration | Design choice | How we will check it |

@@ -4,6 +4,8 @@ Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/
 
 ## Native tools
 
+The offline signature tests in `scripts/check` require `sqv` and `debian-archive-keyring`.
+
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
 
 ```sh
@@ -40,6 +42,8 @@ Use `blasto-plan core vda` or `blasto-plan desktop vda` in a guest. Supply a who
 The [BlastoSpec runner](spec/README.md) uses a separate test program with synthetic observations. The Debian package ships only the read-only preview and system reports. Check the package with `dpkg-deb --contents out/blasto-hw-amd64.deb`.
 
 ## Debian guest migration
+
+To propose a new base image or package set, follow the [upstream update guide](UPDATES.md#refreshing-build-inputs).
 
 These builds use the [Debian 13 generic images from 20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/) for amd64 and arm64. Keep the original upstream images read-only. Move old prototype output directories aside before using this checkout. The standard Debian kernels have matching initramfs images. Installing Btrfs tools enables the next round of recovery tests. The generic images have an ext4 root at sector 262144. The [Btrfs layout](RECOVERY.md) is a separate installer requirement.
 

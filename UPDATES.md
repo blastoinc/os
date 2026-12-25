@@ -1,0 +1,43 @@
+# Upstream updates
+
+Blasto OS follows Debian 13 **Trixie** on amd64 and arm64. Keeping the Debian kernel, drivers, APT, systemd, LXQt and Firefox ESR as Debian packages lets Debian deliver fixes through its usual repositories. We keep the Blasto tools, desktop defaults and recovery policy in this repository.
+
+## Updating a running system
+
+Both development disks have Debian's signed APT sources for `trixie`, `trixie-updates`, `trixie-security` and `trixie-backports`. The OS uses the Debian archive keyring. Use backports only for a specific need and test them separately. Keep the codename fixed until a major release migration has passed on both CPUs.
+
+On a disposable, networked installation use the administrator account to refresh the index, inspect the proposed changes and apply the ordinary upgrade.
+
+```sh
+apt update
+apt list --upgradable
+apt -s upgrade
+apt upgrade
+```
+
+Review the proposed package list before accepting it. Reboot after kernel updates and check `uname -r` and `dpkg --audit`. Back up personal files separately and verify a [recovery point](RECOVERY.md) before updating. A live session discards changes at shutdown. The default QEMU tests intentionally restrict networking. An offline provisioning test alone cannot establish that internet or unattended updates work.
+
+Debian does not update our custom package, themes, firmware loader or recovery policy. A signed Blasto package repository, a key rotation process and published support dates are release requirements. Until then, test those changes in a rebuilt VM. Never disable APT signature checking to install a development build.
+
+## Refreshing build inputs
+
+Our [cloud image manifest](vm/images.sha512) selects one dated revision for both CPUs. The [package manifest](vm/sources.sha256) selects the signed Debian release, both architecture indexes and the exact packages used in the small offline mirror. Seed creation copies only these files, even if the cache contains older versions. Optional profiles resolve additional packages against signed Trixie, updates and security indexes at build time. Their inventories can change between builds.
+
+Use the [build prerequisites](BUILD.md) and an unprivileged Linux account. The refresh command writes a candidate under a new `out/refresh-…/` directory and prints a diff. It never applies the proposal. Exit status 3 with `--check` means the reviewed files differ.
+
+```sh
+scripts/fetch
+scripts/refresh-inputs --offline --check
+scripts/refresh-inputs --online --check
+scripts/refresh-inputs --online --cloud 20261217-2695 --check
+```
+
+1. Replace the example date and build number with the exact [Debian cloud revision](https://cloud.debian.org/images/cloud/trixie/) under review. A fresh checkout can run the online command directly if the mirror has retired older pinned files.
+2. Review the candidate digests. The command verifies Debian's signed InRelease with `sqv`, checks the suite, dates and both index hashes, then reads package names and hashes from those indexes. Cloud SHA512SUMS are fetched over HTTPS. Verify their provenance independently before accepting a different base image.
+3. On a focused branch, copy the reviewed files from the printed candidate directory to `vm/`. Recheck the partition layout, installed kernel packages and boot modules for a new cloud revision. The current extraction code expects the ext4 root at sector 262144. A different layout requires a reviewed builder change.
+4. Run `scripts/check`, `scripts/fetch` and `scripts/refresh-inputs --offline --check`. Use fresh output directories for the [Core, Desktop and kernel tests](BUILD.md), repeat the [Btrfs tests](RECOVERY.md) and compare package lists before and after the refresh. Retest media, installation, rollback and VM exports affected by the change.
+5. Include the input diff, package and size changes, test results and limitations in the PR. Obtain Codex review of the latest commit before merging. If validation fails, keep the previous reviewed revision and its cache. A pinned file on a rolling mirror can disappear, so retain an approved build cache or mirror for recovery.
+
+## Evidence
+
+On December 25, 2026, the offline reconstruction and online refresh both reproduced the ten architecture-specific index and package records plus InRelease. The cloud refresh matched both reviewed image digests. We built fresh setup media for both CPU targets and checked the selected files. These results establish the input selection and metadata checks for this revision. A future revision still needs its own boot and upgrade evidence.
