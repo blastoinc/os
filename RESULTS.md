@@ -43,6 +43,19 @@ Each standard image passed two offline UEFI boots in QEMU, including the new che
 
 The first attempt used an old Desktop package cache without the required GTK bindings. The new cache check rejected both outdated sets. Both fresh Desktop VMs passed offline session and browser checks with complete inputs. These are build checks only. Public distribution still requires source and license review, signature verification and tests on each advertised host.
 
+## Private VM test folders
+
+On December 25, the [transfer tool](DOWNLOADS.md#make-a-private-vm-test-folder) inspected each of the four [rebuilt live images](#rebuilt-live-filesystems). Each had already booted twice in QEMU. Each copied ISO matched its original byte for byte. The checks covered the EFI loader CPU, kernel, installer entries, clean root filesystem, original machine ID removal, installed packages and copyright notices. All entries in each folder’s SHA-256 list verified on the Linux build host.
+
+| Edition | CPU | Files checked | Installed packages | Boot inputs |
+| --- | --- | ---: | ---: | ---: |
+| Core | amd64 | 232 | 325 | 2 |
+| Core | arm64 | 232 | 324 | 2 |
+| Desktop | amd64 | 470 | 688 | 2 |
+| Desktop | arm64 | 470 | 686 | 2 |
+
+These are local transfer checks. Copying to a Mac or Windows machine, starting the images on vendor hypervisors, publisher signatures and final licensing review remain pending.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
