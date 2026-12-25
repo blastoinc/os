@@ -196,6 +196,16 @@ The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67
 
 These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
 
+### Installed trial shortcuts
+
+Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
+
+The [amd64 Vibe test](https://github.com/blastoinc/os/commit/c84be81073f2509d593d1b86e3247771b59e3b90) used a signed data-only package plus its signup link. The [arm64 Bots test](https://github.com/blastoinc/os/commit/1b38eadfc6846a1c47fb0ebbca2299991c34932f) used a signup link on a standard ISO without a product bundle. Both tests confirmed the owner, the package and shortcut choices and an actual Firefox process with the exact requested URL. They repeated the checks after restoring the first Btrfs checkpoint.
+
+The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback.
+
+The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
+
 ### Private amd64 application startup
 
 On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
