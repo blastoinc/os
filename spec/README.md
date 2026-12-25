@@ -6,6 +6,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 
 | File | Decision | Observable output |
 | --- | --- | --- |
+| [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -16,6 +17,8 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Field | Values in order |
 | --- | --- |
 | Device | present, absent, unknown |
+| OCI scenario | matching image, other architecture, root user, truncated layer, modified layer, no layers |
+| Archive judgment | accepted, wrong target or user, bad size, digest mismatch, empty root |
 | Radio | open, blocked, unknown |
 | Scan | passed, failed, untested |
 | Firmware | verified-usb, missing, unknown |
@@ -28,7 +31,7 @@ The version 2 format uses unsigned integers. In each row below, read values from
 
 ## How the check works
 
-[The runner](../tests/specs.py) requests an answer-free plan for each operation, verifies the interface and uses those arguments to run the program. It runs amd64 natively and arm64 under QEMU user mode. The checker compares the resulting reports in `out/spec/` with the examples. The check fails on an unknown operation, a missing file, an unrecognized output or an incomplete report.
+[The runner](../tests/specs.py) requests an answer-free plan for each operation, verifies the interface and uses those arguments to run the program. It runs native programs on amd64 and under QEMU user mode for arm64. OCI checks run on the build host with separate descriptors for each target. The checker compares the resulting reports in `out/spec/` with the examples. The check fails on an unknown operation, a missing file, an unrecognized output or an incomplete report.
 
 To inspect a decision or verify a single report after running the suite, use these commands.
 

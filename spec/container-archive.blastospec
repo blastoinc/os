@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.container.archive.v1",
+  "revision": 1,
+  "purpose": "Check the target and integrity of a local Docker image before forming the combined OCI archive.",
+  "inputs": {
+    "scenario": {"min":0,"max":5,"unit":"oci-scenario"}
+  },
+  "output": {"min":0,"max":4,"unit":"archive-judgment"},
+  "examples": [
+    {"id":"native","rule":"Accept a matching Linux image with a non-root user and intact blobs.","inputs":{"scenario":0},"expected":0},
+    {"id":"other-arch","rule":"Do not label the opposite CPU image as the requested target.","inputs":{"scenario":1},"expected":1},
+    {"id":"wrong-user","rule":"Do not produce an archive that defaults to UID zero.","inputs":{"scenario":2},"expected":1},
+    {"id":"short","rule":"Refuse an incorrectly sized layer.","inputs":{"scenario":3},"expected":2},
+    {"id":"damaged","rule":"Refuse a modified layer of the expected size.","inputs":{"scenario":4},"expected":3},
+    {"id":"empty","rule":"Do not accept an image without a root filesystem.","inputs":{"scenario":5},"expected":4}
+  ]
+}
