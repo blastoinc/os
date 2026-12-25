@@ -87,24 +87,29 @@ def layout(top, uuid, esp_uuid):
     (root / "etc/blasto-root").write_text(uuid + "\n")
 
 
-def bootloader(root, esp, uuid, kernel, arch):
-    target, boot = {
-        "amd64": ("x86_64-efi", "BOOTX64.EFI"),
-        "arm64": ("arm64-efi", "BOOTAA64.EFI"),
-    }[arch]
-    require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid), "Unexpected boot parameters")
-    # Resolve the root subvolume by name at every boot, including after a restore.
-    publish(root, uuid, arch, "setup", kernel, kernel)
-    destination = esp / "EFI/BOOT"
-    destination.mkdir(parents=True, exist_ok=True)
+EFI = {"amd64": ("x86_64-efi", "BOOTX64.EFI"), "arm64": ("arm64-efi", "BOOTAA64.EFI")}
+
+
+def build_loader(output, uuid, arch):
+    require(arch in EFI and UUID.fullmatch(uuid), "Unexpected EFI target")
+    target, _ = EFI[arch]
     with tempfile.TemporaryDirectory(dir="/run") as folder:
         config = Path(folder) / "grub.cfg"
         config.write_text(f"search --no-floppy --fs-uuid --set=root {uuid}\n"
                           "configfile /@root/boot/blasto.cfg\n")
         run("grub-mkstandalone", "-O", target, "--locales=", "--fonts=", "--themes=",
             "--modules=normal linux btrfs search search_fs_uuid part_gpt configfile",
-            "-o", destination / boot, f"boot/grub/grub.cfg={config}")
-    require((destination / boot).stat().st_size > 0, "Missing EFI fallback loader")
+            "-o", output, f"boot/grub/grub.cfg={config}")
+    require(output.stat().st_size > 0, "Missing EFI fallback loader")
+
+
+def bootloader(root, esp, uuid, kernel, arch):
+    require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid) and arch in EFI, "Unexpected boot parameters")
+    # Resolve the root subvolume by name at every boot, including after a restore.
+    publish(root, uuid, arch, "setup", kernel, kernel)
+    destination = esp / "EFI/BOOT"
+    destination.mkdir(parents=True, exist_ok=True)
+    build_loader(destination / EFI[arch][1], uuid, arch)
 
 
 def preflight():
