@@ -7,6 +7,7 @@ import subprocess
 
 from vm_fixture import connection
 import container_fixture
+import branding
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -88,6 +89,9 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "desktop-branding": ("os.desktop.branding.v1", {
+        "scenario": span("artwork-case", 5),
+    }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
@@ -111,6 +115,8 @@ def measure(path, target):
             return connection(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "artwork":
+            return branding.exercise(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
 
     results = []

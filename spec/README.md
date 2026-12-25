@@ -55,3 +55,7 @@ blasto spec check spec/resources-budget.blastospec --against "$base"
 ```
 
 Exit code 3 means a decision needs review. Explain the difference in the PR, update the revision, run the new examples and obtain Codex review. Keep open questions in [QUESTIONS.md](../QUESTIONS.md). Never substitute a successful syntax check for measured results. Run system tests separately for actual boots, installations and snapshots.
+
+### Desktop artwork
+
+`os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.

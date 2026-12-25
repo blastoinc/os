@@ -6,6 +6,10 @@ test "$(dpkg --print-architecture)" = "$arch"
 . /etc/os-release
 test "$ID" = debian
 test "$VERSION_CODENAME" = trixie
+test "$IMAGE_ID" = blasto-os
+test "$PRETTY_NAME" = "Blasto OS (Debian 13, development)"
+grep -Fxq 'ID=debian' /usr/lib/os-release
+grep -Fq 'Blasto OS' /etc/issue
 echo "BLASTO_BASE $PRETTY_NAME"
 if [ "$mode" = offline ]; then
     blasto-plan core vda | grep -F "Existing partitions detected"
@@ -29,6 +33,13 @@ if [ "$profile" = recovery ]; then
 fi
 if [ "$profile" = desktop ]; then
     blasto-recovery | grep -F "Recovery check"
+    test "$LOGO" = blasto-os
+    for path in /usr/share/pixmaps/blasto-os.png /usr/share/blasto/{first-light,lockup-dark}.png \
+        /usr/share/icons/hicolor/512x512/apps/blasto-os.png /usr/share/backgrounds/blasto.png; do
+        test -s "$path"
+    done
+    grep -Fxq 'Icon=blasto-os' /usr/local/share/applications/blasto.desktop
+    grep -Fxq 'WallpaperMode=zoom' "$HOME/.config/pcmanfm-qt/lxqt/settings.conf"
     export DISPLAY=:0
     for attempt in {1..120}; do
         if pgrep -x lxqt-panel >/dev/null && pgrep -x pcmanfm-qt >/dev/null && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then

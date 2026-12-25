@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/blasto-lockup-dark.svg">
+  <img src="branding/blasto-lockup-light.svg" alt="Blasto" width="196">
+</picture>
+
 # Blasto OS
 
 A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
@@ -52,5 +57,7 @@ The [source directory](src/) contains native tools for hardware advice, resource
 ## Contributing and licensing
 
 Every change requires a pull request, a [BlastoSpec check](spec/README.md), Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
+
+See the [Blasto artwork notes](branding/README.md) for logo attribution and local build checks.
 
 Original Blasto OS work is copyright 2026 Blasto Inc. and uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](THIRD_PARTY_LICENSES.md). Review [NOTICE](NOTICE) and the [image distribution checklist](LICENSING.md).

@@ -13,7 +13,11 @@ printf '%s\n' 'network:' '  version: 2' '  renderer: NetworkManager' >/etc/netpl
 netplan generate
 systemctl enable NetworkManager
 
-install -D -m644 /mnt/seed/horizon.png /usr/share/backgrounds/blasto.png
+install -D -m644 /mnt/seed/artwork/screen.png /usr/share/backgrounds/blasto.png
+install -D -m644 /mnt/seed/artwork/horizon.png /usr/share/blasto/first-light.png
+install -D -m644 /mnt/seed/artwork/lockup.png /usr/share/blasto/lockup-dark.png
+install -D -m644 /mnt/seed/artwork/blasto-os.png /usr/share/icons/hicolor/512x512/apps/blasto-os.png
+install -D -m644 /mnt/seed/artwork/blasto-os.png /usr/share/pixmaps/blasto-os.png
 install -d -m755 /etc/systemd/system/getty@tty1.service.d
 cat >/etc/systemd/system/getty@tty1.service.d/preview.conf <<'UNIT'
 [Service]
@@ -32,7 +36,7 @@ Type=Application
 Name=Blasto System Report
 Comment=See memory, storage and wireless hardware status
 Exec=qterminal -e /usr/local/bin/blasto-report
-Icon=utilities-system-monitor
+Icon=blasto-os
 Categories=System;Monitor;
 Terminal=false
 APP
@@ -51,7 +55,8 @@ chmod 755 /usr/local/bin/blasto-report
 home=/home/blasto
 mkdir -p "$home"/.config/{pcmanfm-qt/lxqt,lxqt}
 # Leave out the empty placeholder until the user pins their first launcher.
-sed 's/,quicklaunch,/,/' /usr/share/lxqt/panel.conf >"$home/.config/lxqt/panel.conf"
+sed -e 's/,quicklaunch,/,/' -e '/^\[fancymenu\]$/a icon=/usr/share/pixmaps/blasto-os.png' \
+    /usr/share/lxqt/panel.conf >"$home/.config/lxqt/panel.conf"
 cat >"$home/.config/lxqt/session.conf" <<'SESSION'
 [General]
 window_manager=openbox
@@ -73,7 +78,7 @@ Terminal=qterminal
 
 [Desktop]
 DesktopShortcuts=Home, Trash
-WallpaperMode=stretch
+WallpaperMode=zoom
 Wallpaper=/usr/share/backgrounds/blasto.png
 BgColor=#161e40
 FgColor=#ffffff
