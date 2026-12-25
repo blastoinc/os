@@ -406,7 +406,9 @@ On December 25, 2026 UTC, we ran [the connected test](INSTALL.md#run-the-interne
 
 We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
 
-These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+We repeated the Desktop calculation with the [SVG loader](vm/desktop.packages) for the six activity icons. The 16 optional choices together required 359 new packages on x86-64 and 357 on ARM64. Debian reported 537.4 MiB to download and 2,071.1 MiB to install on x86-64, and 498.7 MiB and 2,056.2 MiB respectively on ARM64.
+
+The package estimates alone cannot establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
 
 ## Encrypted storage package checks
 
