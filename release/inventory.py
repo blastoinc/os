@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "live"))
-from source import verify, require
+from source import package_installed, verify, require
 
 NAME = r"[a-z0-9][a-z0-9.+-]+"
 VERSION = r"(?:[0-9]+:)?[0-9][A-Za-z0-9+.:~-]*"
@@ -70,9 +70,8 @@ def installed(directory, expected, arch):
     require(listing.endswith("\x1e"), "Incomplete package query")
     for line in listing[:-1].split("\x1e"):
         name, version, cpu, src, source_version, status, *linked = line.split("\x1f")
-        if status in ("deinstall ok config-files", "purge ok not-installed", "unknown ok not-installed"):
+        if not package_installed(status):
             continue
-        require(status in ("install ok installed", "hold ok installed"), "Incomplete or pending package state")
         record = Package(name, version, cpu, src, source_version, linked_sources(linked)).check(arch)
         require((name, cpu) not in packages, "Duplicate package")
         packages[(name, cpu)] = record
