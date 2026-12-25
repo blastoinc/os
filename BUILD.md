@@ -1,6 +1,6 @@
 # Build the Blasto OS tools
 
-Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils and qemu-user.
+Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img and qemu-io.
 
 ## Native tools
 

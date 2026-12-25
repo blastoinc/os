@@ -12,6 +12,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
 
 The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB for resource samples and MiB for installation capacity.
@@ -35,6 +36,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Packages | consistent, busy, incomplete |
 | Checkpoint | unsupported layout, check packages, unknown estimate, low data, low metadata, attempt checkpoint |
 | Live status | temporary, invalid sample |
+| Product | Parallels, installer, UTM, QEMU, Fusion, Workstation, Hyper-V, VirtualBox, Docker, unknown |
+| CPU | amd64, arm64, unknown |
+| Edition | Core, Desktop, CLI, unknown |
+| Artifact | ISO, QCOW2, VMDK, VHDX, VDI, Docker tar, CLI only, unplanned platform, unknown CPU, unknown product, unknown edition |
 | Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
 
 ## How the check works
@@ -63,3 +68,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Offline recovery
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
+
+### Disk exports
+
+`os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
