@@ -137,7 +137,7 @@ def checkpoint(run, values):
 
 def app_selection(run, values):
     product = ("vibe", "pulse", "bots", "node", "command-center", "core", "unknown")[values["product"]]
-    action = ("skip", "link", "install", "unknown")[values["choice"]]
+    action = ("skip", "link", "install", "unknown", "install-link")[values["choice"]]
     edition = ("core", "desktop", "unknown")[values["edition"]]
     cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
     bundle = ("absent", "amd64", "arm64", "unknown")[values["bundle"]]
@@ -146,7 +146,7 @@ def app_selection(run, values):
     actual = run("app-choice", product, action, edition, cpu, bundle)
     return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
             "desktop-required", "unknown-cpu", "unknown-action", "no-package",
-            "wrong-package-cpu").index(actual)
+            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page").index(actual)
 
 
 def download(run, values):
@@ -175,8 +175,8 @@ RUNNERS = {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
-        "scenario": span("setup-case", 33),
-    }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
+        "scenario": span("setup-case", 42),
+    }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
@@ -235,9 +235,9 @@ RUNNERS = {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-selection": ("os.apps.selection.v1", {
-        "product": span("app", 6), "choice": span("app-choice", 3),
+        "product": span("app", 6), "choice": span("app-choice", 4),
         "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
-    }, span("app-action", 8), app_selection),
+    }, span("app-action", 10), app_selection),
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),

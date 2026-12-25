@@ -163,6 +163,8 @@ class Installer(Gtk.Window):
             field.append("skip", "Skip")
             if product["version"]:
                 field.append("install", "Install app")
+                if product["trial"]:
+                    field.append("install-link", "Install app + trial signup link")
                 field.set_tooltip_text(f'{product["label"]} {product["version"]}')
             field.append("link", "Trial signup link" if product["trial"] else "Product page link")
             field.set_active_id(self.apps.get(name, "skip"))
@@ -173,10 +175,10 @@ class Installer(Gtk.Window):
         area.set_min_content_height(165)
         area.add(grid)
         self.body.pack_start(area, True, True, 0)
-        signup = Gtk.CheckButton.new_with_label("Add Blasto trial signup to the app menu")
+        signup = Gtk.CheckButton.new_with_label("Add a general trial signup link to the app menu")
         signup.set_active(self.trial)
         self.body.pack_start(signup, False, False, 0)
-        self.body.pack_start(text("Signup is optional. The service sets eligibility and trial length."), False, False, 0)
+        self.body.pack_start(text("Links never start a trial. The service sets eligibility and trial length."), False, False, 0)
 
         def remember():
             self.apps = {name: field.get_active_id() for name, field in controls.items()
@@ -280,12 +282,13 @@ class Installer(Gtk.Window):
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
         summary = []
-        for key, label in (("install", "Install "), ("link", "Add links for ")):
+        for key, label in (("install", "Install "), ("install-link", "Install and add trial links for "),
+                           ("link", "Add links for ")):
             names = [plan["products"][n]["label"] for n, action in self.apps.items() if action == key]
             if names:
                 summary.append(label + ", ".join(names))
         if self.trial:
-            summary.append("Add the Blasto trial signup link")
+            summary.append("Add the general Blasto trial signup link")
         if not summary:
             summary.append("Skip all optional products.")
         summary.append("Local administrator with password" if account["mode"] == "owner" else

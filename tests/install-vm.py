@@ -173,10 +173,10 @@ def product_checks(arch, apps):
         if present:
             command.append(f'dpkg-query -W {name}-desktop | grep -qw 1')
     if apps:
-        for name, path in (("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
+        for name, path in (("vibe", "trial/?plan=vibe"), ("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
                            ("trial", "trial/")):
             command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
-    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {3 if apps else 0}')
+    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {4 if apps else 0}')
     return (" && ".join(command) + " && ").encode()
 
 
@@ -313,7 +313,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             elif phase == "install":
                 options = b""
                 if apps:
-                    options = b" --app vibe --link bots --link command-center --trial"
+                    options = b" --app-and-trial-link vibe --link bots --link command-center --trial"
                     if arch == "arm64":
                         options += b" --app pulse"
                 if not password:

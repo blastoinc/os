@@ -134,7 +134,7 @@ def stage(source, arch, keyring, dest):
 def decide(selection, profile, arch, available, policy=(POLICY,)):
     """Compute exactly what to install. No networking or service calls."""
     require(type(selection) is dict and selection.keys() <= PRODUCTS.keys() and
-            all(type(action) is str and action in ("link", "install") for action in selection.values()),
+            all(type(action) is str and action in ("link", "install", "install-link") for action in selection.values()),
             "Unknown app or action")
     chosen, links = {}, {}
     for name, action in selection.items():
@@ -142,10 +142,17 @@ def decide(selection, profile, arch, available, policy=(POLICY,)):
         cpu = package.arch if package else "absent"
         result = subprocess.check_output([*policy, name, action, profile, arch, cpu],
                                          text=True, timeout=15).strip()
-        if action == "install":
-            require(result == name + "-desktop" and package and package.arch == arch,
+        if action in ("install", "install-link"):
+            expected = name + "-desktop"
+            if action == "install-link":
+                require(name in TRIAL_PAGES, f"No individual trial page for {PRODUCTS[name]}")
+                url = f"https://blasto.dev/trial/?plan={name}"
+                expected += " " + url
+            require(result == expected and package and package.arch == arch,
                     f"No verified {PRODUCTS[name]} package for this edition and CPU")
             chosen[name] = package
+            if action == "install-link":
+                links[name] = url
         else:
             require(re.fullmatch(r"https://blasto\.dev/[a-zA-Z0-9/?=#-]+", result),
                     "An app link requires the Desktop edition")
