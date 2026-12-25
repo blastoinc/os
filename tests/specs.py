@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
+import upstream_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -118,6 +119,9 @@ RUNNERS = {
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "upstream-inputs": ("os.upstream.inputs.v1", {
+        "scenario": span("input-case", 16),
+    }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
     }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
@@ -168,6 +172,8 @@ def measure(path, target):
             return recovery_fixture.restore(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
+        if tool == "inputs":
+            return upstream_fixture.inputs(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "container":
