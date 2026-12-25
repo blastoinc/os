@@ -186,6 +186,19 @@ Both modes require a fresh local owner install and keep the live installer and r
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
 
+### Install a common app and restore the previous system
+
+Use a fresh owner VM with the [common app guide](#choose-common-apps). This test permits Debian internet access after installation. Run one command per clean test directory.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --network-test internet --recover --test-common-apps
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test internet --recover --test-common-apps
+```
+
+The [test](tests/common_guest.py) uses the real terminal guide, first skips and then cancels. It approves htop on Core or Calculator on Desktop, checks the new APT checkpoint and verifies the installed files. Desktop also checks an existing Firefox shortcut, the automatic guide at sign-in and manual reopening. Recovery uses a separate Core ISO. The restored session must report the package as available again. Desktop files stay in the separate home volume. These tests use the local owner and the Debian servers. They do not authorize a Blasto service, product download or trial.
+
+To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
+
 ### Upgrade one Debian package and roll back
 
 For a real transaction on a fresh, disposable Core VM, select the internet test and explicitly request the [upgrade check](tests/online_upgrade.py). Substitute `arm64` for `amd64` to run on the other CPU.

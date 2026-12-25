@@ -20,6 +20,7 @@ import time
 from boot import poweroff
 import guest_network
 import online_upgrade
+import common_guest
 import trial_browser
 import storage
 import docker_recovery
@@ -227,7 +228,7 @@ def product_checks(arch, apps, link=None):
     return (" && ".join(command) + " && ").encode()
 
 
-def desktop_login(console, parent, password, failure, capture, link):
+def desktop_login(console, parent, password, failure, capture, link, common_phase=None):
     # The serial console is a separate session. Type on the VM keyboard
     # only when tty1 is actually waiting for each response.
     def wait_for(prompt):
@@ -246,6 +247,8 @@ def desktop_login(console, parent, password, failure, capture, link):
                 execute({"execute": "input-send-event", "arguments": {"events": events}})
         desktop_ready(console, failure)
         try:
+            if common_phase:
+                common_guest.welcome(console, common_phase, failure)
             if link:
                 trial_browser.check(console, link, failure, execute)
         finally:
@@ -334,10 +337,10 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        download_test=None, debian_upgrade=False):
+        download_test=None, debian_upgrade=False, common_apps=False):
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
-    update = apt or kernel or docker or debian_upgrade
+    update = apt or kernel or docker or debian_upgrade or common_apps
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
         profile = "core"
@@ -499,6 +502,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     efi_test(console, phase, failure)
                 if network != "offline":
                     guest_network.check(console, network, phase, failure)
+                if common_apps:
+                    common_guest.check(console, profile, phase, failure, folder)
                 if debian_upgrade:
                     online_upgrade.check(console, phase, failure, folder)
                 if apt:
@@ -510,7 +515,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
-                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link)
+                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link,
+                              phase if common_apps else None)
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
@@ -562,6 +568,8 @@ def main():
                         help="Install Core and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
                         help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
+    parser.add_argument("--test-common-apps", action="store_true",
+                        help="Select htop on Core or Calculator on Desktop, verify a checkpoint and restore")
     parser.add_argument("--test-debian-upgrade", action="store_true",
                         help="Install iotop-c, upgrade from backports and restore the pre-upgrade Core snapshot")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
@@ -603,6 +611,11 @@ def main():
         if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
             parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
         args.owner = True
+    if args.test_common_apps:
+        try:
+            common_guest.validate(args.profile, args.network_test, args.recover, args.test_debian_upgrade)
+        except ValueError as error:
+            parser.error(str(error))
     if args.test_debian_upgrade:
         try:
             online_upgrade.validate(args.profile, args.network_test, args.recover)
@@ -631,7 +644,8 @@ def main():
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage, efi=args.efi_repair,
-                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade)
+                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade,
+                 common_apps=args.test_common_apps)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):

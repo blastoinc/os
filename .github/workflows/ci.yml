@@ -9,11 +9,11 @@ on:
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Allow Debian internet access for simulate or upgrade, or use kvm for two offline boots.
+        description: Allow Debian internet access for simulate, upgrade or apps, or use kvm for two offline boots.
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, kvm]
+        options: [simulate, upgrade, apps, kvm]
   pull_request:
   push:
     branches: [main]

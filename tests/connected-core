@@ -22,8 +22,9 @@ extra=()
 case ${2-simulate} in
     simulate) ;;
     upgrade) extra+=(--test-debian-upgrade) ;;
+    apps) extra+=(--test-common-apps) ;;
     kvm) run_native_test preflight ;;
-    *) echo 'Select simulate, upgrade or kvm.' >&2; exit 2 ;;
+    *) echo 'Select simulate, upgrade, apps or kvm.' >&2; exit 2 ;;
 esac
 for path in "out/$arch" "out/installed-core-$arch"; do
     [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }

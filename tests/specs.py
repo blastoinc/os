@@ -13,6 +13,7 @@ import online_upgrade_fixture
 import virtual_wifi_fixture
 import arm_host_fixture
 import common_catalog_fixture
+import common_guest_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -369,6 +370,9 @@ RUNNERS = {
     "apps-bundle": ("os.apps.bundle.v1", {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
+    "apps-common-vm": ("os.apps.common-vm.v1", {
+        "scenario": span("common-vm-case", 31),
+    }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
     "apps-common-catalog": ("os.apps.common-catalog.v1", {
         "edition": span("common-edition", 2), "app": span("common-id", 26),
     }, span("common-offer", 21), common_catalog_fixture.measure),
@@ -541,6 +545,8 @@ def measure(path, target):
             return mirror_fixture.measure(target, *args)
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
+        if tool == "common-vm":
+            return common_guest_fixture.measure(target, *args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args)
         if tool == "virtual-wifi":
