@@ -163,6 +163,12 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 [os.account.local.v1](account-local.blastospec) measures the shared [Blasto decision](../src/account-action.blasto) with counts and a text classification. The native tool receives no passwords. The [runner](../tests/owner_fixture.py) tests off-disk account configuration with substitute commands in temporary directories. Output 0 means refused, 1 a locked preview and 2 a password-protected local administrator. Cases 0–15 cover normal use, length, Unicode, controls, missing values and preview opt-in. Cases 16–22 cover unexpected fields, account state, console settings and failed password or group changes. The [installed VM drill](../INSTALL.md#reproduce-the-checks) uses real Debian account tools.
 
+### Offline Docker package preparation
+
+[os.docker.packages.v1](docker-packages.blastospec) exercises the [package exporter](../vm/docker_bundle.py). Cases 0–23 build small ext4 images and use synthetic release text, package entries and a simulated signature verdict. The runner reads the real files back through debugfs and measures the selected data. Results are refusal (0), stable (1), a newer security version (2) and a newer stable update (3). It checks both CPU names and leaves host packages alone.
+
+[The integration test](../tests/check-docker-packages.py) separately checks the actual signed indexes, a changed InRelease, Debian control fields, full package archive readability and byte-for-byte agreement with the exported set. Follow the [build instructions](../CONTAINERS.md#offline-docker-packages).
+
 ## Debian kernel menu
 
 [os.kernel.menu.v1](kernel-menu.blastospec) runs the [native policy](../src/kernel-action.blasto) and [menu writer](../recovery/bootmenu.py) against temporary Debian boot trees. The [fixture](../tests/kernel_fixture.py) substitutes an initramfs file list and uses the test user's ownership for its own files. Outputs mean refusal with an unchanged menu (0), only the older entry (1), both in newest-first order (2), only the newer entry (3), or a rejected or changed checkpoint manifest (4). Cases 0–9 exercise installation, updates and incomplete boot pairs. Cases 10–17 cover removal, CPU, version and hook validation. Cases 18–22 check atomic replacement, snapshot integrity and interrupted removals. Use the [installed-system exercise](../RECOVERY.md#installed-kernel-fallback) for real kernel packages, boot order and Btrfs recovery.
