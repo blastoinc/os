@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Measure the native tools with answer-free BlastoSpec plans on both targets."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "out"
+TARGETS = {
+    "amd64": [],
+    "arm64": ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
+}
+
+
+def execute(*cmd):
+    result = subprocess.run(cmd, cwd=ROOT, text=True, stdout=subprocess.PIPE, timeout=30)
+    if result.returncode:
+        raise SystemExit(f"{cmd[0]} exited {result.returncode}: {result.stdout.strip()}")
+    return result.stdout.strip()
+
+
+def span(unit, maximum):
+    return {"min": 0, "max": maximum, "unit": unit}
+
+
+def wifi(run, values):
+    args = (
+        ("present", "absent", "unknown")[values["device"]],
+        ("open", "blocked", "unknown")[values["radio"]],
+        ("passed", "failed", "untested")[values["scan"]],
+        ("verified-usb", "missing", "unknown")[values["firmware"]],
+    )
+    code = run("adviser", *args).split()[0]
+    return ("[absent]", "[switch]", "[unavailable]", "[untested]", "[failed]",
+            "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
+
+
+def budget(run, values):
+    profile = ("core", "desktop")[values["profile"]]
+    args = [str(values[key]) for key in ("total", "available", "disk")]
+    lines = run("budget", profile, *args).splitlines()
+    result = lines[-1].removeprefix("Current sample | ")
+    return ("within target", "memory above target", "disk above target",
+            "memory and disk above target", "invalid sample").index(result)
+
+
+# Keep executable selection and the accepted ranges independent of the spec data.
+KIB = span("kib", 4294967295)
+RUNNERS = {
+    "hardware-wifi": ("os.hardware.wifi.v1", {
+        "device": span("device-state", 2), "radio": span("radio-state", 2),
+        "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
+    }, span("advice", 8), wifi),
+    "resources-budget": ("os.resources.budget.v1", {
+        "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
+    }, span("budget-status", 4), budget),
+}
+
+
+def measure(path, target):
+    operation, inputs, output, observe = RUNNERS[path.stem]
+    cmd = ("blasto", "spec", "check", path)
+    plan = json.loads(execute(*cmd, "--plan"))
+    if (plan["version"], plan["operation"], plan["inputs"], plan["output"]) != (
+            2, operation, inputs, output):
+        raise SystemExit(f"Unsupported interface for {path.name}")
+
+    def run(tool, *args):
+        return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
+
+    results = []
+    for case in plan.pop("cases"):
+        values = case["inputs"]
+        actual = observe(run, values)
+        results.append({"id": case["id"], "inputs": values, "actual": actual})
+    report = OUT / "spec" / f"{path.stem}-{target}.json"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(dict(plan, target=target, results=results), indent=2) + "\n")
+    checked = json.loads(execute(*cmd, "--results", report, "--target", target))
+    if (not results or checked.get("state") != "examples-match"
+            or checked.get("examples") != len(results) or checked.get("target") != target):
+        raise SystemExit(f"Missing or skipped results: {checked}")
+    print(f"{path.name} | {target} | {len(results)} matched")
+
+
+def main():
+    paths = sorted((ROOT / "spec").rglob("*.blastospec"))
+    required = {ROOT / "spec" / f"{name}.blastospec" for name in RUNNERS}
+    if not paths or set(paths) != required:
+        raise SystemExit(f"Each BlastoSpec needs a runner and vice versa: {set(paths) ^ required}")
+    for path in paths:
+        for target in TARGETS:
+            measure(path, target)
+
+
+if __name__ == "__main__":
+    main()

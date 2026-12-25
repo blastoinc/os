@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.hardware.wifi.v1",
+  "revision": 1,
+  "purpose": "Give a safe next step for one Wi-Fi adapter using observations, without changing the radio or installing firmware.",
+  "inputs": {
+    "device": {"min": 0, "max": 2, "unit": "device-state"},
+    "radio": {"min": 0, "max": 2, "unit": "radio-state"},
+    "scan": {"min": 0, "max": 2, "unit": "scan-state"},
+    "firmware": {"min": 0, "max": 2, "unit": "firmware-state"}
+  },
+  "output": {"min": 0, "max": 8, "unit": "advice"},
+  "examples": [
+    {"id": "missing", "rule": "No interface alone cannot establish missing firmware.", "inputs": {"device": 1, "radio": 2, "scan": 2, "firmware": 2}, "expected": 0},
+    {"id": "blocked", "rule": "Explain the hardware switch when the radio is blocked.", "inputs": {"device": 0, "radio": 1, "scan": 2, "firmware": 2}, "expected": 1},
+    {"id": "unknown", "rule": "A failed probe leaves hardware support unknown.", "inputs": {"device": 2, "radio": 2, "scan": 2, "firmware": 2}, "expected": 2},
+    {"id": "ready", "rule": "A present interface stays untested until a scan runs.", "inputs": {"device": 0, "radio": 0, "scan": 2, "firmware": 2}, "expected": 3},
+    {"id": "no-networks", "rule": "A failed scan needs troubleshooting.", "inputs": {"device": 0, "radio": 0, "scan": 1, "firmware": 2}, "expected": 4},
+    {"id": "scan", "rule": "A successful scan proves only the scan.", "inputs": {"device": 0, "radio": 0, "scan": 0, "firmware": 2}, "expected": 5},
+    {"id": "contradiction", "rule": "Detect a claimed scan on an absent device.", "inputs": {"device": 1, "radio": 0, "scan": 0, "firmware": 2}, "expected": 6},
+    {"id": "missing-file", "rule": "Explain confirmed missing firmware.", "inputs": {"device": 1, "radio": 0, "scan": 2, "firmware": 1}, "expected": 7},
+    {"id": "offline", "rule": "Offer a verified offline package for the missing file.", "inputs": {"device": 1, "radio": 0, "scan": 2, "firmware": 0}, "expected": 8}
+  ]
+}
