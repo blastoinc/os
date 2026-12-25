@@ -2,6 +2,7 @@
 """Install from an ISO into a new test image, eject the ISO and boot that image."""
 import argparse
 import base64
+from contextlib import contextmanager
 import gzip
 from io import BytesIO
 import json
@@ -115,14 +116,8 @@ def desktop_ready(console, failure):
     console.wait(b"BLASTO_PANEL_OK")
 
 
-def graphical_install(console, parent, folder, failure, apps):
-    desktop_ready(console, failure)
-    data = (ROOT / "tests/install-gui-guest.py").read_bytes()
-    payload = base64.encodebytes(gzip.compress(data, mtime=0))
-    # Keep the failure handler on the command line. A command queued after
-    # the terminator would be consumed as the first /dev/tty reply by GTK.
-    console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
-                 (b" --fixture-apps" if apps else b"") + failure + b"\n" + payload + b"BLASTOGUI")
+@contextmanager
+def monitor(parent):
     parent.settimeout(30)
     with parent.makefile("rb") as stream:
         def execute(command):
@@ -130,13 +125,26 @@ def graphical_install(console, parent, folder, failure, apps):
             while True:
                 reply = json.loads(stream.readline())
                 if "error" in reply:
-                    raise RuntimeError(reply)
+                    raise RuntimeError("QMP command failed", command["execute"])
                 if "return" in reply:
                     break
 
         if "QMP" not in json.loads(stream.readline()):
             raise RuntimeError("QMP handshake failed")
         execute({"execute": "qmp_capabilities"})
+        yield execute
+
+
+def graphical_install(console, parent, folder, failure, apps, password):
+    desktop_ready(console, failure)
+    data = (ROOT / "tests/install-gui-guest.py").read_bytes()
+    payload = base64.encodebytes(gzip.compress(data, mtime=0))
+    # Keep the failure handler on the command line. A command queued after
+    # the terminator would be consumed as the first /dev/tty reply by GTK.
+    console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
+                 (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
+                 failure + b"\n" + payload + b"BLASTOGUI")
+    with monitor(parent) as execute:
         for stage in ("review", "products", "login", "confirm", "complete"):
             console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
             capture = folder / f"gui-{stage}.ppm"
@@ -144,6 +152,9 @@ def graphical_install(console, parent, folder, failure, apps):
             if len(set(capture.read_bytes()[64:])) < 32:
                 raise RuntimeError("Installer display is blank")
             console.send(stage.encode())
+            if stage == "login" and password:
+                console.wait(b"BLASTO_GUI_SECRET ")
+                console.send(password)
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
@@ -162,6 +173,28 @@ def product_checks(arch, apps):
             command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
     command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {3 if apps else 0}')
     return (" && ".join(command) + " && ").encode()
+
+
+def desktop_login(console, parent, password, failure, capture):
+    # The serial console is a separate session. Type on the VM keyboard
+    # only when tty1 is actually waiting for each response.
+    def wait_for(prompt):
+        console.send(b"for i in {1..120}; do sudo -n grep -Fq '" + prompt +
+                     b"' /dev/vcs1 && break; sleep 1; done; sudo -n grep -Fq '" + prompt +
+                     b"' /dev/vcs1 && printf 'BLASTO_%s_READY\\n' TTY" + failure)
+        console.wait(b"BLASTO_TTY_READY")
+
+    with monitor(parent) as execute:
+        for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
+            wait_for(prompt)
+            for code in [*reply, "ret"]:
+                key = {"type": "qcode", "data": code}
+                events = [{"type": "key", "data": {"down": down, "key": key}}
+                          for down in (True, False)]
+                execute({"execute": "input-send-event", "arguments": {"events": events}})
+        desktop_ready(console, failure)
+        execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+    console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
 def sign_in(console, password):
@@ -267,7 +300,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure, apps)
+                graphical_install(console, parent, folder, failure, apps, password)
             elif phase == "install":
                 options = b""
                 if apps:
@@ -303,6 +336,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                              b'test -s /var/tmp/blasto-after-snapshot && ')
                 if (apt or kernel) and phase == "installed":
                     state = b'printf survived >"$HOME/after-snapshot" && '
+                if not password:
+                    state += b'! id -nG | grep -qw sudo && ! sudo -n true 2>/dev/null && '
                 checks = (
                     b'test "$(findmnt -nro FSTYPE,FSROOT -M /)" = "btrfs /@root" && '
                     b'test "$(findmnt -nro FSTYPE -M /boot/efi)" = vfat && '
@@ -326,6 +361,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     kernel_test(console, arch, folder, phase, failure)
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
+            elif profile == "desktop" and password and not live:
+                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"))
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
@@ -361,21 +398,23 @@ def main():
     parser.add_argument("--fixture-apps", action="store_true",
                         help="Exercise the data-only app test ISO and verify installed choices")
     parser.add_argument("--owner", action="store_true",
-                        help="Set an ephemeral owner password and verify login and sudo on Core")
+                        help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument("--apt-recover", action="store_true",
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     args = parser.parse_args()
-    if args.kernel_recover:
-        kernel_digest(args.arch)
     if args.apt_recover or args.kernel_recover:
         args.owner = args.recover = True
-    if args.owner and (args.boot_only or args.profile != "core"):
-        parser.error("Owner sign-in test needs a new Core VM")
+        if args.profile != "core":
+            parser.error("These package recovery tests need a new Core VM")
+    if args.owner and args.boot_only:
+        parser.error("Owner sign-in test needs a new VM")
+    if args.kernel_recover:
+        kernel_digest(args.arch)
     # Never write this ephemeral credential to argv, disk or the report.
-    password = secrets.token_urlsafe(24).encode() if args.owner else None
+    password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
