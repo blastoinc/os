@@ -25,6 +25,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Dual-boot policy](windows-action.blastospec) | Limit the installer to the reviewed Windows reservation | Decision from the native Blasto policy on each CPU |
+| [Windows reservation data](windows-reserved-bytes.blastospec) | Detect stale data inside the new test partitions | Detached sparse VHDX files |
 | [Windows protective MBR](windows-mbr.blastospec) | Recognize the protective sector layout used by Windows and refuse hybrids | Sparse 256 GiB and 3 TiB GPT disks |
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
@@ -295,6 +296,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 [os.windows.kit.v1](windows-kit.blastospec) revision 1 tests a real compiled EXE, its media resource, the dedicated live policy, ZIP readback and build options. The [fixture](../tests/windows_kit_fixture.py) replaces the large guest and ISO inspection with temporary files. It never launches the wizard. Output 0 means refusal, 1 a valid live installer, 2 a matching Windows pair, 3 a verified ZIP and 4 a conflicting build request stopped before fetching anything. The [one-command build](../WINDOWS.md#build-one-windows-kit) exercises the real media separately.
 
 [os.windows.action.v1](windows-action.blastospec) revision 1 exercises [the native gate](../src/windows-action.blasto) on both architectures. The [trusted runner](../tests/specs.py) supplies the layout, edition, reserved MiB, validation state and consent. Results 0–3 cancel or refuse. Result 4 permits review, 5 needs confirmation, 6 permits a read of both partitions and 7 permits installation in the empty pair. Result 8 permits a new boot option after the checkpoint and loader. Result 9 rejects an unknown state. No result grants permission to write a partition table.
+
+[os.windows.reserved-bytes.v1](windows-reserved-bytes.blastospec) exercises the [detached test file reader](../tests/windows/InspectVhdx.py) with [QEMU VHDX fixtures](../tests/reserved_bytes_fixture.py). Output 0 means refusal. Outputs 1 and 2 report unallocated and explicit zero ranges separately. Output 3 includes actual payload bytes checked for zero. These host tests cover the first and last byte of an allocation, the sector bitmap slot, damaged mappings, invalid bounds and partial blocks. The live ISO still checks every byte through Linux on the actual target before either format.
 
 [os.windows.mbr.v1](windows-mbr.blastospec) revision 1 calls the live GPT reader on sparse disks with the two protective lengths, incorrect counts, damaged tables and hybrid MBRs. Output 1 means the inspected layout is valid and 0 means the reader refused it.
 
