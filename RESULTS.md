@@ -28,6 +28,21 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Native hosts and acceleration
+
+On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
+
+| Core amd64 on the same runner | First boot | Second boot | Evidence |
+| --- | ---: | ---: | --- |
+| QEMU TCG | 51.8 s | 49.1 s | Both guest checks passed |
+| QEMU KVM | 10.7 s | 10.4 s | Both guest checks passed and QMP reported KVM present and enabled on each boot |
+
+These timings include the test commands and shutdown. They describe this runner only.
+
+An [ARM64 Linux runner](https://github.com/blastoinc/os/actions/runs/51833598587/job/160249959119) built Blasto 0.8.0 natively [at revision 3468a71](https://github.com/blastoinc/os/commit/3468a71f8e0f43e6590d739eb949d131db8eff94). The generated Rust files matched the x86-64 reference digest. The runner executed 251 examples across 14 operations directly on ARM64. The subsequent KVM preflight failed because the runner had no `/dev/kvm`. That run stopped before building media and gives no evidence of ARM64 acceleration.
+
+Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. Neither result qualifies an installed Blasto OS system as a nested VM host or verifies a commercial hypervisor.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
@@ -39,7 +54,33 @@ On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-
 
 UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
 
-This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+The temporary sessions above cover USB boot. The [installation tests](#installation-from-emulated-usb) below add a separate target disk.
+
+### Installation from emulated USB
+
+On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
+
+| Profile and setup | CPU | USB live boots | Install, first boot, restore, second boot | Optical boots |
+| --- | --- | ---: | --- | ---: |
+| Core CLI | amd64 | 2 | Passed | 2 |
+| Core CLI | arm64 | 2 | Passed | 2 after [firmware retest](#live-iso) |
+| Desktop GUI | amd64 | 2 | Passed | 2 |
+| Desktop GUI | arm64 | 2 | Passed | 2 |
+
+The [guest check](tests/install_usb.py) verified read-only USB media, one separate installation disk, a preview before setup and occupied storage during recovery. The installer checked the mounted source independently before excluding it from the target count. All four disk checks and media checksum comparisons passed. The optical retest used the identical Core arm64 ISO. The first optical attempt stalled before Linux started.
+
+The images used the [USB installer](https://github.com/blastoinc/os/commit/27a312f8d371662839afc8faf973e2c3076c0024) and `blasto-hw` 0.4.0-1. Each Desktop run used a separate Core recovery build. These are private test media.
+
+| ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `0e3858882fe42f1f28532a669611d86b2440c911dea16f3ee15975c7f46839f1` |
+| Core arm64 | `ef6fbc648097b935ce3232c0fbbaa9bd48ff1cc79cdc526b96170fc2bd4fdc08` |
+| Desktop amd64 | `bef68550f640ff5169db57bead099f1d45570ef05b7ca4b19276d3c8d00f10a8` |
+| Core for Desktop amd64 recovery | `8265a48d7305c638c3c927b4e0df57704de7b463991ffebf11d6b2025fa2662f` |
+| Desktop arm64 | `bf8f01ae9621d61471ffe0901bb61d4d0e80b3fdfc424151533c1640a350d51b` |
+| Core for Desktop arm64 recovery | `1cc2352997dd0ec033a09f6d48f035948bb9518abab2829342d2d5977b5f96db` |
+
+These tests cover only read-only emulated storage in QEMU. Writable flash drives, physical firmware, Secure Boot and other hypervisors need separate tests.
 
 ## Desktop input and sound
 

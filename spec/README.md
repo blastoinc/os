@@ -46,6 +46,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
@@ -66,7 +67,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
-| [Native ARM64 run](native-arm.blastospec) | Check the host, native compiler, reference output and executable headers | Refusal or readiness for native ARM64 tests |
+| [Native ARM64 run](native-arm.blastospec) | Check native compiler output, executable headers and manual software boot choices | Refusal or readiness for native ARM64 tests |
 | [Guest package sources](release-guest-sources.blastospec) | Rebuild the local guest packages and preserve their inputs | Exact archive and package comparisons |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
@@ -163,7 +164,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### VM hardware observations
 
-[os.install.guest-check.v1](install-guest-check.blastospec) revision 2 uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits.
+[os.install.guest-check.v1](install-guest-check.blastospec) revision 3 uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits. Revision 3 keeps the platform disk model checks from revision 2 and adds cases 40–55 for the verified USB source, ambiguous storage, replaced devices and the physical machine restriction.
 
 [os.install.guest-model.v1](install-guest-model.blastospec) checks how the live session handles Parallels, VMware, Hyper-V and VirtualBox model and vendor attributes. Both operations use the same advice codes. Unavailable, redirected, malformed or unrecognized identity fields on these platforms yield 16 when no earlier problem takes precedence. The collector supplies a state to Blasto and keeps the device strings out of the report.
 
@@ -210,6 +211,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 `os.live.boot.v1` revision 2 inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Core and Desktop each require two virtual CPUs on one TCG thread on both architectures. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
 ### Removable live media
+
+[os.install.usb.v1](install-usb.blastospec) runs a [fixture](../tests/install_usb_fixture.py) using temporary files. Cases 0–8 check the real QEMU arguments for setup. Cases 9–14 check the ISO pair and checksums. Cases 15–21 check option combinations. Output 0 means refusal, 1 a USB test and 2 the default optical path. Cases 22–33 check the privileged [candidate filter](../installer/target.py). They return 0 for a refused source or the number of disks still visible. Only one target may proceed to the model, identity and whole-disk checks. See the [full VM test](../INSTALL.md#test-installation-from-virtual-usb).
 
 [os.live.kvm.v1](live-kvm.blastospec) revision 3 checks the native host preflight, isolated optical argument list, QEMU monitor replies and incompatible launch modes. The [runner](../tests/kvm_fixture.py) uses synthetic device metadata, an argument recorder and a local socket pair. Cases 46–63 verify the hosted workflow, including the exact privilege drop before running the fixed non-root command with the KVM device group. The tests never request actual group access. Results 0, 1 and 2 mean refused, accepted for KVM and unchanged software emulation. Run [two native boots](../VM-HOST.md#verify-a-native-kvm-boot) before reporting hardware acceleration.
 

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guest-check.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Report virtual hardware without machine identifiers or an authorization to write.",
   "inputs": {
-    "scenario": {"min":0,"max":39,"unit":"vm-observation"}
+    "scenario": {"min":0,"max":55,"unit":"vm-observation"}
   },
   "output": {"min":0,"max":16,"unit":"vm-advice"},
   "examples": [
@@ -18,7 +18,7 @@
     {"id":"firmware","rule":"Require UEFI.","inputs":{"scenario":7},"expected":3},
     {"id":"hardware","rule":"Refuse a physical installation.","inputs":{"scenario":8},"expected":4},
     {"id":"unknown-vm","rule":"Fail closed for unknown virtualization.","inputs":{"scenario":9},"expected":5},
-    {"id":"usb","rule":"Refer a non-optical session to optical media.","inputs":{"scenario":10},"expected":6},
+    {"id":"usb","rule":"Decline a source without matching removable USB evidence.","inputs":{"scenario":10},"expected":6},
     {"id":"writable-media","rule":"Reject writable media.","inputs":{"scenario":11},"expected":6},
     {"id":"no-medium","rule":"Handle missing mount information.","inputs":{"scenario":12},"expected":6},
     {"id":"no-disk","rule":"Distinguish an absent disk.","inputs":{"scenario":13},"expected":7},
@@ -47,6 +47,22 @@
     {"id":"io-error","rule":"Never print unexpected command output.","inputs":{"scenario":36},"expected":5},
     {"id":"aliases","rule":"Recognize a virtio SCSI controller in the parent chain.","inputs":{"scenario":37},"expected":1},
     {"id":"bad-media-device","rule":"Reject a source with extra path characters.","inputs":{"scenario":38},"expected":6},
-    {"id":"size-overflow","rule":"Reject a size that exceeds the supported numeric range.","inputs":{"scenario":39},"expected":12}
+    {"id":"size-overflow","rule":"Reject a size that exceeds the supported numeric range.","inputs":{"scenario":39},"expected":12},
+    {"id":"read-only-usb","rule":"Report one candidate beside a verified read-only whole USB installation image.","inputs":{"scenario":40},"expected":1},
+    {"id":"uas-image","rule":"Support the UAS transport for the read-only boot image.","inputs":{"scenario":41},"expected":1},
+    {"id":"usb-alone","rule":"Do not count the USB source as the installation disk.","inputs":{"scenario":42},"expected":7},
+    {"id":"usb-two-targets","rule":"Keep reporting multiple disks beside the USB source.","inputs":{"scenario":43},"expected":8},
+    {"id":"usb-other-target","rule":"Report an occupied target beside a USB source.","inputs":{"scenario":44},"expected":9},
+    {"id":"usb-not-removable","rule":"Do not exclude a fixed disk even if the mount says it is the source.","inputs":{"scenario":45},"expected":6},
+    {"id":"usb-writable","rule":"Require the block device itself to be read-only.","inputs":{"scenario":46},"expected":6},
+    {"id":"usb-unbound","rule":"Reject unconfirmed USB ancestry.","inputs":{"scenario":47},"expected":6},
+    {"id":"usb-other-bus","rule":"Reject an unrelated SCSI device as USB.","inputs":{"scenario":48},"expected":6},
+    {"id":"usb-replaced","rule":"Require the block number to match the mounted source.","inputs":{"scenario":49},"expected":6},
+    {"id":"usb-partition","rule":"Reject a partition in place of a whole-device image.","inputs":{"scenario":50},"expected":6},
+    {"id":"usb-rw-mount","rule":"Require a read-only ISO mount.","inputs":{"scenario":51},"expected":6},
+    {"id":"usb-other-format","rule":"An ext4 mount cannot identify a live source.","inputs":{"scenario":52},"expected":6},
+    {"id":"usb-missing-id","rule":"Fail closed on an unreadable USB device number.","inputs":{"scenario":53},"expected":6},
+    {"id":"usb-unavailable","rule":"Fail closed when a named USB device vanishes.","inputs":{"scenario":54},"expected":6},
+    {"id":"usb-physical","rule":"Keep plain installation on physical machines disabled.","inputs":{"scenario":55},"expected":4}
   ]
 }

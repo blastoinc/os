@@ -57,6 +57,7 @@ import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import install_usb_fixture
 import kvm_fixture
 import windows_fixture
 import windows_kit_fixture
@@ -249,7 +250,7 @@ RUNNERS = {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
-        "scenario": span("vm-observation", 39),
+        "scenario": span("vm-observation", 55),
     }, span("vm-advice", 16), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),
@@ -311,7 +312,7 @@ RUNNERS = {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
     "native-arm": ("os.build.native-arm.v1", {
-        "scenario": span("native-arm-case", 28),
+        "scenario": span("native-arm-case", 40),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
         "scenario": span("wifi-case", 22),
@@ -445,6 +446,9 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-usb": ("os.install.usb.v1", {
+        "scenario": span("install-usb-case", 33),
+    }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -548,7 +552,7 @@ def measure(path, target):
         if tool == "common-vm":
             return common_guest_fixture.measure(target, *args)
         if tool == "native-arm":
-            return arm_host_fixture.measure(*args)
+            return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
             return virtual_wifi_fixture.measure(target, *args)
         if tool == "installed-network":
@@ -585,6 +589,8 @@ def measure(path, target):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "install-usb":
+            return install_usb_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "removable":

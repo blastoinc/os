@@ -94,7 +94,8 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
 - [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
 - [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture. Repeat with [Core and Desktop extracted from all four preview ZIPs](RESULTS.md#booting-the-extracted-isos).
-- [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
+- [x] Verify [offline setup and Btrfs recovery from emulated USB](RESULTS.md#installation-from-emulated-usb) on amd64 and arm64 with the Core CLI and Desktop GUI.
+- [ ] Make separate ARM64 and amd64 UEFI media available. Confirm storage controller support on each target hypervisor and verify offline startup on physical removable media.
 - [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
@@ -103,7 +104,9 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Check [Docker and signed test packages together](RESULTS.md#docker-and-optional-products-together) in graphical setup and after Btrfs recovery on both CPUs.
 - [x] Retest Docker with [on-demand Blasto product downloads](RESULTS.md#on-demand-setup-and-separate-consent) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
-- [ ] Confirm native KVM boots on amd64 and arm64, local libvirt sessions, graphical management and nested-host limitations.
+- [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
+- [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#native-hosts-and-acceleration). Compare compiler output with x86-64 and execute selected ARM64 policies directly.
+- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Verify local libvirt sessions, graphical management and nested-host limitations.
 
 ## 7. Ordered AI checklist
 

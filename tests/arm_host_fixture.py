@@ -5,7 +5,12 @@ from tempfile import TemporaryDirectory
 import arm_host
 
 
-def measure(case):
+def measure(case, arch):
+    if 31 <= case <= 40:
+        import network_fixture
+        phase = (29, 30, 31, 32, 33, 34, 35, 37, 29, 29)[case - 31]
+        options = {39: ("tcg", "kvm"), 40: ("other",)}.get(case, ("tcg",))
+        return int(network_fixture.connected(arch, phase, *options) == 2)
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         header = bytearray(64)
@@ -64,6 +69,10 @@ def measure(case):
             compiler.write_bytes(header)
         elif case == 28:
             compiler.write_bytes(b"#!/bin/sh\n")
+        elif case == 29:
+            (folder / "common-app.rs").unlink()
+        elif case == 30:
+            (folder / "common-app-arm64").unlink()
         try:
             arm_host.check(folder, expected, compiler=compiler, system="Darwin" if case == 1 else "Linux",
                            machine="x86_64" if case == 2 else "aarch64", uid=0 if case == 3 else 1000,

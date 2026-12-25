@@ -20,16 +20,20 @@ run_native_test() {
 }
 extra=()
 case ${2-simulate} in
-    simulate) ;;
+    simulate|tcg) ;;
     upgrade) extra+=(--test-debian-upgrade) ;;
     apps) extra+=(--test-common-apps) ;;
     kvm) run_native_test preflight ;;
-    *) echo 'Select simulate, upgrade, apps or kvm.' >&2; exit 2 ;;
+    *) echo 'Select simulate, upgrade, apps, tcg or kvm.' >&2; exit 2 ;;
 esac
 for path in "out/$arch" "out/installed-core-$arch"; do
     [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }
 done
 scripts/build-iso "$arch" core
+if [[ ${2-simulate} == tcg ]]; then
+    echo "$arch Core passed the two offline TCG boots."
+    exit 0
+fi
 if [[ ${2-simulate} == kvm ]]; then
     (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
     run_native_test boot

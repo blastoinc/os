@@ -9,11 +9,11 @@ on:
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Allow Debian internet access for simulate, upgrade or apps, or use kvm for two offline boots.
+        description: Select a connected Debian test (simulate, upgrade or apps) or offline boots (tcg or kvm).
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, apps, kvm]
+        options: [simulate, upgrade, apps, tcg, kvm]
   pull_request:
   push:
     branches: [main]
@@ -96,13 +96,13 @@ jobs:
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
       - name: Record reference Rust digest for the ARM64 host
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && inputs.package_check == 'kvm'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg')
         id: reference
         run: |
           digest=$(python3 tests/arm_host.py digest)
           echo "generated=$digest" >> "$GITHUB_OUTPUT"
       - name: Run the selected Core guest test
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && inputs.package_check == 'kvm')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
@@ -123,7 +123,7 @@ jobs:
           tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
 
   native-arm64:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && inputs.package_check == 'kvm'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg')
     needs: check
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
@@ -152,6 +152,7 @@ jobs:
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
       - name: Check for a usable native KVM device before building media
+        if: inputs.package_check == 'kvm'
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
@@ -171,9 +172,7 @@ jobs:
           dpkg-deb -x archive.deb archive
           keyring=/usr/share/keyrings/debian-archive-keyring.pgp
           sudo install -m644 "archive$keyring" "$keyring"
-      - name: Build fresh Core media and verify both accelerators
-        env:
-          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+      - name: Build fresh Core media and verify two TCG boots
         run: |
           export PATH="/usr/sbin:$PATH"
           umask 077
@@ -185,6 +184,13 @@ jobs:
           scripts/iso arm64 core
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
           python3 tests/boot.py arm64 --profile core --live --timeout 1800
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+      - name: Verify two additional boots with active KVM
+        if: inputs.package_check == 'kvm'
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: |
+          export PATH="/usr/sbin:$PATH"
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
           python3 -IS tests/live_kvm.py --hosted arm64 boot
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
