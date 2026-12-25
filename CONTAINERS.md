@@ -14,6 +14,7 @@ scripts/container
 tests/containers
 scripts/container-archives
 tests/container-archives
+scripts/container-inventory
 ```
 
 The build writes two local tags. The smoke test runs the native adviser and status report with networking disabled, a read-only root, no capabilities and no new privileges. The arm64 test explicitly invokes the static emulator on x86-64. The report shows available cgroup counters. Visibility of a device or a memory limit can differ from the host.
@@ -43,6 +44,10 @@ cd out/containers
 sha256sum -c SHA256SUMS
 docker image load --input blasto-cli-amd64.docker.tar
 ```
+
+## Check package sources and notices
+
+Run `scripts/container-inventory` as a regular user in the same checkout, with the original tool packages in `out/`. It compares both saved image formats and prepares separate [review folders](release/INVENTORY.md#cli-containers) under `out/inventory-cli/`. These include Debian source versions, copied Blasto file checksums, package notices and common license files. They are for local review. Keep the original images and build inputs until release review is complete.
 
 ## Choose Docker in setup
 

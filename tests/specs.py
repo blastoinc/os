@@ -18,6 +18,7 @@ import stack_fixture
 import setup_fixture
 import engine_setup_fixture
 import app_media_fixture
+import trial_service_fixture
 import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
@@ -31,8 +32,10 @@ import media_fixture
 import manifest_fixture
 import clean_fixture
 import inventory_fixture
+import cli_inventory_fixture
 import download_fixture
 import preview_fixture
+import removable_fixture
 import browser_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -185,6 +188,9 @@ RUNNERS = {
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
+    "apps-public-signup": ("os.apps.public-signup.v1", {
+        "scenario": span("public-signup-case", 33),
+    }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
@@ -301,6 +307,12 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "release-cli-inventory": ("os.release.cli-inventory.v1", {
+        "scenario": span("cli-report-case", 26),
+    }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
+    "live-removable": ("os.live.removable.v1", {
+        "scenario": span("removable-case", 22),
+    }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
@@ -326,6 +338,8 @@ def measure(path, target):
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "engine-setup":
             return engine_setup_fixture.exercise(target, *args)
+        if tool == "public-signup":
+            return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "apps-browser":
@@ -376,10 +390,14 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "removable":
+            return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
             return download_fixture.measure(target, run, *args)
+        if tool == "cli-inventory":
+            return cli_inventory_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":
