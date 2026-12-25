@@ -36,7 +36,7 @@ Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `
 
 ### Updates
 
-Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. The [Linux signing guide](docs/CODE_SIGNING.md) covers ISO, VM image and APT signatures. A public signed Blasto package channel is still pending.
+Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. The [code signing guide](docs/CODE_SIGNING.md) covers ISO, VM image and APT signatures, and Authenticode signing for `BlastoSetup.exe`. A public signed Blasto package channel is still pending.
 
 ## What we want to improve
 
