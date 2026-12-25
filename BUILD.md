@@ -4,7 +4,7 @@ Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/
 
 ## Native tools
 
-Install [Rust](https://rustup.rs/) and [Blasto 0.7.0](https://github.com/blastoinc/blasto/releases/tag/v0.7.0). The Linux x64 release archive used here has SHA-256 `1ca8a7a9afa05469fb8f91125fc58b3922b23da6edd5c425700b66d4c4ebaa59`. From the repository root run these commands.
+Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
 
 ```sh
 rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu

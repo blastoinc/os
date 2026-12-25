@@ -2,7 +2,7 @@
 
 Each file covers one decision. The [repository rules](../AGENTS.md) and [PR template](../.github/pull_request_template.md) require a BlastoSpec review on every change.
 
-Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh executables and uses the native [Blasto 0.7.0 checker](https://github.com/blastoinc/blasto/blob/v0.7.0/spec/README.md). It works offline after installing the toolchain.
+Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh executables and uses the native [Blasto 0.8.0 checker](https://github.com/blastoinc/blasto/blob/v0.8.0/spec/README.md). It works offline after installing the toolchain.
 
 | File | Decision | Observable output |
 | --- | --- | --- |
