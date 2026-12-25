@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "operation": "os.apps.common-shortcuts.v1",
+  "revision": 1,
+  "purpose": "Place trusted application launchers in the signed-in user's desktop directory without overwriting anything.",
+  "inputs": {
+    "scenario": {"min":0,"max":28,"unit":"app-shortcuts-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"app-shortcuts-result"},
+  "examples": [
+    {"id":"normal","rule":"Create the selected launcher with owner-only execute permission.","inputs":{"scenario":0},"expected":1},
+    {"id":"localized","rule":"Allow localized nested desktop directories inside home.","inputs":{"scenario":1},"expected":1},
+    {"id":"retry","rule":"Accept an unchanged existing shortcut on retry.","inputs":{"scenario":2},"expected":1},
+    {"id":"edited","rule":"Keep a different existing file.","inputs":{"scenario":3},"expected":0},
+    {"id":"no-exec","rule":"Do not silently grant execute permission to an existing file.","inputs":{"scenario":4},"expected":0},
+    {"id":"symlink","rule":"Keep an existing symbolic link.","inputs":{"scenario":5},"expected":0},
+    {"id":"directory","rule":"Do not replace an existing directory.","inputs":{"scenario":6},"expected":0},
+    {"id":"home","rule":"Refuse a disabled desktop that resolves to home itself.","inputs":{"scenario":7},"expected":0},
+    {"id":"outside","rule":"Reject a desktop outside the home directory.","inputs":{"scenario":8},"expected":0},
+    {"id":"traversal","rule":"Reject parent components.","inputs":{"scenario":9},"expected":0},
+    {"id":"relative","rule":"Refuse relative desktop paths.","inputs":{"scenario":10},"expected":0},
+    {"id":"linked-parent","rule":"Do not traverse a linked parent.","inputs":{"scenario":11},"expected":0},
+    {"id":"linked-leaf","rule":"Do not follow a symbolic desktop directory.","inputs":{"scenario":12},"expected":0},
+    {"id":"shared","rule":"Decline a world-writable desktop.","inputs":{"scenario":13},"expected":0},
+    {"id":"escape","rule":"Restrict the output to a launcher filename.","inputs":{"scenario":14},"expected":0},
+    {"id":"invalid","rule":"No unrelated filename extensions.","inputs":{"scenario":15},"expected":0},
+    {"id":"indirect","rule":"Follow Debian launcher links inside the trusted system tree.","inputs":{"scenario":16},"expected":1},
+    {"id":"foreign","rule":"Reject a launcher pointing outside the trusted system tree.","inputs":{"scenario":17},"expected":0},
+    {"id":"mutable","rule":"Reject a writable system launcher.","inputs":{"scenario":18},"expected":0},
+    {"id":"owner","rule":"Reject the wrong file owner.","inputs":{"scenario":19},"expected":0},
+    {"id":"empty","rule":"Refuse an empty launcher.","inputs":{"scenario":20},"expected":0},
+    {"id":"oversized","rule":"Refuse an excessively large launcher.","inputs":{"scenario":21},"expected":0},
+    {"id":"bad-type","rule":"Only trust application entries.","inputs":{"scenario":22},"expected":0},
+    {"id":"no-header","rule":"Require a Desktop Entry section.","inputs":{"scenario":23},"expected":0},
+    {"id":"pipe","rule":"Refuse non-regular launchers without blocking.","inputs":{"scenario":24},"expected":0},
+    {"id":"limit","rule":"Accept a trusted launcher at the exact size limit.","inputs":{"scenario":25},"expected":1},
+    {"id":"fifo","rule":"Keep an existing named pipe untouched.","inputs":{"scenario":26},"expected":0},
+    {"id":"private","rule":"Reject group-writable launchers.","inputs":{"scenario":27},"expected":0},
+    {"id":"missing","rule":"A missing source never creates a placeholder.","inputs":{"scenario":28},"expected":0}
+  ]
+}

@@ -1,0 +1,74 @@
+#!/usr/bin/python3 -I
+"""Administrator action for the fixed Debian catalog. Never writes to a user's home."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, "/usr/lib/blasto")
+import common_apps as apps
+
+SOURCE = "/usr/lib/blasto/common.list"
+
+
+def requested(keys, edition, present, policy=apps.POLICY):
+    apps.require(0 < len(keys) <= len(apps.LABELS) and len(set(keys)) == len(keys),
+                 "Choose distinct apps.")
+    packages = []
+    for key in keys:
+        app = apps.lookup(edition, key, policy)
+        apps.require(app is not None, "This app is unavailable on this profile.")
+        if app.package not in present:
+            packages.append(app.package)
+    return packages
+
+
+def apt_commands(work, packages):
+    # Isolate both the package indexes and the archive cache. Leave Debian's
+    # trust checks and Blasto's installed pre-dpkg Btrfs hook active.
+    base = ["/usr/bin/apt-get", "-q", "--no-remove", "--no-install-recommends",
+            "-o", "Dir::Etc::sourcelist=" + SOURCE, "-o", "Dir::Etc::sourceparts=-",
+            "-o", "Dir::State::lists=" + str(work / "lists"),
+            "-o", "Dir::Cache=" + str(work), "-o", "Dir::Cache::archives=" + str(work / "archives"),
+            "-o", "Acquire::Languages=none", "-o", "Acquire::Retries=1",
+            "-o", "Acquire::https::Timeout=30", "-o", "Acquire::AllowInsecureRepositories=false",
+            "-o", "APT::Get::AllowUnauthenticated=false", "-o", "Dpkg::Use-Pty=0"]
+    return (base + ["--error-on=any", "update"], base + ["-y", "install", *packages])
+
+
+def run(command):
+    env = dict(apps.ENV, DEBIAN_FRONTEND="noninteractive", APT_LISTCHANGES_FRONTEND="none")
+    return subprocess.run(command, env=env, cwd="/", stdin=subprocess.DEVNULL).returncode
+
+
+def main(keys):
+    apps.require(os.getuid() == os.geteuid() == 0, "Administrator approval is required.")
+    os.umask(0o022)
+    packages = requested(keys, apps.profile(), apps.installed())
+    if not packages:
+        return 0
+    config = subprocess.check_output(["/usr/bin/apt-config", "dump"], text=True, env=apps.ENV,
+                                     cwd="/", stdin=subprocess.DEVNULL, timeout=20)
+    apps.require(Path("/etc/blasto-root").is_file() and os.access("/usr/sbin/blasto-checkpoint", os.X_OK)
+                 and 'DPkg::Pre-Install-Pkgs:: "/usr/sbin/blasto-checkpoint --apt";' in config.splitlines(),
+                 "Missing APT checkpoint hook.")
+    with tempfile.TemporaryDirectory(prefix="blasto-common-", dir="/var/cache/apt") as temp:
+        work = Path(temp)
+        # APT's unprivileged download user must be able to traverse the directory.
+        work.chmod(0o755)
+        for name in ("lists", "archives"):
+            (work / name / "partial").mkdir(parents=True)
+        update, install = apt_commands(work, packages)
+        if run(update):
+            return 20
+        if run(install) or not set(packages) <= apps.installed():
+            return 21
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (apps.Problem, OSError, ValueError, subprocess.SubprocessError):
+        sys.exit(22)

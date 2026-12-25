@@ -104,6 +104,31 @@ Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `fin
 
 If the newest kernel fails, use the arrow keys during the four-second GRUB menu to [boot a previous kernel](RECOVERY.md#installed-kernel-fallback) when one is available. That choice lasts for one boot. Use the recovery ISO to restore the rest of the system.
 
+## Choose common apps
+
+The last step runs after you sign in as the local owner. You can finish setup offline. Every optional app and shortcut starts unchecked. **Skip for now** closes the guide. Reopen **Common Apps** in the LXQt menu whenever you like.
+
+1. **What would you like to do first?** Choose an activity or **See all apps**. The guide reads the installed packages on this computer.
+2. Choose any apps to install. Use **All apps** to add choices across activities. Items marked **Installed** need no download.
+3. Choose **Continue**. Tick **Add to desktop** separately for each shortcut you want. You can do this for an existing app such as Firefox without an internet connection or an administrator prompt. An unchecked graphical app stays in the menu.
+4. Check both lists. Use **Back** to change them. Only **Install apps** or **Add shortcuts** applies the choices. For a download, connect to the internet and approve the system prompt with the local administrator password.
+
+| Activity | Desktop choices |
+| --- | --- |
+| Browse the web | Firefox ESR, Chromium, GNOME Web |
+| Work and study | LibreOffice Writer, Calc and Impress, Thunderbird, Atril PDF reader, Calculator |
+| Play music and video | VLC, Audacity |
+| Edit photos and draw | GIMP, Inkscape |
+| Code and use the terminal | Geany, QTerminal, Git, tmux, htop |
+
+Firefox ESR and QTerminal come with Desktop. Git, tmux and htop run in a terminal. On Core, the first interactive login gives a one-time hint. Run `blasto-apps` for w3m, Nano, Mutt, Git, tmux or htop. On either edition, `blasto-apps --list` shows local status and `blasto-apps --cli` starts the terminal guide. Press Enter at the activity question to skip. Press Enter at the final confirmation to cancel. The disposable preview account does not include this step.
+
+### Downloads and recovery
+
+The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and trial links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and temporary APT caches. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg. Large apps can require considerable extra disk space.
+
+If a download fails, check the connection and free space, then reopen Common Apps. If installation stopped partway through, run `dpkg --audit` and check the current list before trying again. The tool only adds shortcuts after it verifies that the requested apps are installed. Existing files are preserved. Shortcuts use your configured desktop folder and can survive a system restore because home is separate. Remove any unwanted shortcut there or reinstall its app.
+
 ## Restore a checkpoint
 
 Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
@@ -128,6 +153,7 @@ BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24' /usr/bin/python3 te
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
 python3 tests/check-owner.py
+xvfb-run -a -s "-screen 0 800x568x24 -nolisten tcp" /usr/bin/python3 tests/common-ui.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 

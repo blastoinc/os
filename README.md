@@ -72,6 +72,10 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `blasto`. You can sign in and use `sudo` without registering online. A disposable preview account offers automatic login without administrator rights. Development media remain unencrypted.
 
+### Choose everyday apps
+
+At the first Desktop sign-in, [Common Apps](INSTALL.md#choose-common-apps) asks what you want to do first. Pick browsers, office apps, media tools or developer tools and decide which apps get a desktop shortcut. Everything is optional. Reopen it from the menu or run `blasto-apps` on Desktop or Core. Browsing the catalog and adding shortcuts for installed apps work offline.
+
 ### Optional Blasto products
 
 **The base OS works offline.** The standard Desktop build offers optional product and trial links. On a [build with verified downloads](APPS.md#choose-products-in-setup), pick apps individually. Every product requires Blasto Core. Setup downloads [Stack Installer](https://github.com/blastoinc/stack-installer) on demand. After sign-in, review and approve the full service stack separately. Only then can the selected clients install. Declining leaves the OS usable.
