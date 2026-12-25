@@ -52,8 +52,8 @@ def dispatch(scenario):
         raise AssertionError(result)
 
 
-def package(work, target, name, arch, dep=""):
-    # Synthetic payloads for the APT solver only. No package scripts.
+def package(work, target, name, arch, dep="", pre=""):
+    # Synthetic payloads for the isolated solver and dpkg tests. No package scripts.
     root = work / (name + "-input")
     control = root / "DEBIAN/control"
     control.parent.mkdir(parents=True)
@@ -64,10 +64,14 @@ Architecture: {arch}
 Installed-Size: 1
 Maintainer: Fixture <test@example.invalid>
 Description: Synthetic dependency
-""" + (f"Depends: {dep}\n" if dep else ""))
+""" + (f"Depends: {dep}\n" if dep else "") + (f"Pre-Depends: {pre}\n" if pre else ""))
     file = target / f"{name}_1_{arch}.deb"
-    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, file],
-                   stdout=subprocess.PIPE, check=True, timeout=30)
+    data = root / "usr/share/blasto-test" / name
+    data.parent.mkdir(parents=True)
+    data.write_text(name)
+    # Use the test user's own uid/gid for this unprivileged, temporary database.
+    subprocess.run(["dpkg-deb", "--build", root, file],
+                   capture_output=True, check=True, timeout=30)
     return stack.Package(file, arch, stack.checksum(file), "1", 1)
 
 
@@ -87,7 +91,64 @@ def dependencies(case, work, libraries, inventory, arch):
         item.file.unlink()
 
 
+def configure_fixture(plan, work, arch):
+    """Exercise real unpack and configure operations in a temporary database."""
+    root = work / "disposable"
+    db = root / "var/lib/dpkg"
+    db.mkdir(parents=True)
+    (db / "status").touch()
+    command = ["dpkg", "--force-not-root", f"--root={root}", f"--log={work}/dpkg.log"]
+    if arch != subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip():
+        subprocess.run([*command, "--add-architecture", arch], check=True, capture_output=True)
+    policy = root / "usr/sbin/policy-rc.d"
+    policy.parent.mkdir(parents=True)
+
+    def offline(args, **kwargs):
+        # Substitute only the privileged namespace setup and root ownership.
+        # Run the exact dpkg operations produced by the installer.
+        prefix = ["unshare", "--net", "--pid", "--fork", "--kill-child",
+                  f"--mount-proc={root}/proc", "--", "dpkg", f"--root={root}"]
+        assert args[:len(prefix)] == prefix
+        assert policy.is_file() and policy.read_text().endswith("exit 101\n")
+        assert kwargs["env"]["DEBIAN_FRONTEND"] == "noninteractive"
+        return subprocess.run([*command, *args[len(prefix):]], **kwargs)
+
+    proxy = SimpleNamespace(run=offline, check_output=subprocess.check_output, DEVNULL=subprocess.DEVNULL)
+    with patch.object(products, "subprocess", proxy):
+        products.apply(root, plan, lambda message: None)
+    assert not policy.exists()
+    result = subprocess.check_output(
+        ["dpkg-query", f"--admindir={db}", "-W", "-f=${Package} ${Status}\n"], text=True)
+    assert sorted(result.splitlines()) == sorted(f"{name} install ok installed" for name in plan.files)
+    for name in plan.files:
+        assert (root / "usr/share/blasto-test" / name).read_text() == name
+    return 9
+
+
+def malformed(arch, case):
+    lines = ["Inst pulse-desktop", "Conf pulse-desktop", "Inst vibe-desktop", "Conf vibe-desktop"]
+    if case == 28:
+        lines[0], lines[1] = lines[1], lines[0]
+    elif case == 29:
+        lines.append(lines[-1])
+    elif case == 30:
+        lines.pop()
+    elif case == 31:
+        lines.insert(0, "Remv base-files")
+    elif case == 32:
+        lines[0] += ":" + ("arm64" if arch == "amd64" else "amd64")
+    elif case == 33:
+        lines.append("Inst other-desktop")
+    try:
+        products.operations("\n".join(lines), {"pulse-desktop", "vibe-desktop"}, arch)
+    except Refused:
+        return 1
+    raise AssertionError("Malformed APT plan accepted")
+
+
 def exercise(arch, case):
+    if case >= 28:
+        return malformed(arch, case)
     if 16 <= case <= 20:
         return dispatch(case)
     prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
@@ -122,12 +183,24 @@ def exercise(arch, case):
                 raise AssertionError(warning)
             if 9 <= case <= 13:
                 dependencies(case, work, libraries, inventory, arch)
+            if case in (25, 26, 27):
+                pre = "libnotify4" if case == 27 else "pulse-desktop"
+                inventory["vibe"] = package(work, work, "vibe-desktop", arch, pre=pre)
+                if case == 25:
+                    actions["pulse"] = "install"
+                    inventory["pulse"] = package(work, work, "pulse-desktop", arch)
+                elif case == 27:
+                    item = package(work, libraries, "libnotify4", arch)
+                    (libraries / "SHA256SUMS").write_text(f"{item.digest}  {item.file.name}\n")
             try:
                 plan = products.prepare(actions, trial, disk, arch, inventory,
                                         policy=(*prefix, tools / f"app-choice-{arch}"),
                                         estimator=(*prefix, tools / f"transaction-{arch}"))
             except (Refused, ValueError, FileNotFoundError):
                 return 1
+        if case in (25, 27):
+            assert [step[0] for step in plan.steps] == ["Inst", "Conf", "Inst", "Conf"]
+            return configure_fixture(plan, work, arch)
         if plan.files:
             if set(plan.files) == {"vibe-desktop", "libnss3", "libnotify4"} and not plan.links:
                 return 6
