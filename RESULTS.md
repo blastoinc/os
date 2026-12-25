@@ -34,6 +34,8 @@ Both guests then booted the matching Core ISO, verified a checkpoint, cancelled 
 
 A second run installed Core from the terminal on new 4 GiB virtual disks for amd64 and arm64. Both passed confirmation cancellation, installation, an offline boot, recovery from Core media and a second offline boot. The tests checked Btrfs mounts, the EFI partition, the APT hook configuration, a clean package audit and removal of the live installer and its sudo rule. Both mounted a writable restored system and kept changes in home. These runs used the initial checkpoint.
 
+The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
+
 ## Optional products
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.

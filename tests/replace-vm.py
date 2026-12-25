@@ -45,6 +45,8 @@ def exercise(parent, console):
         execute("qmp_capabilities")
         console.wait(b"BLASTO_CONSOLE_READY")
         console.send(b"stty -echo; export TERM=dumb")
+        console.send(b"before=$(cat /sys/block/vda/diskseq) && test -n \"$before\" "
+                     b"|| printf 'BLASTO_%s_FAILED\\n' TEST")
         console.send(b"if blasto-install; then printf 'BLASTO_%s_FAILED\\n' TEST; "
                      b"else printf 'BLASTO_%s_STOPPED\\n' INSTALLER; fi")
         answer = console.wait(rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n").group(1)
@@ -56,8 +58,14 @@ def exercise(parent, console):
         execute("device_add", driver="virtio-blk-pci", drive="occupied", id="second",
                 bus="diskport", serial="BLASTO-TARGET")
         console.wait(b"BLASTO_INSTALLER_STOPPED")
-        console.send(b'for i in {1..90}; do test -b /dev/vda && break; sleep 1; done; '
-                     b'test "$(lsblk -dno SERIAL /dev/vda)" = BLASTO-TARGET && '
+        # Linux can keep the old vd name reserved while the exclusive
+        # descriptor is open. Require a new kernel identity in either case.
+        console.send(b"for i in {1..90}; do "
+                     b"second=$(lsblk -dno NAME,SERIAL | awk '$2==\"BLASTO-TARGET\" {print $1}'); "
+                     b'if [[ $second =~ ^vd[a-z]+$ ]]; then '
+                     b'after=$(cat "/sys/block/$second/diskseq") && '
+                     b'[[ $after =~ ^[0-9]+$ && $after != "$before" ]] && break; fi; sleep 1; done; '
+                     b'[[ $second =~ ^vd[a-z]+$ && $after =~ ^[0-9]+$ && $after != "$before" ]] && '
                      b"printf 'BLASTO_%s_ATTACHED\\n' SECOND || printf 'BLASTO_%s_FAILED\\n' TEST")
         console.wait(b"BLASTO_SECOND_ATTACHED")
         execute("system_powerdown")
