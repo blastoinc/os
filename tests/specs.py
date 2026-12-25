@@ -42,6 +42,7 @@ import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
 import preview_fixture
+import portable_fixture
 import removable_fixture
 import desktop_devices_fixture
 import browser_fixture
@@ -334,6 +335,9 @@ RUNNERS = {
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "release-portable": ("os.release.portable.v1", {
+        "scenario": span("portable-case", 39),
+    }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 37),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
@@ -444,6 +448,8 @@ def measure(path, target):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "portable":
+            return portable_fixture.exercise(target, run, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
