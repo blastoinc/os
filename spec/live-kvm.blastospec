@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.kvm.v1",
-  "revision": 1,
+  "revision": 3,
   "purpose": "Require native hardware acceleration for two explicit offline optical boots and verify it through the QEMU monitor.",
   "inputs": {
-    "scenario": {"min":0,"max":45,"unit":"kvm-case"}
+    "scenario": {"min":0,"max":63,"unit":"kvm-case"}
   },
   "output": {"min":0,"max":2,"unit":"kvm-result"},
   "examples": [
@@ -53,6 +53,24 @@
     {"id":"after","rule":"Detect an ISO changed during the KVM test.","inputs":{"scenario":42},"expected":0},
     {"id":"push","rule":"A push cannot request the manual KVM route.","inputs":{"scenario":43},"expected":0},
     {"id":"other","rule":"Refuse manual checks outside main.","inputs":{"scenario":44},"expected":0},
-    {"id":"occupied","rule":"Keep previous output intact.","inputs":{"scenario":45},"expected":0}
+    {"id":"occupied","rule":"Keep previous output intact.","inputs":{"scenario":45},"expected":0},
+    {"id":"access","rule":"Use the existing account directly when it already has access.","inputs":{"scenario":46},"expected":1},
+    {"id":"group-check","rule":"Use setpriv to drop to the original UID and verified device group before the fixed preflight.","inputs":{"scenario":47},"expected":1},
+    {"id":"group-boot","rule":"Run the Core boot check as the original user with no extra groups, capabilities or new privileges.","inputs":{"scenario":48},"expected":1},
+    {"id":"self-hosted","rule":"Never select a temporary group on a self-hosted runner.","inputs":{"scenario":49},"expected":0},
+    {"id":"off-platform","rule":"Require the hosted Actions context.","inputs":{"scenario":50},"expected":0},
+    {"id":"os","rule":"Only Linux supports the hosted test.","inputs":{"scenario":51},"expected":0},
+    {"id":"ref","rule":"A different branch cannot select the group path.","inputs":{"scenario":52},"expected":0},
+    {"id":"event","rule":"No automatic event can activate the group path.","inputs":{"scenario":53},"expected":0},
+    {"id":"phase","rule":"Refuse every unrecognized command.","inputs":{"scenario":54},"expected":0},
+    {"id":"no-group","rule":"Require the named KVM group if the device is restricted.","inputs":{"scenario":55},"expected":0},
+    {"id":"root-group","rule":"Reject a privileged group number.","inputs":{"scenario":56},"expected":0},
+    {"id":"owner","rule":"Require a root-owned device before requesting the group.","inputs":{"scenario":57},"expected":0},
+    {"id":"group-id","rule":"The device must actually belong to the named group.","inputs":{"scenario":58},"expected":0},
+    {"id":"bits","rule":"The group must have both read and write access.","inputs":{"scenario":59},"expected":0},
+    {"id":"uids","rule":"Reject inconsistent real and effective user IDs.","inputs":{"scenario":60},"expected":0},
+    {"id":"restricted-host","rule":"Propagate a failed device check before constructing a command.","inputs":{"scenario":61},"expected":0},
+    {"id":"hosted-path","rule":"Use the hosted helper only for the preflight and boot, with two direct checksum checks.","inputs":{"scenario":62},"expected":1},
+    {"id":"hosted-error","rule":"Abort a failed hosted boot without running the internet guest.","inputs":{"scenario":63},"expected":0}
   ]
 }

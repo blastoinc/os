@@ -62,9 +62,21 @@ The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged p
 
 Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
 
-To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The runner must already expose KVM to the build account. The check stops before building the ISO if the preflight fails.
+To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The hosted runner must expose a KVM device. If the ordinary account lacks access, the manual workflow can run just the preflight and two-boot command under the same non-root user with the device’s existing `kvm` group. In that case, non-interactive sudo starts only `/usr/bin/setpriv`. It sets the original user ID and verified device group, clears supplementary groups and capabilities, resets the environment and prevents privilege gains before invoking Python. If this step fails, the test stops. ISO construction and checksum checks run with the usual account. The workflow leaves group membership and device permissions intact. A failed preflight stops the test before the ISO build. Local checks never request a group change.
 
 This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
+
+### ARM64 on GitHub
+
+For ARM64, select `arm64` and `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
+
+The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
+
+1. Blasto 0.8.0 provides a Linux x64 compiler. QEMU runs that compiler and its spec checker. Rust runs on ARM64. All generated Rust filenames and contents must match the reference digest.
+2. The runner checks executable headers and directly invokes the ARM64 programs for 14 selected BlastoSpec operations. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
+3. Only after a successful device preflight does the runner build Core media, check ordinary optical startup, then require two boots with active KVM through QMP. If no usable KVM device is available, the job fails before the media build. Results from the first two steps remain visible.
+
+This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
 
 ## Optional graphical management
 

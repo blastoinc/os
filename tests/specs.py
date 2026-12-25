@@ -10,6 +10,8 @@ import guest_report_fixture
 import storage_fixture
 import network_fixture
 import online_upgrade_fixture
+import virtual_wifi_fixture
+import arm_host_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -66,7 +68,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
 TARGETS = {
     "amd64": [],
-    "arm64": ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
+    "arm64": [] if os.uname().machine == "aarch64" else [
+        "qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")],
 }
 
 
@@ -305,8 +308,14 @@ RUNNERS = {
     "online-upgrade": ("os.vm.online-upgrade.v1", {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
+    "native-arm": ("os.build.native-arm.v1", {
+        "scenario": span("native-arm-case", 25),
+    }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
+    "virtual-wifi": ("os.vm.virtual-wifi.v1", {
+        "scenario": span("wifi-case", 22),
+    }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
-        "scenario": span("network-case", 37),
+        "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
@@ -429,7 +438,7 @@ RUNNERS = {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
-        "scenario": span("kvm-case", 45),
+        "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
@@ -528,6 +537,10 @@ def measure(path, target):
             return mirror_fixture.measure(target, *args)
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
+        if tool == "native-arm":
+            return arm_host_fixture.measure(*args)
+        if tool == "virtual-wifi":
+            return virtual_wifi_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
