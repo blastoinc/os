@@ -30,7 +30,7 @@ Use a Linux build account and the [build prerequisites](BUILD.md#host-prerequisi
 scripts/stage-stack amd64 /path/to/approved-apps --keyring /path/to/trusted/publisher.pgp
 ```
 
-The command verifies signatures with `sqv`, checks package metadata with `dpkg-deb` and verifies the copied files again before publishing a new `out/apps-amd64/` directory. Use `arm64` for an ARM64 bundle. Existing output is left alone. No package script runs on the build host. Staging is a local preparation step. A shipping release still requires verified media, license review, per-CPU dependency checks and direct tests.
+The command verifies signatures with `sqv`, verifies the copied files again and checks both metadata and complete data archive readability with `dpkg-deb` before publishing a new `out/apps-amd64/` directory. Use `arm64` for an ARM64 bundle. Existing output is left alone. No package script runs on the build host. Staging is a local preparation step. A shipping release still requires verified media, license review, per-CPU dependency checks and direct tests.
 
 ## Tests
 

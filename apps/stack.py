@@ -120,6 +120,13 @@ def stage(source, arch, keyring, dest):
         verified = packages(payload, arch)
         require({n: p.digest for n, p in verified.items()} ==
                 {n: sha for n, (sha, _) in entries.items()}, "Bundle changed while copying")
+        # An authentic package may still have been truncated before signing.
+        # Check the complete private copies before making them available on media.
+        for name, package in verified.items():
+            probe = subprocess.run(["dpkg-deb", "--contents", package.file], timeout=300,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+            require(probe.returncode == 0, f"Unreadable {PRODUCTS[name]} package payload")
         payload.rename(dest)
     return sorted(verified)
 

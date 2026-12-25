@@ -206,7 +206,7 @@ RUNNERS = {
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
-        "scenario": span("bundle-case", 12),
+        "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 3),
