@@ -4,7 +4,14 @@ set -euo pipefail
 trap 'echo "Kernel test stopped at line $LINENO"' ERR
 [[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
 [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
-[[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+# The firmware boot index is independent of Linux device enumeration.
+by_serial() {
+    lsblk -dnpro NAME,SERIAL | awk -v serial="$1" '$2==serial {print $1}'
+}
+target=$(by_serial BLASTO-TARGET)
+[[ $target =~ ^/dev/vd[a-z]+$ && -b $target ]]
+uuid=$(findmnt -nro UUID -M /)
+[[ $(readlink -e "/dev/disk/by-uuid/$uuid") == "$target"2 ]]
 sudo -n true
 work=$(mktemp -d /var/tmp/blasto-kernel-XXXXXX)
 finish() {
@@ -49,8 +56,9 @@ case $phase in
     installed)
         assert_menu "$new"
         [[ ${2:?} =~ ^[0-9a-f]{64}$ && ! -e /var/tmp/blasto-after-snapshot ]]
-        disk=/dev/disk/by-id/virtio-BLASTO-KERNEL
-        [[ -b $disk && $(lsblk -dno RO "$disk") == 1 ]]
+        disk=$(by_serial BLASTO-KERNEL)
+        [[ $disk =~ ^/dev/vd[a-z]+$ && -b $disk && $disk != "$target" ]]
+        [[ $(lsblk -dno RO "$disk") == 1 && $(lsblk -dno LABEL "$disk") == BLASTOAPPS ]]
         sudo -n mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$disk" "$work/packages"
         files=("$work/packages/${package}_"*"_$arch.deb")
         [[ ${#files[@]} == 1 && -f ${files[0]} && ! -L ${files[0]} ]]
