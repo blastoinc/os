@@ -1,12 +1,13 @@
 """Identify one disposable virtual disk and keep all policy inputs privileged."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
 import re
-import stat
 import subprocess
 
+from binding import exclusive, mapped
 from checkpoints import require, run
 
 LIVE = Path("/run/live")
@@ -40,6 +41,7 @@ class Disk:
     major_minor: str
     state: str
     machine: str
+    sequence: int
 
     @property
     def path(self):
@@ -88,23 +90,19 @@ def detect():
     key = f"{machine}:{name}:{dev}:{seq}:{model}:{vendor}:{serial}:{size}"
     identity = hashlib.sha256(key.encode()).hexdigest()[:8]
     profile = "desktop" if (LIVE / "base/usr/bin/startlxqt").is_file() else "core"
-    return Disk(name, identity, size, model or "VirtIO", profile, dev, state, machine)
+    return Disk(name, identity, size, model or "VirtIO", profile, dev, state, machine, int(seq))
 
 
-def check_blank(disk, confirmation):
+@contextmanager
+def verified_disk(disk, confirmation):
     require(disk.decision(confirmation) == "check-entire-disk",
             "This disk is ineligible or confirmation did not match.")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_EXCL | os.O_CLOEXEC
-    descriptor = os.open(disk.path, flags)
-    try:
-        info = os.fstat(descriptor)
-        dev = f"{os.major(info.st_rdev)}:{os.minor(info.st_rdev)}"
-        require(stat.S_ISBLK(info.st_mode) and dev == disk.major_minor, "Disk identity changed.")
+    with exclusive(disk, write=True) as descriptor:
         result = subprocess.run(["/usr/bin/cmp", "-s", "-n", str(disk.size), "-", "/dev/zero"],
                                 stdin=descriptor)
         state = {0: "zeroed", 1: "occupied"}.get(result.returncode, "unknown")
         require(disk.decision(confirmation, state) == "install-btrfs",
                 "The disk contains data or could not be read. Attach a new blank disk.")
         require(detect() == disk, "The virtual disk changed during inspection.")
-    finally:
-        os.close(descriptor)
+        with mapped(disk, descriptor, write=True) as view:
+            yield view

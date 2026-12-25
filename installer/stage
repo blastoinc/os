@@ -8,7 +8,7 @@ root=${2:?destination missing}
 [[ $root == out/live.*/early && -d $root && ! -L $root && $(realpath "$root") == "$PWD"/out/live.*/early ]]
 [[ ${3:?profile} == core || $3 == desktop ]]
 mkdir -p "$root"/install/{usr/lib/blasto-live,usr/lib/blasto,usr/bin,etc/sudoers.d}
-install -m644 installer/{target,install,client,rollback}.py recovery/checkpoints.py "$root/install/usr/lib/blasto-live/"
+install -m644 installer/{binding,target,install,client,rollback}.py recovery/checkpoints.py "$root/install/usr/lib/blasto-live/"
 install -m755 installer/action "$root/install/usr/lib/blasto-live/"
 install -m755 installer/blasto-install "$root/install/usr/bin/"
 installed="$root/install/usr/lib/blasto-live/installed"

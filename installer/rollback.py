@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from binding import exclusive, mapped
 from checkpoints import KEY, UUID, Refused, Store, require, run
 from install import mounted
 from target import detect
@@ -30,8 +31,15 @@ def filesystem(disk):
 @contextmanager
 def access(disk, uuid, write=False):
     options = ("rw" if write else "ro,rescue=nologreplay") + ",subvolid=5,nodev,nosuid,noexec"
-    with tempfile.TemporaryDirectory(dir="/run") as work:
-        with mounted(disk.part(2), Path(work) / "top", options) as top:
+    with exclusive(disk, write) as fd, mapped(disk, fd, write) as view:
+        run("udevadm", "settle", "--timeout=30")
+        view.check()
+        part = view.part(2)
+        require(run("blkid", "-p", "-s", "UUID", "-o", "value", part) == uuid,
+                "Unexpected recovery volume.")
+        view.check()
+        with tempfile.TemporaryDirectory(dir="/run") as work, mounted(
+                part, Path(work) / "top", options) as top:
             store = Store(top)
             require(store.uuid == uuid, "Unexpected filesystem.")
             store.offline()

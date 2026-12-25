@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
-from target import LIVE, check_blank, detect
+from target import LIVE, detect, verified_disk
 
 PAYLOAD = Path("/usr/lib/blasto-live/installed")
 REQUIRED = ("usr/sbin/blasto-checkpoint", "usr/lib/blasto/checkpoints.py",
@@ -108,7 +108,7 @@ def bootloader(root, esp, uuid, kernel, arch):
 
 def preflight():
     for program in ("btrfs", "mkfs.btrfs", "mkfs.fat", "sfdisk", "grub-mkstandalone",
-                    "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
+                    "blockdev", "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
         require(shutil.which(program), f"Missing installer prerequisite: {program}")
     for name in REQUIRED:
         require((PAYLOAD / name).is_file(), f"Missing target component {name}")
@@ -126,24 +126,33 @@ def install(confirmation, progress):
     kernel, arch = preflight()
     disk = detect()
     progress("Checking every block of the virtual disk")
-    check_blank(disk, confirmation)
+    with verified_disk(disk, confirmation) as view:
+        return initialize(view, kernel, arch, progress)
+
+
+def initialize(view, kernel, arch, progress):
     progress("Creating the EFI partition and Btrfs filesystem")
     table = ("label: gpt\n"
              "start=2048, size=262144, type=U, name=BLASTO-EFI\n"
              "type=L, name=BLASTO-SYSTEM\n")
-    require(detect() == disk, "Disk changed before installation.")
-    subprocess.run(["sfdisk", "--lock=yes", "--no-tell-kernel", disk.path], input=table, text=True,
+    view.check()
+    subprocess.run(["sfdisk", "--lock=yes", "--no-tell-kernel", view.path], input=table, text=True,
                    stdout=subprocess.DEVNULL, check=True)
-    run("blockdev", "--rereadpt", disk.path)
+    view.check()
+    run("blockdev", "--rereadpt", view.path)
     run("udevadm", "settle", "--timeout=30")
-    efi, system = disk.part(1), disk.part(2)
+    efi, system = view.part(1), view.part(2)
     for part in (efi, system):
-        require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == disk.name,
+        require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name,
                 "Missing or unexpected virtual partition")
+    view.check()
     run("mkfs.fat", "-F", "32", "-n", "BLASTO_EFI", efi)
+    view.check()
     run("mkfs.btrfs", "-q", "-L", "BLASTO_SYSTEM", system)
     run("udevadm", "settle", "--timeout=30")
+    view.check()
     esp_uuid, uuid = [run("blkid", "-p", "-s", "UUID", "-o", "value", dev) for dev in (efi, system)]
+    view.check()
     with tempfile.TemporaryDirectory(dir="/run") as work:
         with mounted(system, Path(work) / "top", "subvolid=5,compress=zstd:1,nodev,nosuid") as top:
             for name in SUBVOLUMES:
@@ -158,6 +167,7 @@ def install(confirmation, progress):
                 run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
                     PAYLOAD / name, top / "@root" / name)
             progress("Installing the UEFI bootloader")
+            view.check()
             with mounted(efi, Path(work) / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
                 bootloader(top / "@root", esp, uuid, kernel, arch)
             progress("Creating the first read-only checkpoint")
