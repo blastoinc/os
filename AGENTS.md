@@ -23,3 +23,7 @@ Every change to this repository goes through a pull request, including documenta
 3. Run `scripts/check` before merge. It rebuilds the native programs, runs the cross-architecture tests and checks measured reports against the specs. A valid file, a skipped example or a report made from expected answers cannot establish a pass.
 4. Register new operations with a trusted runner. Keep the command and target selection outside the spec. For boot, install, rollback and distribution behavior also run the relevant end-to-end tests. A matching policy example alone cannot qualify an image.
 5. Include the tested revision, target results and any changed decisions in the PR. Have Codex review the latest specs, implementation and runner together before merge. Never change a saved answer just to make a failing implementation pass.
+
+## Order of work
+
+Finish and verify all non-AI scope before starting the [AI checklist](PLAN.md#7-ordered-ai-checklist). Then implement all 20 in numerical order, one feature at a time. Confirm the current feature has passed its tests and Codex review and has merged into `main` before starting its successor.

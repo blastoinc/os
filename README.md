@@ -58,7 +58,7 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 ## Future ideas
 
-The [20 optional AI ideas for Blasto Core](docs/ai/README.md) are deferred until the operating system is ready. No AI service is required to use Blasto OS.
+All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.
 
 ## Contributing and licensing
 

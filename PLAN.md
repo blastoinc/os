@@ -76,3 +76,41 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
 - [ ] Test Docker Engine, Compose and Buildx separately from the base system with a local test image. Check failure messages where a daemon or permission is unavailable.
 - [ ] Document optional VM hosting and hardware acceleration separately from running Blasto OS as a guest.
+
+## 7. Ordered AI checklist
+
+**All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
+
+Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
+
+### [Everyday help](docs/ai/README.md#everyday-help)
+
+- [ ] 1. **Ask Blasto** explains a system message from the terminal or System Report.
+- [ ] 2. **Find my settings** opens the right desktop panel for a requested change.
+- [ ] 3. **Explain this command** points out side effects and required privileges before execution.
+- [ ] 4. **Find my file** searches by description within folders the user chooses.
+- [ ] 5. **Accessibility setup** previews changes to text, contrast, keyboard and pointer settings.
+
+### [Hardware and performance](docs/ai/README.md#hardware-and-performance)
+
+- [ ] 6. **Wi-Fi doctor** distinguishes radio, firmware and connection problems.
+- [ ] 7. **VM setup coach** helps choose CPU, firmware and storage settings for Mac and Windows hosts.
+- [ ] 8. **Battery coach** relates power use to measured background activity.
+- [ ] 9. **Slow boot report** identifies what delayed startup.
+- [ ] 10. **Disk space guide** explains usage by files, caches, containers and shared Btrfs data.
+
+### [Updates and recovery](docs/ai/README.md#updates-and-recovery)
+
+- [ ] 11. **Update preview** summarizes package changes, free space and checkpoint readiness.
+- [ ] 12. **Snapshot explorer** compares two system checkpoints.
+- [ ] 13. **Rescue assistant** explains failed boots and verified recovery choices from live media.
+- [ ] 14. **Backup check** identifies what a system snapshot leaves unprotected.
+- [ ] 15. **Support report** prepares a redacted summary for the user to review before sharing.
+
+### [Development and collaboration](docs/ai/README.md#development-and-collaboration)
+
+- [ ] 16. **Vibe setup** suggests optional Blasto apps for a project.
+- [ ] 17. **Project setup** identifies Debian dependencies in an approved project folder.
+- [ ] 18. **Docker doctor** explains a container failure using selected logs.
+- [ ] 19. **Build comparison** compares x86-64 and ARM64 build reports.
+- [ ] 20. **Core job routing** compares eligible workers by privacy, cost and availability.
