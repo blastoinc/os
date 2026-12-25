@@ -52,14 +52,16 @@ def exercise(console, execute, arch):
         # polls so an entire press cannot collapse into one empty report.
         for event in devices.press(key):
             send([event])
-            time.sleep(0.15)
+            time.sleep(0.12 if key == "left" else 0.08)
 
     send(devices.pointer(width, height, x, y))
     time.sleep(0.5)
     press("left")
     console.wait(b"BLASTO_USB_CLICK")
-    for key in (*"blasto", "ret"):
+    for count, key in enumerate("blasto", 1):
         press(key)
+        console.wait(rb"BLASTO_USB_KEY " + str(count).encode() + rb"\r?\n")
+    press("ret")
     console.wait(b"BLASTO_INPUT_OK")
     print(f"USB click and typing passed at {width}x{height}", flush=True)
     console.wait(b"BLASTO_HDA_READY")

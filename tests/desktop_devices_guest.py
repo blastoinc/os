@@ -29,6 +29,12 @@ def verify_guest(arch):
                       DBUS_SESSION_BUS_ADDRESS="unix:path=" + runtime + "/bus")
 
 
+def typed_prefix(text):
+    if not text or not "blasto".startswith(text):
+        raise ValueError("Unexpected USB keyboard input")
+    return len(text)
+
+
 def input_check():
     import gi
     gi.require_version("Gtk", "3.0")
@@ -52,21 +58,32 @@ def input_check():
 
     def click(_, event):
         nonlocal clicked
-        if event.button == 1:
+        if event.button == 1 and entry.has_focus():
             clicked = True
             print("BLASTO_USB_CLICK", flush=True)
         return False
+
+    def changed(field):
+        try:
+            length = typed_prefix(field.get_text())
+        except ValueError:
+            print("Unexpected input length", field.get_text_length(), flush=True)
+            Gtk.main_quit()
+            return
+        print("BLASTO_USB_KEY", length, flush=True)
 
     def received(field):
         nonlocal entered
         entered = clicked and field.get_text() == "blasto"
         Gtk.main_quit()
 
-    entry.connect("button-press-event", click)
+    entry.connect("button-release-event", click)
+    entry.connect("changed", changed)
     entry.connect("activate", received)
     window.show_all()
     window.present()
     GLib.timeout_add(1800, ready)
+
     def timeout():
         seat = window.get_display().get_default_seat()
         _, px, py = seat.get_pointer().get_position()
