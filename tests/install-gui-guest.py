@@ -89,6 +89,14 @@ if "--fixture-apps" in sys.argv:
     button.clicked()
 else:
     skip.clicked()
+if "--development" in sys.argv:
+    proceed = show("Allow unsigned build", "warning")
+    assert "UNSIGNED DEVELOPMENT BUILD" in labels() and any("publisher signature" in line for line in labels())
+    risk, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+    assert not risk.get_active() and not proceed.get_sensitive()
+    risk.set_active(True)
+    assert proceed.get_sensitive()
+    proceed.clicked()
 login = show("Review setup", "login")
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
 assert not preview.get_active() and preview.get_sensitive() != (engine or protected or "--fixture-apps" in sys.argv)
@@ -109,6 +117,7 @@ else:
     preview.set_active(True)
 login.clicked()
 confirm = show("Install Blasto OS", "confirm")
+assert ("UNSIGNED DEVELOPMENT BUILD" in labels()) == ("--development" in sys.argv)
 if "--fixture-apps" in sys.argv:
     assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
 assert any("Start Docker at boot" in label for label in labels()) == engine

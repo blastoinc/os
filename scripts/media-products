@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "vm"))
 from product_catalog import ARCHES, catalog, regular, require
+from product_feed import development_banner
 
 TEST_URL = "https://10.0.2.100:9443/test"
 
@@ -18,15 +19,22 @@ def main():
     url = os.environ.get("BLASTO_PRODUCT_URL")
     key = os.environ.get("BLASTO_PRODUCT_TRUST")
     cert = os.environ.get("BLASTO_PRODUCT_TEST_CA")
-    if url is key is cert is None:
+    dev = os.environ.get("BLASTO_PRODUCT_DEV_PINS")
+    if url is key is cert is dev is None:
         return
-    require(url and key and profile == "desktop" and arch in ARCHES and os.geteuid() != 0,
-            "Product downloads require a Desktop build, HTTPS directory and trusted publisher keyring.")
+    require(url and profile == "desktop" and arch in ARCHES and os.geteuid() != 0,
+            "Product downloads require a Desktop build and HTTPS directory.")
+    require((key and dev is None) or (dev and key is None),
+            "Choose a trusted publisher keyring or separate unsigned development checksums.")
+    if dev:
+        print(development_banner(), file=sys.stderr, flush=True)
     require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", folder), "Unexpected metadata destination.")
     target = Path(folder) / "early/install/usr/lib/blasto-live"
     require(target.is_dir() and target.resolve() == ROOT / target, "Use a new installer folder.")
     require(url != TEST_URL or cert is not None, "The isolated fixture requires a test certificate.")
-    pins = catalog(arch, url, Path(key), ROOT / "out" / ("apps-" + arch))
+    prefix = "development-apps-" if dev else "apps-"
+    pins = catalog(arch, url, Path(key) if key else None, ROOT / "out" / (prefix + arch),
+                   development=Path(dev) if dev else None)
     if cert is not None:
         require(url == TEST_URL, "Test certificates are restricted to the isolated QEMU fixture.")
         data = regular(Path(cert)).read_bytes()
@@ -37,7 +45,7 @@ def main():
             file.write(data)
         print("Local TLS fixture only. Do not distribute this image.")
     pins.save(target / "products.json")
-    print("Recorded verified download metadata. No product packages copied.")
+    print("Recorded pinned download metadata. No product packages copied.")
 
 
 if __name__ == "__main__":

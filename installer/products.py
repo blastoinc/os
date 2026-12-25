@@ -170,7 +170,7 @@ def space(disk, files, estimator=(ESTIMATOR,), *, system_mib=0):
 
 
 def apply(root, plan, progress):
-    """Install authenticated packages into the new root before the first checkpoint."""
+    """Install the approved package set into the new root before the first checkpoint."""
     if plan.apps or plan.docker or plan.system_mib:
         expected = {package_name(name) for name in plan.apps}
         labels = ["Blasto Stack Installer" if name == "core" else PRODUCTS[name] for name in plan.apps]
@@ -183,8 +183,8 @@ def apply(root, plan, progress):
         require(plan.steps and set(plan.files) - LIBRARIES == expected,
                 "The package plan has not passed dependency checks.")
         progress("Installing " + ", ".join(labels))
-        # Only trusted publishers can supply maintainer scripts. Isolate their
-        # networking, give them no UI input and never start services in setup.
+        # Maintainer scripts can run as root even for developer packages. Give
+        # them no UI input, isolate networking and suppress service starts.
         policy = root / "usr/sbin/policy-rc.d"
         require(not policy.exists() and not policy.is_symlink(), "Existing service policy on target.")
         with policy.open("x") as stream:

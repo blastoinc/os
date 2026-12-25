@@ -24,6 +24,7 @@ import feed_fixture
 import metadata_fixture
 import service_fixture
 import delivery_fixture
+import development_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
@@ -31,6 +32,7 @@ import home_setup_fixture
 import home_recovery_fixture
 import recovery_fixture
 import power_update_fixture
+import restore_interruption_fixture
 from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
@@ -50,6 +52,7 @@ import signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import windows_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -180,13 +183,14 @@ def app_selection(run, values):
 
 
 def stack_action(run, values):
-    step = ("setup", "services", "clients", "trial")[values["step"]]
+    step = ("setup", "services", "clients", "trial", "development")[values["step"]]
     verified = ("missing", "verified", "wrong-cpu")[values["core"]]
     login = ("preview", "review", "owner")[values["login"]]
-    consent = ("none", "full-stack", "completed", "unknown")[values["consent"]]
+    consent = ("none", "full-stack", "completed", "unknown", "allow-dev")[values["consent"]]
     result = run("stack-action", step, str(values["count"]), verified, login, consent)
     return ("offline", "core-required", "review-stack", "owner-required", "download-stack",
-            "keep-pending", "run-installer", "download-clients", "invalid-selection", "unknown-action").index(result)
+            "keep-pending", "run-installer", "download-clients", "invalid-selection", "unknown-action",
+            "allow-development").index(result)
 
 
 def download(run, values):
@@ -223,11 +227,14 @@ RUNNERS = {
     "install-guest-check": ("os.install.guest-check.v1", {
         "scenario": span("vm-observation", 39),
     }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
+    "apps-development": ("os.apps.development.v1", {
+        "scenario": span("development-case", 59),
+    }, span("development-result", 13), lambda run, v: run("development", v["scenario"])),
     "apps-stack-action": ("os.apps.stack-action.v1", {
-        "step": span("stack-step", 3), "count": span("selected-products", 7),
+        "step": span("stack-step", 4), "count": span("selected-products", 7),
         "core": span("stack-verification", 2), "login": span("stack-login", 2),
-        "consent": span("stack-consent", 3),
-    }, span("stack-action", 9), stack_action),
+        "consent": span("stack-consent", 4),
+    }, span("stack-action", 10), stack_action),
     "apps-setup-download": ("os.apps.setup-download.v1", {
         "scenario": span("setup-download-case", 48),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
@@ -258,6 +265,9 @@ RUNNERS = {
     "recovery-encrypted-home": ("os.recovery.encrypted-home.v1", {
         "scenario": span("protected-case", 45),
     }, span("protected-outcome", 5), lambda run, v: home_recovery_fixture.exercise(v["scenario"])),
+    "recovery-restore-interruption": ("os.recovery.restore-interruption.v1", {
+        "scenario": span("restore-cut-case", 41),
+    }, span("restore-cut-result", 2), lambda run, v: run("restore-interruption", v["scenario"])),
     "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
         "scenario": span("power-case", 30),
     }, span("power-result", 2), lambda run, v: power_update_fixture.exercise(v["scenario"])),
@@ -383,6 +393,9 @@ RUNNERS = {
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
+    "windows-setup": ("os.windows.prepare.v1", {
+        "scenario": span("windows-setup-case", 50),
+    }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -429,6 +442,8 @@ def measure(path, target):
         if tool == "guest-check-fixture":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure(target, policy, *args)
+        if tool == "development":
+            return development_fixture.exercise(target, *args)
         if tool == "setup-download":
             return delivery_fixture.exercise(target, *args)
         if tool == "services":
@@ -491,8 +506,12 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "restore-interruption":
+            return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
+        if tool == "windows-setup":
+            return windows_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":

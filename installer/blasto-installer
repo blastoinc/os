@@ -13,6 +13,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
 from client import BeforeWrite, download_review, edit_products, request
+from product_feed import UNSIGNED, WARNING
 import owner
 import home_choice
 from layout import layout
@@ -26,6 +27,10 @@ window { font-family: "Geist", "Inter", sans-serif; }
 #body { font-size: 14px; }
 #code { font-size: 15px; font-family: "Geist Mono", "JetBrains Mono", monospace; font-weight: 700; }
 #card { border-radius: 10px; padding: 14px; }
+#danger, #danger-small { background-color: #991b1b; color: #ffffff; font-weight: 800;
+                         border-radius: 9px; padding: 12px 14px; }
+#danger { font-size: 30px; }
+#danger-small { font-size: 16px; }
 #primary { border: 0; border-radius: 8px; box-shadow: none; text-shadow: none;
            padding: 8px 18px; font-weight: 700; }
 #primary:disabled { background-image: none; }
@@ -128,7 +133,7 @@ class Installer(Gtk.Window):
         sidebar.pack_end(Gtk.Image.new_from_pixbuf(thumb), False, False, 0)
         return sidebar
 
-    def page(self, step, title, message):
+    def page(self, step, title, message, *, danger=False):
         for child in self.right.get_children():
             if child != self.area:
                 self.right.remove(child)
@@ -137,7 +142,11 @@ class Installer(Gtk.Window):
         for adjustment in (self.area.get_vadjustment(), self.area.get_hadjustment()):
             adjustment.set_value(adjustment.get_lower())
         self.body.pack_start(text(step, "step"), False, False, 0)
-        self.body.pack_start(text(title, "title"), False, False, 0)
+        heading = text(title, "danger" if danger else "title", width=22 if danger else 44)
+        if danger:
+            heading.set_xalign(0.5)
+            heading.set_justify(Gtk.Justification.CENTER)
+        self.body.pack_start(heading, False, False, 0)
         self.body.pack_start(text(message), False, False, 0)
 
     def actions(self, label, callback, secondary=None, back=None):
@@ -159,6 +168,7 @@ class Installer(Gtk.Window):
         return button
 
     def start_preview(self):
+        self.development = False
         self.apps = {}
         self.trial = False
         self.docker = False
@@ -197,12 +207,18 @@ class Installer(Gtk.Window):
         self.actions("Continue", lambda: self.products(plan), "Cancel")
 
     def products(self, plan):
+        # Returning from sign-in invalidates approval and the previous selection's review.
+        self.development = False
         plan = edit_products(plan)
         any_package = any(p["version"] for p in plan["products"].values())
         message = ("Apps require internet and Core. Review services separately after reboot."
                    if any_package else "Downloads are unavailable. Add links or skip this step.")
         policy = "Links never start a trial. The service sets eligibility and trial length."
-        self.page("STEP 2 OF 4", "Optional Blasto products", (plan["warning"] or message) + "\n" + policy)
+        unsigned = plan["warning"].startswith(UNSIGNED)
+        intro = message if unsigned else (plan["warning"] or message)
+        self.page("STEP 2 OF 4", "Optional Blasto products", intro + "\n" + policy)
+        if unsigned:
+            self.body.pack_start(text(UNSIGNED, "danger-small"), False, False, 0)
         grid = Gtk.Grid(column_spacing=12, row_spacing=4)
         controls = {}
         for row, (name, product) in enumerate(plan["products"].items()):
@@ -296,9 +312,30 @@ class Installer(Gtk.Window):
                 self.failed("The disk or available products changed. Check the target again.")
                 return
             self.checking = None
-            self.login(updated)
+            if (updated.get("downloads") or {}).get("development"):
+                self.development_warning(updated)
+            else:
+                self.login(updated)
 
         self.begin("preview", "", ready)
+
+    def development_warning(self, plan):
+        self.page("STEP 2 OF 4   /   DEVELOPER OPTION", UNSIGNED, WARNING, danger=True)
+        self.body.pack_start(text("Go back to skip Blasto downloads and install offline. "
+                                  "Service setup still needs separate approval after sign-in."), False, False, 0)
+        consent = Gtk.CheckButton.new_with_label("I accept the risk of unsigned Blasto packages")
+        consent.get_child().set_line_wrap(True)
+        self.body.pack_start(consent, False, False, 0)
+
+        def accept():
+            if consent.get_active():
+                self.development = True
+                self.login(plan)
+
+        proceed = self.actions("Allow unsigned build", accept, "Cancel", lambda: self.products(plan))
+        proceed.set_sensitive(False)
+        consent.connect("toggled", lambda field: proceed.set_sensitive(field.get_active()))
+        consent.grab_focus()
 
     def login(self, plan):
         self.page("STEP 3 OF 4", "Local sign-in",
@@ -374,6 +411,8 @@ class Installer(Gtk.Window):
         self.page("STEP 4 OF 4", "Confirm installation",
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
+        if (plan.get("downloads") or {}).get("development"):
+            self.body.pack_start(text(UNSIGNED, "danger-small"), False, False, 0)
         summary = []
         for key, label in (("install", "Install "), ("install-link", "Install and add trial links for "),
                            ("link", "Add links for ")):
@@ -458,7 +497,8 @@ class Installer(Gtk.Window):
                 if unlock is not None:
                     extra["unlock"] = unlock
                 result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
-                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker, **extra)
+                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker,
+                                 development=op == "install" and self.development, **extra)
                 GLib.idle_add(complete, result)
             except BeforeWrite as error:
                 GLib.idle_add(self.before_write, str(error))

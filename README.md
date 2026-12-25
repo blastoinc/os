@@ -28,6 +28,8 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 Use the image matching the VM's CPU architecture. In the live session, run [`blasto-guest`](INSTALL.md#inspect-a-vm-before-setup) or open **Blasto VM Check** to inspect the guest hardware before setup. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
 
+**Windows dual boot** is a [separate development project](WINDOWS.md). Its Windows wizard plans new partitions in unallocated space. The current VM installer refuses an existing Windows disk. Keep personal disks detached.
+
 ### Apps and commands
 
 Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `apt search`, `apt install` and `systemctl status` carry over. Choose packages built for Debian 13 and your CPU architecture. Avoid mixing Ubuntu repositories, PPAs or arbitrary Ubuntu .deb files into Debian. A compatible filename alone says little about library dependencies.
@@ -71,6 +73,8 @@ The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `b
 ### Optional Blasto products
 
 **The base OS works offline.** The standard Desktop build offers optional product and trial links. On a [build with verified downloads](APPS.md#choose-products-in-setup), pick apps individually. Every product requires Blasto Core. Setup downloads [Stack Installer](https://github.com/blastoinc/stack-installer) on demand. After sign-in, review and approve the full service stack separately. Only then can the selected clients install. Declining leaves the OS usable.
+
+**Unsigned development packages** require [an explicit build option and a separate warning](APPS.md#unsigned-development-only). Use them only in a disposable VM. Previews and product links work without accepting them.
 
 The [trial service](https://blasto.dev/trial/) determines eligibility, duration and expiry. [Product and service qualification](PLAN.md#before-item-1--optional-product-setup) comes before AI item 1.
 

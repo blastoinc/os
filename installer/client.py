@@ -26,8 +26,8 @@ def download_review(plan):
             "Apps wait until you agree and Core setup succeeds.")
 
 
-def request(op, confirmation="", progress=print, apps=None, trial=False, account=None, docker=False,
-            encrypted=False, unlock=None):
+def request(op, confirmation="", progress=print, apps=None, trial=False, account=None, docker=False, *,
+            development=False, encrypted=False, unlock=None):
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     result = None
     with subprocess.Popen(BACKEND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -40,6 +40,8 @@ def request(op, confirmation="", progress=print, apps=None, trial=False, account
                 data["unlock"] = unlock
         if op == "install":
             data["account"] = account
+            if development:
+                data["development"] = development
         proc.stdin.write(json.dumps(data) + "\n")
         proc.stdin.close()
         for line in proc.stdout:

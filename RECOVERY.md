@@ -98,6 +98,29 @@ On retry, the harness waits for a distinct verified checkpoint. The new package 
 
 This deliberately interrupts a temporary VM. Never reproduce it on a machine containing personal data. A successful test does not show what happens during a physical power failure with writes still in a controller cache.
 
+### Power loss during restore
+
+**Wait for the restore command to report success before shutting down.** Btrfs exchanges the old and new root names together, then flushes the filesystem. Losing power between those operations can leave the original root active. After an interruption, keep both trees, check the running system and verify the checkpoint from the matching Core ISO. Retry the same restore only if the original system is still active and the checkpoint passes verification. If either state is uncertain, preserve the disk and investigate before trying another write.
+
+Build the current [Core media](BUILD.md#live-iso). Use an ordinary account on the Linux build host. The test uses new temporary QEMU disks. Leave the original ISO and its checksum in the build directory.
+
+```sh
+python3 tests/interrupt-restore.py amd64
+python3 tests/interrupt-restore.py arm64
+```
+
+The [test](tests/interrupt-restore.py) installs two disconnected guests. One holds an installed system and its first read-only checkpoint. The other runs the matching recovery code with a temporary copy of that system attached as a second virtual disk. The harness pauses and stops only this disposable controller VM at the specified boundary.
+
+| Boundary | Expected active system after restart |
+| --- | --- |
+| Before exchanging the active root with its writable replacement | Original |
+| Immediately after the atomic name exchange, before syncing Btrfs | Either complete tree |
+| After the final filesystem sync | Restored |
+
+A fresh controller attaches the interrupted disk read-only. The [inspection](tests/restore_interruption_guest.py) suppresses Btrfs log replay, checks the checkpoint, checks both sets of boot files and verifies that the post-checkpoint change survives in exactly one writable root. It checks the independent home data as well. The host then boots the interrupted system with no controller disk. If the old root is still active, the test signs in, retries recovery from the Core ISO and boots the restored system.
+
+This is a VM interruption test. It leaves physical disk caches, power-loss protection and hardware write ordering unverified. Never simulate power failures on a disk containing personal data.
+
 ## Installed kernel fallback
 
 On an installed guest with multiple kernels, press an arrow key during the four-second GRUB menu, select the previously working Linux version and press Enter. This affects one boot. Confirm the running version with `uname -r`. A kernel choice leaves the current userspace and package database in place. If the system is still broken, boot the matching Core ISO and follow [offline recovery](INSTALL.md#restore-a-checkpoint). Use media at least as new as the installed recovery tools.

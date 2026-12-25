@@ -27,8 +27,10 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] [Refuse an upgrade at low disk space and recover from power loss during APT](RESULTS.md#power-loss-during-apt) on both Core VMs. Check the restored and displaced package versions.
 - [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
 - [x] Rebuild [all four live roots](RESULTS.md#rebuilt-live-filesystems) on fresh filesystems and check the final ISOs for the original machine ID and package changes.
+- [x] [Cut power during Btrfs restore](RESULTS.md#power-loss-during-restore) before and after the root exchange and after sync. Verify the active root, independent home data, sign-in and recovery retry on each CPU.
 - [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
 - [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
+- [ ] Verify [Windows dual boot](WINDOWS.md) in a disposable Windows VM. Reserve free space, install only in the new partitions, start each OS, interrupt setup and confirm Windows can still start. Qualify physical PCs separately.
 - [ ] Validate redistribution terms and release signing.
 
 ## 1. Prove the Blasto toolchain on Linux
@@ -86,7 +88,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Check [live VM advice](RESULTS.md#live-vm-advice) with no disk, a new disk and a disk containing an installed system on each CPU.
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
 - [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
-- [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture.
+- [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture. Repeat with [Core and Desktop extracted from all four preview ZIPs](RESULTS.md#booting-the-extracted-isos).
 - [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
 - [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
@@ -110,6 +112,7 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 
 - [x] **Keep installation media free of Blasto products.** Retire private bundles. Support a local offline base and optional menu links.
 - [x] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Every product requires Blasto Core. Let people choose desktop apps individually. Show the full stack and get separate consent before [Stack Installer](https://github.com/blastoinc/stack-installer) sets up Core and AI service components. Check [cancellation, retry and recovery](RESULTS.md#on-demand-setup-and-separate-consent) using isolated HTTPS fixtures on both CPUs. Keep an offline fallback when a download fails.
+- [ ] **Check [unsigned development downloads](APPS.md#unsigned-development-only).** Require explicit approval, keep separate service consent and test the CLI and GUI in isolated VMs. Keep this path out of standard builds.
 - [x] **Offer a trial through the service.** Allow individual signup links for Vibe, Bots and Pulse. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen signup links on both boots and launch each product after rollback.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.

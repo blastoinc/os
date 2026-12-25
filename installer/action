@@ -58,6 +58,9 @@ def dispatch(request, disk):
         if encrypted:
             keys.add("unlock")
         keys.add("account")
+        if "development" in request:
+            require(request["development"] is True, "Invalid unsigned development approval.")
+            keys.add("development")
     require(set(request) == keys and
             type(request["action"]) is str and type(request["confirmation"]) is str and
             type(request["apps"]) is dict and type(request["trial"]) is bool, "Invalid request.")
@@ -95,7 +98,7 @@ def dispatch(request, disk):
             secure = home_choice.select(disk.size, len(home_setup.NAMES), account.mode,
                                         request["unlock"], account.password)
         key = install(disk.confirmation, lambda message: emit(progress=message), apps, trial, account,
-                      docker, secure)
+                      docker, secure, development=request.get("development", False))
         emit(installed=disk.name, checkpoint=key)
     else:
         raise Refused("Unknown action.")

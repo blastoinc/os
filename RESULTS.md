@@ -96,6 +96,19 @@ On December 25, 2026 UTC the [ZIP builder](DOWNLOADS.md#move-one-file-to-a-mac-o
 
 On Linux, the writer reopened every archive and verified all member digests. An independent `unzip -tq` and extraction followed. Each ZIP matched its outer SHA-256 digest. Every file listed in `SHA256SUMS` passed `shasum -a 256 -c`. The four extracted ISOs passed the original checksums and byte-for-byte comparisons with the build originals. These are private developer previews. Mac and Windows extraction, vendor hypervisors and public distribution remain unverified.
 
+#### Booting the extracted ISOs
+
+On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-private-zip-after-transfer) on Linux and checked the ISO digest before and after two boots. Each QEMU guest started with fresh UEFI state, a read-only USB mass storage device on an emulated xHCI controller, no network adapter and no writable system disk.
+
+| Edition | CPU | Offline boots | Extracted ISO SHA-256 |
+| --- | --- | ---: | --- |
+| Desktop | arm64 | 2 of 2 | `9f5d0e171c861da7c0efcb66acee02c68f6da46777c435d9066e4bb8f6ef0db5` |
+| Desktop | amd64 | 2 of 2 | `26dbaf11ddc58f74281d7f288dfcbe672466ad824a007d79d044f967008f3cf7` |
+| Core | arm64 | 2 of 2 | `8e5f3f540cf713f8107163223acc2a559206a1f11887993501fa38ec685f602d` |
+| Core | amd64 | 2 of 2 | `d457b763b9ca158c2cd995e703d9218b7f11755f9477f6299c0f7451d4737a7e` |
+
+All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
@@ -233,6 +246,20 @@ On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-a
 | QCOW2 consistency checks after the stop and after the restored boot | Passed twice | Passed twice |
 
 The first instrumentation attempt on each CPU missed a signal in buffered APT output. The passing runs signalled through the guest console after flushing the new payload. They cover an abrupt VM stop at that point. They do not simulate lost controller writes, metadata exhaustion or a second interruption during recovery.
+
+### Power loss during restore
+
+On December 25, 2026 UTC, [the interruption test](RECOVERY.md#power-loss-during-restore) stopped a QEMU guest during a Btrfs restore on three independent copies of each CPU's installed Core disk. Both tests used [the same generation of Core media](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974).
+
+| Point where the VM stopped | [amd64 test](https://github.com/blastoinc/os/commit/e225c7e3e8abdc44c8cbb7661c7dd538ef19a19c) | [arm64 test](https://github.com/blastoinc/os/commit/fe45b1baa54a82c58d49cebc50882c99015f2477) |
+| --- | --- | --- |
+| Before exchanging the root names | Original active | Original active |
+| After the exchange and before sync | Original active | Original active |
+| After Btrfs sync | Restored active | Restored active |
+
+**Wait for the restore command to finish.** Immediately after the exchange the running controller saw the replacement root. Read-only inspection after power loss found the original active again on both CPUs. Either whole root can survive that interval. After sync both disks had the restored root.
+
+All six inspections found an intact checkpoint, both sets of boot files, a single writable tree with the later change and the independent home data. The machines booted and accepted the local owner's password. The four with the original system still active completed a retry from Core media and booted the restored system. These results cover QEMU virtual disks. Physical controller caches and drive write ordering remain untested.
 
 ## Installed kernel recovery
 
