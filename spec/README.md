@@ -129,6 +129,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
+### Fresh live filesystem
+
+[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
+
 ### Live source disk
 
 [os.live.source.v1](live-source.blastospec) reads temporary QCOW2 images, checksums and package inventories for both CPUs. Result 0 requires the exact matching kernel ABI. Result 1 rejects a missing, changed, ambiguous or dependent source. These checks cover development inputs before media creation. Actual UEFI boots and overlay persistence are tested separately.
