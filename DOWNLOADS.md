@@ -24,6 +24,8 @@ Use `core` in place of `desktop` for the console edition. Also offer both ISO ar
 
 For Docker, see [CLI containers](CONTAINERS.md). A release should include the two Docker saves, a multi-platform OCI archive, an immutable Docker Hub tag and the published digest. A container uses the host kernel.
 
+After local owner sign-in, [Common Apps](INSTALL.md#choose-common-apps) offers optional Debian software and desktop shortcuts. You can skip it, keep the VM offline and reopen it from the Desktop menu or with `blasto-apps`.
+
 ## Verify a signed download
 
 The [download index](release/DOWNLOADS.md) supports a separate publisher signature over the file checksums. Each ISO and VM image also carries a detached signature named `<file>.asc`. When a qualified version is available, obtain its version and trusted release keyring independently. Download `downloads.json`, `SHA256SUMS`, `SHA256SUMS.asc`, `blasto-release-key.asc` and the file you want. You can verify just one ISO without downloading the other VM or container images. See [code signing](docs/CODE_SIGNING.md).
@@ -67,6 +69,8 @@ On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUM
 The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
 
 ## Parallels setup to qualify
+
+Use the [Mac and Windows test sheet](docs/VM-TRIALS.md) to record the exact host versions, CPU, controller, installation, recovery and repeat run for each product.
 
 These steps are for a test release after the ISO and installer have been validated on the intended Mac.
 

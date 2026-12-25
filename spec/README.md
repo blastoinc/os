@@ -7,6 +7,9 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | File | Decision | Observable output |
 | --- | --- | --- |
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
+| [Common app guide](apps-common-guide.blastospec) | Start with an activity and ask about desktop shortcuts separately | Availability, review, consent and installed files |
+| [Debian app installation](apps-common-debian.blastospec) | Authorize fixed package choices with the APT checkpoint enabled | Refusal, refresh, installation or verified result |
+| [Desktop shortcuts](apps-common-shortcuts.blastospec) | Copy trusted launchers to a private desktop without overwriting files | Created, already identical or refused |
 | [Common applications](apps-common-catalog.blastospec) | Select a native Debian offer by activity and edition | Exact package, launcher or terminal-only flag, or refusal |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
@@ -36,6 +39,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
+| [Common app installation in a VM](apps-common-vm.blastospec) | Run the real picker in a connected owner VM and restore the checkpoint | Workflow, exact menu choices and one new checkpoint |
 | [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Virtual Wi-Fi](virtual-wifi.blastospec) | Check the simulated radio pair and active peer inside one offline VM | Test environment accepted or refused |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |

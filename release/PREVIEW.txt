@@ -56,6 +56,13 @@ Try Blasto OS
    the ISO and boot from the virtual disk. Verify local sign-in. Keep the
    original ISO for recovery and back up important data separately.
 
+5. Sign in as the local owner. On Desktop, Common Apps asks what you
+   want to do first. Skip for now to stay offline, or add a shortcut
+   for an installed app such as Firefox ESR. On Core, run blasto-apps.
+   Reopen the guide any time from the Desktop menu or the terminal.
+   New apps need internet access and administrator approval. Shortcuts
+   are optional for each graphical app. No trial is required.
+
 Record the CPU, VM settings, hypervisor and version, ISO checksum, and the
 last successful step. Exclude passwords, invitation codes and identifiers.
 See https://github.com/blastoinc/os/blob/main/INSTALL.md for current limits.
