@@ -73,7 +73,7 @@ python3 tests/install-vm.py amd64 --docker-recover --timeout 4800
 
 Repeat with `arm64`. The [test](tests/installed-docker) installs seven Debian packages from read-only media into the guest with APT, checks the automatic checkpoint, then takes a new checkpoint with Docker installed. It makes a new image and named volume **after** that checkpoint. The live ISO restores the root. On reboot the harness compares the package database hash and image ID, starts Compose without pulling, reads the volume and checks that the ordinary account cannot write to the daemon socket. It keeps the test disk for local inspection. Use a new test directory for a repeat run.
 
-This test covers the same Engine version on both sides of a restore. It does not exercise database consistency during a crash, an engine downgrade, external volume drivers or a registry.
+The [installed guest results](RESULTS.md#docker-data-after-an-installed-rollback) cover the same Engine version on both sides of a restore. The test does not exercise database consistency during a crash, an engine downgrade, external volume drivers or a registry.
 
 ## Docker Hub release procedure
 
