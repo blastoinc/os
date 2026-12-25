@@ -36,6 +36,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing the EFI file | First boot file published or setup stopped |
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
+| [Power interruption during APT](recovery-update-interruption.blastospec) | Confirm a durable package write and interrupt a test VM | Separate verification of displaced and restored versions |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -263,6 +264,14 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Private desktop applications
 
 [os.apps.qualification.v1](apps-qualification.blastospec) exercises the [offline product checks](../tests/qualify_products.py) using the native selector, generated menu entries and temporary package and window records. Cases 0–3 cover single, mixed and full selections. Cases 4–14 reject invalid or incompatible requests. Cases 15–24 check missing, unexpected or ambiguous packages and signup links. Cases 25–28 distinguish a new stable product window from old, unrelated and closed windows. Outputs 0–4 mean refusal, a single app with a plan, multiple apps with plans, general signup only and a matching stable window. Use the [private VM exercise](../APPS.md#check-private-product-installers) to test real application startup.
+
+### Abrupt package update interruption
+
+[os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) exercises the [power test controls](../tests/power_update.py). Cases 0–12 feed temporary console records and process states to the host logic. Cases 13–18 check the evidence after a restore. Outputs 0–2 mean refusal, confirmed abrupt VM termination and evidence for both package versions. The examples are host checks. Use the [separate VM test](../tests/interrupt-update.py) on each CPU for Btrfs, APT and real boot coverage.
+
+Revision 2 of [os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) adds cases 19–25. Require the measured low-space refusal before the retry. The offline guest compares package state and the read-only subvolume list while the temporary reservation is in place.
+
+Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and durable write. The disposable package signals the last one through the guest kernel console so the test can stop the VM while the package script is still running.
 
 ### Home storage packages
 
