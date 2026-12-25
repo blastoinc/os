@@ -1,0 +1,52 @@
+#!/bin/bash
+# Only for a new, disposable Core VM behind QEMU's restricted DHCP service.
+set -euo pipefail
+trap 'echo "Debian mirror test stopped at line $LINENO"' ERR
+export LC_ALL=C
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+[[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+[[ ${1:?} == installed || $1 == restored ]]
+[[ -z $(ip -4 route show default) ]]
+sudo -n true
+[[ ! -e /usr/bin/tini ]]
+if [[ $1 == restored ]]; then
+    sha256sum -c "$HOME/before-mirror.sha256"
+    [[ -z $(dpkg --audit) ]]
+    echo BLASTO_MIRROR_RESTORED
+    exit
+fi
+sha256sum /var/lib/dpkg/status >"$HOME/before-mirror.sha256"
+work=$(mktemp -d /var/tmp/blasto-mirror-XXXXXX)
+trap 'sudo -n rm -rf -- "$work"' EXIT
+chmod 755 "$work"
+mkdir -p "$work/lists" "$work/archives" "$work/empty"
+cat >"$work/lab.list" <<'LIST'
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://10.0.2.100:8080/debian trixie main
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://10.0.2.100:8080/debian trixie-updates main
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://10.0.2.100:8080/debian-security trixie-security main
+LIST
+chmod 644 "$work/lab.list"
+# Keep the guest's production sources, indexes and package cache untouched.
+apt_lab() {
+    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get \
+        -o Dir::Etc::sourcelist="$work/lab.list" -o Dir::Etc::sourceparts="$work/empty" \
+        -o Dir::State::lists="$work/lists" -o Dir::Cache="$work" -o Dir::Cache::archives="$work/archives" \
+        -o Acquire::Languages=none -o Acquire::CompressionTypes::Order::=uncompressed \
+        -o Acquire::http::Pipeline-Depth=0 -o Acquire::http::Timeout=90 -o Acquire::Retries=1 \
+        -o Dpkg::Use-Pty=0 "$@"
+}
+apt_lab --error-on=any update
+for suite in trixie trixie-updates trixie-security; do
+    compgen -G "$work/lists/*_dists_${suite}_InRelease" >/dev/null
+    compgen -G "$work/lists/*_dists_${suite}_main_binary-$(dpkg --print-architecture)_Packages*" >/dev/null
+done
+echo BLASTO_MIRROR_INDEXES
+apt_lab -s upgrade >/dev/null
+echo BLASTO_MIRROR_SIMULATED
+apt_lab -y --no-install-recommends --no-remove install tini | tee "$work/apt.log"
+grep -q '^Blasto checkpoint .* verified' "$work/apt.log"
+[[ $(dpkg-query -W -f='${db:Status-Status}' tini) == installed ]]
+/usr/bin/tini --version
+[[ -z $(dpkg --audit) ]]
+echo BLASTO_MIRROR_INSTALLED

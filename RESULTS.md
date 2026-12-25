@@ -107,6 +107,16 @@ On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-
 
 A separate amd64 internet attempt with an earlier version of the check obtained DHCP, found its gateway and resolved the Debian mirror. The HTTPS request failed with a network-unreachable error. The guest did not complete an online index refresh or upgrade simulation. That run preceded the separate reporting of restricted leases without a default route. External access on both CPUs, Wi-Fi and real hypervisors remain open.
 
+### Signed Debian packages on an isolated network
+
+On December 25, 2026, the [local mirror test](INSTALL.md#test-a-local-debian-mirror) used fresh installed Core guests on [amd64](https://github.com/blastoinc/os/commit/af1d8fa4e8cd3db3aaf9c7a18baa998880120981) and [arm64](https://github.com/blastoinc/os/commit/684271abb1a8f8f098afaeec0c8c81f42bea64d8). Both guests refreshed Debian's signed trixie, trixie-updates and trixie-security indexes through a restricted QEMU adapter. Each simulated an upgrade, verified a Btrfs checkpoint through the installed APT hook, installed and ran Debian's `tini` 0.19.0 and passed `dpkg --audit`. Neither guest had a default route. The test used separate APT source lists and package caches.
+
+After restoring the initial checkpoints, both guests signed in again with the mirror disconnected, matched their original package database checksums and confirmed that `tini` was absent. Both disk checks passed.
+
+An earlier ARM64 attempt installed the package and completed recovery but dropped into the initramfs shell while opening the console on the final boot. The successful repeat used single-threaded CPU emulation. The emulator paused briefly during the recovery step to manage build-host memory. These are functional tests. The original boot failure remains unexplained.
+
+The guest-only mirror supplies one installable package. This exercise leaves the public HTTPS route, a full upgrade and wireless hardware unverified.
+
 ## Desktop owner sign-in
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
