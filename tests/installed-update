@@ -38,9 +38,15 @@ CTRL
 }
 fixture 1
 fixture 2
+# Use empty sources in the offline VM. Debian 13's --no-download also
+# suppresses staging a local file under its absolute cache path.
+mkdir "$work/empty-sources"
+touch "$work/offline.list"
 apt_install() {
-    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y --no-download \
-        --no-install-recommends install "$work/v$1.deb"
+    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist="$work/offline.list" \
+        -o Dir::Etc::sourceparts="$work/empty-sources" \
+        --no-install-recommends --no-remove install "$work/v$1.deb"
 }
 apt_install 1 >"$work/first.log" 2>&1 || { cat "$work/first.log"; exit 1; }
 grep -F 'Blasto checkpoint ' "$work/first.log"
