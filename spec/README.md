@@ -18,6 +18,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
+| [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
@@ -118,6 +119,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Controller tests
 
 [os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
+
+### Guest inventory
+
+[os.vm.manifest.v1](vm-manifest.blastospec) runs the [exporter](../scripts/manifest) against [small disposable guest filesystems](../tests/manifest_fixture.py) for each CPU. Cases 0–3 check all four profiles. Cases 4–16 and 27–29 change the dpkg database. Cases 17–26 and 30 exercise disk type, seed, paths, locking and scratch space. Output 1 requires the complete package list and correct disk, seed and list hashes. Output 0 requires refusal with the old reports intact. Each case checks temporary file cleanup.
 
 ### Optional VM hosting
 

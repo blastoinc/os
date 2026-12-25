@@ -24,6 +24,7 @@ import controller_fixture
 import branding
 import exports
 import media_fixture
+import manifest_fixture
 import clean_fixture
 import inventory_fixture
 import preview_fixture
@@ -254,6 +255,9 @@ RUNNERS = {
     "vm-controllers": ("os.vm.controllers.v1", {
         "scenario": span("controller-case", 26),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
+    "vm-manifest": ("os.vm.manifest.v1", {
+        "scenario": span("manifest-case", 30),
+    }, span("manifest-result", 1), lambda run, v: run("manifest", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
@@ -319,6 +323,8 @@ def measure(path, target):
             return docker_recovery_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
+        if tool == "manifest":
+            return manifest_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "clean":
