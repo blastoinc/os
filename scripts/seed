@@ -22,10 +22,10 @@ if [[ $profile != core ]]; then
 fi
 if [[ $profile == desktop ]]; then
     python3 -I live/audit.py desktop-cache "$arch" "$stage/packages.sha256"
-    cp desktop/{install,defaults} "$stage/"
+    cp desktop/{install,defaults,vm-power,vm-power.conf} "$stage/"
     mkdir "$stage/artwork"
     scripts/brand-assets "$stage/artwork"
-    extras+=("$stage/install" "$stage/defaults" "$stage/artwork")
+    extras+=("$stage/install" "$stage/defaults" "$stage/vm-power" "$stage/vm-power.conf" "$stage/artwork")
 elif [[ $profile == docker ]]; then
     cp vm/docker-test "$stage/install"
     cp "out/engine-$arch" "$stage/engine"

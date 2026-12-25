@@ -19,6 +19,10 @@ For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS
 
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
+### Power settings during sign-in
+
+On a recognized VM without a battery, power supply or lid, Desktop uses [session defaults](desktop/vm-power.conf) to keep LXQt power notices from covering the installer or app guide. Idle monitoring stays on. The [login check](desktop/vm-power) runs on the current machine, so a laptop or a VM with a power device keeps normal detection. Your own LXQt settings have priority. These defaults do not change the host or turn off other notifications.
+
 ### Inspect a VM before setup
 
 In the live session, open **Blasto VM Check** in LXQt or run the following command in a terminal. It needs no administrator access.
