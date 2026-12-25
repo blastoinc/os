@@ -15,3 +15,11 @@ Every change to this repository goes through a pull request, including documenta
 - For Blasto changes, test native builds and matching behavior on amd64 and arm64.
 - For boot, installation or recovery changes, exercise disposable VM disks. Never use a physical disk for automated tests.
 - Report what was actually tested. A QEMU result does not qualify a physical device or another hypervisor.
+
+## BlastoSpec is required
+
+1. Split work into focused PRs and [BlastoSpec files](spec/README.md) by behavior. Every PR must list the affected operations. For changes that leave behavior unchanged, explain why the current examples still apply.
+2. Add or update the matching `spec/*.blastospec` in the same PR as a behavior change. Cover ordinary use, boundary values and failures. Keep operation IDs stable for compatible changes and increment the revision when a decision changes. Record unresolved decisions in [QUESTIONS.md](QUESTIONS.md).
+3. Run `scripts/check` before merge. It rebuilds the native programs, runs the cross-architecture tests and checks measured reports against the specs. A valid file, a skipped example or a report made from expected answers cannot establish a pass.
+4. Register new operations with a trusted runner. Keep the command and target selection outside the spec. For boot, install, rollback and distribution behavior also run the relevant end-to-end tests. A matching policy example alone cannot qualify an image.
+5. Include the tested revision, target results and any changed decisions in the PR. Have Codex review the latest specs, implementation and runner together before merge. Never change a saved answer just to make a failing implementation pass.

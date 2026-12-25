@@ -4,7 +4,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **In development.** The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 ## Compatibility
 
@@ -47,6 +47,6 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 ## Contributing and licensing
 
-Every change requires a pull request, Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
+Every change requires a pull request, a [BlastoSpec check](spec/README.md), Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
 
 Original Blasto OS work is copyright 2026 Blasto Inc. and uses the [MIT License](LICENSE). Software and firmware included in a system image retain their [upstream terms](THIRD_PARTY_LICENSES.md). Review [NOTICE](NOTICE) and the [image distribution checklist](LICENSING.md).

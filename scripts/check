@@ -1,0 +1,7 @@
+#!/bin/bash
+# Rebuild the programs before testing to avoid measuring a stale executable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scripts/build-tools
+python3 tests/check-tools.py
+python3 tests/specs.py
