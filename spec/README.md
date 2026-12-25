@@ -11,6 +11,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
 
 The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB for resource samples and MiB for installation capacity.
@@ -31,6 +32,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Disk state | unverified, readonly, busy, partitioned, unknown |
 | Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
 | Live status | temporary, invalid sample |
+| Product | Parallels, installer, UTM, QEMU, Fusion, Workstation, Hyper-V, VirtualBox, Docker, unknown |
+| CPU | amd64, arm64, unknown |
+| Edition | Core, Desktop, CLI, unknown |
+| Artifact | ISO, QCOW2, VMDK, VHDX, VDI, Docker tar, CLI only, unplanned platform, unknown CPU, unknown product, unknown edition |
 | Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
 
 ## How the check works
@@ -59,3 +64,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Desktop artwork
 
 `os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.
+
+### Disk exports
+
+`os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.

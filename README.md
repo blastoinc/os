@@ -9,7 +9,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). The Debian Core and LXQt guests boot in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). Installer qualification is pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [VM downloads](DOWNLOADS.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
 

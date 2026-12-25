@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "operation": "os.release.export.v1",
+  "revision": 1,
+  "purpose": "Check a local powered-off disk export and the conditions that must leave it unpublished.",
+  "inputs": {
+    "scenario": {"min":0,"max":8,"unit":"export-case"}
+  },
+  "output": {"min":0,"max":7,"unit":"export-result"},
+  "examples": [
+    {"id":"cold","rule":"A standalone disk exports with exactly matching guest sectors and checksum.","inputs":{"scenario":0},"expected":0},
+    {"id":"running","rule":"The launcher owns the disk while its emulator runs.","inputs":{"scenario":1},"expected":1},
+    {"id":"again","rule":"Refuse to replace an earlier disk.","inputs":{"scenario":2},"expected":2},
+    {"id":"checksum","rule":"Refuse to replace an earlier digest even if its disk is absent.","inputs":{"scenario":3},"expected":2},
+    {"id":"path","rule":"Reject a symbolic link as the disk input.","inputs":{"scenario":4},"expected":3},
+    {"id":"dependent","rule":"Reject a disk that depends on an external backing disk.","inputs":{"scenario":5},"expected":4},
+    {"id":"platform","rule":"Decline a Windows ARM64 virtual disk format outside the plan.","inputs":{"scenario":6},"expected":5},
+    {"id":"mismatch","rule":"A changed guest sector must prevent publication.","inputs":{"scenario":7},"expected":6},
+    {"id":"redirect","rule":"A symlink must not redirect exports outside the local directory.","inputs":{"scenario":8},"expected":7}
+  ]
+}

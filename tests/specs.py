@@ -8,6 +8,7 @@ import subprocess
 from vm_fixture import connection
 import container_fixture
 import branding
+import exports
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -74,9 +75,24 @@ def target_plan(run, values):
     raise ValueError(message)
 
 
+def download(run, values):
+    product = ("parallels", "installer", "utm", "qemu", "fusion", "workstation",
+               "hyper-v", "virtualbox", "docker", "unknown")[values["product"]]
+    cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
+    edition = ("core", "desktop", "cli", "unknown")[values["edition"]]
+    name = run("download", product, cpu, edition)
+    choices = [f"blasto-{edition}-{cpu}.{extension}" for extension in ("iso", "qcow2", "vmdk", "vhdx", "vdi")]
+    choices.extend((f"blasto-cli-{cpu}.docker.tar", "cli-only", "unplanned-platform",
+                    "unknown-architecture", "unknown-product", "unknown-edition"))
+    return choices.index(name)
+
+
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "release-export": ("os.release.export.v1", {
+        "scenario": span("export-case", 8),
+    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
     }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
@@ -96,6 +112,9 @@ RUNNERS = {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
+    "release-download": ("os.release.download.v1", {
+        "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
+    }, span("artifact", 10), download),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -111,6 +130,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "export":
+            return exports.exercise(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "container":
