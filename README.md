@@ -56,6 +56,10 @@ Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native ad
 
 The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and a read-only installation preview. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
+## Future ideas
+
+The [20 optional AI ideas for Blasto Core](docs/ai/README.md) are deferred until the operating system is ready. No AI service is required to use Blasto OS.
+
 ## Contributing and licensing
 
 Every change requires a pull request, a [BlastoSpec check](spec/README.md), Codex review of the latest commit, resolution of findings and passing checks before merge. See the [repository rules](AGENTS.md).
