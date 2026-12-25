@@ -30,6 +30,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
+| [Encrypted home setup](install-encrypted-home.blastospec) | Split the VM disk and require independent consent and credentials | Execute native policy, inspect verified packages and observe formatter inputs |
+| [Encrypted home recovery](recovery-encrypted-home.blastospec) | Preserve and verify the mandatory separate home volume | Exercise checkpoint, recovery and active mount validation |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing the EFI file | First boot file published or setup stopped |
@@ -260,3 +262,11 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Home storage packages
 
 [os.install.home-packages.v1](install-home-packages.blastospec) tests the [build host selector](../vm/home_bundle.py) with signed-index decisions supplied by a [fixture](../tests/home_bundle_fixture.py). Cases 0–22 use real data-only Debian archives and exercise CPU, Debian epochs, complete payloads, copies, index errors and destination handling. Output 1 requires all three archives, their expected control versions and a matching inventory. Output 0 means the bundle was refused. Verify the real signed Debian index with [the separate build commands](../BUILD.md#encrypted-storage-packages).
+
+### Encrypted home setup
+
+[os.install.encrypted-home.v1](install-encrypted-home.blastospec) exercises [native storage choices](../src/home-action.blasto) through a [setup fixture](../tests/home_setup_fixture.py). Cases 0–43 cover disk limits, opt-in account mode, distinct passphrases, package integrity, confirmation and credential transport. Result 0 refuses the request, 1 previews a layout, 2 accepts the owner plan, 3 approves the verified payload and 4 confirms explicit consent or delivery to the formatter through standard input. No secret is an input to the native policy.
+
+### Encrypted home recovery
+
+[os.recovery.encrypted-home.v1](recovery-encrypted-home.blastospec) checks the [recovery fixture](../tests/home_recovery_fixture.py) against the checkpoint configuration, locked partition, temporary mapping and running system. Cases 0–36 cover both layouts, changed files, wrong devices and incompatible VM tests. Result 0 refuses the operation, 1 accepts the original layout, 2 accepts protected configuration, 3 verifies a matching locked partition, 4 confirms the temporary mapping was closed and 5 accepts the active home mount or a compatible test request. [Guest checks](../tests/encrypted_home.py) independently verify a real LUKS2 volume and the mount after boot and recovery.

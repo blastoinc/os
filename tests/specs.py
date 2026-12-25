@@ -23,6 +23,7 @@ import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
 import home_setup_fixture
+import home_recovery_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -206,6 +207,9 @@ RUNNERS = {
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
+    "recovery-encrypted-home": ("os.recovery.encrypted-home.v1", {
+        "scenario": span("protected-case", 36),
+    }, span("protected-outcome", 5), lambda run, v: home_recovery_fixture.exercise(v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
