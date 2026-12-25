@@ -201,7 +201,7 @@ def verified_disk(disk, confirmation, progress=None):
     with exclusive(disk, write=True) as descriptor:
         def report(percent):
             if progress is not None:
-                progress(f"Checking the virtual disk · {percent}%")
+                progress({"region": "disk", "percent": percent})
 
         state = scan_region(descriptor, 0, disk.size, report)
         require(disk.decision(confirmation, state) == "install-btrfs",

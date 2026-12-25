@@ -12,7 +12,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import BeforeWrite, confirmed, download_review, edit_products, request, review_space
+from client import BeforeWrite, confirmed, download_review, edit_products, progress_details, request, review_space
 from product_feed import UNSIGNED, WARNING
 import owner
 from layout import layout
@@ -34,6 +34,7 @@ window { font-family: "Geist", "Inter", sans-serif; }
            padding: 8px 18px; font-weight: 700; }
 #primary:disabled { background-image: none; }
 entry { min-height: 34px; }
+progressbar trough, progressbar progress { min-height: 10px; border: 0; border-radius: 6px; }
 """
 LIGHT = """
 window { background: #f8f7fc; color: #161529; }
@@ -46,6 +47,8 @@ window { background: #f8f7fc; color: #161529; }
 #primary:disabled { background-color: #e3e0f2; color: #5b587a; }
 #primary:focus { outline: 2px solid #7c3aed; outline-offset: 2px; }
 entry:focus { border-color: #7c3aed; }
+progressbar trough { background: #e3e0f2; }
+progressbar progress { background: #7c3aed; }
 """
 DARK = """
 window { background: #1e1d24; color: #f6f5fa; }
@@ -58,6 +61,8 @@ window { background: #1e1d24; color: #f6f5fa; }
 #primary:disabled { background-color: #3f3c50; color: #a4a1b5; }
 #primary:focus { outline: 2px solid #ff785a; outline-offset: 2px; }
 entry:focus { border-color: #ff785a; }
+progressbar trough { background: #3f3c50; }
+progressbar progress { background: #ff785a; }
 """
 
 
@@ -441,11 +446,27 @@ class Installer(Gtk.Window):
         self.page("INSTALLING", "Setting up Blasto OS", "Keep this VM running until setup finishes.")
         self.activity = text("Preparing the virtual disk")
         self.body.pack_start(self.activity, False, False, 0)
-        spinner = Gtk.Spinner()
-        spinner.start()
-        self.body.pack_start(spinner, False, False, 0)
+        self.meter = Gtk.ProgressBar()
+        self.meter.get_accessible().set_name("Disk check")
+        self.meter.set_no_show_all(True)
+        self.body.pack_start(self.meter, False, False, 0)
+        self.explanation = text("This checks for existing data. Copying the system comes next.")
+        self.explanation.set_no_show_all(True)
+        self.body.pack_start(self.explanation, False, False, 0)
+        self.spinner = Gtk.Spinner()
+        self.spinner.start()
+        self.body.pack_start(self.spinner, False, False, 0)
         self.show_all()
         self.begin("install", phrase, self.done, account)
+
+    def update_activity(self, line, percent):
+        self.activity.set_text(line)
+        checking = percent is not None
+        if checking:
+            self.meter.set_fraction(percent / 100)
+        self.meter.set_visible(checking)
+        self.explanation.set_visible(checking)
+        self.spinner.set_visible(not checking)
 
     def done(self, result):
         self.busy = False
@@ -489,7 +510,7 @@ class Installer(Gtk.Window):
     def begin(self, op, phrase, complete, account=None):
         def worker():
             try:
-                result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
+                result = request(op, phrase, lambda line: GLib.idle_add(self.update_activity, *progress_details(line)),
                                  apps=self.apps, trial=self.trial, account=account, docker=self.docker,
                                  development=op == "install" and self.development)
                 GLib.idle_add(complete, result)

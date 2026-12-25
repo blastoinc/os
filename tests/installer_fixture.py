@@ -158,7 +158,7 @@ def guard(arch, scenario):
                 patch.object(install, "subprocess", SimpleNamespace(run=lambda cmd, **kw: stage(*cmd, **kw), DEVNULL=-3)):
             try:
                 with target.verified_disk(disk, answer, reports.append) as view:
-                    assert reports == ["Checking the virtual disk · 100%"]
+                    assert reports == [{"region": "disk", "percent": 100}]
                     if scenario >= 18:
                         try:
                             install.initialize(view, "6.1", arch, after_scan, None, None)
@@ -174,8 +174,37 @@ def guard(arch, scenario):
             return 0
 
 
+def status(case):
+    from client import print_progress, progress_details
+
+    values = [
+        ({"region": "disk", "percent": 35}, "Checking the virtual disk · 35%", 35),
+        ({"region": "boot", "percent": 100}, "Checking the Blasto boot partition · 100%", 100),
+        ({"region": "system", "percent": 0}, "Checking the Blasto system partition · 0%", 0),
+        ("Copying the system", "Copying the system", None),
+    ]
+    invalid = [
+        {"region": "efi", "percent": 10},
+        *({"region": "disk", "percent": n} for n in (101, -1, True, 10.5)),
+        {"percent": 5}, {"region": "disk", "percent": 10, "total": 100}, None,
+        {"region": [], "percent": 100},
+    ]
+    value, label, percent = values[case] if case < len(values) else (invalid[case - len(values)], None, None)
+    with patch("builtins.print") as output:
+        try:
+            print_progress(value)
+        except ValueError:
+            output.assert_not_called()
+            return 0
+        output.assert_called_once_with(label, flush=True)
+    assert progress_details(value) == (label, percent)
+    return 3
+
+
 def scan(case):
     """Exercise the same positioned reads on synthetic whole files and partition ranges."""
+    if case >= 29:
+        return status(case - 29)
     size = 1024**2
     start = 512 if case in (7, 8, 9, 25, 26) else (5 * 1024**3 if case == 27 else 0)
     length = {0: 512, 1: size, 21: 25 * size, 23: 4 * size}.get(case, 2 * size + 512)

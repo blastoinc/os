@@ -115,8 +115,8 @@ def install(disk, confirmation, progress, actions, trial, account, docker, **opt
             require(review(disk, fd, arch) == plan, "Check the Windows disk and firmware again.")
             boot, system = (plan.layout.one(kind) for kind in (gpt.BOOT, gpt.ROOT))
             progress("Checking every block of both Blasto partitions")
-            verified = (empty(fd, boot, lambda n: progress(f"Checking the Blasto boot partition · {n}%")) and
-                        empty(fd, system, lambda n: progress(f"Checking the Blasto system partition · {n}%")))
+            verified = (empty(fd, boot, lambda n: progress({"region": "boot", "percent": n})) and
+                        empty(fd, system, lambda n: progress({"region": "system", "percent": n})))
             state = "empty-pair" if verified else "occupied"
             plan.guard(disk, state, confirmation, "install-in-pair")
             require(gpt.inspect(fd, disk.size, arch) == plan.layout and

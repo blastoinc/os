@@ -4,9 +4,9 @@
   "revision": 1,
   "purpose": "Check each byte in the confirmed sector range and report progress for verified reads only.",
   "inputs": {
-    "scenario": {"min":0,"max":28,"unit":"disk-scan-case"}
+    "scenario": {"min":0,"max":41,"unit":"disk-scan-case"}
   },
-  "output": {"min":0,"max":2,"unit":"disk-scan-result"},
+  "output": {"min":0,"max":3,"unit":"disk-scan-result"},
   "examples": [
     {"id":"sector","rule":"Read one complete 512-byte sector.","inputs":{"scenario":0},"expected":1},
     {"id":"chunk","rule":"Read one MiB at offset zero.","inputs":{"scenario":1},"expected":1},
@@ -36,6 +36,19 @@
     {"id":"reserved-start","rule":"Check the first byte within an offset reservation.","inputs":{"scenario":25},"expected":2},
     {"id":"reserved-end","rule":"Check the last byte before unrelated data begins.","inputs":{"scenario":26},"expected":2},
     {"id":"large-offset","rule":"Respect partition offsets above four GiB.","inputs":{"scenario":27},"expected":1},
-    {"id":"cursor","rule":"Keep the caller's current file position unchanged.","inputs":{"scenario":28},"expected":1}
+    {"id":"cursor","rule":"Keep the caller's current file position unchanged.","inputs":{"scenario":28},"expected":1},
+    {"id":"disk-percent","rule":"Display the whole-disk check and percentage.","inputs":{"scenario":29},"expected":3},
+    {"id":"boot-percent","rule":"Label the boot partition separately when it is verified.","inputs":{"scenario":30},"expected":3},
+    {"id":"system-percent","rule":"Start an independent meter for the system partition.","inputs":{"scenario":31},"expected":3},
+    {"id":"plain","rule":"Keep regular status messages without a meter.","inputs":{"scenario":32},"expected":3},
+    {"id":"unexpected-region","rule":"Reject unknown disk check targets.","inputs":{"scenario":33},"expected":0},
+    {"id":"too-much","rule":"Reject values above one hundred.","inputs":{"scenario":34},"expected":0},
+    {"id":"negative-percent","rule":"Reject a negative percentage.","inputs":{"scenario":35},"expected":0},
+    {"id":"bool","rule":"Reject a boolean in place of a number.","inputs":{"scenario":36},"expected":0},
+    {"id":"float","rule":"Reject a fractional percentage.","inputs":{"scenario":37},"expected":0},
+    {"id":"missing","rule":"Require the region and progress together.","inputs":{"scenario":38},"expected":0},
+    {"id":"extra","rule":"Reject unexpected fields in a progress event.","inputs":{"scenario":39},"expected":0},
+    {"id":"malformed","rule":"Reject malformed progress events.","inputs":{"scenario":40},"expected":0},
+    {"id":"region-type","rule":"Reject a collection as a region.","inputs":{"scenario":41},"expected":0}
   ]
 }

@@ -6,6 +6,7 @@ import runpy
 import secrets
 import subprocess
 from tempfile import TemporaryDirectory
+from threading import Event
 import sys
 import time
 
@@ -26,6 +27,7 @@ settings = Gtk.Settings.get_default()
 settings.set_property("gtk-enable-animations", False)
 if os.getenv("BLASTO_UI_LARGE_TEXT"):
     settings.set_property("gtk-font-name", "Sans 16")
+advance = Event()
 sample = secrets.token_urlsafe(24)
 calls = []
 engine = False
@@ -63,6 +65,8 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
                 "size": (128 if alongside else 8) * 1073741824, "confirmation": phrase}
     if (action, confirmation) != ("install", phrase + (" 68EF-EC01-293D-1ACA" if alongside else "")):
         raise ValueError("Wrong confirmation")
+    progress({"region": "boot" if alongside else "disk", "percent": 35})
+    assert advance.wait(timeout=15)
     progress("Creating a test checkpoint")
     return {"windows": alongside, "checkpoint": "20261225T012345Z-abcdeffedcba"}
 
@@ -267,6 +271,27 @@ assert confirm.get_sensitive()
 tab_through(window, [entry, confirm])
 confirm.clicked()
 assert window.busy
+deadline = time.monotonic() + 10
+while time.monotonic() < deadline and not window.meter.get_mapped():
+    while Gtk.events_pending():
+        Gtk.main_iteration_do(False)
+    time.sleep(0.01)
+assert window.meter.get_mapped() and window.meter.get_fraction() == 0.35
+assert window.activity.get_text() == "Checking the virtual disk · 35%"
+assert window.explanation.get_mapped() and not window.spinner.get_mapped()
+for dark in (False, True):
+    settings.set_property("gtk-application-prefer-dark-theme", dark)
+    for _ in range(12):
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        time.sleep(0.01)
+    check_display(window)
+    within(window.meter, window.area.get_child())
+    picture(window, "setup-scan-dark" if dark else "setup-scan")
+settings.set_property("gtk-application-prefer-dark-theme", False)
+window.update_activity("Copying the system", None)
+assert not window.meter.get_visible() and not window.explanation.get_visible() and window.spinner.get_visible()
+advance.set()
 wait(window, "Close")
 expected = {"vibe": "install-link", "bots": "link", "command-center": "link"}
 assert not window.busy
