@@ -29,6 +29,44 @@ def windows(arch):
         return windows_image.fields(arch, windows_fixture.build(), folder)
 
 
+def protective(arch, case):
+    """Change one property of a sparse Windows handoff before actual inspection."""
+    guid, size, parts, _ = windows(arch)
+    small_last = size // gpt.SECTOR - 1
+    if case in (11, 12):
+        size = 3 << 40
+    with TemporaryFile() as disk:
+        disk.truncate(size)
+        fd = disk.fileno()
+        windows_image.table(fd, guid, size, parts, windows_span=case != 0)
+        windows_image.boot_record(fd, parts)
+        edits = {
+            2: (458, struct.pack("<I", small_last - 1)),
+            3: (458, struct.pack("<I", small_last + 1)),
+            4: (454, struct.pack("<I", 2)),
+            5: (466, b"\x07"),
+            6: (512, bytes(8)),
+            7: (size - 33 * 512, bytes(16)),
+            8: (446, b"\x80"),
+            9: (450, b"\x07"),
+            10: (458, bytes(4)),
+            12: (458, struct.pack("<I", 0xfffffffe)),
+            13: (510, bytes(2)),
+            14: (454, bytes(4)),
+        }
+        if case in edits:
+            offset, value = edits[case]
+            if os.pwrite(fd, value, offset) != len(value):
+                raise OSError("Incomplete fixture write")
+        try:
+            layout = gpt.inspect(fd, size, arch)
+        except Refused:
+            return 0
+        if layout.disk != guid or layout.size != size:
+            raise AssertionError("The MBR changed the GPT disk identity")
+        return 1
+
+
 def inspect(arch, case):
     guid, size, original, code = windows(arch)
     rows = list(original)
@@ -57,7 +95,7 @@ def inspect(arch, case):
     with TemporaryFile() as disk:
         fd = disk.fileno()
         disk.truncate(size)
-        windows_image.table(fd, guid, size, rows)
+        windows_image.table(fd, guid, size, rows, windows_span=case == 58)
         windows_image.boot_record(fd, original)
         for location in {1: [528], 2: [size - 496], 3: [1024], 4: [1024, size - 33 * 512],
                          5: [466], 13: [original[2][2] + 3], 17: [454]}.get(case, []):
@@ -192,7 +230,7 @@ def mapping(layout, case):
 def measure(arch, case):
     try:
         layout, code = inspect(arch, case)
-        if case < 20:
+        if case < 20 or case == 58:
             return 1 if layout.code == code else 2
         if case <= 35:
             with TemporaryDirectory() as folder:

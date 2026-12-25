@@ -108,8 +108,11 @@ def inspect(fd, size, arch):
             "Unsupported Windows disk size or architecture.")
     last = size // SECTOR - 1
     mbr = read(fd, 0, SECTOR)
+    # Windows can set SizeInLBA to all ones even on a small GPT disk.
+    # It is only a protective marker. Derive extents from both GPTs below.
+    start, span = struct.unpack_from("<II", mbr, 454)
     require(mbr[510:] == b"\x55\xaa" and mbr[446] == 0 and mbr[450] == 0xee
-            and struct.unpack_from("<II", mbr, 454) == (1, min(last, 0xffffffff))
+            and start == 1 and span in (last, 0xffffffff)
             and mbr[462:510] == bytes(48), "Hybrid and legacy partition tables are unsupported.")
     primary = read(fd, SECTOR, SECTOR)
     backup = read(fd, last * SECTOR, SECTOR)

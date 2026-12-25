@@ -38,6 +38,7 @@ def check(console, mode, phase, failure):
     if mode == "internet":
         for result in (b"DNS", b"HTTPS", b"SOURCES", b"SIMULATION"):
             console.wait(b"BLASTO_NET_" + result)
+            print(f"{phase} guest passed {result.decode('ascii')}", flush=True)
     console.wait(b"BLASTO_NET_PASSED")
 
     if mode == "mirror":

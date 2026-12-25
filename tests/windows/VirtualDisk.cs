@@ -1,6 +1,7 @@
 // Compiled exclusively into the test binary. Accept exactly one matching
 // file-backed VHDX, never a system disk, and no requests for arbitrary writes.
 using System;
+using System.IO;
 using System.Linq;
 using System.Management;
 
@@ -19,6 +20,19 @@ namespace Blasto.Setup
                 return all.Single(d => Id(d, "Guid") == guid && Field<ulong>(d, "Size") == 96 * Disk.GiB);
             }
 
+            internal void CheckLetter()
+            {
+                using (var disk = SelectFile())
+                using (var p = Query(Storage,
+                    "SELECT * FROM MSFT_Partition WHERE DiskNumber=" + Field<uint>(disk, "Number"))
+                    .Single(d => Id(d, "GptType") == Partition.Data))
+                {
+                    char letter = Field<char>(p, "DriveLetter");
+                    if (letter < 'D' || letter > 'Z')
+                        throw new InvalidOperationException("Expected a test drive letter.");
+                }
+            }
+
             public Disk Read()
             {
                 using (var disk = SelectFile()) return Inspect(disk, "amd64", false);
@@ -32,13 +46,38 @@ namespace Blasto.Setup
 
         static void Main(string[] args)
         {
-            var provider = new VirtualDisk(Guid.Parse(args.Single()));
+            if (args.Length != 2 || (args[1] != "before" && args[1] != "reserve"))
+                throw new InvalidOperationException("Expected the test disk and stage.");
+            var provider = new VirtualDisk(Guid.Parse(args[0]));
+            provider.CheckLetter();
             Disk before = provider.Read();
             Reservation plan = before.Plan(32);
-            if (plan.Start != 50 * Disk.GiB) throw new InvalidOperationException("Wrong VHD space.");
+            if (args[1] == "before")
+            {
+                if (plan.Fits || before.Find(Partition.Data).Size != 91 * Disk.GiB)
+                    throw new InvalidOperationException("Expected a full VHDX.");
+                try
+                {
+                    plan.Commit(provider, true, plan.Phrase);
+                    throw new InvalidOperationException("Reserved space on a full VHDX.");
+                }
+                catch (Refused)
+                {
+                    if (provider.Read().Record != before.Record)
+                        throw new InvalidOperationException("Changed the disk after refusal.");
+                }
+                Console.WriteLine("Setup refused the full VHDX and kept its original layout.");
+                return;
+            }
+            if (!plan.Fits || plan.Start != 58 * Disk.GiB || before.Find(Partition.Data).Size != 57 * Disk.GiB)
+                throw new InvalidOperationException("Wrong VHDX space.");
             Disk after = plan.Commit(provider, true, plan.Phrase);
             if (!after.Ready || after.Code != provider.Read().Code || after.Parts.Length != 6)
                 throw new InvalidOperationException("VHD readback failed.");
+            using (var file = new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "handoff.txt"),
+                                              FileMode.CreateNew, FileAccess.Write))
+            using (var writer = new StreamWriter(file, System.Text.Encoding.ASCII))
+                writer.WriteLine(after.Code);
             Console.WriteLine("Windows Storage created and re-read both reservations, preserving the existing partitions.");
         }
     }
