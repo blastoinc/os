@@ -165,6 +165,19 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
 
+## Power loss during setup
+
+The [first-checkpoint test](INSTALL.md#interrupt-the-first-checkpoint) ran on December 25, 2026 UTC with [these Core ISOs and VM controls](https://github.com/blastoinc/os/commit/6b5a51098c825ff52dd5950773b2b0210fbae9ef). Both QEMU runs used a fresh 4 GiB disk, UEFI firmware and no network. The host paused and terminated the VM when the installer announced the first read-only checkpoint.
+
+| Check after interruption | amd64 | arm64 |
+| --- | --- | --- |
+| QCOW2 check and read-only FAT check | Passed | Passed |
+| Entries on the EFI partition | None | None |
+| Retry on a new overlay of the interrupted disk | Refused, contains data | Refused, contains data |
+| Logical sectors changed by retry | 0 | 0 |
+
+This covers an interruption during the checkpoint stage. It leaves an incomplete disk for inspection. It does not prove recovery during a write to the FAT partition or resilience to faults in a physical storage device.
+
 ## Missing EFI boot file
 
 On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missing-efi-loader) passed on two fresh offline QEMU Core VMs at [83933fd](https://github.com/blastoinc/os/commit/83933fd950c063739ed53d01074a0f0eb41cd2ef). Each installer created a 4 GiB virtual system disk with a local owner. The guest saved a copy of the fallback loader and removed it from the 128 MiB FAT partition.
