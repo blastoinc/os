@@ -150,6 +150,10 @@ The guest-only mirror supplies one installable package. This exercise leaves the
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
 
+## Encrypted storage package checks
+
+On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
+
 ## Installed upgrade recovery
 
 On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.
