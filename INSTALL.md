@@ -2,7 +2,7 @@
 
 Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use a mouse or keyboard, or Core for the console. Both include the same terminal installer and offline recovery. A live session is temporary. Setup starts only when you open it.
 
-**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. These builds have no disk encryption or Secure Boot support. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
+**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. Standard media leave the disk unencrypted. Special builds can [encrypt the home folder](#optional-encrypted-home). Secure Boot remains unqualified. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
@@ -74,6 +74,25 @@ blasto-install --docker
 
 Docker needs a local owner password. Setup verifies the packages, dependencies and storage before writing. The system service starts at boot. Use `blasto-docker` for a local status report and `sudo docker version` to check the daemon. The owner stays out of the privileged docker group.
 
+### Optional encrypted home
+
+On a [storage-enabled ISO](BUILD.md#build-with-encrypted-home), select **Encrypt my home folder with LUKS2** when reviewing a new 12–128 GiB virtual disk. The option starts off. It requires a local administrator and a separate unlock passphrase. The system reserves two thirds of the disk in whole MiB for Btrfs. After EFI and partition overhead, the remaining space holds the encrypted home filesystem. A 12 GiB test disk gives the system 8 GiB and home just under 4 GiB before filesystem overhead.
+
+![Simulated disk review with encrypted home selected and Docker left off](evidence/amd64/encrypted-home.png)
+
+**Only files stored under `/home` are encrypted at rest.** System files, account records, EFI, logs, Docker data and any copies outside that filesystem remain unencrypted. An untrusted host or modified boot files can compromise the guest. Keep separate backups and use disposable VMs without personal data for these tests.
+
+In the live terminal, run the following commands to review the layout and then request it.
+
+```sh
+blasto-install --preview --encrypt-home
+blasto-install --encrypt-home
+```
+
+The confirmation phrase now ends in `HOME`. Choose a separate passphrase of 15–128 printable US keyboard characters with no leading or trailing spaces. Use both hidden unlock fields. An empty first entry in the terminal cancels setup. Neither the login password nor a Blasto account can unlock this volume. **There is no recovery key in this preview. Losing the passphrase can mean losing all home files.**
+
+After ejecting the ISO, unlock the volume at startup and then sign in as `blasto` using your login password. Use `findmnt /home` to check the separate Btrfs mount and `df -h /home` to check its free space. The system disk budget covers the root filesystem and EFI. A [system rollback](RECOVERY.md#encrypted-home-and-rollback) leaves the home volume locked until the next installed boot.
+
 ### Local sign-in
 
 ![Local sign-in in the amd64 QEMU graphical installer, before entering a password](evidence/amd64/local-login.png)
@@ -92,7 +111,7 @@ The [native policy](src/install-action.blasto) and privileged live service are s
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
 
-**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), prepares the boot menu and verifies a read-only checkpoint. Setup checks the installed boot files against the checkpoint and flushes the Btrfs filesystem before putting the UEFI loader on the EFI partition. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
+**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. Selecting encrypted home also creates a third partition for LUKS2. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), prepares the boot menu and verifies a read-only checkpoint. Setup checks the installed boot files against the checkpoint and flushes the Btrfs filesystem before putting the UEFI loader on the EFI partition. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
 

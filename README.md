@@ -64,7 +64,7 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 ### Local accounts
 
-The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `blasto`. You can sign in and use `sudo` without registering online. A disposable preview account offers automatic login without administrator rights. Development media remain unencrypted.
+The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `blasto`. You can sign in and use `sudo` without registering online. A disposable preview account offers automatic login without administrator rights. Standard installations are unencrypted. On [storage-enabled media](BUILD.md#build-with-encrypted-home), a local owner can [protect `/home` with LUKS2](INSTALL.md#optional-encrypted-home) using a separate passphrase. The system, logs, container data and EFI remain unencrypted.
 
 ### Optional Blasto products
 

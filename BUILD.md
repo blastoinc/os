@@ -111,7 +111,20 @@ scripts/home-packages arm64 --fetch
 (cd out/home-packages-arm64 && sha256sum --check --strict SHA256SUMS)
 ```
 
-Omit `--fetch` to use the existing cache offline. Each invocation requires a new `out/home-packages-CPU` directory. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+Omit `--fetch` to use the existing cache offline. A standalone export requires a new `out/home-packages-CPU` directory. With `--cache-only`, the tool rechecks the cached inputs without writing an export. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+
+### Build with encrypted home
+
+Use a clean build tree with the [live ISO prerequisites](#live-iso). The following commands build private test media with the offline storage option. Use `arm64` instead of `amd64` for ARM.
+
+```sh
+BLASTO_INCLUDE_ENCRYPTION=1 scripts/build-iso amd64 core
+BLASTO_INCLUDE_ENCRYPTION=1 scripts/build-iso amd64 desktop
+```
+
+Each build revalidates the same signed Debian inputs. The builder unpacks the cryptsetup program and its library for the live session and copies the three verified packages to the read-only ISO. [Setup](INSTALL.md#optional-encrypted-home) verifies the inventory and solves dependencies offline before accepting a protected install. Users can still choose the ordinary layout. Leave the variable unset for standard builds. Keep storage test images separate from standard [preview folders](DOWNLOADS.md#make-a-private-vm-test-folder).
+
+For a powered-off, provisioned guest with the other [ISO inputs](#live-iso) already prepared, run `scripts/home-packages amd64 --fetch --cache-only` and `BLASTO_INCLUDE_ENCRYPTION=1 scripts/iso amd64 core` in a directory without a prior ISO at that path. Use the matching Core media for offline recovery. See the [VM test procedure](RECOVERY.md#encrypted-home-and-rollback).
 
 ### Docker Engine guest
 
