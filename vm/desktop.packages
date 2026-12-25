@@ -17,6 +17,7 @@ x11-xserver-utils
 xdg-user-dirs
 hicolor-icon-theme
 adwaita-icon-theme
+librsvg2-common
 xfonts-base
 dbus-user-session
 firefox-esr

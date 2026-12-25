@@ -51,6 +51,38 @@ def loader(arch, case):
     return bytes(data)
 
 
+def owner_files(desktop):
+    files = ["usr/bin/blasto-apps", "usr/lib/blasto/common-app", "usr/lib/blasto/common_apps.py",
+             "usr/lib/blasto/install-common", "usr/lib/blasto/common.list"]
+    if desktop:
+        files += ["usr/lib/blasto/common_gui.py", "usr/lib/blasto/common_desktop.py",
+                  "usr/local/share/applications/blasto-apps.desktop", "etc/xdg/autostart/blasto-welcome.desktop"]
+    else:
+        files.append("etc/profile.d/blasto-apps.sh")
+    return ["install/usr/lib/blasto-live/installed/" + name for name in files]
+
+
+def staged(arch, profile, *, windows=False):
+    """Inspect the real installer subtree before scripts/iso adds the kernel and early boot tools."""
+    with TemporaryDirectory(prefix="live.", dir=ROOT / "out") as tmp:
+        folder = Path(tmp) / "early"
+        folder.mkdir()
+        mode = "windows" if windows else "blank"
+        subprocess.run(["installer/stage", arch, folder.relative_to(ROOT), profile, mode],
+                       cwd=ROOT, check=True, timeout=45)
+        entries = [path.relative_to(folder).as_posix() for path in folder.rglob("*")]
+        preview.check_initrd(["init", "bin/busybox", *entries], profile, windows=windows,
+                             kind=(folder / preview.TARGET).read_bytes())
+        for item in owner_files(profile == "desktop"):
+            path = folder / item
+            assert path.is_file() and not path.is_symlink() and path.stat().st_size > 0
+            program = path.name in ("blasto-apps", "install-common", "common-app")
+            assert bool(path.stat().st_mode & 0o111) == program
+            if path.name == "common-app":
+                assert path.read_bytes() == (ROOT / "out" / ("common-app-" + arch)).read_bytes()
+    return 1
+
+
 def installer(case):
     paths = ["init", "bin/busybox", "install/usr/bin/blasto-install"]
     if case in (15, 16):
@@ -63,8 +95,8 @@ def installer(case):
         paths.append("init")
     if case == 19:
         paths.pop()
-    desktop = case in (15, 17, 35, 36, 39)
-    if case in (35, 36, 39):
+    desktop = case in (15, 17, 35, 36, 39, 53, 54, 55, 56, 59, 60)
+    if desktop and case not in (15, 17):
         paths.append("install/usr/bin/blasto-installer")
     for index, path in enumerate(("install/usr/bin/blasto-guest", "install/usr/lib/blasto-live/guest_report.py",
                                   "install/usr/lib/blasto/guest-check")):
@@ -87,7 +119,18 @@ def installer(case):
             paths.append("install/tmp/test.efi")
         if case == 44:
             paths.append("install/usr/bin/BlastoSetup.exe")
-    preview.check_initrd(paths, "desktop" if desktop else "core", kind=kind)
+    owner = owner_files(desktop)
+    if 47 <= case <= 52:
+        del owner[case - 47]
+    if 53 <= case <= 56:
+        del owner[case - 53 + 5]
+    if case == 57:
+        owner.append(owner[1])
+    if case in (58, 59):
+        owner.append(owner_files(not desktop)[-1])
+    if case == 60:
+        paths.append("install/etc/xdg/autostart/blasto-welcome.desktop")
+    preview.check_initrd(paths + owner, "desktop" if desktop else "core", kind=kind)
 
 
 def state(case):
@@ -147,6 +190,8 @@ def transfer(arch, run, case, root):
 
 def measure(arch, run, case):
     try:
+        if case in (45, 46):
+            return staged(arch, "desktop" if case == 46 else "core")
         if case <= 9:
             return catalog(case)
         if case <= 13:

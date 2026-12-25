@@ -81,8 +81,31 @@ DUAL = {
 }
 
 
+# The transfer guide describes the owner's last setup step. Check its files in
+# the installed payload, not just the graphical installer in the live session.
+OWNER_TOOLS = (
+    "usr/bin/blasto-apps", "usr/lib/blasto/common-app", "usr/lib/blasto/common_apps.py",
+    "usr/lib/blasto/install-common", "usr/lib/blasto/common.list",
+)
+OWNER_DESKTOP = (
+    "usr/lib/blasto/common_gui.py", "usr/lib/blasto/common_desktop.py",
+    "usr/local/share/applications/blasto-apps.desktop", "etc/xdg/autostart/blasto-welcome.desktop",
+)
+OWNER_CORE = ("etc/profile.d/blasto-apps.sh",)
+
+
+def check_common_apps(names, profile):
+    require(profile in ("desktop", "core"), "Unknown owner profile")
+    expected = OWNER_TOOLS + (OWNER_DESKTOP if profile == "desktop" else OWNER_CORE)
+    for path in OWNER_TOOLS + OWNER_DESKTOP + OWNER_CORE:
+        count = names.count("install/usr/lib/blasto-live/installed/" + path)
+        require(count == int(path in expected) and "install/" + path not in names,
+                "Check the Common Apps files for this edition and rebuild the ISO. See " + path)
+
+
 def check_initrd(names, profile, *, windows=False, kind=None):
     check_installer_paths(names)
+    check_common_apps(names, profile)
     require(all(names.count(name) == int(windows) for name in DUAL), "Wrong installer for this kit")
     # Standard ISOs built before the Windows installer have no mode file.
     if windows or TARGET in names or kind is not None:
