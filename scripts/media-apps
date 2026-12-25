@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "live"))
 from audit import check_installer_paths
 sys.path.insert(0, str(ROOT / "vm"))
 from docker_bundle import NAMES as DOCKER
+from home_bundle import POOLS as HOME
 
 
 def require(condition):
@@ -45,6 +46,9 @@ def main():
     if os.environ.get("BLASTO_INCLUDE_DOCKER") == "1":
         check_archives(media / "docker-packages", arch, DOCKER)
         allowed.add("docker-packages")
+    if os.environ.get("BLASTO_INCLUDE_ENCRYPTION") == "1":
+        check_archives(media / "home-packages", arch, set(HOME))
+        allowed.add("home-packages")
     require({p.name for p in media.iterdir()} == allowed)
     require((media / "vmlinuz").is_file() and not (media / "vmlinuz").is_symlink())
     check_installer_paths(p.relative_to(early).as_posix() for p in early.rglob("*"))

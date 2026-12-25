@@ -9,6 +9,7 @@ import tempfile
 
 from checkpoints import require
 import engine_setup
+import home_setup
 from product_feed import checked_steps
 from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
                    decide, package_name, packages, regular, write_links)
@@ -29,6 +30,7 @@ class Plan:
     steps: tuple = ()
     docker: bool = False
     followup: object = None
+    system_mib: int = 0
 
 
 def catalogue(profile, arch, *, verified_download=None):
@@ -131,20 +133,28 @@ def batches(plan):
 
 
 def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
-            docker=False, login="review", runtime=None):
+            docker=False, login="review", runtime=None, encrypted=False):
     plan = select(actions, trial, disk.profile, arch, inventory, policy)
     require(type(docker) is bool, "Invalid Docker choice.")
-    if not plan.apps and not docker:
+    require(type(encrypted) is bool and (not encrypted or login in ("owner", "review")),
+            "Encrypted home requires a password-protected owner.")
+    if not plan.apps and not docker and not encrypted:
         return plan
     files = dependencies(plan.apps, arch, BASE, runtime)
     files.update({package_name(name): item for name, item in plan.apps.items()})
     if docker:
         files.update(engine_setup.packages(arch, login))
-    space(disk, files, estimator)
-    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker)
+    system_mib = 0
+    if encrypted:
+        storage = home_setup.packages(arch)
+        system_mib = home_setup.select(disk.size, len(storage)).system_mib
+        files.update(storage)
+    space(disk, files, estimator, system_mib=system_mib)
+    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker,
+                system_mib=system_mib)
 
 
-def space(disk, files, estimator=(ESTIMATOR,)):
+def space(disk, files, estimator=(ESTIMATOR,), *, system_mib=0):
     """Allow for the full selection even when clients are installed after login."""
     stats = os.statvfs(BASE)
     used = (stats.f_blocks - stats.f_bfree) * stats.f_frsize
@@ -154,18 +164,22 @@ def space(disk, files, estimator=(ESTIMATOR,)):
     estimate = int(subprocess.check_output([*estimator, str(len(files)), str(installed), str(archives)],
                                             timeout=15))
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
-    require(estimate > 0 and used + (estimate + 128 + 1024) * MIB <= disk.size,
+    usable = system_mib * MIB if system_mib else disk.size - 128 * MIB
+    require(estimate > 0 and used + (estimate + 1024) * MIB <= usable,
             "Use a larger disk or select fewer packages.")
 
 
 def apply(root, plan, progress):
     """Install the approved package set into the new root before the first checkpoint."""
-    if plan.apps or plan.docker:
+    if plan.apps or plan.docker or plan.system_mib:
         expected = {package_name(name) for name in plan.apps}
         labels = ["Blasto Stack Installer" if name == "core" else PRODUCTS[name] for name in plan.apps]
         if plan.docker:
             expected.update(engine_setup.NAMES)
             labels.append("Docker Engine, Compose and Buildx")
+        if plan.system_mib:
+            expected.update(home_setup.NAMES)
+            labels.append("encrypted home support")
         require(plan.steps and set(plan.files) - LIBRARIES == expected,
                 "The package plan has not passed dependency checks.")
         progress("Installing " + ", ".join(labels))
