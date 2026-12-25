@@ -466,8 +466,8 @@ RUNNERS = {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
-        "scenario": span("windows-live-case", 58),
-    }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
+        "scenario": span("windows-live-case", 63),
+    }, span("windows-live-result", 9), lambda run, v: run("windows-live", v["scenario"])),
     "windows-action": ("os.windows.action.v1", {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
