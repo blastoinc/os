@@ -14,10 +14,11 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False):
+def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
+    values += " media=" + ("usb" if usb else "default")
     # Use short lines to stay below the serial line discipline's input limit.
     payload = base64.encodebytes(gzip.compress(source, mtime=0)).decode()
     return ("set -o pipefail\n"
@@ -51,11 +52,22 @@ def poweroff(sock, screenshot=None, desktop_console=None):
         desktop_console.flush()
 
 
-def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False, probe=None, ethernet=False):
+def removable_boot(data):
+    # A login shell may send a carriage return after resetting terminal
+    # modes just before the first line printed by the guest check.
+    marks = [line for line in data.splitlines() if line.startswith((b"BLASTO_MEDIA ", b"BLASTO_USB_READY"))]
+    return marks == [b"BLASTO_MEDIA /dev/sda", b"BLASTO_USB_READY"]
+
+
+def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
+         probe=None, ethernet=False, usb=False):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
-    name = f"sample-{sample}" if sample else mode
+    if usb and (mode != "live" or profile not in ("core", "desktop") or probe is not None or sample or kernel != "none"):
+        raise ValueError("Use USB with a standard live ISO")
+    launch = "live-usb" if usb else mode
+    name = f"sample-{sample}" if sample else launch
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
     if probe is not None:
@@ -74,7 +86,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     with path.open("wb") as log, qmp, child:
         started = time.monotonic()
         proc = subprocess.Popen(
-            probe(child.fileno()) if probe else ["scripts/vm", arch, mode],
+            probe(child.fileno()) if probe else ["scripts/vm", arch, launch],
             cwd=ROOT, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno()),
@@ -105,7 +117,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         raise RuntimeError(f"Boot failed before userspace, see {path}")
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None, ethernet))
+                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None, ethernet, usb))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -123,6 +135,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 raise RuntimeError(f"Docker smoke test failed, see {path}")
             if b"failed schema validation" in data:
                 raise RuntimeError(f"Invalid cloud-config in {path}")
+            if usb and not removable_boot(data):
+                raise RuntimeError(f"Missing removable USB boot evidence, see {path}")
             if mode == "live" and b"BLASTO_LIVE_OVERLAY" not in data:
                 raise RuntimeError(f"Live overlay missing, see {path}")
             if proc.wait(timeout=10) or not done or failed or (mode != "provision" and ready is None):
@@ -143,15 +157,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
     parser.add_argument("--profile", choices=["core", "desktop", "recovery", "docker"], default="core")
-    parser.add_argument("--live", action="store_true", help="Boot only the generated ISO")
+    media = parser.add_mutually_exclusive_group()
+    media.add_argument("--live", action="store_true", help="Boot the generated ISO as an optical disc")
+    media.add_argument("--live-usb", action="store_true", help="Boot the ISO as read-only emulated USB storage")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
-    if args.live:
+    if args.live or args.live_usb:
         if args.profile not in ("core", "desktop") or args.offline_only:
-            parser.error("Use --live with core or desktop and no --offline-only")
-        boot(args.arch, "live", args.timeout, args.profile)
-        boot(args.arch, "live", args.timeout, args.profile, repeat=True)
+            parser.error("Use --live or --live-usb with core or desktop and no --offline-only")
+        boot(args.arch, "live", args.timeout, args.profile, usb=args.live_usb)
+        boot(args.arch, "live", args.timeout, args.profile, repeat=True, usb=args.live_usb)
         raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)

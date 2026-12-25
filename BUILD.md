@@ -157,6 +157,19 @@ The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-des
 
 The builder checks the shutdown disk against its local manifest, the Blasto OS identity and the version of the locally built tool package. Rebuild the VM if it predates these inputs. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a temporary sparse partition copy and the new filesystem. See the [installer and recovery guide](INSTALL.md) to test a blank virtual disk. A live boot never starts the installer automatically.
 
+### Boot the ISO from emulated USB storage
+
+After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.
+
+```sh
+python3 tests/boot.py amd64 --live-usb
+python3 tests/boot.py arm64 --live-usb
+```
+
+Each command runs two offline UEFI boots with a fresh firmware state. It attaches only the matching ISO as a read-only removable drive on an emulated xHCI controller. The guest requires the whole USB device as its ISO source, checks the read-only and removable flags and repeats the standard live session tests. Add `--profile desktop` for the corresponding Desktop image. The launcher passes no physical USB device or writable system disk to QEMU.
+
+This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.

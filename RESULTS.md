@@ -26,6 +26,19 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Emulated USB boot
+
+On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
+
+| CPU | Successful boots | SHA-256 of the local Core ISO |
+| --- | ---: | --- |
+| [amd64](https://github.com/blastoinc/os/commit/f24d40ff9b9c3781f95dc9c537f6086581314ca3) | 2 | `32b9b6080d1cc674a886e803e6430b3650a4e57d8bbfd2dd0c80a525aeefbfe8` |
+| [arm64](https://github.com/blastoinc/os/commit/dd20f190e4ba301aa5e345adb5af037b5d9969c6) | 2 | `7e4c8f8c62f08139c73e4e87cdbbc7af04da6a4c7d54d5241fdd63e763b6ba95` |
+
+UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
+
+This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+
 ## Rebuilt live filesystems
 
 On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.

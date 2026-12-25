@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live}
-mode=${2:?choose provision, offline, isolated or live}
+arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb}
+mode=${2:?choose provision, offline, isolated, live or live-usb}
 share=${QEMU_SHARE:-/usr/share}
 if [[ -n ${QEMU_SHARE:-} && -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
     export QEMU_MODULE_DIR=${QEMU_MODULE_DIR:-$share/../lib/x86_64-linux-gnu/qemu}
@@ -46,7 +46,7 @@ case "$mode" in
         cp --reflink=auto "out/cache/$base" "$disk"
         args+=(-drive "if=none,id=seed,format=raw,readonly=on,file=$dir/seed.img"
                -device "virtio-blk-pci,drive=seed,addr=0x2") ;;
-    live)
+    live|live-usb)
         [[ $profile == desktop || $profile == core ]]
         memory=2048
         medium=$dir/blasto-$profile-$arch.iso
@@ -56,14 +56,23 @@ case "$mode" in
         fi
         firmware=$dir/live-vars.fd
         cp --remove-destination "$vars" "$firmware"
-        storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$medium")
-        if [[ $arch == amd64 ]]; then
-            # Keep both vCPUs on one TCG thread. With concurrent emulators we
-            # observed x86 timer stalls during early input-controller setup.
+        if [[ $mode == live-usb ]]; then
+            # Attach the ISO itself as a read-only removable device. Never
+            # expose a host USB controller or a physical disk to this test.
             accel=tcg,thread=single
-            storage+=(-device "ide-cd,drive=cd,bus=ide.0")
+            storage=(-device qemu-xhci,id=controller
+                     -drive "if=none,id=stick,format=raw,readonly=on,file=$medium"
+                     -device usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1)
         else
-            storage+=(-device virtio-scsi-pci -device "scsi-cd,drive=cd")
+            storage=(-drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=$medium")
+            if [[ $arch == amd64 ]]; then
+                # Keep both vCPUs on one TCG thread. With concurrent emulators we
+                # observed x86 timer stalls during early input-controller setup.
+                accel=tcg,thread=single
+                storage+=(-device "ide-cd,drive=cd,bus=ide.0")
+            else
+                storage+=(-device virtio-scsi-pci -device "scsi-cd,drive=cd")
+            fi
         fi ;;
     isolated|offline) ;;
     *) exit 2 ;;
