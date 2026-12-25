@@ -44,6 +44,22 @@ sha256sum -c SHA256SUMS
 docker image load --input blasto-cli-amd64.docker.tar
 ```
 
+## Offline Docker packages
+
+An image builder can prepare Docker Engine, its CLI, Compose, Buildx, containerd, runc and tini for offline use in a Blasto guest. Use a trusted [Linux build host](BUILD.md#host-prerequisites) with Debian's archive keyring, APT, sqv and e2fsprogs. This step leaves the host's packages and services untouched.
+
+```sh
+scripts/fetch
+scripts/cache-profile amd64 docker
+scripts/docker-packages amd64
+python3 tests/check-docker-packages.py amd64
+(cd out/docker-packages-amd64 && sha256sum --check --strict SHA256SUMS)
+```
+
+Repeat with `arm64`. The cache step needs network access. The exporter works offline with current signed lists for trixie, trixie-updates and trixie-security. It verifies the three signatures and index hashes, selects the newest version from those lists using Debian version ordering and checks the copied bytes against the selected records. The seven packages must all pass before the new directory appears. A changed dependency set needs review. If metadata has expired, refresh the cache and move the previous output aside before rebuilding.
+
+The local checksum file checks for accidental changes during handling. Keep it with the reviewed package set on trusted media. It cannot authenticate a third-party download. The base installation already supplies Btrfs tools. These package files contain no container image or Docker Hub credentials.
+
 ## Docker Hub release procedure
 
 **No public image is advertised yet.** Keep Docker Hub downloads alongside the platform-specific VM downloads. Publish immutable version tags after the [distribution review](LICENSING.md), with source, component notices, signed checksums, package inventories and test evidence for the exact files. Confirm the project controls the destination namespace and repository. Keep registry credentials out of Git and build contexts.
