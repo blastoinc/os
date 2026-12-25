@@ -136,22 +136,15 @@ jobs:
           test "$(uname -m)" = aarch64
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl qemu-user
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git
           rustup toolchain install 1.90.0 --profile minimal --target x86_64-unknown-linux-gnu
           echo "RUSTUP_TOOLCHAIN=1.90.0" >> "$GITHUB_ENV"
-          mkdir "$RUNNER_TEMP/compiler"
-          cd "$RUNNER_TEMP/compiler"
-          curl -fsSL --retry 3 -o release.tar.gz \
-            https://github.com/blastoinc/blasto/releases/download/v0.8.0/blasto-0.8.0-linux-x64.tar.gz
-          echo "9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a  release.tar.gz" | sha256sum -c -
-          tar xzf release.tar.gz
-          mv blasto blasto-x64
-          cat >blasto <<'WRAPPER'
-          #!/bin/bash
-          exec /usr/bin/qemu-x86_64 -L /usr/x86_64-linux-gnu "$RUNNER_TEMP/compiler/blasto-x64" "$@"
-          WRAPPER
-          chmod 755 blasto
-          echo "$RUNNER_TEMP/compiler" >> "$GITHUB_PATH"
+          compiler="$RUNNER_TEMP/compiler"
+          git clone --depth 1 --branch v0.8.0 https://github.com/blastoinc/blasto.git "$compiler"
+          test "$(git -C "$compiler" rev-parse HEAD)" = dab4e92e431bbdbcca9d6554e8181eace6c724bc
+          cd "$compiler"
+          cargo +1.90.0 build --locked --release --bin blasto
+          echo "$compiler/target/release" >> "$GITHUB_PATH"
       - name: Compare all compiler output and run ARM64 BlastoSpec cases directly
         env:
           REFERENCE: ${{ needs.check.outputs.generated }}

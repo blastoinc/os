@@ -72,7 +72,7 @@ For ARM64, select `arm64` and `kvm` in the same manual workflow on `main`. The o
 
 The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
 
-1. Blasto 0.8.0 provides a Linux x64 compiler. QEMU runs that compiler and its spec checker. Rust runs on ARM64. All generated Rust filenames and contents must match the reference digest.
+1. The runner builds [Blasto 0.8.0](https://github.com/blastoinc/blasto/tree/dab4e92e431bbdbcca9d6554e8181eace6c724bc) on ARM64 with Rust 1.90.0 and the locked dependencies. It checks the tag against the pinned commit before building and requires an ARM64 compiler executable. All generated Rust filenames and contents must match the reference digest.
 2. The runner checks executable headers and directly invokes the ARM64 programs for 14 selected BlastoSpec operations. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
 3. Only after a successful device preflight does the runner build Core media, check ordinary optical startup, then require two boots with active KVM through QMP. If no usable KVM device is available, the job fails before the media build. Results from the first two steps remain visible.
 

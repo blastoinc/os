@@ -311,7 +311,7 @@ RUNNERS = {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
     "native-arm": ("os.build.native-arm.v1", {
-        "scenario": span("native-arm-case", 25),
+        "scenario": span("native-arm-case", 28),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
         "scenario": span("wifi-case", 22),
