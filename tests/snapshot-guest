@@ -1,0 +1,28 @@
+#!/bin/bash
+# Only used on our generated guest seed for this test.
+set -euo pipefail
+systemd-detect-virt --vm | grep -Ex '(qemu|kvm)'
+case "$(dpkg --print-architecture)" in
+    amd64) port=ttyS0 ;;
+    arm64) port=ttyAMA0 ;;
+    *) exit 1 ;;
+esac
+systemctl mask --runtime --now "serial-getty@$port.service"
+exec >"/dev/$port" 2>&1
+trap 'echo "BLASTO_BTRFS_FAILED at $LINENO"' ERR
+pool=/mnt/seed/repo/pool/main
+# Make just the test tools available. Do not regenerate the guest initramfs.
+for package in "$pool"/{l/lzo2,r/reiserfsprogs,b/btrfs-progs}/*.deb; do
+    dpkg-deb -x "$package" /
+done
+install -D -m755 /mnt/seed/policy /usr/lib/blasto/snapshot
+work=$(mktemp -d /var/tmp/blasto.XXXXXXXX)
+mkdir "$work/top"
+truncate -s 4G "$work/disk.img"
+mkfs.btrfs -q "$work/disk.img"
+mount -o loop,nodev,nosuid,noexec "$work/disk.img" "$work/top"
+trap 'umount "$work/top"' EXIT
+python3 /mnt/seed/check-snapshots.py "$work/top"
+umount "$work/top"
+trap - EXIT
+echo BLASTO_BTRFS_PASSED

@@ -1,0 +1,32 @@
+// Space and consistency checks for the Btrfs system checkpoint.
+// A passed check only permits attempting a snapshot. It cannot reserve space.
+function checkpoint(layout: string, packages: string, freeMiB: u64, metadataMiB: u64, updateMiB: u64): string {
+    if (layout !== "btrfs-root-v1") {
+        return "unsupported-layout";
+    }
+    if (packages !== "consistent") {
+        return "check-packages";
+    }
+    if (updateMiB === 0) {
+        return "unknown-estimate";
+    }
+    if (freeMiB < 512 || freeMiB - 512 < updateMiB) {
+        return "low-data";
+    }
+    if (metadataMiB < 64) {
+        return "low-metadata";
+    }
+    return "create-checkpoint";
+}
+
+function main(layout: string, packages: string, freeMiB: u64, metadataMiB: u64, updateMiB: u64): void {
+    console.log(checkpoint(layout, packages, freeMiB, metadataMiB, updateMiB));
+}
+
+test(checkpoint("ext4", "consistent", 4096, 100, 128) === "unsupported-layout");
+test(checkpoint("btrfs-root-v1", "busy", 4096, 100, 128) === "check-packages");
+test(checkpoint("btrfs-root-v1", "consistent", 4096, 100, 0) === "unknown-estimate");
+test(checkpoint("btrfs-root-v1", "consistent", 0, 100, 128) === "low-data");
+test(checkpoint("btrfs-root-v1", "consistent", 639, 64, 128) === "low-data");
+test(checkpoint("btrfs-root-v1", "consistent", 640, 63, 128) === "low-metadata");
+test(checkpoint("btrfs-root-v1", "consistent", 640, 64, 128) === "create-checkpoint");

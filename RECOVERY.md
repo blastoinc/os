@@ -1,19 +1,52 @@
 # Btrfs system recovery
 
-**Release requirement, pending implementation and verification.** Blasto OS will keep a read-only Btrfs snapshot before a system update. The first implementation targets a single virtual disk with UEFI on amd64 and arm64. This choice keeps the ordinary APT workflow and uses copy-on-write storage for changed blocks. A fixed pair of full A/B system images would require separate update and capacity planning.
+**Btrfs system snapshots are required for release.** The [checkpoint store](recovery/checkpoints.py) and [Blasto space policy](src/snapshot.blasto) have passed isolated Linux tests in both amd64 and arm64 QEMU guests. Full installer and APT integration, recovery media and release qualification remain separate gates. This first implementation targets one virtual disk with UEFI. This choice keeps the ordinary APT workflow and uses copy-on-write storage for changed blocks. A fixed pair of full A/B system images would require separate update and capacity planning.
 
 ## Disk layout
 
-| Location | Planned scope | Why |
+| Location | Snapshot scope | Why |
 | --- | --- | --- |
 | Btrfs `@root` mounted at `/` | System files, `/etc`, `/boot` including kernels and initramfs, `/var/lib/dpkg` and APT state | Kernel, modules, libraries, configuration and package records must move together. |
 | Separate Btrfs subvolumes | `/home`, `/var/log`, `/var/lib/docker` and `/var/lib/containerd` | Preserve user files, diagnostic history and container data across a system rollback. |
-| Btrfs `@snapshots` | Read-only checkpoints and records of their boot tests | Keep the recovery source outside the tree being replaced. |
+| Btrfs `@snapshots` | Read-only checkpoints and integrity records | Keep the recovery source outside the tree being replaced. |
 | FAT EFI system partition mounted at `/boot/efi` | UEFI boot files | Firmware must read it directly. A root snapshot cannot restore it. Keep tested recovery media and a separate EFI repair procedure. |
 
 Nested subvolumes are excluded from a Btrfs snapshot. Remount them explicitly after recovery. Track applications that change persistent data formats. Restoring older software can leave it unable to read newer data. Keep separate, tested backups for important data and for device failure.
 
-## Update and recovery flow
+## Checkpoint behavior
+
+The privileged caller must hold the package transaction lock before creation. It must mount the top of a single-device Btrfs filesystem and check the disk identity. The store checks the top-level mount, a root-owned layout marker, the six subvolumes and private access to the snapshot directory. It audits the target package database and flushes pending writes before reading space counters.
+
+The [Blasto gate](spec/recovery-checkpoint.blastospec) requires a positive update estimate, that estimate plus at least 512 MiB of data space, and at least 64 MiB of unused allocated metadata. A pass permits an attempt. It cannot reserve space or predict every package script. No old checkpoint is deleted to make room.
+
+A private pending directory holds the read-only snapshot of `@root`. Before publishing, the store checks the kernel, initramfs, matching module index, boot configuration, filesystem table and dpkg status against SHA-256 hashes of those files in the original root. The manifest binds the checkpoint ID, subvolume ID and filesystem UUID to the files. These checks detect changes in a trusted local VM. They cannot authenticate an untrusted disk or certify a successful boot.
+
+Recovery needs the top-level mount alone. The [restore rules](spec/recovery-restore.blastospec) require the exact disk UUID and checkpoint ID in the confirmation. The store makes and verifies a writable clone, syncs it, checks the mount set again and exchanges its name with `@root` using Linux `renameat2(RENAME_EXCHANGE)`. The displaced root stays under `@failed-…`. A failure before the exchange can leave an unused clone under that prefix. Never assume a name alone proves which root was active. A failure after the exchange requires inspection from recovery media before retrying.
+
+## Reproduce the isolated tests
+
+Follow the [build prerequisites](BUILD.md#host-prerequisites) and use only disposable guests. The runner creates its own fresh VM, builds a sparse 4 GiB test filesystem inside that VM and removes its temporary VM directory after the test. No host block device is attached.
+
+```sh
+scripts/check
+scripts/fetch
+tests/snapshot-vm amd64
+tests/snapshot-vm arm64
+```
+
+On December 25, 2026, both QEMU guests passed on Debian 13 with Linux 6.12.122 and Btrfs tools 6.14. The tests copied real kernel and initramfs files, the module index and dpkg data. They intentionally removed the copied initramfs and damaged the copied fstab and dpkg status. A restore returned those files together and left newer home, log, Docker and containerd data untouched.
+
+| Observed check | amd64 | arm64 |
+| --- | --- | --- |
+| Free data and unused allocated metadata before the attempt | 3,512 and 248 MiB | 3,487 and 248 MiB |
+| Read-only checkpoint, writable replacement and retained old root | Passed | Passed |
+| Refused excessive update estimate, cancellation, malformed ID and extra mount | Passed | Passed |
+| Stopped the recovery process immediately before the name exchange and retried | Passed | Passed |
+| Rejected writable checkpoint source | Passed | Passed |
+
+A synthetic metadata reading of 63 MiB also caused refusal. A real full metadata pool, a VM power cut, an interrupted APT transaction and a complete boot of a restored installation need separate trials. Serial logs stay local.
+
+## Release workflow
 
 1. Check that the root layout is supported, no package transaction is active, package state is consistent and both Btrfs data and metadata have enough space for the update and recovery. Explain any refusal. Keep the last known-good checkpoint.
 2. Coordinate with APT and unattended upgrades to take a read-only checkpoint before the transaction. Record the installed kernel, package inventory and checkpoint ID. Keep emergency boot independent of the changing root.
