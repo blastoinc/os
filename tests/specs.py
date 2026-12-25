@@ -15,6 +15,7 @@ import arm_host_fixture
 import common_catalog_fixture
 import outage_fixture
 import common_fixture
+import common_guest_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -376,7 +377,7 @@ RUNNERS = {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-common-guide": ("os.apps.common-guide.v1", {
-        "scenario": span("app-guide-case", 38),
+        "scenario": span("app-guide-case", 39),
     }, span("app-guide-result", 21), lambda run, v: run("common", "guide", v["scenario"])),
     "apps-common-debian": ("os.apps.common-debian.v1", {
         "scenario": span("app-debian-case", 39),
@@ -384,6 +385,9 @@ RUNNERS = {
     "apps-common-shortcuts": ("os.apps.common-shortcuts.v1", {
         "scenario": span("app-shortcuts-case", 28),
     }, span("app-shortcuts-result", 1), lambda run, v: run("common", "shortcuts", v["scenario"])),
+    "apps-common-vm": ("os.apps.common-vm.v1", {
+        "scenario": span("common-vm-case", 44),
+    }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
     "apps-common-catalog": ("os.apps.common-catalog.v1", {
         "edition": span("common-edition", 2), "app": span("common-id", 26),
     }, span("common-offer", 21), common_catalog_fixture.measure),
@@ -562,6 +566,8 @@ def measure(path, target):
         if tool == "common":
             policy = [*TARGETS[target], OUT / f"common-app-{target}"]
             return common_fixture.measure(target, policy, *args)
+        if tool == "common-vm":
+            return common_guest_fixture.measure(target, *args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":

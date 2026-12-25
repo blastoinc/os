@@ -364,6 +364,33 @@ The guest-only mirror supplies one installable package. The [public network test
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
 
+## Common Apps after installation
+
+The [owner guide](INSTALL.md#choose-common-apps) was tested in disposable UEFI QEMU guests with no network adapter. The two Core ISOs and x86-64 Desktop used [682b28b](https://github.com/blastoinc/os/commit/682b28b0d694dffe2c6efff266c5a4101b5140ee). ARM64 Desktop used [adcadcd](https://github.com/blastoinc/os/commit/adcadcdd917e4be445f1c74c4a7257fa15d68ddf) with the same installer and catalog.
+
+Each test used a blank system disk, the matching Core recovery ISO and a separate read-only disk with Debian’s signed Trixie index and the test packages. The test first tried the public sources offline. It checked that the failed refresh left no package changes or download cache, then temporarily changed its Debian source to the local copy inside the guest. It restored the normal sources before recovery.
+
+| Edition | CPU | Installation ISO SHA-256 | Owner check |
+| --- | --- | --- | --- |
+| Core | x86-64 | `f3c129a37979a662711c8894cccc42e3383e8847479a2d32f07f9f2deadaf84c` | htop |
+| Core | ARM64 | `9edba9f5e774a62cb8d02c52f5b226f3fe2c4317e1acf80737b2f6df18400bb9` | htop |
+| Desktop | x86-64 | `2fb64bac4938cf02a1c3fb8ca2c24c7b745892ae2e49d15141917086e9792375` | Calculator and shortcuts |
+| Desktop | ARM64 | `612903426c04e1059ff725290ba496862042af4b6ee3bc771263a796ddf83f9a` | Calculator and shortcuts |
+
+In each VM the test signed in as the owner, checked the available apps, skipped the guide, cancelled at the final prompt and then approved an installation. The test verified htop 3.4.1-5 on Core or galculator 2.1.4-2 on Desktop, the pre-install Btrfs checkpoint and the original package state after booting from a restore. Home files survived. The cache held no downloaded files after restoration. All four virtual disks passed `qemu-img check`.
+
+On Desktop the test installed the OS through GTK. Cancelling the Firefox shortcut left it absent. Approving it added the shortcut offline for the bundled Firefox ESR. The test also verified the selected launcher after installing Calculator through the terminal. The guide opened at first graphical login and stayed closed at the next one until opened manually.
+
+The preview inspection matched all 30 copies of the app guide files in those ISOs against the staged scripts and matching native Blasto catalogs. Core has six files and Desktop has nine per CPU. The guide runs after installation. It is absent from the live desktop.
+
+For each CPU we also checked the 15 graphical launcher names from the native catalog against Debian 13.8’s signed `Contents` index. We verified package checksums, extracted each launcher and applied the guide’s file and entry checks in a temporary directory, using the extracting user as the test owner. All 30 files contained an `Exec` entry. The two bundled applications came from the Desktop build inputs. The others came from Debian main.
+
+### Package estimates
+
+We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
+
+These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+
 ## Encrypted storage package checks
 
 On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.

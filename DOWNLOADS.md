@@ -70,6 +70,8 @@ The tool checks the local source manifest, standard ISO file list, UEFI CPU, ins
 
 ## Parallels setup to qualify
 
+Use the [Mac and Windows test sheet](docs/VM-TRIALS.md) to record the exact host versions, CPU, controller, installation, recovery and repeat run for each product.
+
 These steps are for a test release after the ISO and installer have been validated on the intended Mac.
 
 1. Install [Parallels Desktop](https://www.parallels.com/products/desktop/) from the vendor. Download the Desktop ISO for the chip in your Mac. Verify the publisher's signature on the checksum file and check the ISO with `shasum -a 256` on macOS.

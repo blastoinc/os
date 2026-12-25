@@ -38,7 +38,7 @@ Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logi
 | No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
-For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
+For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
 
@@ -136,7 +136,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
-Allow extra space for package indexes, temporary downloads, application data and future updates. These are APT estimates from Debian 13.8. Your package versions and the security updates available at install time can change the totals.
+Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
 
 ### Downloads and recovery
 
@@ -173,7 +173,7 @@ BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -no
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. It also selects all 16 optional apps and checks that the buttons fit with a two-digit count. On narrow displays **All apps** moves to the top of the list. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
 
 Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
@@ -242,6 +242,29 @@ Both modes require a fresh local owner install and keep the live installer and r
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
 
+### Install a common app and restore the previous system
+
+Use a fresh owner VM with the [common app guide](#choose-common-apps). This test permits Debian internet access after installation. Run one command per clean test directory.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --network-test internet --recover --test-common-apps
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test internet --recover --test-common-apps
+```
+
+The [test](tests/common_guest.py) uses the real terminal guide, first skips and then cancels. It approves htop on Core or Calculator on Desktop, checks the new APT checkpoint and verifies the installed files. Desktop also checks an existing Firefox shortcut, the automatic guide at sign-in and manual reopening. Recovery uses a separate Core ISO. The restored session must report the package as available again with no temporary indexes or downloaded archives in the snapshot. The test accepts only empty directories at the earlier cache paths. Even a zero-byte file, a symlink or a nested folder fails this check. Desktop files stay in the separate home volume. These tests use the local owner and the Debian servers. They do not authorize a Blasto service, product download or trial.
+
+To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
+
+### Check the graphical browser install
+
+Use a disposable Desktop VM with a fresh owner, internet access for Debian and enough space for [Chromium and its dependencies](#how-much-space-to-allow). The automated test above installs a small package through the terminal. This separate check exercises desktop approval and launching a browser.
+
+1. At first sign-in, select **Browse the web**. Firefox ESR should already be installed. Neither Chromium nor GNOME Web should be selected.
+2. Select only Chromium, continue and check that no shortcut is selected. Request only the Chromium shortcut. Review both lists, then cancel. Run `blasto-apps --list` and confirm Chromium is still available to install. No Chromium shortcut should exist.
+3. Reopen **Common Apps** from LXQt and repeat the choices. Select **Install apps** and approve the system’s administrator prompt. Keep passwords and the prompt out of screenshots. Confirm Chromium appears under both **Installed** and **On your desktop**.
+4. Disconnect the VM network. Open the shortcut and use a local HTML file to verify the browser runs offline. Check `dpkg --audit` and `dpkg --verify chromium` for unexpected output.
+5. Record the CPU, ISO checksum, VM software and version, and which steps succeeded. If a step fails, record the last working screen without including account information. Reopen the guide and check the package status before retrying.
+
 ### Upgrade one Debian package and roll back
 
 For a real transaction on a fresh, disposable Core VM, select the internet test and explicitly request the [upgrade check](tests/online_upgrade.py). Substitute `arm64` for `amd64` to run on the other CPU.
@@ -269,7 +292,7 @@ This tests the software path inside one disposable VM. It cannot establish physi
 
 ### Run the internet test on GitHub
 
-Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to include the real package change and recovery above. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
+Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to apply a Debian upgrade, or **apps** to install htop through Common Apps and restore the previous system. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
 
 This test runs only on manual request. Normal pushes and pull requests keep their existing checks. The runner uses no signing credentials and uploads no disk images, installer kits or guest logs. The job log records which network stages passed. This tests QEMU on a hosted Linux runner. It cannot qualify Wi-Fi, physical network adapters or a different hypervisor.
 
