@@ -11,6 +11,8 @@
 | Btrfs `@snapshots` | Read-only checkpoints and integrity records | Keep the recovery source outside the tree being replaced. |
 | FAT EFI system partition mounted at `/boot/efi` | UEFI boot files | Firmware must read it directly. A root snapshot cannot restore it. Keep tested recovery media and a separate EFI repair procedure. |
 
+**Account changes also roll back.** The system snapshot contains `/etc/shadow`, administrator groups and sign-in settings. Have the previous password available for recovery. Review users and groups and change passwords again after restoring an older account state. Restrict access to the disk and its backups. Setup does not encrypt these preview images.
+
 Nested subvolumes are excluded from a Btrfs snapshot. Remount them explicitly after recovery. Track applications that change persistent data formats. Restoring older software can leave it unable to read newer data. Keep separate, tested backups for important data and for device failure.
 
 ## Checkpoint behavior

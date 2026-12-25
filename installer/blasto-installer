@@ -229,13 +229,16 @@ class Installer(Gtk.Window):
                   "Sign in as blasto and use this password for administrator tasks. "
                   "The account stays on this machine. " + owner.PROMPT)
         fields = []
-        for label in ("Password", "Repeat password"):
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        self.body.pack_start(grid, False, False, 0)
+        for index, label in enumerate(("Password", "Repeat password")):
+            grid.attach(text(label, width=18), 0, index, 1, 1)
             entry = Gtk.Entry()
+            entry.set_hexpand(True)
             entry.set_visibility(False)
             entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-            entry.set_placeholder_text(label)
             entry.get_accessible().set_name(label)
-            self.body.pack_start(entry, False, False, 0)
+            grid.attach(entry, 1, index, 1, 1)
             fields.append(entry)
         note = text("Your password is separate from any Blasto service.")
         self.body.pack_start(note, False, False, 0)
