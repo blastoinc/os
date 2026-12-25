@@ -22,6 +22,24 @@ Use `core` in place of `desktop` for the console edition. Also offer both ISO ar
 
 For Docker, see [CLI containers](CONTAINERS.md). A release should include the two Docker saves, a multi-platform OCI archive, an immutable Docker Hub tag and the published digest. A container uses the host kernel.
 
+## Make a private VM test folder
+
+Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.
+
+```sh
+scripts/build-iso arm64 desktop
+scripts/preview-kit arm64 desktop
+(cd out/previews/desktop-arm64 && sha256sum --check --quiet SHA256SUMS)
+```
+
+If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache and tool packages in place. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
+
+Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA-256 value printed on the build host for comparison. The folder contains the ISO, a plain-text setup guide, package list, [notice inventory](release/INVENTORY.md) and checksums. It excludes the source disk, seed, machine logs and optional product packages. Standard Desktop media can still offer [opt-in product and trial links](APPS.md). The service determines trial terms.
+
+On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUMS`. On Windows x86-64 open PowerShell in the matching amd64 folder and run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64.iso`. Compare the ISO digest with the trusted build output before attaching the ISO in a [disposable test VM](INSTALL.md#prepare-a-virtual-machine). A checksum copied beside the image cannot authenticate the publisher.
+
+The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
+
 ## Parallels setup to qualify
 
 These steps are for a test release after the ISO and installer have been validated on the intended Mac.
