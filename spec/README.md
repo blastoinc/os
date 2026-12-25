@@ -222,7 +222,7 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ### Docker in setup
 
-[os.docker.setup.v1](docker-setup.blastospec) tests the [native decision](../src/engine-choice.blasto) and [live package selection](../installer/engine_setup.py). The [runner](../tests/engine_setup_fixture.py) checks native policy results, builds temporary Debian package fixtures and runs the offline APT simulation on a test database. Cases include a separate trial link, Vibe plus Docker, a missing dependency and damaged inputs. Revision 2 adds cases 37–40 to refuse competing VM exercises before any disk is created. Output codes are skipped (0), offered for review (1), accepted (2) and refused (3). Run the [guest test](../CONTAINERS.md#choose-docker-in-setup) separately for installation and daemon access.
+[os.docker.setup.v1](docker-setup.blastospec) tests the [native decision](../src/engine-choice.blasto) and [live package selection](../installer/engine_setup.py). The [runner](../tests/engine_setup_fixture.py) checks native policy results, builds temporary Debian package fixtures and runs the offline APT simulation on a test database. Cases include a separate trial link, Vibe plus Docker, a missing dependency and damaged inputs. Revision 2 adds cases 37–40 to refuse competing VM exercises before any disk is created. Revision 3 adds case 41 for independent commercial app startup tests. Output codes are skipped (0), offered for review (1), accepted (2) and refused (3). Run the [guest test](../CONTAINERS.md#choose-docker-in-setup) separately for installation and daemon access.
 
 ## Installed VM network tests
 

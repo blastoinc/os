@@ -305,7 +305,7 @@ RUNNERS = {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
     "docker-setup": ("os.docker.setup.v1", {
-        "scenario": span("engine-setup-case", 40),
+        "scenario": span("engine-setup-case", 41),
     }, span("engine-setup-state", 3), lambda run, v: run("engine-setup", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),

@@ -74,10 +74,11 @@ def data(arch, base, case):
 
 
 def exercise(arch, case):
-    if 37 <= case <= 40:
+    if 37 <= case <= 41:
         options = {37: ["--storage", "nvme"], 38: ["--kernel-recover"],
                    39: ["--profile", "desktop", "--test-trial-link", "vibe"],
-                   40: ["--network-test", "isolated"]}
+                   40: ["--network-test", "isolated"],
+                   41: ["--profile", "desktop", "--test-product", "vibe"]}
         main = runpy.run_path(str(ROOT / "tests/install-vm.py"))["main"]
         argv = ["install-vm.py", arch, "--install-docker", *options[case]]
         with patch.object(sys, "argv", argv), redirect_stderr(StringIO()) as err, \
