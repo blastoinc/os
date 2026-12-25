@@ -6,6 +6,8 @@ Describe the change and its scope.
 
 List commands, results and tested architectures. Identify any untested cases.
 
+For AI features, identify the numbered checklist item and the `blastoinc/core` interface used. Include evidence for an approved request, cancellation before sending, denied access and offline operation.
+
 ## Risks and recovery
 
 Describe data, boot and compatibility risks and how to undo this change.
