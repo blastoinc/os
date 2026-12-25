@@ -259,6 +259,19 @@ Each connected boot obtained a DHCP lease and resolved its gateway. The [guest t
 
 An earlier local amd64 attempt resolved the mirror but failed to reach HTTPS. The hosted runs confirm the public route in that environment. They left package versions unchanged. Physical Wi-Fi and vendor hypervisors still need direct tests.
 
+### Debian package upgrade and rollback
+
+Both [manual upgrade tests](INSTALL.md#upgrade-one-debian-package-and-roll-back) ran on fresh hosted Linux runners on December 25, 2026. They built the [same source revision](https://github.com/blastoinc/os/commit/97453b49ba27f25cf89dbff77f0ea48a4e979bbc) and booted each live ISO twice. After offline setup, each Core VM used Debian's signed public indexes to install `iotop-c` from Trixie and upgrade only that package from Trixie backports. Each APT operation created a separate verified Btrfs checkpoint.
+
+| QEMU guest | Stable | Upgraded | After rollback | Core ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| [amd64](https://github.com/blastoinc/os/actions/runs/51817402005/job/160196203710) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `91b570298ec3835656b8f384e84893ba7ffb0c3c466cc1ffb7a38c155e87171f` |
+| [arm64](https://github.com/blastoinc/os/actions/runs/51817405123/job/160196213307) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `dc3e60e7234c92c92799fbfc75bdbead86852d851f38f4a31e5f3f7ebfd2db72` |
+
+The recovery ISO ran offline and selected the checkpoint immediately before the upgrade. After reboot, the version matched the stable release. The [guest check](tests/online_upgrade.py) matched SHA-256 hashes for the original executable and the full dpkg status file. The home record survived and a system marker written after the checkpoint disappeared. The installed and restored guests both passed DNS, HTTPS, signed index refresh and upgrade simulation. Each virtual disk passed `qemu-img check`.
+
+This exercise covers one real package change on Core. See the separate [kernel recovery test](#installed-kernel-recovery). A major Debian release upgrade and physical hardware still need direct verification.
+
 ### Signed Debian packages on an isolated network
 
 On December 25, 2026, the [local mirror test](INSTALL.md#test-a-local-debian-mirror) used fresh installed Core guests on [amd64](https://github.com/blastoinc/os/commit/af1d8fa4e8cd3db3aaf9c7a18baa998880120981) and [arm64](https://github.com/blastoinc/os/commit/684271abb1a8f8f098afaeec0c8c81f42bea64d8). Both guests refreshed Debian's signed trixie, trixie-updates and trixie-security indexes through a restricted QEMU adapter. Each simulated an upgrade, verified a Btrfs checkpoint through the installed APT hook, installed and ran Debian's `tini` 0.19.0 and passed `dpkg --audit`. Neither guest had a default route. The test used separate APT source lists and package caches.
