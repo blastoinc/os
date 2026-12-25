@@ -43,6 +43,8 @@ blasto-install --link vibe --link command-center --trial
 
 ### Optional Docker Engine
 
+![Docker starts unchecked in the graphical installer test on developer media](evidence/amd64/optional-docker.png)
+
 On [developer media](CONTAINERS.md#choose-docker-in-setup) the first page offers **Install Docker Engine, Compose and Buildx**. Leave it unchecked to keep the system small. This choice is independent of Blasto apps, signup links and subscriptions. If you skip the Blasto apps step, the installer still reviews your Docker choice. Go back to the virtual disk page to change it.
 
 ```sh

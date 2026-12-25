@@ -2,7 +2,7 @@
 
 Build the diagnostic CLI for **linux/amd64** and **linux/arm64** from the [native tools](BUILD.md). The image uses a pinned Debian 13 slim manifest, the Blasto hardware adviser, a shell and a report for the current container. Its default user is UID and GID 65534. It shares the host kernel. Desktop startup, disk installation, Btrfs recovery and the Docker daemon belong in a VM or on a host.
 
-To run Docker Engine **inside** Blasto OS, build the [developer VM](BUILD.md#docker-engine-guest). It includes Compose and Buildx. The [local guest checks](RESULTS.md#developer-vm) require no registry or account.
+To run Docker Engine **inside** Blasto OS, [choose it in setup](#choose-docker-in-setup) or build the [developer VM](BUILD.md#docker-engine-guest). It includes Compose and Buildx. The [local guest checks](RESULTS.md#developer-vm) require no registry or account.
 
 ## Local build and test
 
@@ -65,6 +65,8 @@ python3 tests/install-vm.py arm64 --profile desktop --gui --install-docker --rec
 A build with both Docker and private Blasto products needs the [authorized app keyring and bundle](APPS.md#prepare-a-trusted-private-package-bundle) as well. The choice of Docker never selects a product, and the trial checkbox never selects Docker. Inspect the final summary before confirming.
 
 The build rechecks the signed Debian archives and embeds a package list in the live initramfs. Setup verifies package files against that list, simulates the combined selection without network access and installs the packages before the initial checkpoint. Verify the ISO itself from a trusted source. An inventory on untrusted media cannot establish authenticity.
+
+On test media with both Docker and the [signed test fixtures](APPS.md#tests), add `--fixture-apps` to the graphical command to verify a combined installation. Keep test keys and private packages out of releases. See [installed results](RESULTS.md#docker-selected-during-setup).
 
 The seven package files checked on December 25, 2026 total 88.6 MiB for amd64 and 63.4 MiB for arm64. Debian's Installed-Size fields add up to about 374 MiB and 307 MiB respectively. Allow extra space for images, volumes, caches and snapshots. Container data has [separate Btrfs subvolumes](RECOVERY.md#disk-layout) and needs separate backups.
 
