@@ -8,7 +8,7 @@ usage() {
 }
 [[ $# == 2 || ( $# == 3 && $3 == --preview-zip ) ]] || usage
 if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_PRODUCT_URL ||
-                   -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
+                   -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_DEV_PINS || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
     echo 'Use standard media for a private preview ZIP.' >&2
     exit 2
 fi
@@ -25,6 +25,12 @@ if [[ -v BLASTO_APP_KEYRING ]]; then
     echo 'BLASTO_APP_KEYRING has been retired. Build without embedded products.' >&2
     exit 2
 fi
+if [[ -v BLASTO_PRODUCT_URL || -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_DEV_PINS ||
+      -v BLASTO_PRODUCT_TEST_CA ]]; then
+    [[ $profile == desktop && -n ${BLASTO_PRODUCT_URL:-} ]] || usage
+    [[ ( -n ${BLASTO_PRODUCT_TRUST:-} && ! -v BLASTO_PRODUCT_DEV_PINS ) ||
+       ( -n ${BLASTO_PRODUCT_DEV_PINS:-} && ! -v BLASTO_PRODUCT_TRUST ) ]] || usage
+fi
 umask 077
 mkdir -p out
 exec 8>out/build-iso.lock
@@ -36,8 +42,7 @@ flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
 scripts/check
 scripts/fetch
 scripts/cache-boot
-if [[ -v BLASTO_PRODUCT_URL || -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_TEST_CA ]]; then
-    [[ $profile == desktop && -n ${BLASTO_PRODUCT_URL:-} && -n ${BLASTO_PRODUCT_TRUST:-} ]] || usage
+if [[ -v BLASTO_PRODUCT_URL ]]; then
     scripts/cache-app-runtime "$arch"
 fi
 if [[ -v BLASTO_INCLUDE_DOCKER ]]; then

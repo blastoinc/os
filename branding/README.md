@@ -6,6 +6,7 @@ The two horizontal wordmarks and the square Speed-B icon are the official Blasto
 
 - GitHub picks the light or dark wordmark in the [README](../README.md).
 - The [wallpaper](../desktop/screen.svg) places the dark wordmark over the open sky of [First light](../desktop/horizon.svg). The desktop uses proportional zoom. A very wide display can crop the edges of the landscape.
+- The Windows setup wizard embeds the square icon in its executable.
 - The application menu and system report use the square icon. The desktop also carries an unmarked landscape for small panels where cropping the logo would distort it.
 - The preview identifies itself as Blasto OS through the console greeting, `PRETTY_NAME` and `IMAGE_ID`. APT, drivers and system tools still see Debian 13 and the Trixie codename. The original operating system metadata remains available in `/usr/lib/os-release`.
 

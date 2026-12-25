@@ -18,6 +18,12 @@ function route(step: string, count: u64, core: string, login: string, consent: s
     if (step === "setup") {
         return "download-stack";
     }
+    if (step === "development") {
+        if (consent === "allow-dev") {
+            return "allow-development";
+        }
+        return "keep-pending";
+    }
     if (step === "services") {
         if (consent === "full-stack") {
             return "run-installer";
@@ -52,3 +58,10 @@ test(route("clients", 2, "verified", "owner", "completed") === "download-clients
 test(route("clients", 1, "absent", "owner", "completed") === "core-required");
 test(route("services", 1, "verified", "preview", "full-stack") === "owner-required");
 test(route("trial", 1, "verified", "owner", "none") === "unknown-action");
+test(route("development", 1, "verified", "owner", "allow-dev") === "allow-development");
+test(route("development", 2, "verified", "owner", "none") === "keep-pending");
+test(route("development", 2, "verified", "owner", "full-stack") === "keep-pending");
+test(route("development", 1, "verified", "review", "allow-dev") === "owner-required");
+test(route("development", 1, "missing", "owner", "allow-dev") === "core-required");
+test(route("services", 2, "verified", "owner", "allow-dev") === "keep-pending");
+test(route("clients", 2, "verified", "owner", "allow-dev") === "keep-pending");

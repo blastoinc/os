@@ -13,12 +13,28 @@ from stack_fixture import FIXTURES, fixture
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("arch", choices=["amd64", "arm64"])
-parser.add_argument("--downloads", action="store_true",
-                    help="Include an inert Stack CLI simulator and five data-only clients.")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--downloads", action="store_true",
+                  help="Include an inert Stack CLI simulator and five data-only clients.")
+mode.add_argument("--development-downloads", action="store_true",
+                  help="Prepare the same simulator with local development checksums only.")
 args = parser.parse_args()
 if os.geteuid() == 0:
     parser.error("Use an unprivileged build account")
 os.umask(0o077)
+if args.development_downloads:
+    from feed_packages import unsigned
+    out = ROOT / "out"
+    out.mkdir(exist_ok=True)
+    source = out / ("development-apps-" + args.arch)
+    pins = out / ("fixture-" + args.arch + ".sha256")
+    if source.exists() or source.is_symlink() or pins.exists() or pins.is_symlink():
+        parser.error("Move previous development inputs aside first.")
+    data = unsigned(source, args.arch)
+    with pins.open("x") as stream:
+        stream.write(data)
+    print(f"Unsigned test fixtures only. Do not distribute. Checksums in {pins}")
+    sys.exit(0)
 with TemporaryDirectory() as work:
     source = Path(work) / "sample"
     certificate = FIXTURES / "publisher.asc"

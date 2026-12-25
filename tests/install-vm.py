@@ -28,7 +28,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None, product_server=None):
+           docker_media=False, controller=None, product_server=None, restore_disk=None):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -70,6 +70,11 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                     "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
     else:
         command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+    if restore_disk is not None:
+        import restore_interruption
+        if live or profile != "core" or swap or kernel_media or docker_media or controller or network is not None:
+            raise ValueError("An offline restore exercise needs its own isolated Core VM")
+        command += restore_interruption.device(folder, restore_disk)
     if docker_media:
         command += docker_recovery.command(ROOT, arch)
     if kernel_media:
@@ -157,7 +162,7 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password, engine):
+def graphical_install(console, parent, folder, failure, apps, password, engine, development=False):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -165,10 +170,12 @@ def graphical_install(console, parent, folder, failure, apps, password, engine):
     # the terminator would be consumed as the first /dev/tty reply by GTK.
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
                  (b" --install-docker" if engine else b"") +
+                 (b" --development" if development else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
-        for stage in ("review", "products", "login", "confirm", "complete"):
+        warning = ("warning",) if development else ()
+        for stage in ("review", "products", *warning, "login", "confirm", "complete"):
             console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
             capture = folder / f"gui-{stage}.ppm"
             execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
@@ -374,7 +381,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure, apps, password, engine)
+                graphical_install(console, parent, folder, failure, apps, password, engine,
+                                  bool(apps and download_test and download_test.catalog.development))
             elif phase == "install":
                 options = b""
                 if link:
@@ -394,10 +402,25 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.send(command)
                 if engine:
                     console.wait(b"Install Docker Engine, Compose and Buildx")
+                development = apps and download_test and download_test.catalog.development
+                if development:
+                    console.wait(b"UNSIGNED DEVELOPMENT BUILD")
+                    console.wait(b"Type DEV to allow unsigned development packages")
+                    console.send(b"")
+                    console.wait(b"Cancelled. No changes made.")
+                    download_test.check([])
+                    console.send(command)
+                    console.wait(b"Type DEV to allow unsigned development packages")
+                    console.send(b"DEV")
                 console.wait(challenge)
                 console.send(b"")
                 console.wait(b"Cancelled. No changes made.")
+                if development:
+                    download_test.check([])
                 console.send(command)
+                if development:
+                    console.wait(b"Type DEV to allow unsigned development packages")
+                    console.send(b"DEV")
                 answer = console.wait(challenge).group(1)
                 console.send(answer)
                 if password:
@@ -409,7 +432,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 (folder / "checkpoint").write_bytes(key)
                 console.wait(b"start the VM from its virtual disk")
             else:
-                if phase == "repaired":
+                if phase in ("repaired", "unchanged"):
                     state = (b'test "$(cat "$HOME/after-snapshot")" = survived && '
                              b'test "$(cat /var/tmp/blasto-after-snapshot)" = changed && ')
                 elif phase == "restored":

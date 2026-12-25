@@ -1,0 +1,12 @@
+#!/bin/bash
+# A standalone build has no media binding. Only a paired kit can reserve space.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# == 0 ]] || { echo "Usage: scripts/windows-setup" >&2; exit 2; }
+mkdir -p out/windows
+flags=(-warnaserror+ -optimize+ -platform:anycpu -r:System.Management)
+mcs "${flags[@]}" -target:winexe -r:System.Drawing -r:System.Windows.Forms \
+    -resource:branding/blasto-mark-solid-512.png,blasto.mark \
+    -out:out/windows/BlastoSetup.exe windows/*.cs
+mcs "${flags[@]}" -target:exe -out:out/windows/PlannerTests.exe \
+    windows/{Reservation,WindowsStorage,Media}.cs tests/windows/Probe.cs

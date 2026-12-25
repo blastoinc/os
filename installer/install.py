@@ -152,11 +152,12 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial, account, docker=False):
+def install(confirmation, progress, actions, trial, account, docker=False, *, development=False):
     kernel, arch = preflight()
     disk = detect()
     require(confirmation == disk.confirmation, "The disk selection changed.")
-    with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress) as plan:
+    with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress,
+                            development=development) as plan:
         progress("Checking every block of the virtual disk")
         with verified_disk(disk, confirmation) as view:
             return initialize(view, kernel, arch, progress, plan, account)

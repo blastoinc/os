@@ -6,6 +6,8 @@ Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use 
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
+For a Windows installation on the same disk, see the [dual-boot development guide](WINDOWS.md). Never use the whole-disk installer for this.
+
 ## Prepare a virtual machine
 
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
@@ -53,6 +55,8 @@ blasto-install
 ```
 
 On Desktop, the next page offers [optional Blasto products](APPS.md). Every item starts on **Skip**. The base OS and menu links work without a product download or signup. A trial shortcut opens the service only when you choose it after login. No edition carries product installers.
+
+**UNSIGNED DEVELOPMENT BUILD** means these optional packages have no authenticated publisher. Use only a disposable VM without personal data or real credentials. Select **Back** to skip products or check the risk acknowledgment and choose **Allow unsigned build** for [development testing](APPS.md#unsigned-development-only). The CLI requires `DEV` before the disk phrase. Press Enter to cancel.
 
 On a [build with approved downloads](APPS.md#choose-products-in-setup), choose desktop apps individually. Selecting an app requires **Blasto Core** and a password-protected local owner. Review the service list before confirming the disk. After reboot, open **Finish Blasto setup** or run `blasto-products`. Approving the full service stack is a separate choice. Press Enter at that prompt to stop. No desktop app installs until service setup succeeds.
 

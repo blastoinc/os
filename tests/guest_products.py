@@ -93,6 +93,8 @@ class Fixture:
             self.check(self.initial)
             # Decline the service stack. The test CLI must never start.
             console.send(command + finish)
+            if self.catalog.development:
+                console.wait(b"UNSIGNED DEVELOPMENT BUILD")
             console.wait(b"Full service stack")
             console.wait(b"SET UP SERVICES to start Stack Installer > ")
             console.send(b"")

@@ -11,6 +11,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
 | [Stack decisions](apps-stack-action.blastospec) | Separate preview, service consent and completion | Native Blasto action |
 | [Product metadata](apps-metadata.blastospec) | Keep payloads out of the image and isolate the test VM | Generated files and rejection paths |
 | [Download setup](apps-setup-download.blastospec) | Require Core for every app and delay the clients | Review, APT simulation and installed menu |
@@ -23,6 +24,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
+| [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
@@ -44,6 +46,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
 | [Power interruption during APT](recovery-update-interruption.blastospec) | Confirm a durable package write and interrupt a test VM | Separate verification of displaced and restored versions |
+| [Power interruption during restore](recovery-restore-interruption.blastospec) | Check both root trees and home after a stop | QEMU controls, checkpoint identity and data markers |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
@@ -220,7 +223,9 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
-[os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients and an unsupported trial operation. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed and unknown. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action.
+[os.apps.development.v1](apps-development.blastospec) exercises [unsigned development](../tests/development_fixture.py) on both target CPUs. Results 0–5 mean rejection, staged digests, marked development catalog, compatible signed catalog, warning at build time and numeric root ownership. Results 6–13 mean warning in preview, approved download, offline skip, links only, saved handoff, service warning, signed review and refusal to launch services.
+
+[os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients, an unsupported trial operation and unsigned development. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed, unknown and explicit development approval. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action. Result 10 allows unsigned development downloads only.
 
 [os.apps.metadata.v1](apps-metadata.blastospec) tests the [media builder and isolated QEMU options](../tests/metadata_fixture.py). Outputs 0–5 mean refusal, no metadata, verified pins, test pins with public test certificate, isolated adapter and refused VM command respectively.
 
@@ -309,6 +314,10 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 Revision 2 of [os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) adds cases 19–25. Require the measured low-space refusal before the retry. The offline guest compares package state and the read-only subvolume list while the temporary reservation is in place.
 
 Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and durable write. The disposable package signals the last one through the guest kernel console so the test can stop the VM while the package script is still running.
+
+### Power loss during a restore
+
+[os.recovery.restore-interruption.v1](recovery-restore-interruption.blastospec) tests the [host controls](../tests/restore_interruption.py) and [guest inspection](../tests/restore_interruption_guest.py). The [fixture](../tests/restore_interruption_fixture.py) exercises observed interruption boundaries and emulator exits for cases 0–20. Cases 21–26 verify attachment of a separate test disk. Cases 27–38 exercise both root trees, home and boot markers in temporary directories with simulated Btrfs metadata. Cases 39–41 check nested terminal line endings. Results 1 and 2 indicate an original or restored root respectively. For attachment tests they indicate writable or read-only access. A 0 indicates refusal. Only the [separate VM exercise](../tests/interrupt-restore.py) stops a real guest and checks an installed filesystem.
 
 ### Home storage packages
 

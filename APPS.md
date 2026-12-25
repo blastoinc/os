@@ -8,7 +8,7 @@
 | --- | --- |
 | Skip all | Install the base OS with a [local login](INSTALL.md#local-sign-in). No service or download is required. |
 | Add a link | Create a shortcut locally. Open it after sign-in to visit the service. This action installs no product and starts no trial. |
-| Install a Blasto product | Require Blasto Core. Download the verified installer and selected software on demand. This path is pending [delivery qualification](PLAN.md#before-item-1--optional-product-setup). |
+| Install a Blasto product | Require Blasto Core. Download the pinned installer and selected software on demand. This path is pending [delivery qualification](PLAN.md#before-item-1--optional-product-setup). |
 
 The standard build offers links only. A Desktop build with [approved download metadata](#prepare-a-download-feed) also offers installation for the available products. It never loads a product from installation media. The former private ISO option is retired. A package request without a trusted download fails before disk changes. It never turns into a link automatically.
 
@@ -52,7 +52,7 @@ blasto-install --app-and-trial-link vibe --app pulse --link command-center
 ![Test installation review with the full service list, an example transfer size and a separate decision after reboot](evidence/amd64/service-review.png)
 
 1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
-2. **Confirm the OS installation.** Setup downloads only the verified Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
+2. **Confirm the OS installation.** Setup downloads only the pinned Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
 3. **Sign in as the local owner.** Open **Finish Blasto setup** from the app menu or run `blasto-products` in a terminal. Use `blasto-products --review` to view the selection without starting setup.
 4. **Decide about the whole stack.** Stack Installer sets up Blasto Core with safety checks, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
 5. **Finish the selected clients.** A successful Stack Installer exit enables the selected desktop downloads. No other desktop apps install. If a download fails, reopen setup and type `INSTALL APPS` to retry missing apps. No operation grants trial access.
@@ -62,7 +62,7 @@ After a service error or interruption, inspect progress in Stack Installer befor
 ## Delivery requirements
 
 1. Keep every Blasto application, Core, Stack Installer, service image and AI component out of installation media, VM downloads and container images. The [media checks](scripts/media-apps) reject the legacy build flag, extra archives and unexpected media files. The [base audit](live/audit.py) checks package records in the manifest and the disk. Build from a clean, verified source. These checks cannot detect arbitrary renamed binaries on a modified disk.
-2. Use [Blasto Stack Installer](https://github.com/blastoinc/stack-installer) on demand to set up Core and the service components needed for AI. Download it only for a confirmed selection. Use trusted release artifacts for the correct CPU. Never use a source checkout, unsigned CI build or installer copied onto the ISO.
+2. Use [Blasto Stack Installer](https://github.com/blastoinc/stack-installer) on demand to set up Core and the service components needed for AI. Download it only for a confirmed selection. Require signed packages for distribution. For [private developer testing](#unsigned-development-only), allow explicitly approved, checksum-pinned packages for the correct CPU. Never put the installer on the ISO.
 3. Explain the required services before consent. Let people choose desktop clients individually. Show the full service stack and obtain separate consent before running Stack Installer. Declining the services leaves the base usable and the clients uninstalled. A download, link or installer launch cannot prove Core setup succeeded. A failed or cancelled operation must leave the base usable.
 4. Keep installation separate from signup. Keep billing and account decisions with the service. The [AI checklist](docs/ai/README.md) stays on hold until the non-AI prerequisites are complete.
 
@@ -112,6 +112,43 @@ BLASTO_PRODUCT_TRUST=/path/to/authorized-publishers.pgp \
 
 The [metadata step](scripts/media-products) rechecks the staged packages, including the root-owned executable `/usr/bin/blasto-stack`. It writes a small catalog into the live installer. The VM trusts this catalog via the verified image. Changing a release or origin requires rebuilding the image. There is no runtime field for an arbitrary URL, keyring or local package. No production publisher or endpoint ships by default.
 
+## Unsigned development only
+
+> [!WARNING]
+> **UNSIGNED DEVELOPMENT BUILD**
+> These optional packages can run code as administrator. A checksum confirms which bytes the builder approved. It cannot establish who published them. Use an isolated, disposable VM with test data and no production credentials. Keep these builds private.
+
+![Unsigned warning and disabled approval button in the graphical installer](evidence/amd64/unsigned-development.png)
+
+The developer option applies only to Blasto downloads. Debian repository verification, OS release signing and standard preview checks still apply. Start on **Skip**. The graphical installer displays this warning after you choose a product. Check **I accept the risk of unsigned Blasto packages** and choose **Allow unsigned build** to continue. **Back** clears your approval and lets you skip the products. The terminal asks for `DEV` before the usual disk confirmation. Press Enter to cancel. A preview makes no requests.
+
+The warning appears again before service setup and on retries. Approving unsigned packages gives no permission to deploy services, start a trial or bypass Blasto Core. The full stack requires [its own decision](#confirm-services-separately) after login.
+
+### Build with private development packages
+
+Use a fresh working directory. Choose a known build and review its origin and checksums independently. When a CI job supplies a digest for a ZIP, verify the ZIP first, then record the digest of the **extracted Debian package**. Use a separate approved list. Never accept the package server's checksum as proof of origin.
+
+1. Put only regular `.deb` files in `out/development-apps-amd64/`. Include `stack-installer_amd64.deb` and the desired clients from the [feed conventions](#prepare-a-download-feed). Keep signatures and signed inputs separate.
+2. Outside that directory, prepare a private SHA256SUMS file with one lowercase SHA-256 digest, two spaces and the exact filename per line. Include every package once. Do not include paths. Each filename must match its Debian package and CPU.
+3. Replace the sample paths and URL below. Use `arm64` throughout for ARM64 packages. The address must serve the exact approved files over HTTPS without redirects.
+
+```sh
+scripts/fetch
+scripts/cache-app-runtime amd64
+pins=/absolute/private/approved-amd64.sha256
+url=https://packages.example.invalid/development/amd64
+scripts/product-feed amd64 --development-pins "$pins" --url "$url"
+```
+
+Keep the generated `out/delivery-amd64/downloads/` on the private test server. The script never uploads files. Once those files are available under `$url`, build with the same inputs.
+
+```sh
+BLASTO_PRODUCT_URL="$url" BLASTO_PRODUCT_DEV_PINS="$pins" \
+  scripts/build-iso amd64 desktop
+```
+
+The build checks the package set again and records only download metadata in the installer. A distinct catalog version requires the development marker, including in the installed copy. The live installer has no runtime switch for an arbitrary URL or digest. Never set `BLASTO_PRODUCT_TRUST` alongside `BLASTO_PRODUCT_DEV_PINS`. A signature failure stops the signed build.
+
 ## Tests
 
 Install the host tools listed in [Build](BUILD.md#host-prerequisites) and [Install](INSTALL.md#reproduce-the-checks), including APT, dpkg, sqv, desktop-file-utils and xdg-utils.
@@ -148,6 +185,20 @@ python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --timeout 4
 ```
 
 For the graphical Docker combination, set `arch=arm64`, add `BLASTO_INCLUDE_DOCKER=1` to the Desktop build environment and append `--gui --install-docker` to the last command. Run these tests in disposable directories. The test certificate lasts two days. Keep the temporary private key and disk private. Never distribute the test ISO. The test uses a restricted QEMU adapter, verifies the exact HTTPS request sequence, declines consent, cancels the simulated installer, interrupts a client download, retries and restores the initial Btrfs checkpoint.
+
+To exercise the warning with **unsigned fixtures**, use another clean checkout. From the preceding example keep the Core build, TLS fixture, cache step and test URL. Replace the package preparation, feed, Desktop build and VM invocation with the following commands.
+
+```sh
+tests/prepare-app-fixture "$arch" --development-downloads
+pins="$PWD/out/fixture-$arch.sha256"
+scripts/product-feed "$arch" --development-pins "$pins" --url "$url"
+BLASTO_PRODUCT_URL="$url" BLASTO_PRODUCT_DEV_PINS="$pins" \
+BLASTO_PRODUCT_TEST_CA="$PWD/out/fixture-tls-$arch/server.pem" \
+  scripts/build-iso "$arch" desktop
+python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --recover --timeout 4800
+```
+
+Append `--gui` for the GTK warning and consent test. These commands create a simulator and data-only packages for the isolated guest.
 
 ### Test an unavailable installer
 

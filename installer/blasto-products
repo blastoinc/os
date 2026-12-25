@@ -12,7 +12,7 @@ import tempfile
 
 SERVICE = Path("/usr/lib/blasto-products")
 sys.path.insert(0, str(SERVICE))
-from product_feed import Catalog, LIBRARIES, checked_steps, download, package_id
+from product_feed import Catalog, LIBRARIES, checked_steps, development_banner, download, package_id
 from stack import PRODUCTS, checksum, regular, require
 from stack_gate import SERVICES, route
 
@@ -40,6 +40,8 @@ def installed(name, pin):
 def describe(catalog, complete):
     clients = [PRODUCTS[n] for n in PRODUCTS if n != "core" and n in catalog.entries]
     print("Finish Blasto setup")
+    if catalog.development:
+        print(development_banner())
     print("Desktop apps you picked — " + (", ".join(clients) if clients else "None"))
     print("Full service stack — " + SERVICES + ".")
     if complete:
