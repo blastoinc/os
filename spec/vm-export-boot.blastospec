@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Verify the conversion trial uses checked bases and separate persistent overlays for two offline boots.",
   "inputs": {
-    "scenario": {"min":0,"max":23,"unit":"export-boot-case"}
+    "scenario": {"min":0,"max":24,"unit":"export-boot-case"}
   },
   "output": {"min":0,"max":2,"unit":"export-boot-result"},
   "examples": [
@@ -31,6 +31,7 @@
     {"id":"second-error","rule":"Report a failed second boot and discard the temporary disk.","inputs":{"scenario":20},"expected":0},
     {"id":"new-overlay","rule":"Keep each format in a separate firmware directory with a new overlay.","inputs":{"scenario":21},"expected":2},
     {"id":"wrong-selector","rule":"Reject unexpected names returned by the selector.","inputs":{"scenario":22},"expected":0},
-    {"id":"incomplete","rule":"Refuse to skip one of the planned disk formats.","inputs":{"scenario":23},"expected":0}
+    {"id":"incomplete","rule":"Refuse to skip one of the planned disk formats.","inputs":{"scenario":23},"expected":0},
+    {"id":"backing-gone","rule":"Refuse a disk whose declared backing file is missing.","inputs":{"scenario":24},"expected":0}
   ]
 }

@@ -43,10 +43,12 @@ def overlay(root, case):
                        stdout=subprocess.DEVNULL)
 
     subprocess.run(["qemu-img", "create", "-q", "-f", fmt, path, str(size)], check=True)
-    if case == 18:
+    if case in (18, 24):
         base = path.rename(root / "external.qcow2")
         subprocess.run(["qemu-img", "create", "-q", "-f", fmt, "-F", fmt, "-b", base, path],
                        check=True)
+        if case == 24:
+            base.unlink()
     checksum()
     if case == 8:
         record.unlink()

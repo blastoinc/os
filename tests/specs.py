@@ -307,7 +307,7 @@ RUNNERS = {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
-        "scenario": span("export-boot-case", 23),
+        "scenario": span("export-boot-case", 24),
     }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
