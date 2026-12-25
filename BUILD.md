@@ -100,6 +100,19 @@ The recovery drill installs an older Debian kernel alongside the current one on 
 
 `blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. Use the separate [Btrfs installation test](RECOVERY.md#installed-kernel-fallback) to exercise the installed GRUB menu, Debian hooks and a restore. A kernel switch leaves userspace and the package database unchanged.
 
+### Encrypted storage packages
+
+Run these commands in an unprivileged Linux build account after `scripts/fetch`. They prepare the three Debian packages needed to set up and unlock an encrypted home volume. This step leaves the ISO, host packages and disks unchanged.
+
+```sh
+scripts/home-packages amd64 --fetch
+scripts/home-packages arm64 --fetch
+(cd out/home-packages-amd64 && sha256sum --check --strict SHA256SUMS)
+(cd out/home-packages-arm64 && sha256sum --check --strict SHA256SUMS)
+```
+
+Omit `--fetch` to use the existing cache offline. Each invocation requires a new `out/home-packages-CPU` directory. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+
 ### Docker Engine guest
 
 This optional developer VM uses Debian Docker Engine, the CLI, Compose, Buildx and Btrfs tools. It can be tested without a registry login. Use either `amd64` or `arm64` after the [host setup](#host-prerequisites).

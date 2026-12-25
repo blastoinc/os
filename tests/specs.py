@@ -19,6 +19,7 @@ import setup_fixture
 import app_media_fixture
 import trial_service_fixture
 import docker_bundle_fixture
+import home_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -289,6 +290,9 @@ RUNNERS = {
     "docker-recovery": ("os.docker.recovery.v1", {
         "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
+    "install-home-packages": ("os.install.home-packages.v1", {
+        "scenario": span("home-package-case", 22),
+    }, span("home-package-result", 1), lambda run, v: run("home-packages", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
@@ -327,6 +331,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "home-packages":
+            return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "public-signup":

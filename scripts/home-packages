@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -I
+"""Build a private package set for encrypted storage. Never open disks or install host software."""
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+import home_bundle
+import optional
+from pins import ARCHES
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=ARCHES)
+    parser.add_argument("--fetch", action="store_true", help="Download missing or changed packages from Debian")
+    args = parser.parse_args()
+    if not os.geteuid():
+        parser.error("Use an unprivileged build account")
+    os.umask(0o077)
+    if not optional.CACHE.is_dir():
+        parser.error("Run scripts/fetch first")
+    source = optional.CACHE / ("home-" + args.arch)
+    target = ROOT / "out" / ("home-packages-" + args.arch)
+    with (optional.CACHE / "fetch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if source.is_symlink() or target.exists() or target.is_symlink():
+            parser.error("Use an ordinary cache directory and a new destination")
+        if args.fetch:
+            optional.cache(args.arch, home_bundle.POOLS, source)
+        versions = home_bundle.stage(args.arch, source, target)
+        for name in sorted(versions):
+            print(args.arch, name, versions[name])
+        print("Verified Debian packages in", target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Home package preparation stopped. {error}")
