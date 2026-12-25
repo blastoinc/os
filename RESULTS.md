@@ -54,6 +54,20 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 
 See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
 
+## Installed kernel recovery
+
+On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel-fallback) installed Core on a new 8 GiB virtual disk. APT added Debian Linux 6.12.117 alongside the running 6.12.122 from a read-only package disk. Both kernels appeared in GRUB with 6.12.122 first. The test saved a checkpoint with both entries.
+
+| Step | amd64 | arm64 |
+| --- | --- | --- |
+| Select 6.12.117 from GRUB for one boot and check the running version | Passed | Passed |
+| Call the pre-removal hook for the running kernel and verify refusal | Passed | Passed |
+| Reboot without input into 6.12.122, then remove 6.12.117 through APT | Passed | Passed |
+| Restore from Core live media and boot 6.12.122 with both entries available | Passed | Passed |
+| Compare checksums for the menu, both kernels, both initramfs files, both module indexes and dpkg status | Passed | Passed |
+
+The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
+
 ## Optional products
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
@@ -61,6 +75,16 @@ The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed
 In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
 
 The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
+
+### Private amd64 application startup
+
+On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
+
+Each application started from its installed desktop entry as an ordinary user in a separate boot of the restored disk. The test matched a new X11 window to an executable installed by the selected package and checked it again after ten seconds. All four passed that startup check.
+
+An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
+
+This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
 
 ## Developer VM
 
