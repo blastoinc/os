@@ -1,6 +1,6 @@
 # Build the Blasto OS tools
 
-Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img and qemu-io.
+Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
 
 ## Native tools
 
@@ -159,6 +159,10 @@ The builder checks the shutdown disk against its local manifest, the Blasto OS i
 
 ## Evidence and measurements
 
-Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
+Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
+
+For Core, Desktop, Docker or recovery, use a standalone disk and its matching seed. The command locks the VM and reads the filesystem without mounting it. It rejects incomplete package transactions, a missing native Blasto package or a package built for the wrong CPU. Use a temporary filesystem with space for a sparse copy of the guest partition. For example, `TMPDIR=/path/to/scratch scripts/manifest arm64 desktop` keeps the large working files off the build volume. The private temporary directory is removed on exit.
+
+The two published reports are `packages.tsv` and `SHA256SUMS`. The checksum list is replaced last. Check all three hashes against the disk, seed and package list before using them. If an export is interrupted, run it again on the shut-down disk before continuing.
 
 For a five-boot sample, run `python3 tests/measure.py amd64` or add `--profile desktop`. The harness waits 120 seconds after a checked session with applications closed, then reports memory, disk, swap and guest CPU. CPU covers the final ten seconds and excludes idle and I/O wait. The raw logs and `measurements.json` stay beside the disk. A failed boot stops the series. Compare timings only on an otherwise idle host with identical settings. See [test results](RESULTS.md) for what passed.
