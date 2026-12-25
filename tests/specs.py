@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import network_fixture
+import efi_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -166,6 +167,9 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "efi-recovery": ("os.recovery.efi.v1", {
+        "scenario": span("efi-case", 31),
+    }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
     "kernel-menu": ("os.kernel.menu.v1", {
         "scenario": span("menu-case", 22),
     }, span("menu-state", 4), lambda run, v: run("kernel-menu", v["scenario"])),
@@ -285,6 +289,8 @@ def measure(path, target):
             return app_media_fixture.exercise(target, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "efi-recovery":
+            return efi_fixture.measure(target, run, *args)
         if tool == "kernel-menu":
             return kernel_fixture.exercise(target, *args)
         if tool == "owner":
