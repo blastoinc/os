@@ -222,3 +222,7 @@ Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU
 unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
 copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
+
+### Public signup check
+
+[os.apps.public-signup.v1](apps-public-signup.blastospec) measures native trial links against [local responses](../tests/trial_service_fixture.py). It exercises changed or missing defaults, a fallback catalog, extra and missing plans, ambiguous responses, service outages, unexpected destinations and page changes. Result 0 is an incomplete check, 1 reports the supplied default, 2 flags a fallback catalog and 3 records that the service supplied no default. The [separate public test](../APPS.md#check-public-trial-pages) is read-only and opt-in. No result can confer eligibility.

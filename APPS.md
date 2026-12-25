@@ -92,3 +92,15 @@ python3 tests/install-vm.py amd64 --profile desktop --gui --fixture-apps --recov
 ```
 
 Repeat with `arm64` and use a separate fresh target without `--gui` for terminal setup. The guest has no network adapter. Check the expected packages, absent packages, signup and information links after installation and again after restoring the checkpoint. See the [separate private amd64 results](RESULTS.md#private-amd64-application-startup) for app startup. Production packages on each CPU and signup, eligibility and expiry with a service test account still need verification.
+
+### Check public trial pages
+
+An optional check on a Linux build host reads the public catalog and the general, Vibe, Bots and Pulse signup pages. Run it as a regular user after building the native policy with `scripts/check`.
+
+```sh
+python3 tests/trial_service.py --public-pages
+```
+
+The [check](tests/trial_service.py) makes five HTTPS GET requests to `blasto.dev` with no credentials, cookies, redirects or form submissions. It compares native URLs before making requests and requires the expected product IDs and a plan selector on each page. It reports a fallback response and any service default at the time of the check. The OS never uses this observation to choose trial terms. An unavailable page makes this test incomplete. It has no effect on installation.
+
+A successful check establishes only that public links and catalog entries exist. It does not run the site's JavaScript or confirm plan preselection. Use an approved non-billable test account to check invitation handling, selection, service refusal, cancellation, eligibility and expiry before and after system recovery. Keep account details and invitation codes out of test logs.
