@@ -1,6 +1,10 @@
 # Blasto OS screenshots
 
-[**Download all 254 screenshots**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 31.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
+[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 256 pages · 34.6 MiB
+
+Select a section on page 2 or open the PDF bookmarks. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+
+[**Download all 254 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 31.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
 Extract the [ZIP](Blasto-OS-Screenshots.zip) and open `index.html` to browse offline. To see one image at full size on GitHub, choose a preview or a folder below.
 
@@ -45,8 +49,13 @@ This December 25, 2026 collection includes development builds, interface tests a
 | 247–253 | [First prototype](11-Prototype/) | Early Ubuntu experiments before the move to Debian |
 | 254 | [Display transition](12-Transition/) | A blank frame retained during a session change |
 
-The archive contains each distinct capture once, with its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
+## Verify a download
+
+The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works without a checkout. For a local clone with Git LFS installed, run `git lfs pull --include="docs/screenshots/Blasto-OS-Screenshots.pdf"` from the repository root.
+
+The PDF and ZIP contain the same 254 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
 
 ```text
+bab3d39be0ab34df80988d9d919a62ff51cdf47dddaacdbaa20e9ac2a56fbf02  Blasto-OS-Screenshots.pdf
 61e36d710bf58a78e296effc9bcea768f611e9b3a66bb49354d6b52d56eea28a  Blasto-OS-Screenshots.zip
 ```
