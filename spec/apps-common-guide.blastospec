@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.common-guide.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Show user-led first-login choices, local package status, separate shortcut consent and a final review before doing anything.",
   "inputs": {
-    "scenario": {"min":0,"max":38,"unit":"app-guide-case"}
+    "scenario": {"min":0,"max":39,"unit":"app-guide-case"}
   },
   "output": {"min":0,"max":21,"unit":"app-guide-result"},
   "examples": [
@@ -46,6 +46,7 @@
     {"id":"refuse-root","rule":"Never display the app picker as administrator.","inputs":{"scenario":35},"expected":0},
     {"id":"profile","rule":"Decline an unknown installer account mode.","inputs":{"scenario":36},"expected":0},
     {"id":"selected-all","rule":"Preserve a single order and avoid duplicate choices.","inputs":{"scenario":37},"expected":2},
-    {"id":"invalid-goal","rule":"Unknown activities never expose the entire catalog.","inputs":{"scenario":38},"expected":0}
+    {"id":"invalid-goal","rule":"Unknown activities never expose the entire catalog.","inputs":{"scenario":38},"expected":0},
+    {"id":"full-selection","rule":"Review all 16 optional Desktop apps without selecting any shortcuts.","inputs":{"scenario":39},"expected":16}
   ]
 }

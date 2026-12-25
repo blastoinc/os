@@ -114,12 +114,19 @@ class Guide(Gtk.Window):
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             self.error("The local app list is unavailable. Check APT and reopen Common Apps.")
 
-    def page(self, step, heading, message):
+    def page(self, step, heading, message, *, beside_step=None):
         for box in (self.body, self.bar):
             for item in box.get_children():
                 item.destroy()
         if step:
-            self.body.add(label(step, "step"))
+            marker = label(step, "step")
+            if beside_step is not None:
+                line = Gtk.Box(spacing=8)
+                line.pack_start(marker, True, True, 0)
+                line.pack_end(beside_step, False, False, 0)
+                self.body.add(line)
+            else:
+                self.body.add(marker)
         self.body.add(label(heading, "heading"))
         if message:
             self.body.add(label(message, width=80))
@@ -212,13 +219,17 @@ class Guide(Gtk.Window):
     def select(self, goal):
         self.goal = goal
         title = "All apps" if goal == "all" else common.GOALS[goal][0]
+        # Four footer buttons can force the window off a small screen when the
+        # selection count appears. Keep every action available with large text.
+        more = button("All apps", lambda: self.select("all")) if goal != "all" else None
         self.page("CHOOSE APPS", title,
-                  "Choose what to install. You can also add shortcuts for apps you already have.")
+                  "Choose what to install. You can also add shortcuts for apps you already have.",
+                  beside_step=more if self.compact else None)
         for app in common.choices(self.apps, goal):
             self.row(app)
         self.actions("Continue", self.shortcuts, self.start)
-        if goal != "all":
-            self.bar.pack_start(button("All apps", lambda: self.select("all")), False, False, 0)
+        if more is not None and not self.compact:
+            self.bar.pack_start(more, False, False, 0)
             self.bar.show_all()
         self.update(False)
 
