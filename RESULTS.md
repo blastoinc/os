@@ -26,6 +26,19 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Emulated USB boot
+
+On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
+
+| CPU | Successful boots | SHA-256 of the local Core ISO |
+| --- | ---: | --- |
+| [amd64](https://github.com/blastoinc/os/commit/f24d40ff9b9c3781f95dc9c537f6086581314ca3) | 2 | `32b9b6080d1cc674a886e803e6430b3650a4e57d8bbfd2dd0c80a525aeefbfe8` |
+| [arm64](https://github.com/blastoinc/os/commit/dd20f190e4ba301aa5e345adb5af037b5d9969c6) | 2 | `7e4c8f8c62f08139c73e4e87cdbbc7af04da6a4c7d54d5241fdd63e763b6ba95` |
+
+UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
+
+This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+
 ## Rebuilt live filesystems
 
 On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.
@@ -202,9 +215,15 @@ Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` wi
 
 The [amd64 Vibe test](https://github.com/blastoinc/os/commit/c84be81073f2509d593d1b86e3247771b59e3b90) used a signed data-only package plus its signup link. The [arm64 Bots test](https://github.com/blastoinc/os/commit/1b38eadfc6846a1c47fb0ebbca2299991c34932f) used a signup link on a standard ISO without a product bundle. Both tests confirmed the owner, the package and shortcut choices and an actual Firefox process with the exact requested URL. They repeated the checks after restoring the first Btrfs checkpoint.
 
-The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback.
+The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback. A [fresh arm64 installation](https://github.com/blastoinc/os/commit/0bd2db77b540a3c853881eb00ee98cb632ad4188) from the standard Bots test ISO matched `https://blasto.dev/trial/?plan=bots` on both boots as well. Both virtual disk checks passed.
 
 The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
+
+### Public signup pages
+
+On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) at [6247325](https://github.com/blastoinc/os/commit/62473254eb49808048fcb357795ea31731681580) used the native amd64 policy on the Linux build host. All four public HTTPS signup pages returned a plan selector. The Vibe signup page also included an invitation field. The [public catalog](https://blasto.dev/api/billing/plans) included Vibe, Bots and Pulse. The service marked its response as a **fallback** and reported a 14-day default at that time. It listed no individual Command Center or Node plan.
+
+The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
 
 ### Private amd64 application startup
 

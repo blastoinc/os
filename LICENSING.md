@@ -8,7 +8,7 @@ An OS image contains many works. Each retains its own terms. For example, the Li
 
 ## Inventory the build
 
-Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core or Desktop release. The report matches installed binary versions to exact Debian source versions and captures additional build dependencies and package notices. It includes the pinned BusyBox and GRUB packages used for live boot. The review also needs evidence for components added outside dpkg.
+Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core or Desktop release. The report matches installed binary versions to exact Debian source versions and captures additional build dependencies and package notices. It includes the pinned BusyBox and GRUB packages used for live boot. The review also needs evidence for components added outside dpkg. For the CLI archives, review the [container inventories](release/INVENTORY.md#cli-containers) and the six files copied into each image.
 
 ## Before distributing an image
 
