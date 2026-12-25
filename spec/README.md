@@ -76,3 +76,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Live media
 
 `os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
+
+### Live source disk
+
+[os.live.source.v1](live-source.blastospec) reads temporary QCOW2 images, checksums and package inventories for both CPUs. Result 0 requires the exact matching kernel ABI. Result 1 rejects a missing, changed, ambiguous or dependent source. These checks cover development inputs before media creation. Actual UEFI boots and overlay persistence are tested separately.

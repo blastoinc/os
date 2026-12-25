@@ -17,7 +17,7 @@ case "$profile" in
 esac
 [[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
 [[ -d $dir && ! -L $dir ]]
-cache="out/cache/boot-$arch"
+packages="out/cache/boot-$arch"
 exec 9>"$dir/vm.lock"
 flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk="$dir/$profile.qcow2"
@@ -26,36 +26,41 @@ iso="$dir/blasto-$profile-$arch.iso"
 for path in "$iso" "$iso.sha256"; do
     [[ ! -e $path && ! -L $path ]] || { echo "Existing output: $path" >&2; exit 1; }
 done
-test -x "$cache/usr/bin/busybox"
-(
-    cd "$dir"
-    grep -F "  $profile.qcow2" SHA256SUMS >/dev/null
-    sha256sum -c --strict SHA256SUMS
-    grep -q "^linux-image-6\.12\.122+deb13-${arch}[[:space:]]" packages.tsv
-)
+version=$(python3 live/source.py "$dir" "$profile" "$arch")
 qemu-img check -f qcow2 "$disk"
 work=$(mktemp -d out/live.XXXXXX)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work"/{iso/blasto,system,early/{bin,dev,proc,sys,run,newroot}}
+# Use the system temporary directory for the sparse extraction. Keep the
+# final ISO in out/ for an atomic same-filesystem publish without overwrites.
+raw=$(mktemp -d)
+trap 'rm -rf "$raw" "$work"' EXIT
+cache="$work/boot"
+mkdir -p "$work"/{iso/blasto,boot,early/{bin,dev,proc,sys,run,newroot}}
+while read -r digest path; do
+    [[ $path == *"_$arch.deb" ]] || continue
+    deb="$packages/${path##*/}"
+    echo "$digest  $deb" | sha256sum -c -
+    dpkg-deb -x "$deb" "$cache"
+done <live/boot.sha256
+test -x "$cache/usr/bin/busybox"
 # Both pinned Debian generic images use an ext4 root at sector 262144.
 qemu-img convert --image-opts -O raw \
-    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$work/system/root.img"
-version=6.12.122+deb13-$arch
-debugfs -R "dump /boot/vmlinuz-$version $work/iso/blasto/vmlinuz" "$work/system/root.img"
+    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$raw/root.img"
+debugfs -R "dump /boot/vmlinuz-$version $work/iso/blasto/vmlinuz" "$raw/root.img"
 # GRUB's ARM64 loader requires an uncompressed kernel with a UEFI stub.
 if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then
     echo "Expected a UEFI ARM64 kernel image" >&2
     exit 1
 fi
 test -s "$work/iso/blasto/vmlinuz"
-python3 live/modules.py "$work/system/root.img" "$version" "$work/early/modules"
+python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"
 (cd "$work/early"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../iso/blasto/initrd)
-mksquashfs "$work/system" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
+mksquashfs "$raw" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
 # The sparse temporary copy is no longer needed while writing the second ISO copy.
-rm -- "$work/system/root.img"
+rm -- "$raw/root.img"
 cat >"$work/grub.cfg" <<GRUB
 search --no-floppy --file --set=root /blasto/system.squashfs
 echo "Starting Blasto OS $profile ($arch) in a temporary session"

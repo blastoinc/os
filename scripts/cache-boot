@@ -17,5 +17,4 @@ while read -r digest path; do
         mv "$deb.part" "$deb"
     fi
     echo "$digest  $deb" | sha256sum -c -
-    dpkg-deb -x "$deb" "$target"
 done <live/boot.sha256

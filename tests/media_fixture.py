@@ -70,3 +70,50 @@ def live(target, case):
                 "-nodefaults" not in args or not (folder / "live-vars.fd").is_file()):
             raise ValueError(args)
         return 0
+
+
+def source(target, case):
+    import hashlib
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        disk = root / "desktop.qcow2"
+        prefix = ["qemu-img", "create", "-q", "-f", "qcow2"]
+        if case == 5:
+            backing = root / "base"
+            backing.write_bytes(bytes(1024))
+            subprocess.run([*prefix, "-F", "raw", "-b", backing, disk], check=True)
+        else:
+            subprocess.run([*prefix, disk, "1M"], check=True)
+        (root / "seed.img").write_bytes(b"setup")
+        versions = ["6.12.122+deb13-" + target]
+        if case == 1:
+            versions = ["6.12.140+deb13-" + target]
+        elif case == 7:
+            versions.append("6.12.117+deb13-" + target)
+        elif case == 9:
+            versions = []
+        cpu = ("amd64" if target == "arm64" else "arm64") if case == 6 else target
+        inventory = root / "packages.tsv"
+        inventory.write_text("".join(f"linux-image-{v}\t1\t{cpu}\n" for v in versions + [target]))
+        rows = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in
+                (disk, root / "seed.img", inventory)]
+        if case == 2:
+            rows[0] += ".unrelated"
+        elif case == 3:
+            inventory.write_bytes(b"changed")
+        elif case == 4:
+            disk.rename(root / "elsewhere")
+            disk.symlink_to("elsewhere")
+        elif case == 8:
+            rows.append(rows[0])
+        if case != 10:
+            (root / "SHA256SUMS").write_text("\n".join(rows) + "\n")
+        result = subprocess.run(["python3", ROOT / "live/source.py", root, "desktop", target],
+                                capture_output=True, text=True, timeout=15)
+        if result.returncode == 1 and result.stderr.startswith("Cannot build media."):
+            return 1
+        result.check_returncode()
+        if [result.stdout.strip()] != versions:
+            raise ValueError("Wrong kernel selected")
+        return 0
