@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "apps"))
 from stack_gate import SERVICES
 from product_feed import UNSIGNED, WARNING
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
+ui["home_choice"].POLICY = (str(ROOT / "out/home-action-amd64"),)
 ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
 settings = Gtk.Settings.get_default()
 settings.set_property("gtk-enable-animations", False)
@@ -29,6 +30,9 @@ if os.getenv("BLASTO_UI_LARGE_TEXT"):
 sample = secrets.token_urlsafe(24)
 calls = []
 engine = False
+protected = False
+secret = secrets.token_hex(24)
+protected_calls = []
 docker_calls = []
 unsigned = False
 alongside = False
@@ -36,7 +40,10 @@ development_calls = []
 phrase = "INSTALL vda c8454570"
 
 
-def request(action, confirmation, progress, apps, trial, account=None, docker=False, development=False):
+def request(action, confirmation, progress, apps, trial, account=None, docker=False, encrypted=False, unlock=None,
+            development=False):
+    protected_calls.append(encrypted)
+    assert unlock == (secret if encrypted and action == "install" else None)
     development_calls.append(development)
     assert development == (unsigned and action == "install" and bool(apps))
     docker_calls.append(docker)
@@ -56,12 +63,13 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
             downloads["development"] = True
         pair = {"windows": {"boot": "/dev/vda5", "system": "/dev/vda6", "capacity": 32768,
                              "start": 51200}} if alongside else {}
-        return {**pair, "warning": UNSIGNED if unsigned else "", "downloads": downloads, "docker": "26" if engine else None, "products": {
+        return {**pair, "warning": UNSIGNED if unsigned else "", "downloads": downloads, "home_system_mib": 8192 if protected else None,
+                "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
                   "version": "1" if key in ("vibe", "pulse", "node", "core") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
-                "size": (128 if alongside else 8) * 1073741824, "confirmation": phrase}
-    if (action, confirmation) != ("install", phrase + (" 68EF-EC01-293D-1ACA" if alongside else "")):
+                "size": (128 if alongside else 12 if protected else 8) * 1073741824, "confirmation": phrase}
+    if (action, confirmation) != ("install", phrase + (" 68EF-EC01-293D-1ACA" if alongside else " HOME" if encrypted else "")):
         raise ValueError("Wrong confirmation")
     progress("Creating a test checkpoint")
     return {"windows": alongside, "checkpoint": "20261225T012345Z-abcdeffedcba"}
@@ -308,6 +316,53 @@ assert docker_calls[-3:] == [False, True, True]
 assert calls[-1] == ("install", phrase, {}, False)
 print("Independent GTK Docker opt-in, local owner, selection review and confirmation passed")
 
+protected = True
+window.start_preview()
+first = wait(window, "Continue")
+option = button(window, "Encrypt my home folder with LUKS2")
+assert option is not None and not option.get_active()
+assert not button(window, "Install Docker Engine, Compose and Buildx").get_active()
+option.set_active(True)
+tab_through(window, [option, first])
+wait(window, "Continue")
+picture(window, "setup-encryption")
+first.clicked()
+wait(window, "Skip Blasto apps")
+assert all(field.get_active_id() == "skip" for field in menus().values())
+assert menus()["Vibe"].set_active_id("install-link")
+wait(window, "Continue").clicked()
+review = wait(window, "Review setup")
+preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+assert not preview.get_active() and not preview.get_sensitive()
+hidden = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.Entry)}
+assert len(hidden) == 4 and all(not w.get_visibility() for w in hidden.values())
+tab_through(window, [*hidden.values(), review, button(window, "Back"), button(window, "Cancel")])
+for field in hidden.values():
+    field.set_text(sample)
+review.clicked()
+assert button(window, "Install Blasto OS") is None
+hidden["Unlock /home"].set_text(secret)
+review.clicked()
+assert button(window, "Install Blasto OS") is None
+hidden["Repeat unlock"].set_text(secret)
+review.clicked()
+confirm = wait(window, "Install Blasto OS")
+assert all(not w.get_text() for w in hidden.values())
+labels = [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
+assert not any(secret in value or sample in value for value in labels)
+assert any("8192 MiB" in value and "LUKS2 protects /home only" in value for value in labels)
+entry, = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+entry.set_text(phrase)
+assert not confirm.get_sensitive()
+entry.set_text(phrase + " HOME")
+assert confirm.get_sensitive()
+confirm.clicked()
+wait(window, "Close")
+assert protected_calls[-3:] == [False, True, True] and not docker_calls[-1]
+assert calls[-1] == ("install", phrase + " HOME", {"vibe": "install-link"}, False)
+print("Optional LUKS2 home, independent credentials, Vibe trial selection and consent passed")
+
+protected = False
 # Revisiting the product screen must invalidate the previous download plan
 # even when Skip all or an empty selection takes the no-request shortcut.
 engine = False

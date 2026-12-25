@@ -435,6 +435,25 @@ The package estimates alone cannot establish that every app launches, that a pub
 
 On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
 
+## Encrypted home installation
+
+On December 25, 2026 UTC, both Core terminal installers created a password-protected owner and a separate LUKS2 home volume on a fresh 12 GiB QEMU disk. Each guest prompted for the unlock passphrase before the owner password, accepted a fresh administrator authentication and created a new system checkpoint. The tests verified the Btrfs mount, the mapper device and its backing partition, the volume identifiers and package state. The two credentials were generated independently and neither appeared in the serial output.
+
+The Core recovery environment restored the initial system while the home volume stayed locked. Each installed guest then accepted the original credentials, kept a file in the user's home, matched the recorded mount and unlock configuration and created another checkpoint. Both virtual disks passed an offline image check.
+
+An earlier amd64 setup stopped before formatting home because the mapper check relied on a parent name missing from the device listing. The successful runs verified the device numbers and the kernel's mapping and backing device information instead. These checks cover [encrypted home](RECOVERY.md#encrypted-home-and-rollback) in the virtual installer. The system, EFI, logs and Docker storage remain unencrypted.
+
+Both Desktop installers then passed the same test on new 12 GiB QEMU disks using the graphical interface. Each selected encrypted home, Docker and optional apps. The owner could cancel service setup and retry a client download without repeating the completed service step. The installed and restored systems verified the home mapping, the saved file and package state. Neither test unlocked home during system recovery. All four disks passed `qemu-img check` after shutdown.
+
+| Storage-enabled private test ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `73682b154e7b03ab8a02ece25f2827303239e95ab803c14a6bfc716965663231` |
+| Core arm64 | `45f6d221c3e2b01f34087e4817ecd0d2e07603a33a6b3bce34cd9a335c34c95e` |
+| Desktop amd64 | `a92276c0948b8bfe032a15557bdc8cff14cb3ef9b5854a5c7546ccccbb0bcca7` |
+| Desktop arm64 | `22e5b61320383d98cb01a9fc9eaf2743a8fe62a9122d16f563a2640088f9a13f` |
+
+The Core images used [6a280f6](https://github.com/blastoinc/os/commit/6a280f65ea1952531a7259b038d51f6bd0f926e9). The Desktop images used [6d89616](https://github.com/blastoinc/os/commit/6d89616a09a6a9883449e814493b3d4252c8ca78) with an isolated HTTPS service and signed test packages. The test never enrolled an account or started a commercial trial. Standard preview ZIPs remain unencrypted. No Windows reservation, physical disk or commercial VM host was tested here.
+
 ## Installed upgrade recovery
 
 On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.

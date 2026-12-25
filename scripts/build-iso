@@ -7,9 +7,10 @@ usage() {
     exit 2
 }
 [[ $# == 2 || ( $# == 3 && ( $3 == --preview-zip || $3 == --windows-kit ) ) ]] || usage
-if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_PRODUCT_URL ||
-                   -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_DEV_PINS || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
-    echo 'Use standard media without application or Docker options for a private kit.' >&2
+if [[ $# == 3 && ( -v BLASTO_INCLUDE_DOCKER || -v BLASTO_INCLUDE_ENCRYPTION ||
+                   -v BLASTO_PRODUCT_URL || -v BLASTO_PRODUCT_DEV_PINS ||
+                   -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_TEST_CA ) ]]; then
+    echo 'Use standard media without application, encrypted home or Docker options for a private kit.' >&2
     exit 2
 fi
 arch=$1
@@ -48,6 +49,10 @@ fi
 scripts/check
 scripts/fetch
 scripts/cache-boot
+if [[ -v BLASTO_INCLUDE_ENCRYPTION ]]; then
+    [[ $BLASTO_INCLUDE_ENCRYPTION == 1 ]] || usage
+    scripts/home-packages "$arch" --fetch --cache-only
+fi
 if [[ -v BLASTO_PRODUCT_URL ]]; then
     scripts/cache-app-runtime "$arch"
 fi

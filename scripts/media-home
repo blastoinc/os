@@ -1,0 +1,60 @@
+#!/usr/bin/python3 -I
+"""Include the three pinned Debian packages and unpack the live session helper."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+from home_bundle import stage
+from pins import ARCHES, require
+
+
+def helper(arch, packages, service):
+    triplet = {"amd64": "x86_64-linux-gnu", "arm64": "aarch64-linux-gnu"}[arch]
+    with tempfile.TemporaryDirectory(dir=service) as work:
+        for name in ("cryptsetup-bin", "libcryptsetup12"):
+            file, = packages.glob(name + "_*.deb")
+            subprocess.run(["dpkg-deb", "--extract", file, work], check=True,
+                           stdin=subprocess.DEVNULL, timeout=60)
+        base = Path(work) / "usr"
+        lib = base / "lib" / triplet / "libcryptsetup.so.12"
+        library = lib.resolve(strict=True)
+        require(library.parent == lib.parent.resolve() and library.is_relative_to(base.resolve())
+                and re.fullmatch(r"libcryptsetup\.so\.12\.[0-9]+\.[0-9]+", library.name),
+                "Unexpected cryptsetup library")
+        for file, name in [(library, lib.name), (base / "sbin/cryptsetup", "cryptsetup"),
+                           (packages / "SHA256SUMS", "home.SHA256SUMS")]:
+            require(file.is_file() and not file.is_symlink(), "Missing encrypted storage input")
+            dest = service / name
+            with dest.open("xb") as out, file.open("rb") as src:
+                shutil.copyfileobj(src, out)
+            dest.chmod(0o755 if name == "cryptsetup" else 0o644)
+
+
+def main():
+    setting = os.environ.get("BLASTO_INCLUDE_ENCRYPTION")
+    if setting is None:
+        return
+    arch, work = sys.argv[1:]
+    require(setting == "1" and arch in ARCHES and os.geteuid() != 0, "Use BLASTO_INCLUDE_ENCRYPTION=1")
+    require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", work), "Unexpected ISO workspace")
+    archive = Path(work) / "iso/blasto"
+    service = Path(work) / "early/install/usr/lib/blasto-live"
+    for directory in (archive, service):
+        require(directory.is_dir() and directory.resolve() == ROOT / directory, "Unexpected ISO directory")
+    packages = archive / "home-packages"
+    stage(arch, ROOT / "out/cache" / ("home-" + arch), packages)
+    helper(arch, packages, service)
+    print("Encrypted home packages available for offline setup")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Encrypted home preparation stopped. {error}")

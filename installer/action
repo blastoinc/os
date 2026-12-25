@@ -23,6 +23,8 @@ import rollback
 import efi
 import owner
 import engine_setup
+import home_choice
+import home_setup
 
 
 def emit(**fields):
@@ -50,7 +52,14 @@ def dispatch(request, disk, *, windows=False):
         require(type(docker) is bool and request.get("action") in ("preview", "install"),
                 "Docker is an installation option.")
         keys.add("docker")
+    encrypted = request.get("encrypted", False)
+    if "encrypted" in request:
+        require(type(encrypted) is bool and request.get("action") in ("preview", "install"),
+                "Encrypted home is an installation option.")
+        keys.add("encrypted")
     if request.get("action") == "install":
+        if encrypted:
+            keys.add("unlock")
         keys.add("account")
         if "development" in request:
             require(request["development"] is True, "Invalid unsigned development approval.")
@@ -63,6 +72,7 @@ def dispatch(request, disk, *, windows=False):
             "Product choices apply only to installation.")
     op = request["action"]
     if windows:
+        require(not encrypted, "Encrypted home requires a blank virtual disk.")
         from windows_install import preview, install as install_pair, recovery, restore
         require(op not in ("repair-efi", "check-efi"), "Never apply blank-disk EFI repair to Windows.")
     if op == "preview":
@@ -73,10 +83,11 @@ def dispatch(request, disk, *, windows=False):
         target = preview(disk, arch) if windows else {"confirmation": disk.confirmation}
         catalog, warning = delivery.catalogue(disk.profile, arch)
         available = catalog.entries if catalog else {}
-        order = delivery.review(apps, trial, disk, arch, catalog, docker)
+        order = delivery.review(apps, trial, disk, arch, catalog, docker, encrypted=encrypted)
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
              **target, products=choices(disk.profile, available), warning=warning,
-             docker=engine_setup.offer(arch), downloads=order.summary())
+             docker=engine_setup.offer(arch), downloads=order.summary(),
+             home_system_mib=None if windows else home_setup.offer(arch, disk.size))
     elif op == "check-efi":
         require(not request["confirmation"], "Unexpected EFI confirmation.")
         emit(**efi.inspect(disk))
@@ -94,14 +105,20 @@ def dispatch(request, disk, *, windows=False):
         emit(previous=action(disk, request["confirmation"]))
     elif op == "install":
         if not windows:
-            require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
+            require(request["confirmation"] == home_choice.phrase(disk.confirmation, encrypted),
+                    "Confirmation did not match.")
         account = owner.check(request["account"])
-        args = (request["confirmation"], lambda message: emit(progress=message), apps, trial, account, docker)
+        secure = None
+        if encrypted:
+            secure = home_choice.select(disk.size, len(home_setup.NAMES), account.mode,
+                                        request["unlock"], account.password)
+        confirmation = request["confirmation"] if windows else disk.confirmation
+        args = (confirmation, lambda message: emit(progress=message), apps, trial, account, docker)
         dev = request.get("development", False)
         if windows:
             key = install_pair(disk, *args, development=dev)
         else:
-            key = install(*args, development=dev)
+            key = install(*args, secure=secure, development=dev)
         emit(installed=disk.name, checkpoint=key, windows=windows)
     else:
         raise Refused("Unknown action.")

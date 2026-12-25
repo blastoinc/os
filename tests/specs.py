@@ -35,6 +35,8 @@ import development_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
+import home_setup_fixture
+import home_recovery_fixture
 import recovery_fixture
 import power_update_fixture
 import restore_interruption_fixture
@@ -264,7 +266,7 @@ RUNNERS = {
         "consent": span("stack-consent", 4),
     }, span("stack-action", 10), stack_action),
     "apps-setup-download": ("os.apps.setup-download.v1", {
-        "scenario": span("setup-download-case", 39),
+        "scenario": span("setup-download-case", 48),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
         "scenario": span("services-case", 41),
@@ -279,7 +281,7 @@ RUNNERS = {
         "scenario": span("product-transfer-case", 26),
     }, span("product-transfer-result", 4), lambda run, v: run("product-feed", v["scenario"] + 42)),
     "apps-media": ("os.apps.media.v1", {
-        "scenario": span("app-media-case", 29),
+        "scenario": span("app-media-case", 36),
     }, span("app-media-result", 1), lambda run, v: run("app-media", v["scenario"])),
     "apps-qualification": ("os.apps.qualification.v1", {
         "scenario": span("qualification-case", 28),
@@ -290,6 +292,9 @@ RUNNERS = {
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
+    "recovery-encrypted-home": ("os.recovery.encrypted-home.v1", {
+        "scenario": span("protected-case", 45),
+    }, span("protected-outcome", 5), lambda run, v: home_recovery_fixture.exercise(v["scenario"])),
     "recovery-restore-interruption": ("os.recovery.restore-interruption.v1", {
         "scenario": span("restore-cut-case", 41),
     }, span("restore-cut-result", 2), lambda run, v: run("restore-interruption", v["scenario"])),
@@ -339,7 +344,7 @@ RUNNERS = {
         "scenario": span("storage-case", 19),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 55),
+        "scenario": span("guard-case", 61),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
@@ -419,8 +424,11 @@ RUNNERS = {
     "docker-recovery": ("os.docker.recovery.v1", {
         "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
+    "install-encrypted-home": ("os.install.encrypted-home.v1", {
+        "scenario": span("home-case", 48),
+    }, span("home-result", 4), lambda run, v: run("encrypted-home", v["scenario"])),
     "install-home-packages": ("os.install.home-packages.v1", {
-        "scenario": span("home-package-case", 22),
+        "scenario": span("home-package-case", 24),
     }, span("home-package-result", 1), lambda run, v: run("home-packages", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
@@ -434,7 +442,7 @@ RUNNERS = {
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
     "release-portable": ("os.release.portable.v1", {
-        "scenario": span("portable-case", 39),
+        "scenario": span("portable-case", 40),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 60),
@@ -512,6 +520,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "encrypted-home":
+            return home_setup_fixture.exercise(target, *args)
         if tool == "home-packages":
             return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":

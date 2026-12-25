@@ -7,10 +7,13 @@ import subprocess
 import time
 import sys
 
+protected = "--encrypt-home" in sys.argv
+capacity = 12 if protected else 8
 assert os.geteuid() != 0
 assert subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() in (b"qemu", b"kvm")
 windows = "--windows" in sys.argv
-serial, size = ((b"BLASTO-WINDOWS", 256 << 30) if windows else (b"BLASTO-TARGET", 8 << 30))
+assert not (windows and protected)
+serial, size = ((b"BLASTO-WINDOWS", 256 << 30) if windows else (b"BLASTO-TARGET", capacity << 30))
 assert subprocess.check_output(["lsblk", "-ndo", "SERIAL", "/dev/vda"]).strip() == serial
 assert int(subprocess.check_output(["lsblk", "-bdno", "SIZE", "/dev/vda"])) == size
 ui = runpy.run_path("/usr/bin/blasto-installer", run_name="blasto_ui")
@@ -64,13 +67,17 @@ def submit(attempt):
     if windows:
         assert "UNSIGNED DEVELOPMENT BUILD" in labels() and "Install alongside Windows" in labels()
         assert any("Format only /dev/vda5" in label and "/dev/vda6" in label for label in labels())
+    if protected:
+        option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton) and "LUKS2" in w.get_label())
+        assert not option.get_active() and any("protects /home only" in label for label in labels())
+        option.set_active(True)
     engine = "--install-docker" in sys.argv
     if engine:
-        option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+        option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton) and "Docker Engine" in w.get_label())
         assert not option.get_active() and "Docker Engine" in option.get_label()
         option.set_active(True)
     first.clicked()
-    skip = show("Skip Blasto apps" if engine else "Skip all", "products")
+    skip = show("Skip Blasto apps" if engine or protected else "Skip all", "products")
     fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
     signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
     assert len(fields) == 6 and not signup.get_active()
@@ -102,14 +109,20 @@ def submit(attempt):
         proceed.clicked()
     login = show("Review setup", "login")
     preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-    assert not preview.get_active() and preview.get_sensitive() != (windows or engine or selecting)
+    assert not preview.get_active() and preview.get_sensitive() != (windows or protected or engine or selecting)
     hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
-    assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
+    assert len(hidden) == (4 if protected else 2) and all(not w.get_visibility() for w in hidden)
     if "--owner" in sys.argv:
         password = getpass.getpass("BLASTO_GUI_SECRET ")
-        for field in hidden:
-            field.set_text(password)
+        entries = {w.get_accessible().get_name(): w for w in hidden}
+        for name in ("Password", "Repeat password"):
+            entries[name].set_text(password)
         del password
+        if protected:
+            unlock = getpass.getpass("BLASTO_GUI_UNLOCK ")
+            for name in ("Unlock /home", "Repeat unlock"):
+                entries[name].set_text(unlock)
+            del unlock
     else:
         preview.set_active(True)
     login.clicked()
@@ -119,7 +132,10 @@ def submit(attempt):
         assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
     assert any("Start Docker at boot" in label for label in labels()) == engine
     entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
-    phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))
+    suffix = " HOME" if protected else ""
+    phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}" + suffix, value))
+    if protected:
+        assert any("LUKS2 protects /home only" in label and "8192 MiB" in label for label in labels())
     assert not confirm.get_sensitive()
     entry.set_text("INSTALL vda WRONG")
     assert not confirm.get_sensitive()
