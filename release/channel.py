@@ -134,6 +134,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("prepare", help="Write a Release file to stdout for independent review and signing")
+    inspect = commands.add_parser("check", help="Compare proposed metadata with an independent local build")
+    inspect.add_argument("release", type=Path, help="Release file awaiting an independent signature")
     finalize = commands.add_parser("assemble", help="Verify the signed metadata and stage the archive locally")
     finalize.add_argument("--keyring", type=Path, required=True, help="Independently trusted publisher certificate")
     finalize.add_argument("--inrelease", type=Path, required=True, help="Clearsigned Release metadata")
@@ -144,6 +146,9 @@ def main():
     files = archive(directory)
     if args.action == "prepare":
         sys.stdout.buffer.write(metadata(files, now))
+    elif args.action == "check":
+        compare_release(read(args.release, 65536), files, now)
+        print("Release metadata matches these guest packages. Publisher signature still required.")
     else:
         os.umask(0o022)
         print(assemble(directory, files, args.inrelease, args.keyring, now))

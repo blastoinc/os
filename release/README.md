@@ -16,7 +16,7 @@ sha256sum out/blasto-hw-*.deb
 scripts/apt-channel prepare >out/Release
 ```
 
-Review the changes, control fields, payloads, notices, test evidence and both package hashes. Have a release operator independently reproduce and compare the Release file using the original date and the approved packages. Keep the build inputs unchanged through assembly.
+Review the changes, control fields, payloads, notices, test evidence and both package hashes. On a separate trusted checkout, have the release operator compare the proposed metadata with the approved packages using `scripts/apt-channel check out/Release`. This step checks the contents before signing. Keep the build inputs unchanged through assembly.
 
 ## Sign outside the build
 

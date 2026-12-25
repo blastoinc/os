@@ -100,6 +100,12 @@ def exercise(directory, guest_input=None):
         files = channel.archive(out)
         prepared = cli("prepare")
         signed = sign(prepared, "InRelease")
+        release = directory / "proposal"
+        release.write_bytes(prepared)
+        assert b"matches these guest packages" in cli("check", release)
+        release.write_bytes(prepared.replace(b"Suite: trixie", b"Suite: unstable"))
+        cli("check", release, error=True)
+        release.write_bytes(prepared)
         # Deliberately use another public keyring without the disposable signer.
         other = Path("/usr/share/keyrings/debian-archive-keyring.pgp")
         assert other.is_file()
@@ -120,6 +126,7 @@ def exercise(directory, guest_input=None):
         package = out / "blasto-hw-arm64.deb"
         original = package.read_bytes()
         package.write_bytes(original + b"\n")
+        cli("check", release, error=True)
         assemble(signed, error=True)
         assert not repo.exists()
         package.write_bytes(original)
