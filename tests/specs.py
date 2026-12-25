@@ -32,6 +32,7 @@ import media_fixture
 import manifest_fixture
 import clean_fixture
 import inventory_fixture
+import cli_inventory_fixture
 import download_fixture
 import preview_fixture
 import removable_fixture
@@ -303,6 +304,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "release-cli-inventory": ("os.release.cli-inventory.v1", {
+        "scenario": span("cli-report-case", 26),
+    }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -389,6 +393,8 @@ def measure(path, target):
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
             return download_fixture.measure(target, run, *args)
+        if tool == "cli-inventory":
+            return cli_inventory_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":

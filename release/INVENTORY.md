@@ -36,3 +36,29 @@ The December 25, 2026 review used the local Debian 13 images with `blasto-hw` 0.
 | Desktop | arm64 | 686 | 2 | 82 | 529 | 460 | 0 |
 
 Every report is marked **review required**. A package name in dpkg identifies the installed record. Confirm origin against signed archive metadata and retain corresponding source, build scripts and notices for the exact release. Review the ISO overlay, separately compiled Blasto tools and Rust dependencies, artwork, generated boot media, firmware, desktop defaults and any optional product bundles separately. Review containers and VM exports against their own file sets. Repeat on the final sanitized, signed candidate and complete the [distribution checklist](../LICENSING.md#before-distributing-an-image).
+
+## CLI containers
+
+Run the [local container checks](../CONTAINERS.md#local-build-and-test) on trusted, freshly built files. Use the same build tree as the two native packages and the Docker and OCI archives. The report uses Python, dpkg and rootless umoci. It needs neither a running daemon nor a registry connection.
+
+```sh
+scripts/container-inventory
+```
+
+The [reader](cli_inventory.py) checks the local SHA-256 list, verifies both Docker saves and the OCI archive and requires identical image manifest digests for each CPU across formats. It unpacks the verified layers into a temporary directory for inspection. No program from the image is executed. The report covers the shared OCI filesystem. The [separate import test](../tests/container-archives) also exercises Docker save compatibility. Run both checks.
+
+Review `out/inventory-cli/amd64/` and `out/inventory-cli/arm64/` together. Move existing reports aside before another run. A failed run publishes neither folder.
+
+- `summary.json` identifies the archive pair and image manifest. Review missing notices even if the command succeeded.
+- `binary-packages.tsv` separates Debian packages installed in the container from the local package used as the source of copied files. The image only contains selected files from `blasto-hw`. Its dpkg database has no installation record for that package.
+- `source-packages.tsv`, `linked-sources.tsv` and `notices/` follow the disk report format. Check `common-licenses/` for the Debian texts referred to by individual packages.
+- `blasto-files.tsv` covers the native adviser, its wrapper, the status script, architecture label and both Blasto notice files. The reader checks the files against the local tool package, checkout and intended CPU. Review the copied `NOTICE` as well.
+
+On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://github.com/blastoinc/os/commit/3d74c7eb387841cd7c6e5c1ca93a3624c2f06ffd) used the tools from `blasto-hw` 0.4.0-1. Both local Docker tags ran offline as the unprivileged user. The four independent archive imports passed the adviser, status and license checks.
+
+| CPU | Installed Debian packages | Additional source references | Distinct source versions including the tool package | Distinct notices | Common license names | Missing package notices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| amd64 | 78 | 71 | 121 | 56 | 26 | 0 |
+| arm64 | 78 | 70 | 120 | 56 | 26 | 0 |
+
+These records do not establish publisher identity, verify every base package against a signed Debian index or supply corresponding source. Keep the reports marked **review required**. Recheck the final archives, license obligations, linked code and distribution rights before publishing to a registry.

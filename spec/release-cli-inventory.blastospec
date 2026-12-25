@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "operation": "os.release.cli-inventory.v1",
+  "revision": 1,
+  "purpose": "Associate each CLI release archive with selected Blasto files, Debian sources and copyright notices.",
+  "inputs": {
+    "scenario": {"min":0,"max":26,"unit":"cli-report-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"cli-report-result"},
+  "examples": [
+    {"id":"record","rule":"Record a held package and additional sources with exact copies of the native tools.","inputs":{"scenario":0},"expected":1},
+    {"id":"package-cpu","rule":"Reject the package for the other CPU.","inputs":{"scenario":1},"expected":0},
+    {"id":"stamp","rule":"Check the target stamp.","inputs":{"scenario":2},"expected":0},
+    {"id":"binary","rule":"Reject a different adviser.","inputs":{"scenario":3},"expected":0},
+    {"id":"wrapper","rule":"Require the matching adviser wrapper.","inputs":{"scenario":4},"expected":0},
+    {"id":"license","rule":"Detect a changed license.","inputs":{"scenario":5},"expected":0},
+    {"id":"notice","rule":"Detect a changed NOTICE.","inputs":{"scenario":6},"expected":0},
+    {"id":"status","rule":"Detect changes to the CLI status program.","inputs":{"scenario":7},"expected":0},
+    {"id":"escape","rule":"Reject a linked payload.","inputs":{"scenario":8},"expected":0},
+    {"id":"foreign","rule":"Reject packages for another CPU.","inputs":{"scenario":9},"expected":0},
+    {"id":"pending","rule":"Reject an unfinished package operation.","inputs":{"scenario":10},"expected":0},
+    {"id":"incomplete","rule":"Require the expected Debian base.","inputs":{"scenario":11},"expected":0},
+    {"id":"duplicate","rule":"Do not count the copied tools as an installed package.","inputs":{"scenario":12},"expected":0},
+    {"id":"database","rule":"Reject a linked status file.","inputs":{"scenario":13},"expected":0},
+    {"id":"missing","rule":"Record a missing Debian copyright for review.","inputs":{"scenario":14},"expected":2},
+    {"id":"empty","rule":"Reject an empty copyright file.","inputs":{"scenario":15},"expected":0},
+    {"id":"outside","rule":"Do not read notices from the host.","inputs":{"scenario":16},"expected":0},
+    {"id":"common","rule":"Reject a missing common license collection.","inputs":{"scenario":17},"expected":0},
+    {"id":"alias","rule":"Only resolve common licenses within their directory.","inputs":{"scenario":18},"expected":0},
+    {"id":"pair","rule":"Match the Docker and OCI platform descriptors.","inputs":{"scenario":19},"expected":3},
+    {"id":"mismatch","rule":"Reject different Docker and OCI manifests.","inputs":{"scenario":20},"expected":0},
+    {"id":"tag","rule":"Require the local build tag.","inputs":{"scenario":21},"expected":0},
+    {"id":"duplicate-hash","rule":"Reject duplicate checksum listings.","inputs":{"scenario":22},"expected":0},
+    {"id":"names","rule":"Reject a changed checksum list.","inputs":{"scenario":23},"expected":0},
+    {"id":"modified","rule":"Detect a changed Docker save.","inputs":{"scenario":24},"expected":0},
+    {"id":"linked","rule":"Reject a linked combined archive.","inputs":{"scenario":25},"expected":0},
+    {"id":"absent","rule":"Reject a missing Docker save.","inputs":{"scenario":26},"expected":0}
+  ]
+}
