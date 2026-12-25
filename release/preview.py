@@ -81,8 +81,58 @@ DUAL = {
 }
 
 
+# The transfer guide describes the owner's last setup step. Check its files in
+# the installed payload, not just the graphical installer in the live session.
+OWNER_TOOLS = (
+    "usr/bin/blasto-apps", "usr/lib/blasto/common-app", "usr/lib/blasto/common_apps.py",
+    "usr/lib/blasto/install-common", "usr/lib/blasto/common.list",
+)
+OWNER_DESKTOP = (
+    "usr/lib/blasto/common_gui.py", "usr/lib/blasto/common_desktop.py",
+    "usr/local/share/applications/blasto-apps.desktop", "etc/xdg/autostart/blasto-welcome.desktop",
+)
+OWNER_CORE = ("etc/profile.d/blasto-apps.sh",)
+
+
+def check_common_apps(names, profile):
+    require(profile in ("desktop", "core"), "Unknown owner profile")
+    expected = OWNER_TOOLS + (OWNER_DESKTOP if profile == "desktop" else OWNER_CORE)
+    for path in OWNER_TOOLS + OWNER_DESKTOP + OWNER_CORE:
+        count = names.count("install/usr/lib/blasto-live/installed/" + path)
+        require(count == int(path in expected) and "install/" + path not in names,
+                "Check the Common Apps files for this edition and rebuild the ISO. See " + path)
+
+
+def verify_common_apps(initrd, arch, profile):
+    """Compare each staged owner file without unpacking or executing media contents."""
+    require(arch in EFI and profile in ("desktop", "core"), "Unknown owner build")
+    listing = capture("cpio", "-itv", "--numeric-uid-gid", "--quiet", stdin=initrd).decode().splitlines()
+    for path in OWNER_TOOLS + (OWNER_DESKTOP if profile == "desktop" else OWNER_CORE):
+        leaf = Path(path).name
+        original = OUT / ("common-app-" + arch) if leaf == "common-app" else ROOT / "installer" / leaf
+        require(original.is_file() and not original.is_symlink() and 0 < original.stat().st_size <= 8 * 1024**2,
+                "Keep the original build inputs for " + path)
+        data = original.read_bytes()
+        if leaf == "common-app":
+            # A mixed build could copy the same wrong program into both places.
+            machine = {"amd64": 62, "arm64": 183}[arch]
+            require(len(data) >= 64 and data[:7] == b"\x7fELF\x02\x01\x01" and
+                    int.from_bytes(data[18:20], "little") == machine,
+                    "Rebuild the native Common Apps catalog for " + arch)
+        mode = "-rwxr-xr-x" if leaf in ("blasto-apps", "install-common", "common-app") else "-rw-r--r--"
+        item = "install/usr/lib/blasto-live/installed/" + path
+        rows = [line.split() for line in listing if line.endswith(" " + item)]
+        # Ignore cpio's calendar fields. Check the exact permissions, single
+        # hard link, root ownership and byte count before reading the contents.
+        require(len(rows) == 1 and rows[0][:5] == [mode, "1", "0", "0", str(len(data))],
+                "Unexpected owner file metadata for " + path)
+        actual = capture("cpio", "-i", "--quiet", "--to-stdout", item, stdin=initrd)
+        require(actual == data, "The ISO and local Common Apps build differ for " + path)
+
+
 def check_initrd(names, profile, *, windows=False, kind=None):
     check_installer_paths(names)
+    check_common_apps(names, profile)
     require(all(names.count(name) == int(windows) for name in DUAL), "Wrong installer for this kit")
     # Standard ISOs built before the Windows installer have no mode file.
     if windows or TARGET in names or kind is not None:
@@ -124,6 +174,7 @@ def extract(iso, arch, profile, scratch, *, windows=False):
     names = capture("cpio", "-it", "--quiet", stdin=initrd).decode().splitlines()
     kind = capture("cpio", "-i", "--to-stdout", "--quiet", TARGET, stdin=initrd) if TARGET in names else None
     check_initrd(names, profile, windows=windows, kind=kind)
+    verify_common_apps(initrd, arch, profile)
     del initrd
     root = scratch / "base"
     squash = media / "system.squashfs"
