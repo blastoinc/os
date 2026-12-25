@@ -19,7 +19,8 @@ if [ "$mode" = live ]; then
         grep -Fqx "Blasto OS | $profile | $arch | VM qemu" <<<"$guest_report"
     fi
     if [ "${media:-default}" = usb ]; then
-        grep -qF '[media]' <<<"$guest_report"
+        grep -Fqx 'Boot | uefi | usb' <<<"$guest_report"
+        grep -qF '[absent]' <<<"$guest_report"
         test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
         test "$(cat /sys/block/sda/ro)" = 1
         test "$(cat /sys/block/sda/removable)" = 1

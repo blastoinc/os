@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from target import DISK, LIVE, platform_model
+from target import DISK, LIVE, boot_device, platform_model
 
 POLICY = ("/usr/lib/blasto/guest-check",)
 ARCHES = {"amd64", "arm64"}
@@ -24,15 +24,6 @@ def query(*args):
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
         pass
     return ""
-
-
-def medium(mount):
-    fields = mount.split()
-    if len(fields) != 3 or fields[0] != "iso9660" or fields[2].split(",")[0] != "ro":
-        return "unknown"
-    if re.fullmatch("/dev/sr[0-9]+", fields[1]):
-        return "optical"
-    return "other"
 
 
 def driver(path, devices, allowed):
@@ -103,9 +94,9 @@ def observed_model(disk, devices, machine):
         return False
 
 
-def storage(sysfs, machine="unknown"):
+def storage(sysfs, source=None, machine="unknown"):
     try:
-        disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name)]
+        disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name) and p.name != source]
         if len(disks) != 1:
             return Storage("multiple" if disks else "absent")
         disk, = disks
@@ -138,8 +129,9 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
     vm = vm if vm in MACHINES else "unknown"
     profile = "desktop" if (live / "base/usr/bin/startlxqt").is_file() else "core"
     firmware = "uefi" if (sysfs / "firmware/efi").is_dir() else "unknown"
-    media = medium(observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS", "-M", live / "media"))
-    disk = storage(sysfs, machine=vm)
+    mount = observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", live / "media")
+    media, source = boot_device(mount, sysfs)
+    disk = storage(sysfs, source, machine=vm)
     action = subprocess.check_output(
         [*policy, cpu, vm, firmware, media, profile, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()

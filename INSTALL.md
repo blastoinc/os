@@ -11,7 +11,7 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 ## Prepare a virtual machine
 
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
-2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. Start offline.
+2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
 
@@ -27,7 +27,7 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
-Check the guest CPU, hypervisor type, UEFI boot, optical media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
+Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
 | Observation | What to check |
 | --- | --- |
@@ -183,6 +183,21 @@ python3 tests/interrupted-install.py arm64
 ```
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
+
+## Test installation from virtual USB
+
+Build fresh standard Core and Desktop ISOs from the same revision. Use separate output directories for each test. Run the Core command for terminal setup or the Desktop command for GTK setup. Replace `amd64` with `arm64` for an ARM guest.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --usb-media
+python3 tests/install-vm.py amd64 --profile desktop --gui --usb-media
+```
+
+The test attaches the matching ISO as read-only USB mass storage on an emulated xHCI controller. It creates a separate blank VirtIO disk and a temporary owner. Setup, the first installed boot, recovery from the Core USB image and the restored boot all run offline. The runner checks ISO digests before and after the exercise.
+
+The [installer](installer/target.py) can exclude one device from its target count when the mounted ISO uses that whole device. The mount must be read-only and its major and minor device numbers must match sysfs. The device must also be read-only, removable and attached through `usb-storage` or `uas`. Every other disk still counts. Setup requires exactly one eligible fixed virtual disk and verifies that the whole target is blank before installation.
+
+These commands attach no host USB devices. They do not qualify physical flash drives, personal disks, Windows dual boot or another hypervisor.
 
 ## Test a storage controller
 
