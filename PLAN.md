@@ -13,6 +13,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
 - [x] Verify [public DNS, HTTPS, signed APT indexes and an upgrade simulation](RESULTS.md#public-debian-updates) before and after rollback on both CPUs.
 - [x] Apply a [package upgrade from Debian](RESULTS.md#debian-package-upgrade-and-rollback) and restore the stable version on both CPUs.
+- [x] Exercise [simulated Wi-Fi association, reconnection and cleanup](RESULTS.md#simulated-wi-fi-after-installation-and-recovery) on both Desktop CPUs before and after a Btrfs restore.
 - [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.

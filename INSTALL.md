@@ -197,6 +197,19 @@ The guest installs Debian’s `iotop-c` from Trixie, then upgrades only that uti
 
 The recovery ISO restores the checkpoint immediately before the upgrade. After reboot, the test checks the stable version, the executable and the entire dpkg status file against their previous hashes. It also checks the retained home marker and runs `dpkg --audit`. A successful run covers one utility. A complete distribution upgrade needs separate testing.
 
+### Test simulated Wi-Fi
+
+Build the standard Desktop and Core ISOs for the guest CPU. Use a fresh test disk for each run. This test uses NetworkManager on the installed Desktop and the matching Core ISO for Btrfs recovery.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --network-test virtual-wifi --recover
+python3 tests/install-vm.py arm64 --profile desktop --network-test virtual-wifi --recover
+```
+
+QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
+
+This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
+
 ### Run the internet test on GitHub
 
 Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to include the real package change and recovery above. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
