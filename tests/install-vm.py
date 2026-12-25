@@ -2,7 +2,7 @@
 """Install from an ISO into a new test image, eject the ISO and boot that image."""
 import argparse
 import base64
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import gzip
 from io import BytesIO
 import json
@@ -293,7 +293,7 @@ def repair_test(console, arch, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, docker=False, controller=None, efi=False):
+        network="offline", fresh=True, docker=False, controller=None, mirror=None, efi=False):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -304,6 +304,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     with parent, channel, path.open("wb") as log:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
                                         fresh=fresh, transaction=apt or kernel or docker)
+        if network == "mirror" and phase == "installed":
+            import guest_mirror
+            options = guest_mirror.attach(options, mirror)
         proc = launch(arch, profile, folder, live, channel,
                       kernel_media=kernel and phase == "installed", network=options, controller=controller,
                       docker_media=docker and phase == "installed")
@@ -470,9 +473,13 @@ def main():
                           help="Restore the OS and verify a later Docker image and volume survive")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install Core and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet"), default="offline",
-                        help="Opt in to DHCP only or external Debian HTTPS and APT checks on a new owner VM")
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror"), default="offline",
+                        help="Test restricted DHCP, a local Debian mirror or external HTTPS on a new owner VM")
     args = parser.parse_args()
+    if args.network_test == "mirror":
+        if args.profile != "core":
+            parser.error("Debian mirror tests require a fresh Core disk")
+        args.recover = True
     transaction = args.apt_recover or args.kernel_recover or args.docker_recover
     if args.storage:
         try:
@@ -514,7 +521,7 @@ def main():
         parser.error("--gui needs a new Desktop disk")
     folder = ROOT / "out" / f"installed-{args.profile}-{args.arch}"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "vm.lock").open("w") as lock:
+    with (folder / "vm.lock").open("w") as lock, ExitStack() as resources:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         disk = folder / "test.qcow2"
         if disk.is_symlink() or folder.is_symlink():
@@ -522,6 +529,9 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
+            if args.network_test == "mirror":
+                import guest_mirror
+                extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
             size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover) else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)

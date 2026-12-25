@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.vm.installed-network.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Use network access only for explicitly requested tests of fresh installed owner VMs.",
   "inputs": {
-    "scenario": {"min":0,"max":19,"unit":"network-case"}
+    "scenario": {"min":0,"max":28,"unit":"network-case"}
   },
-  "output": {"min":0,"max":3,"unit":"network-mode"},
+  "output": {"min":0,"max":4,"unit":"network-mode"},
   "examples": [
     {"id":"offline-setup","rule":"Give the standard installer no network card.","inputs":{"scenario":0},"expected":0},
     {"id":"offline-installed","rule":"Keep installed boots offline by default.","inputs":{"scenario":1},"expected":0},
@@ -27,6 +27,15 @@
     {"id":"phase","rule":"Reject unknown connected phases.","inputs":{"scenario":16},"expected":3},
     {"id":"force-live","rule":"The VM launcher strips optional network arguments for live media.","inputs":{"scenario":17},"expected":0},
     {"id":"force-swap","rule":"The replacement test always stays disconnected.","inputs":{"scenario":18},"expected":0},
-    {"id":"force-kernel","rule":"A kernel fixture disk blocks connected tests.","inputs":{"scenario":19},"expected":0}
+    {"id":"force-kernel","rule":"A kernel fixture disk blocks connected tests.","inputs":{"scenario":19},"expected":0},
+    {"id":"mirror-setup","rule":"Installer media cannot contact the mirror.","inputs":{"scenario":20},"expected":0},
+    {"id":"mirror-guest","rule":"Expose only the restricted in-memory network with a fixed local reader.","inputs":{"scenario":21},"expected":4},
+    {"id":"mirror-recovery","rule":"Do not expose the reader during recovery.","inputs":{"scenario":22},"expected":0},
+    {"id":"mirror-restored","rule":"Confirm restored state with only restricted DHCP.","inputs":{"scenario":23},"expected":1},
+    {"id":"mirror-preview","rule":"The mirror exercise requires a local owner.","inputs":{"scenario":24},"expected":3},
+    {"id":"mirror-existing","rule":"Do not run the mirror exercise on an existing disk.","inputs":{"scenario":25},"expected":3},
+    {"id":"mirror-products","rule":"Keep product qualification offline.","inputs":{"scenario":26},"expected":3},
+    {"id":"mirror-other","rule":"Keep other package drills on a separate VM.","inputs":{"scenario":27},"expected":3},
+    {"id":"mirror-path","rule":"Refuse a different program in the guest forwarding rule.","inputs":{"scenario":28},"expected":3}
   ]
 }

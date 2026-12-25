@@ -111,3 +111,18 @@ python3 tests/install-vm.py arm64 --network-test internet --recover
 Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. It makes no package upgrade and does not change trust settings. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+
+## Test a local Debian mirror
+
+This separate Core test checks Debian package delivery over a restricted virtual network. The builder needs current Debian inputs. The VM has no external route. Use the [host prerequisites](BUILD.md#host-prerequisites), a matching Core ISO and a fresh test directory.
+
+```sh
+scripts/fetch
+scripts/cache-profile amd64 docker
+scripts/docker-packages amd64
+python3 tests/install-vm.py amd64 --network-test mirror --timeout 5600
+```
+
+Repeat with `arm64`. The [mirror builder](tests/guest_mirror.py) checks the current signed trixie, trixie-updates and trixie-security releases and the matching package indexes. It takes only Debian’s small `tini` package from the Docker cache. No engine or container is needed.
+
+During the first installed boot, QEMU forwards the guest-only HTTP address to a temporary, fixed [file reader](tests/mirror_http.py). It opens no host listening port. The [guest](tests/installed-mirror) uses separate APT source, cache and index paths, Debian’s keyring and the installed checkpoint hook. It refreshes all three suites, simulates an upgrade and installs the package. The second boot checks the original package database after rollback with no mirror attached. Keep the production HTTPS sources unchanged. This test does not cover public connectivity, backports or a full distribution upgrade.
