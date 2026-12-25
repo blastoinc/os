@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.installed-network.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Use network access only for explicitly requested tests of fresh installed owner VMs.",
   "inputs": {
-    "scenario": {"min":0,"max":28,"unit":"network-case"}
+    "scenario": {"min":0,"max":37,"unit":"network-case"}
   },
   "output": {"min":0,"max":4,"unit":"network-mode"},
   "examples": [
@@ -36,6 +36,15 @@
     {"id":"mirror-existing","rule":"Do not run the mirror exercise on an existing disk.","inputs":{"scenario":25},"expected":3},
     {"id":"mirror-products","rule":"Keep product qualification offline.","inputs":{"scenario":26},"expected":3},
     {"id":"mirror-other","rule":"Keep other package drills on a separate VM.","inputs":{"scenario":27},"expected":3},
-    {"id":"mirror-path","rule":"Refuse a different program in the guest forwarding rule.","inputs":{"scenario":28},"expected":3}
+    {"id":"mirror-path","rule":"Refuse a different program in the guest forwarding rule.","inputs":{"scenario":28},"expected":3},
+    {"id":"manual-core","rule":"Use an explicit manual run to build one Core CPU and check the installed and restored guests online.","inputs":{"scenario":29},"expected":2},
+    {"id":"no-pr-guest","rule":"Do not run an internet-connected guest on a pull request.","inputs":{"scenario":30},"expected":3},
+    {"id":"no-push-guest","rule":"Do not run an internet-connected guest on a push.","inputs":{"scenario":31},"expected":3},
+    {"id":"main-only","rule":"Require the main branch for the hosted guest run.","inputs":{"scenario":32},"expected":3},
+    {"id":"hosted-cpu","rule":"Refuse a CPU outside the two supported builds.","inputs":{"scenario":33},"expected":3},
+    {"id":"fresh-runner","rule":"Require a fresh hosted installation target before building.","inputs":{"scenario":34},"expected":3},
+    {"id":"failed-build","rule":"Skip the hosted guest when the offline build fails.","inputs":{"scenario":35},"expected":3},
+    {"id":"failed-guest","rule":"Propagate a failed hosted test without announcing a pass.","inputs":{"scenario":36},"expected":3},
+    {"id":"old-build","rule":"Reject even a broken symbolic link at the hosted build destination.","inputs":{"scenario":37},"expected":3}
   ]
 }
