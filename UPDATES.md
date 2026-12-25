@@ -4,7 +4,7 @@ Blasto OS follows Debian 13 **Trixie** on amd64 and arm64. Keeping the Debian ke
 
 ## Updating a running system
 
-Both development disks have Debian's signed APT sources for `trixie`, `trixie-updates`, `trixie-security` and `trixie-backports`. The OS uses the Debian archive keyring. Use backports only for a specific need and test them separately. Keep the codename fixed until a major release migration has passed on both CPUs.
+Both development disks have Debian's signed APT sources for `trixie`, `trixie-updates`, `trixie-security` and `trixie-backports`. The OS uses the Debian archive keyring. The [Btrfs APT hook](RECOVERY.md#apt-transaction-checkpoints) is tested separately from the ordinary ext4 development disks. Use backports only for a specific need and test them separately. Keep the codename fixed until a major release migration has passed on both CPUs.
 
 On a disposable, networked installation use the administrator account to refresh the index, inspect the proposed changes and apply the ordinary upgrade.
 
