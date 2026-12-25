@@ -68,9 +68,9 @@ The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `b
 
 ### Optional Blasto products
 
-During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Vibe, Bots and Pulse can each include their own trial signup link with installation. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
+Desktop setup offers individual product and trial links. Skip all products for an offline installation. **Every Blasto product installation requires Blasto Core.** Product software and [Stack Installer](https://github.com/blastoinc/stack-installer) must download on demand. The [current preview](APPS.md) offers links while the download path is qualified. Only the [trial service](https://blasto.dev/trial/) sets eligibility, duration and expiry. [Product and service qualification](PLAN.md#before-item-1--optional-product-setup) comes before AI item 1.
 
-A [private x86-64 test](RESULTS.md#private-amd64-application-startup) installed Vibe, Bots, Command Center and Node in graphical setup and opened each after Btrfs recovery. ARM64 commercial builds, Pulse, online enrollment and trial expiry still need verification.
+An [earlier x86-64 test](RESULTS.md#private-amd64-application-startup) installed Vibe, Bots, Command Center and Node from retired test media. It verified startup after recovery. The new delivery path needs separate amd64 and arm64 tests.
 
 ## Future ideas
 

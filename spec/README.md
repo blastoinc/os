@@ -9,7 +9,9 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
-| [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
+| [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
+| [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
@@ -210,7 +212,11 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
-[os.apps.media.v1](apps-media.blastospec) tests explicit build opt-in, publisher verification, CPU, media paths, cache integrity and copy boundaries. Output 0 means no packages, 1 means a refusal and 2 means a verified bundle with both matching runtime files. The [fixture](../tests/app_media_fixture.py) supplies isolated library digests. Real builds verify the Debian index and files separately.
+[os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
+
+[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Cases 0–17 exercise transfers and cases 18–22 cover the handoff. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
+
+[os.apps.media.v1](apps-media.blastospec) revision 3 tests exclusion on both editions. The [runner](../tests/app_media_fixture.py) exercises staged products, legacy options, unexpected contents, Docker, encrypted home, wrong CPUs, changed paths and package records. Output 0 means an allowed product-free result and 1 means refusal. Previous private media inclusion is retired.
 
 [os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup. Revision 2 adds cases 25–33 for early configuration of app and runtime pre-dependencies and malformed APT sequences. The runner unpacks and configures generated packages without maintainer scripts into a temporary, unprivileged dpkg database. It checks file contents and final package status. Revision 3 adds cases 34–42 for linked installs, individual and general signup links, mixed selections, unsupported plans, unavailable packages and disk space.
 

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 sys.path.insert(0, str(ROOT / "live"))
 import inventory
-from audit import audit, read
+from audit import audit, check_installer_paths, read
 from inventory import capture
 from source import verify, require
 
@@ -74,6 +74,7 @@ def check_loader(data, arch):
 
 
 def check_initrd(names, profile):
+    check_installer_paths(names)
     for path in ("init", "bin/busybox", "install/usr/bin/blasto-install", "install/usr/bin/blasto-guest",
                  "install/usr/lib/blasto-live/guest_report.py", "install/usr/lib/blasto/guest-check"):
         require(names.count(path) == 1, "Missing or duplicate live installer file")

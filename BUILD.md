@@ -147,7 +147,7 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
-Desktop builds omit product packages by default. The [private bundle instructions](APPS.md#prepare-a-trusted-private-package-bundle) cover the optional build keyring, verified libraries and installer tests. Keep these images private. Build Core without the keyring.
+All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. [Product verification](APPS.md#check-private-product-installers) works in a separate host folder. No app folder is an ISO input.
 
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 

@@ -1,47 +1,61 @@
 #!/usr/bin/python3 -I
-"""Explicit opt-in for a trusted packager to add private apps to a Desktop ISO."""
-from pathlib import Path
+"""Enforce a product-free installer before the initramfs is packed."""
 import os
+from pathlib import Path
 import re
-import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "apps"))
-from stack import ARCHES, require, stage
+sys.path.insert(0, str(ROOT / "live"))
+from audit import check_installer_paths
 sys.path.insert(0, str(ROOT / "vm"))
-from optional import runtime
+from docker_bundle import NAMES as DOCKER
+from home_bundle import POOLS as HOME
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Unexpected installer content. Keep Blasto products off installation media.")
+
+
+def check_archives(directory, arch, expected):
+    require(directory.is_dir() and not directory.is_symlink())
+    names = set()
+    for path in directory.iterdir():
+        require(path.is_file() and not path.is_symlink())
+        if path.name == "SHA256SUMS":
+            continue
+        match = re.fullmatch(r"([a-z0-9.+-]+)_[A-Za-z0-9.+:~%_-]+_(all|" + arch + r")\.deb", path.name)
+        require(match and match[1] in expected and match[1] not in names)
+        names.add(match[1])
+    require(names == expected and (directory / "SHA256SUMS").is_file())
 
 
 def main():
-    arch, profile, directory = sys.argv[1:]
-    key = os.environ.get("BLASTO_APP_KEYRING")
-    if key is None:
-        return
-    require(os.geteuid() != 0 and arch in ARCHES and profile == "desktop",
-            "Optional apps require a private Desktop build by an unprivileged packager")
-    target = Path(directory)
-    require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}/iso/blasto", directory) and
-            target.is_dir() and target.resolve() == ROOT / target,
-            "Unexpected app destination")
-    for name in ("apps", "app-runtime"):
-        require(not (target / name).exists() and not (target / name).is_symlink(),
-                "Existing app media")
-    require(Path(key).is_absolute(), "Use an absolute path to the trusted publisher certificate")
-    # Do not trust a key carried over from a staged download. Verify against the
-    # independently supplied key and copy only the authenticated files.
-    with tempfile.TemporaryDirectory(dir=target) as temp:
-        private = Path(temp)
-        names = stage(ROOT / "out" / ("apps-" + arch), arch, Path(key), private / "apps")
-        runtime(arch, private / "app-runtime")
-        (private / "app-runtime").rename(target / "app-runtime")
-        (private / "apps").rename(target / "apps")
-    print("Private Desktop image with verified packages for", ", ".join(names))
+    arch, profile, folder = sys.argv[1:]
+    if "BLASTO_APP_KEYRING" in os.environ:
+        raise ValueError("BLASTO_APP_KEYRING has been retired. Build without embedded products.")
+    require(arch in ("amd64", "arm64") and profile in ("core", "desktop"))
+    require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", folder))
+    work = Path(folder)
+    early, media = work / "early", work / "iso/blasto"
+    for directory in (early, media):
+        require(directory.is_dir() and directory.resolve() == ROOT / directory)
+    require(list((work / "iso").iterdir()) == [media])
+    allowed = {"vmlinuz"}
+    if os.environ.get("BLASTO_INCLUDE_DOCKER") == "1":
+        check_archives(media / "docker-packages", arch, DOCKER)
+        allowed.add("docker-packages")
+    if os.environ.get("BLASTO_INCLUDE_ENCRYPTION") == "1":
+        check_archives(media / "home-packages", arch, set(HOME))
+        allowed.add("home-packages")
+    require({p.name for p in media.iterdir()} == allowed)
+    require((media / "vmlinuz").is_file() and not (media / "vmlinuz").is_symlink())
+    check_installer_paths(p.relative_to(early).as_posix() for p in early.rglob("*"))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        sys.exit(f"Cannot add private packages. {error}")
+    except (OSError, ValueError) as error:
+        sys.exit(f"Cannot prepare installer. {error}")

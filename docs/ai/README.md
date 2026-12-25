@@ -6,6 +6,8 @@ Complete [optional product setup and trial signup](../../PLAN.md#before-item-1--
 
 ## Required Blasto Core integration
 
+Use [Stack Installer](https://github.com/blastoinc/stack-installer) to install AI service components on demand after explicit consent. Keep the installer, services and models off OS media. Follow the [product delivery requirements](../../APPS.md#delivery-requirements). Leave the offline OS usable if the person skips or cancels setup.
+
 All 20 features must use Blasto Core (`blastoinc/core`) for AI requests. This applies to the terminal and desktop, including local or remote inference. Use Core’s supported interface and respect its permission, routing and spending decisions. Never fall back to a direct provider call.
 
 For each feature, record the Core interface used and show the following in its PR.

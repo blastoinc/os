@@ -1,7 +1,6 @@
 """Find optional packages only in the pinned, signed Debian index for one CPU."""
 from datetime import datetime, timezone
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 
@@ -41,18 +40,6 @@ def cache(arch, pools, directory):
                 require(digest(copy) == sha, "Changed Debian package")
                 copy.replace(file)
             print(f"Verified {name}")
-
-
-def runtime(arch, dest):
-    """Copy the exact Debian inputs to a new read-only-media staging directory."""
-    dest.mkdir()
-    with (dest / "SHA256SUMS").open("x") as inventory:
-        for sha, name, _ in approved(arch, APP_LIBS):
-            file = CACHE / ("app-runtime-" + arch) / name
-            require(file.is_file() and not file.is_symlink(), "Run scripts/cache-app-runtime first")
-            shutil.copyfile(file, dest / name)
-            require(digest(dest / name) == sha, "Cached library changed")
-            inventory.write(f"{sha}  {name}\n")
 
 
 if __name__ == "__main__":
