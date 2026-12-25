@@ -47,10 +47,12 @@ import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
 import signing_fixture
+import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
 import windows_fixture
+import windows_kit_fixture
 import windows_live_fixture
 import desktop_devices_fixture
 import browser_fixture
@@ -389,7 +391,7 @@ RUNNERS = {
         "scenario": span("portable-case", 39),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 38),
+        "scenario": span("preview-case", 44),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
@@ -397,8 +399,14 @@ RUNNERS = {
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
+    "windows-kit": ("os.windows.kit.v1", {
+        "scenario": span("windows-kit-case", 30),
+    }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-mbr": ("os.windows.mbr.v1", {
+        "scenario": span("windows-mbr-case", 14),
+    }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
-        "scenario": span("windows-live-case", 57),
+        "scenario": span("windows-live-case", 58),
     }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
     "windows-action": ("os.windows.action.v1", {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
@@ -416,6 +424,9 @@ RUNNERS = {
     "release-signing": ("os.release.signing.v1", {
         "scenario": span("signing-case", 12),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
+    "windows-signing": ("os.release.windows-signing.v1", {
+        "scenario": span("windows-signing-case", 8),
+    }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -519,6 +530,10 @@ def measure(path, target):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
+        if tool == "windows-kit":
+            return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-mbr":
+            return windows_live_fixture.protective(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
@@ -533,6 +548,8 @@ def measure(path, target):
             return download_fixture.measure(target, run, *args)
         if tool == "linux-signing":
             return signing_fixture.measure(target, *args)
+        if tool == "windows-signing":
+            return windows_signing_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
         if tool == "source-archive":
