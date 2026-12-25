@@ -68,6 +68,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Exported disk boots](vm-export-boot.blastospec) | Plan local disk conversions and boot each base through a private overlay | Format selection, persisted files or refusal |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Linux release signing](release-signing.blastospec) | Sign ISO, VM image and APT metadata with the pinned GPG key | Signed and verified files or refusal |
 | [Windows release signing](windows-signing.blastospec) | Require Azure Artifact Signing variables before a Windows release | Present settings or refusal |
@@ -196,6 +197,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Disk exports
 
 `os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
+
+[os.vm.export-boot.v1](vm-export-boot.blastospec) revision 1 checks [format selection and overlays](../tests/export_boot.py). The [fixtures](../tests/export_boot_fixture.py) ask the native host selector about both guest CPUs and exercise the QEMU disk tools on small volumes. All four formats are tested on the host. Only QCOW2 is planned as a disk export for ARM64. Output 0 means refusal or interrupted execution, 1 means a complete format list and 2 means two successful opens per overlay. A full [installation and two boots](../DOWNLOADS.md#build-and-check-local-disk-formats) are separate.
 
 ### Download list
 

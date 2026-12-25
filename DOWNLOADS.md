@@ -109,6 +109,21 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
+### Boot the converted disks in QEMU
+
+On the [Linux build host](BUILD.md#host-prerequisites), build the native tools and the matching [standard ISOs](INSTALL.md). Leave each ISO and its checksum together. Desktop also needs the matching Core ISO. Run the [offline conversion trial](tests/export_boot.py) as a regular user. Reserve space under `out/` for a temporary installation, one conversion and its writes.
+
+```sh
+python3 tests/export_boot.py amd64
+python3 tests/export_boot.py arm64
+python3 tests/export_boot.py amd64 --profile desktop
+python3 tests/export_boot.py arm64 --profile desktop
+```
+
+Each command creates one blank disk and installs with a locked disposable account. The test converts that installation to each planned disk format for its CPU. It starts each conversion with fresh UEFI variables, no ISO and no network. A temporary overlay receives all writes. Two disk boots must find the installed system and verify that files in the home directory and root filesystem survive a restart. The test checks the original, each base disk, each overlay and the ISO digests. Temporary VM files are discarded. The test never accepts a user disk.
+
+QEMU reads these files through its own drivers and presents a VirtIO disk to Linux. This checks file conversion and bootability under QEMU. Direct import, boot, networking and recovery checks on the [target hypervisors](docs/VM-TRIALS.md) remain separate.
+
 ## Inspect a local kernel
 
 The [kernel inventory](tests/kernel_inventory.py) checks 50 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
