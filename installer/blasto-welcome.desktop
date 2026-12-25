@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Choose common apps
+Exec=/usr/bin/blasto-apps --first-login
+Icon=blasto-os
+Terminal=false
+OnlyShowIn=LXQt;

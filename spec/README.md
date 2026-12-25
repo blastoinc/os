@@ -7,6 +7,9 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | File | Decision | Observable output |
 | --- | --- | --- |
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
+| [Common app guide](apps-common-guide.blastospec) | Start with an activity and ask about desktop shortcuts separately | Availability, review, consent and installed files |
+| [Debian app installation](apps-common-debian.blastospec) | Authorize fixed package choices with the APT checkpoint enabled | Refusal, refresh, installation or verified result |
+| [Desktop shortcuts](apps-common-shortcuts.blastospec) | Copy trusted launchers to a private desktop without overwriting files | Created, already identical or refused |
 | [Common applications](apps-common-catalog.blastospec) | Select a native Debian offer by activity and edition | Exact package, launcher or terminal-only flag, or refusal |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
