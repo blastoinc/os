@@ -17,7 +17,7 @@ sudo apt upgrade
 
 Review the proposed package list before accepting it. Reboot after kernel updates and check `uname -r` and `dpkg --audit`. Back up personal files separately and verify a [recovery point](RECOVERY.md) before updating. A live session discards changes at shutdown. The default QEMU tests intentionally restrict networking. An offline provisioning test alone cannot establish that internet or unattended updates work.
 
-Debian does not update our custom package, themes, firmware loader or recovery policy. A signed Blasto package repository, a key rotation process and published support dates are release requirements. Until then, test those changes in a rebuilt VM. Never disable APT signature checking to install a development build.
+Debian does not update our custom package, themes, firmware loader or recovery policy. The [Blasto APT staging tool](release/README.md) prepares signed updates for our own guest tools. A public endpoint, production certificate, key rotation process and published support dates are still pending. Until then, test those changes in a rebuilt VM. Never disable APT signature checking to install a development build.
 
 ## Refreshing build inputs
 
