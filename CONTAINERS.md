@@ -67,11 +67,11 @@ BLASTO_INCLUDE_DOCKER=1 scripts/build-iso arm64 desktop
 python3 tests/install-vm.py arm64 --profile desktop --gui --install-docker --recover
 ```
 
-A build with both Docker and private Blasto products needs the [authorized app keyring and bundle](APPS.md#prepare-a-trusted-private-package-bundle) as well. The choice of Docker never selects a product, and the trial checkbox never selects Docker. Inspect the final summary before confirming.
+Choosing Docker never selects a Blasto product. Adding a signup link never selects Docker. Inspect the final summary before confirming.
 
 The build rechecks the signed Debian archives and embeds a package list in the live initramfs. Setup verifies package files against that list, simulates the combined selection without network access and installs the packages before the initial checkpoint. Verify the ISO itself from a trusted source. An inventory on untrusted media cannot establish authenticity.
 
-On test media with both Docker and the [signed test fixtures](APPS.md#tests), add `--fixture-apps` to the graphical command to verify a combined installation. Keep test keys and private packages out of releases. See [installed results](RESULTS.md#docker-selected-during-setup).
+See the [installed results](RESULTS.md#docker-selected-during-setup).
 
 The seven package files checked on December 25, 2026 total 88.6 MiB for amd64 and 63.4 MiB for arm64. Debian's Installed-Size fields add up to about 374 MiB and 307 MiB respectively. Allow extra space for images, volumes, caches and snapshots. Container data has [separate Btrfs subvolumes](RECOVERY.md#disk-layout) and needs separate backups.
 

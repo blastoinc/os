@@ -346,7 +346,7 @@ The Docker service was enabled. The local user had no write access to the daemon
 
 ### Docker and optional products together
 
-The graphical installer on an 8 GiB QEMU disk kept Docker separate from the product list. Both architectures installed Docker Engine, Compose, Buildx and a signed data-only Vibe package in the same offline transaction. The ARM64 selection also installed a Pulse test package. Both tests added Vibe and Bots trial links, Command Center information and the general signup page. No account was registered or trial started.
+This earlier fixture run predates on-demand distribution. The graphical installer on an 8 GiB QEMU disk kept Docker separate from the product list. Both architectures installed Docker Engine, Compose, Buildx and a signed data-only Vibe package in the same offline transaction. The ARM64 selection also installed a Pulse test package. Both tests added Vibe and Bots trial links, Command Center information and the general signup page. No account was registered or trial started.
 
 The guests signed in with a local password, reached LXQt, passed the package and link checks and verified restricted access to Docker. They repeated those checks after restoring the initial Btrfs checkpoint. These are setup tests with [test packages](APPS.md#tests). The [private application startup checks](#private-amd64-application-startup) use actual desktop applications separately.
 
