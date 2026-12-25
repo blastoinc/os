@@ -386,7 +386,7 @@ RUNNERS = {
         "scenario": span("app-shortcuts-case", 28),
     }, span("app-shortcuts-result", 1), lambda run, v: run("common", "shortcuts", v["scenario"])),
     "apps-common-vm": ("os.apps.common-vm.v1", {
-        "scenario": span("common-vm-case", 37),
+        "scenario": span("common-vm-case", 44),
     }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
     "apps-common-catalog": ("os.apps.common-catalog.v1", {
         "edition": span("common-edition", 2), "app": span("common-id", 26),

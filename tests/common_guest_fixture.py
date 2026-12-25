@@ -28,15 +28,28 @@ def measure(arch, case):
                    20: record.replace(key, b"invalid")}.get(case, record)
             guest.checkpoint(log, key if case == 16 else b"initial")
         elif case >= 32:
-            phase = "installed" if case in (32, 33) else "install" if case == 37 else "restored"
+            phase = "installed" if case in (32, 33, 44) else "install" if case == 37 else "restored"
             query, test = guest.cache_checks(phase)
             with TemporaryDirectory() as tmp:
                 cache = Path(tmp) / "blasto-common-test"
-                if case in (33, 34, 35):
+                if case in (33, 34, 35, 41, 42, 43):
                     cache.mkdir()
                 if case == 35:
                     (cache / "archives").mkdir()
                     (cache / "archives/package.deb").write_bytes(b"test")
+                elif case in (38, 39):
+                    cache.write_bytes(b"" if case == 38 else b"archive")
+                elif case in (40, 44):
+                    empty = Path(tmp) / "empty"
+                    empty.mkdir()
+                    cache.symlink_to(empty, target_is_directory=True)
+                elif case == 41:
+                    (cache / "empty").mkdir()
+                elif case in (42, 43):
+                    other = Path(tmp) / "blasto-common-other"
+                    other.mkdir()
+                    if case == 43:
+                        (other / ".index").touch()
                 (Path(tmp) / "unrelated").touch()
                 # Execute the guest's exact find predicate unprivileged in scratch space.
                 command = query.replace(b"sudo -n find ", b"find ").replace(b"/var/cache/apt", b".")

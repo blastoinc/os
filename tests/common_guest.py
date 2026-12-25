@@ -60,8 +60,9 @@ def cache_checks(phase):
     # No files should remain below it. A successful live transaction leaves
     # neither the subvolume nor a stub.
     require(phase in ("installed", "restored"), "Unknown cache check")
-    path = b"blasto-common-*" if phase == "installed" else b"blasto-common-*/*"
-    return [b"cache=$(sudo -n find /var/cache/apt -path '/var/cache/apt/" + path + b"' -print -quit)",
+    reject = b"" if phase == "installed" else rb" ! \( -type d -empty \)"
+    return [b"cache=$(sudo -n find /var/cache/apt -maxdepth 1 -name 'blasto-common-*'" +
+            reject + b" -print -quit)",
             b'test -z "$cache"']
 
 
