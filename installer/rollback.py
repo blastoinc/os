@@ -12,17 +12,23 @@ from target import detect
 
 def filesystem(disk):
     require(disk.state == "occupied", "No installed disk found.")
+    # The live console can become ready before udev publishes the second
+    # partition's GPT label. Settle first, without relaxing any disk checks.
+    run("udevadm", "settle", "--timeout=30")
     parts = {p.name for p in (Path("/sys/block") / disk.name).iterdir()
              if p.is_dir() and (p / "partition").exists()}
     require(parts == {disk.part(1).name, disk.part(2).name}, "Unexpected virtual disk layout.")
     for part, label, kind in ((disk.part(1), "BLASTO-EFI", "vfat"),
                               (disk.part(2), "BLASTO-SYSTEM", "btrfs")):
-        require(run("lsblk", "-ndo", "PKNAME", part) == disk.name and
-                run("lsblk", "-ndo", "PARTLABEL", part) == label and
-                run("blkid", "-p", "-s", "TYPE", "-o", "value", part) == kind and
-                not run("lsblk", "-ndo", "MOUNTPOINTS", part) and
+        require(run("lsblk", "-ndo", "PKNAME", part) == disk.name,
+                f"Unexpected parent disk for {part}.")
+        require(run("lsblk", "-ndo", "PARTLABEL", part) == label,
+                f"Could not verify the {label} partition label on {part}.")
+        require(run("blkid", "-p", "-s", "TYPE", "-o", "value", part) == kind,
+                f"Unexpected filesystem on {part}.")
+        require(not run("lsblk", "-ndo", "MOUNTPOINTS", part) and
                 not any((Path("/sys/class/block") / part.name / "holders").iterdir()),
-                "Only an offline Blasto VM installation can be recovered.")
+                f"Partition {part} is in use. Boot the live ISO for offline recovery.")
     uuid = run("blkid", "-p", "-s", "UUID", "-o", "value", disk.part(2))
     require(UUID.fullmatch(uuid), "Unknown filesystem ID.")
     return uuid

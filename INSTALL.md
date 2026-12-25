@@ -10,7 +10,7 @@ Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use 
 
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
 2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. Start offline.
-3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU the installer also requires the VirtIO disk serial `BLASTO-TARGET`. The [test runner](tests/install-vm.py) sets this automatically.
+3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
 
 For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS.md#guest-storage-controllers) lacks the VMware PVSCSI driver.
@@ -106,6 +106,21 @@ The owner tests generate a temporary password and verify console login and `sudo
 Run the separate [Docker recovery test](CONTAINERS.md#check-container-data-after-rollback) on a fresh Core disk to check that a local image and named volume survive a system restore.
 
 Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.
+
+## Test a storage controller
+
+On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first. Keep its verified GRUB package in the cache. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
+
+```sh
+python3 tests/firmware-storage.py amd64
+python3 tests/firmware-storage.py arm64
+python3 tests/install-vm.py amd64 --storage nvme
+python3 tests/install-vm.py arm64 --storage scsi
+```
+
+The [firmware check](tests/firmware-storage.py) puts a standalone GRUB marker on a temporary EFI partition and tries each controller without an ISO or network. A difference from the [recorded results](RESULTS.md#starting-and-recovering-from-a-virtual-disk) requires investigation. It never changes installer policy.
+
+Use `--storage virtio`, `--storage nvme` or `--storage scsi` on either CPU. `scsi` selects VirtIO SCSI. Use `--storage sata` only on amd64. The runner rejects unsupported combinations before creating a disk. Each run installs Core offline with an owner, verifies the boot disk, restores the first Btrfs checkpoint and checks the disk again. The new controller choices require the specific QEMU model, transport, device name and test serial checked by [Blasto](src/storage-action.blasto). A matching controller alone never permits installation.
 
 ## Test the installed network
 
