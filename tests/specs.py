@@ -15,6 +15,7 @@ import branding
 import exports
 import media_fixture
 import clean_fixture
+import inventory_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -209,7 +210,7 @@ RUNNERS = {
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
-        "scenario": span("bundle-case", 12),
+        "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 3),
@@ -228,6 +229,9 @@ RUNNERS = {
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "release-inventory": ("os.release.inventory.v1", {
+        "scenario": span("inventory-case", 24),
+    }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -263,6 +267,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "inventory":
+            return inventory_fixture.measure(target, *args)
         if tool == "artwork":
             return branding.exercise(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)

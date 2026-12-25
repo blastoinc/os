@@ -40,6 +40,13 @@ Description: Data-only OS installer test fixture
     return file
 
 
+def incomplete(file, mode):
+    """A publisher can accidentally sign intact control fields and an incomplete final archive."""
+    data = file.read_bytes()
+    member = data.index(b"data.tar ")
+    file.write_bytes(data[:member if mode == 13 else member + 60 + 512])
+
+
 def unsigned(root, arch):
     root.mkdir()
     lines = []
@@ -74,6 +81,15 @@ def verify(arch, scenario):
                     f.write(b"modified")
             elif scenario == 12:
                 key = FIXTURES / "publisher.asc"
+        if scenario in (13, 14):
+            incomplete(first, scenario)
+            key = FIXTURES / "incomplete.asc"
+            signed = FIXTURES / f"incomplete-{arch}-{scenario}.asc"
+            shutil.copyfile(signed, source / "InRelease")
+            # Prove the refusal occurs after authentication, not because a fixture drifted.
+            records = stack.read_index(source, arch, key)
+            assert len(records) == 2 and all(stack.checksum(file) == digest for digest, file in records.values())
+            assert stack.control(first, "Package") == "vibe-desktop"
         if scenario == 1:
             with first.open("ab") as payload:
                 payload.write(b"changed")
