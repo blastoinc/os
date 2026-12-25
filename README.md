@@ -41,6 +41,8 @@ Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `
 
 These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Test Docker Engine, Compose and Buildx as an optional developer profile.
 
+Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native adviser with Docker. A local build can also export offline Docker archives and a combined OCI image.
+
 ## What we write in Blasto
 
 The [source directory](src/) contains native tools for hardware advice, resource reporting and recovery checks. Installation policy and update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
