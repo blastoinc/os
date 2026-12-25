@@ -198,16 +198,24 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
+        def screenshot(name):
+            capture = folder / f"gui-{name}.ppm"
+            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+            if len(set(capture.read_bytes()[64:])) < 32:
+                raise RuntimeError("Installer display is blank")
+
         exercise = ("missing", "changed", "complete") if outage else ("complete",)
         for result in exercise:
             warning = ("warning",) if development and (apps or result != "complete") else ()
             for stage in ("review", "products", *warning, "login", "confirm", result):
-                console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
-                name = stage if result == "complete" or stage == result else f"{result}-{stage}"
-                capture = folder / f"gui-{name}.ppm"
-                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
-                if len(set(capture.read_bytes()[64:])) < 32:
-                    raise RuntimeError("Installer display is blank")
+                if stage == "complete":
+                    # A fast disk or an older image may finish without a visible meter.
+                    if console.wait(rb"BLASTO_GUI_(METER|SHOW complete)").group(1) == b"METER":
+                        screenshot("scan")
+                        console.wait(b"BLASTO_GUI_SHOW complete")
+                else:
+                    console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
+                screenshot(stage if result == "complete" or stage == result else f"{result}-{stage}")
                 if stage in ("missing", "changed"):
                     outage.refused(stage)
                 console.send(stage.encode())
