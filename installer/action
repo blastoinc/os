@@ -4,10 +4,12 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import resource
 import subprocess
 import sys
 
 if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
     sys.path.insert(0, "/usr/lib/blasto-live")
@@ -17,6 +19,7 @@ from products import catalogue, choices, prepare
 from install import install
 from target import detect
 import rollback
+import owner
 
 
 def emit(**fields):
@@ -25,8 +28,8 @@ def emit(**fields):
 
 def main():
     require(len(sys.argv) == 1 and os.geteuid() == 0, "Run the live installer.")
-    raw = sys.stdin.buffer.readline(1025)
-    require(0 < len(raw) <= 1024, "Invalid request length.")
+    raw = sys.stdin.buffer.readline(4097)
+    require(0 < len(raw) <= 4096, "Invalid request length.")
     request = json.loads(raw)
     with open("/run/blasto-installer.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -34,7 +37,11 @@ def main():
 
 
 def dispatch(request, disk):
-    require(type(request) is dict and set(request) == {"action", "confirmation", "apps", "trial"} and
+    require(type(request) is dict, "Invalid request.")
+    keys = {"action", "confirmation", "apps", "trial"}
+    if request.get("action") == "install":
+        keys.add("account")
+    require(set(request) == keys and
             type(request["action"]) is str and type(request["confirmation"]) is str and
             type(request["apps"]) is dict and type(request["trial"]) is bool, "Invalid request.")
     apps, trial = request["apps"], request["trial"]
@@ -55,7 +62,8 @@ def dispatch(request, disk):
         emit(previous=rollback.restore(disk, request["confirmation"]))
     elif op == "install":
         require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
-        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial)
+        account = owner.check(request["account"])
+        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account)
         emit(installed=disk.name, checkpoint=key)
     else:
         raise Refused("Unknown action.")

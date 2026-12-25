@@ -45,7 +45,7 @@ def exercise(parent, console):
         execute("qmp_capabilities")
         console.wait(b"BLASTO_CONSOLE_READY")
         console.send(b"stty -echo; export TERM=dumb")
-        console.send(b"if blasto-install; then printf 'BLASTO_%s_FAILED\\n' TEST; "
+        console.send(b"if blasto-install --preview-account; then printf 'BLASTO_%s_FAILED\\n' TEST; "
                      b"else printf 'BLASTO_%s_STOPPED\\n' INSTALLER; fi")
         answer = console.wait(rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n").group(1)
         console.send(answer)

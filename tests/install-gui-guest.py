@@ -73,6 +73,13 @@ if "--fixture-apps" in sys.argv:
     button.clicked()
 else:
     skip.clicked()
+login = show("Review setup", "login")
+preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+assert not preview.get_active()
+hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
+preview.set_active(True)
+login.clicked()
 confirm = show("Install Blasto OS", "confirm")
 entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
 phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))

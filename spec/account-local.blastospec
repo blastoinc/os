@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.account.local.v1",
+  "revision": 1,
+  "purpose": "Choose local administrator sign-in or an explicit locked preview. Preserve the password boundary during offline setup.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"account-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"account-state"},
+  "examples": [
+    {"id":"owner","rule":"Create the administrator only after Debian accepts a password.","inputs":{"scenario":0},"expected":2},
+    {"id":"preview","rule":"Allow an explicit preview with no password and no administrator privileges.","inputs":{"scenario":1},"expected":1},
+    {"id":"preview-password","rule":"Refuse a preview that carries a password.","inputs":{"scenario":2},"expected":0},
+    {"id":"empty","rule":"Refuse empty administrator passwords.","inputs":{"scenario":3},"expected":0},
+    {"id":"short","rule":"Reject 14 characters.","inputs":{"scenario":4},"expected":0},
+    {"id":"minimum","rule":"Allow 15 printable characters.","inputs":{"scenario":5},"expected":2},
+    {"id":"maximum","rule":"Allow 128 printable ASCII characters.","inputs":{"scenario":6},"expected":2},
+    {"id":"long","rule":"Refuse 129 characters without truncation.","inputs":{"scenario":7},"expected":0},
+    {"id":"byte-boundary","rule":"Accept 255 UTF-8 bytes within the character bound.","inputs":{"scenario":8},"expected":2},
+    {"id":"too-many-bytes","rule":"Reject a password above the byte limit.","inputs":{"scenario":9},"expected":0},
+    {"id":"space","rule":"Refuse whitespace alone.","inputs":{"scenario":10},"expected":0},
+    {"id":"newline","rule":"Reject a line break before invoking the system tool.","inputs":{"scenario":11},"expected":0},
+    {"id":"null","rule":"Reject a null byte.","inputs":{"scenario":12},"expected":0},
+    {"id":"carriage","rule":"Reject a carriage return.","inputs":{"scenario":13},"expected":0},
+    {"id":"wrong-input","rule":"Reject non-text passwords.","inputs":{"scenario":14},"expected":0},
+    {"id":"unicode","rule":"Preserve Unicode and spaces.","inputs":{"scenario":15},"expected":2},
+    {"id":"unknown-mode","rule":"Refuse arbitrary account modes.","inputs":{"scenario":16},"expected":0},
+    {"id":"unexpected-field","rule":"Never accept a user-supplied account ID.","inputs":{"scenario":17},"expected":0},
+    {"id":"missing-mode","rule":"Do not infer permission for automatic login.","inputs":{"scenario":18},"expected":0},
+    {"id":"unexpected-console","rule":"Stop before enabling a password on an unfamiliar console setup.","inputs":{"scenario":19},"expected":0},
+    {"id":"unexpected-sudo","rule":"Refuse unexpected privilege on the starting account.","inputs":{"scenario":20},"expected":0},
+    {"id":"pam-error","rule":"Do not grant sudo when password setup fails.","inputs":{"scenario":21},"expected":0},
+    {"id":"group-error","rule":"Check the final administrator group membership.","inputs":{"scenario":22},"expected":0}
+  ]
+}
