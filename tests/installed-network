@@ -1,6 +1,7 @@
 #!/bin/bash
 # Only for an explicitly connected disposable test VM, after booting from disk.
 set -euo pipefail
+trap 'echo "Network test stopped at line $LINENO"' ERR
 export LC_ALL=C
 [[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
 [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
@@ -13,17 +14,32 @@ case ${2:?} in
     *) exit 2 ;;
 esac
 sudo -n true
+# A restricted DHCP server can deliberately omit the router option.
+# Identify the test NIC directly, independently of default routes.
+nic=
 for _ in {1..120}; do
-    nic=$(ip -4 route show default | awk 'NR==1 && $4=="dev" {print $5}')
-    if [[ $nic == e* ]] && ip -4 -o addr show dev "$nic" scope global | grep -Fq ' dynamic '; then
+    for file in /sys/class/net/e*/address; do
+        if [[ -r $file && $(cat "$file") == "52:54:00:ba:57:$suffix" ]]; then
+            path=${file%/address}
+            nic=${path##*/}
+        fi
+    done
+    if [[ -n $nic ]] && ip -4 -o addr show dev "$nic" scope global | grep -Fq ' dynamic '; then
         break
     fi
     sleep 1
 done
-[[ $nic == e* && $(cat "/sys/class/net/$nic/address") == "52:54:00:ba:57:$suffix" ]]
+[[ -n $nic ]]
+echo BLASTO_NET_ADAPTER
 ip -4 -o addr show dev "$nic" scope global | grep -Fq ' dynamic '
-getent ahostsv4 _gateway >/dev/null
 echo BLASTO_NET_DHCP
+if [[ -n $(ip -4 route show default dev "$nic") ]]; then
+    getent ahostsv4 _gateway >/dev/null
+    echo BLASTO_NET_GATEWAY
+else
+    echo BLASTO_NET_NO_DEFAULT
+    [[ $1 == isolated ]]
+fi
 if [[ $1 == internet ]]; then
     timeout 45 getent ahostsv4 deb.debian.org >/dev/null
     echo BLASTO_NET_DNS
