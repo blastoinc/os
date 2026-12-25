@@ -18,6 +18,7 @@ import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
+import controller_fixture
 import branding
 import exports
 import media_fixture
@@ -237,6 +238,9 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-controllers": ("os.vm.controllers.v1", {
+        "scenario": span("controller-case", 26),
+    }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
@@ -293,6 +297,8 @@ def measure(path, target):
             return channel_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
+        if tool == "controllers":
+            return controller_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "source":

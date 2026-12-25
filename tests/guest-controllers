@@ -1,0 +1,65 @@
+# Run only on Core live media in the dedicated controller test guest.
+set -euo pipefail
+trap 'printf "Controller check stopped at line %s\n" "$LINENO"' ERR
+test "$(id -un)" = blasto
+test "$(id -u)" != 0
+test "$(findmnt -n -o FSTYPE /)" = overlay
+test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
+test "$(ls /sys/class/net)" = lo
+test "$(systemd-detect-virt --vm)" = qemu
+test "$(dpkg --print-architecture)" = "${arch:?}"
+# A label proves the kernel and udev read the filesystem through that controller.
+# Confirm the loaded driver through its sysfs ancestry, independently of /dev name.
+probed=()
+for label in VIRTIO SCSI NVME SATA PVSCSI; do
+    case $label in
+        VIRTIO) expected=virtio_blk ;;
+        SCSI) expected=virtio_scsi ;;
+        NVME) expected=nvme ;;
+        SATA) expected=ahci ;;
+        PVSCSI) expected=vmw_pvscsi ;;
+    esac
+    link="/dev/disk/by-label/BST-$label"
+    # Debian's current ARM64 image omits vmw_pvscsi. Report the limitation
+    # only if QEMU actually presented the device and no driver bound to it.
+    if [[ $arch == arm64 && $label == PVSCSI ]] && ! /usr/sbin/modinfo "$expected" >/dev/null 2>&1; then
+        /usr/sbin/modinfo nvme >/dev/null
+        udevadm settle --timeout=30
+        present=0
+        for pci in /sys/bus/pci/devices/*; do
+            if [[ $(<"$pci/vendor") == 0x15ad && $(<"$pci/device") == 0x07c0 ]]; then
+                test ! -L "$pci/driver"
+                present=$((present + 1))
+            fi
+        done
+        test "$present" = 1
+        test ! -e "$link"
+        test ! -L "$link"
+        echo "BLASTO_CONTROLLER_UNSUPPORTED PVSCSI"
+        continue
+    fi
+    for _ in {1..60}; do
+        if [[ -b $link ]]; then break; fi
+        sleep 1
+    done
+    dev=$(readlink -e "$link")
+    test -b "$dev"
+    test "$(lsblk -dnbo SIZE "$dev")" -eq 25165824
+    test "$(lsblk -dno TYPE "$dev")" = disk
+    test -z "$(lsblk -dno MOUNTPOINTS "$dev")"
+    for prior in "${probed[@]}"; do test "$dev" != "$prior"; done
+    probed+=("$dev")
+    node=$(readlink -e "/sys/block/${dev##*/}")
+    found=no
+    while [[ $node == /sys/devices/* ]]; do
+        if [[ -L $node/driver && $(basename "$(readlink -e "$node/driver")") == "$expected" ]]; then
+            found=yes
+            break
+        fi
+        node=${node%/*}
+    done
+    test "$found" = yes
+    echo "BLASTO_CONTROLLER $label"
+done
+printf 'BLASTO_%s_READY\n' SESSION
+printf 'BLASTO_%s_OK\n' OFFLINE
