@@ -202,6 +202,14 @@ python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --recover -
 
 Append `--gui` for the GTK warning and consent test. These commands create a simulator and data-only packages for the isolated guest.
 
+### Test an unavailable installer
+
+Prepare either the signed or unsigned fixture in a clean build. For the final command use `python3 tests/install-vm.py "$arch" --profile desktop --fixture-outage --timeout 4800`. Append `--gui` to exercise the same failures and offline fallback in GTK.
+
+Both paths select Vibe twice. The test service withholds Stack Installer on the first attempt and serves an altered copy of the same size on the second. Each attempt with unsigned packages requires fresh development approval. After each failure the installer must report that the disk is unchanged. The test verifies zero writes and zero discards on the blank target. GTK also checks that **Review setup again** clears the previous choices.
+
+The test skips all products, installs the base system on that same disk, removes the virtual network adapter and checks for leftover product tools. It repeats the checks after an offline rollback. These fixtures cannot activate accounts or start a commercial trial.
+
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 
 ### Verify the installed browser
