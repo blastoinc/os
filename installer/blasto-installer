@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Graphical installer using the same preview and write service as the CLI."""
 from pathlib import Path
+import subprocess
 import sys
 from threading import Thread
 
@@ -12,6 +13,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 sys.path.insert(0, "/usr/lib/blasto-live")
 from client import request
+import owner
 
 BASE = """
 window { font-family: "Geist", "Inter", sans-serif; }
@@ -134,7 +136,7 @@ class Installer(Gtk.Window):
         self.begin("preview", "", self.show_plan)
 
     def show_plan(self, plan):
-        self.page("STEP 1 OF 3", "Review the virtual disk",
+        self.page("STEP 1 OF 4", "Review the virtual disk",
                   "Setup writes a new partition table. Only an empty virtual disk is accepted. "
                   "Leave the ISO attached until installation finishes.")
         size = plan["size"] / 1073741824
@@ -150,7 +152,7 @@ class Installer(Gtk.Window):
         any_package = any(p["version"] for p in plan["products"].values())
         message = ("Choose each app separately or skip them all. Nothing is selected by default."
                    if any_package else "No apps are bundled with this ISO. Add links or skip this step.")
-        self.page("STEP 2 OF 3", "Optional Blasto products", plan["warning"] or message)
+        self.page("STEP 2 OF 4", "Optional Blasto products", plan["warning"] or message)
         grid = Gtk.Grid(column_spacing=12, row_spacing=4)
         controls = {}
         for row, (name, product) in enumerate(plan["products"].items()):
@@ -188,7 +190,7 @@ class Installer(Gtk.Window):
         def skip():
             self.apps = {}
             self.trial = False
-            self.confirm(plan)
+            self.login(plan)
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.body.pack_end(row, False, False, 0)
@@ -205,10 +207,10 @@ class Installer(Gtk.Window):
 
     def check_products(self, plan):
         if not self.apps and not self.trial:
-            self.confirm(plan)
+            self.login(plan)
             return
         self.checking = plan
-        self.page("STEP 2 OF 3", "Checking your choices",
+        self.page("STEP 2 OF 4", "Checking your choices",
                   "Checking packages, offline dependencies and available storage. The disk is unchanged.")
         self.show_all()
 
@@ -218,12 +220,63 @@ class Installer(Gtk.Window):
                 self.failed("The disk or available products changed. Check the target again.")
                 return
             self.checking = None
-            self.confirm(updated)
+            self.login(updated)
 
         self.begin("preview", "", ready)
 
-    def confirm(self, plan):
-        self.page("STEP 3 OF 3", "Confirm installation",
+    def login(self, plan):
+        self.page("STEP 3 OF 4", "Local sign-in",
+                  "Sign in as blasto and use this password for administrator tasks. "
+                  "The account stays on this machine. " + owner.PROMPT)
+        fields = []
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        self.body.pack_start(grid, False, False, 0)
+        for index, label in enumerate(("Password", "Repeat password")):
+            grid.attach(text(label, width=18), 0, index, 1, 1)
+            entry = Gtk.Entry()
+            entry.set_hexpand(True)
+            entry.set_visibility(False)
+            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+            entry.get_accessible().set_name(label)
+            grid.attach(entry, 1, index, 1, 1)
+            fields.append(entry)
+        note = text("Your password is separate from any Blasto service.")
+        self.body.pack_start(note, False, False, 0)
+        preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
+        self.body.pack_start(preview, False, False, 0)
+        self.body.pack_start(text("Automatic login gives anyone at the console access to files. "
+                                  "It disables password sign-in and administrator access."), False, False, 0)
+
+        def change(_):
+            for entry in fields:
+                entry.set_text("")
+                entry.set_sensitive(not preview.get_active())
+            note.set_text("Use this mode only for testing." if preview.get_active() else owner.PROMPT)
+
+        def advance():
+            password = fields[0].get_text()
+            if password != fields[1].get_text():
+                note.set_text("The passwords do not match.")
+                return
+            account = {"mode": "preview" if preview.get_active() else "owner", "password": password}
+            try:
+                owner.check(account)
+            except ValueError as error:
+                note.set_text(str(error))
+                return
+            except (OSError, RuntimeError, subprocess.SubprocessError):
+                note.set_text("Local sign-in validation is unavailable.")
+                return
+            for entry in fields:
+                entry.set_text("")
+            self.confirm(plan, account)
+
+        preview.connect("toggled", change)
+        self.actions("Review setup", advance, "Cancel", lambda: self.products(plan))
+        fields[0].grab_focus()
+
+    def confirm(self, plan, account):
+        self.page("STEP 4 OF 4", "Confirm installation",
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
         summary = []
@@ -233,7 +286,11 @@ class Installer(Gtk.Window):
                 summary.append(label + ", ".join(names))
         if self.trial:
             summary.append("Add the Blasto trial signup link")
-        self.body.pack_start(text("\n".join(summary) or "Skip all optional products."), False, False, 0)
+        if not summary:
+            summary.append("Skip all optional products.")
+        summary.append("Local administrator with password" if account["mode"] == "owner" else
+                       "Automatic login without administrator access")
+        self.body.pack_start(text("\n".join(summary)), False, False, 0)
         challenge = text(plan["confirmation"], "code")
         self.body.pack_start(challenge, False, False, 0)
         entry = Gtk.Entry()
@@ -241,13 +298,13 @@ class Installer(Gtk.Window):
         entry.get_accessible().set_name("Disk confirmation")
         self.body.pack_start(entry, False, False, 0)
         self.body.pack_start(text("Cancel to leave the virtual disk unchanged."), False, False, 0)
-        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text()), "Cancel",
-                              lambda: self.products(plan))
+        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text(), account), "Cancel",
+                              lambda: self.login(plan))
         button.set_sensitive(False)
         entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == plan["confirmation"]))
         entry.grab_focus()
 
-    def write_disk(self, phrase):
+    def write_disk(self, phrase, account):
         self.busy = True
         self.page("INSTALLING", "Setting up Blasto OS", "Keep this VM running until setup finishes.")
         self.activity = text("Preparing the virtual disk")
@@ -256,7 +313,7 @@ class Installer(Gtk.Window):
         spinner.start()
         self.body.pack_start(spinner, False, False, 0)
         self.show_all()
-        self.begin("install", phrase, self.done)
+        self.begin("install", phrase, self.done, account)
 
     def done(self, result):
         self.busy = False
@@ -271,7 +328,7 @@ class Installer(Gtk.Window):
         if self.checking is not None:
             plan = self.checking
             self.checking = None
-            self.page("STEP 2 OF 3", "Review your choices", message)
+            self.page("STEP 2 OF 4", "Review your choices", message)
             self.body.pack_start(text("The disk is unchanged. You can skip all products and install offline."), False, False, 0)
             self.actions("Edit choices", lambda: self.products(plan), "Cancel")
             return
@@ -282,11 +339,11 @@ class Installer(Gtk.Window):
             self.body.pack_start(text("Check the virtual disk before trying again. Setup may have written a partial system."), False, False, 0)
         self.actions("Check again", self.start_preview, "Close")
 
-    def begin(self, op, phrase, complete):
+    def begin(self, op, phrase, complete, account=None):
         def worker():
             try:
                 result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
-                                 apps=self.apps, trial=self.trial)
+                                 apps=self.apps, trial=self.trial, account=account)
                 GLib.idle_add(complete, result)
             except (ValueError, OSError, RuntimeError) as error:
                 GLib.idle_add(self.failed, str(error))

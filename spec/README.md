@@ -6,6 +6,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 
 | File | Decision | Observable output |
 | --- | --- | --- |
+| [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
@@ -155,3 +156,7 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 | 9 | Both pre-dependency and dependent successfully configured |
 
 The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK controls. VM tests are still required for writes, package state and recovery.
+
+## Local sign-in
+
+[os.account.local.v1](account-local.blastospec) measures the shared [Blasto decision](../src/account-action.blasto) with counts and a text classification. The native tool receives no passwords. The [runner](../tests/owner_fixture.py) tests off-disk account configuration with substitute commands in temporary directories. Output 0 means refused, 1 a locked preview and 2 a password-protected local administrator. Cases 0–15 cover normal use, length, Unicode, controls, missing values and preview opt-in. Cases 16–22 cover unexpected fields, account state, console settings and failed password or group changes. The [installed VM drill](../INSTALL.md#reproduce-the-checks) uses real Debian account tools.

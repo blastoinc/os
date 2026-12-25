@@ -11,6 +11,8 @@
 | Btrfs `@snapshots` | Read-only checkpoints and integrity records | Keep the recovery source outside the tree being replaced. |
 | FAT EFI system partition mounted at `/boot/efi` | UEFI boot files | Firmware must read it directly. A root snapshot cannot restore it. Keep tested recovery media and a separate EFI repair procedure. |
 
+**Account changes also roll back.** The system snapshot contains `/etc/shadow`, administrator groups and sign-in settings. Have the previous password available for recovery. Review users and groups and change passwords again after restoring an older account state. Restrict access to the disk and its backups. Setup does not encrypt these preview images.
+
 Nested subvolumes are excluded from a Btrfs snapshot. Remount them explicitly after recovery. Track applications that change persistent data formats. Restoring older software can leave it unable to read newer data. Keep separate, tested backups for important data and for device failure.
 
 ## Checkpoint behavior
@@ -52,7 +54,7 @@ The [staging helper](recovery/stage) installs a [pre-install hook](recovery/10bl
 
 1. Before handing a transaction to dpkg, APT passes archive paths to `blasto-checkpoint`. The hook adds each Installed-Size and rounded archive size. The [native estimator](src/transaction.blasto) rounds the total KiB up to MiB, adds 2 MiB per archive and 128 MiB for system work such as regenerating an initramfs. The [space gate](spec/recovery-checkpoint.blastospec) then applies the independent data and metadata reserves.
 2. The hook validates the active root UUID and mount layout, audits package state, creates a read-only checkpoint and verifies it before returning success. A failure stops the dpkg step. Estimates cannot predict all maintainer scripts or reserve space. Keep a separate backup.
-3. An administrator can run `blasto-checkpoint --estimate-mib 512` before a manual change expected to need 512 MiB. The command takes both dpkg locks without waiting. Never delete lock files. A direct dpkg call bypasses APT hooks.
+3. The local administrator can run `sudo blasto-checkpoint --estimate-mib 512` before a manual change expected to need 512 MiB. The command takes both dpkg locks without waiting. Never delete lock files. A direct dpkg call bypasses APT hooks.
 4. A failed upgrade may leave dpkg in a partial state. Use offline recovery to restore the verified pre-upgrade checkpoint, check package state and review the failure before retrying. Retention is manual during development.
 
 Run these checks on the [build host](BUILD.md#host-prerequisites) after `scripts/check` and `scripts/fetch`.
@@ -63,6 +65,8 @@ tests/apt-vm arm64
 ```
 
 **December 25, 2026.** Both disposable QEMU guests ran real APT and dpkg inside separate 4 GiB Btrfs filesystems. Both refused a zero estimate and busy package locks, installed Debian hello and refused an oversized local package before its script ran. Both upgraded a data-only fixture from version 1 to version 2 with an intentionally failing post-install script. After unmounting the test system, the recovery code restored version 1 and the exact earlier dpkg status file. The audit was clean, hello still ran and a newer home file survived. The running kernel stayed outside the chroot during this test.
+
+The separate [installed recovery drill](RESULTS.md#installed-upgrade-recovery) also passed on both CPUs. The live Core ISO restored the checkpoint from the failing APT transaction. The installed system rebooted from Btrfs, accepted its local password and matched the dpkg database hash from before the failure. See [how to reproduce the test](INSTALL.md#reproduce-the-checks).
 
 ## Release workflow
 

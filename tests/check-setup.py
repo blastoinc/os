@@ -18,10 +18,11 @@ def cli(argv, reply=""):
     view = {"disk": "vda", "size": 8 * 1024**3, "model": "test", "profile": "desktop",
             "products": products.choices("desktop", {}), "warning": "", "confirmation": phrase}
 
-    def call(action, confirmation="", *, apps, trial):
+    def call(action, confirmation="", *, apps, trial, account=None):
         calls.append((action, apps, trial))
         if action == "preview":
             return view
+        assert account == {"mode": "preview", "password": ""}
         assert (action, confirmation) == ("install", phrase)
         return {"installed": "vda", "checkpoint": "sample"}
 
@@ -43,7 +44,7 @@ args = ["--app", "vibe", "--link", "bots", "--link", "command-center", "--trial"
 choices = {"vibe": "install", "bots": "link", "command-center": "link"}
 calls, output = cli(args)
 assert calls == [("preview", choices, True)] and "Cancelled" in output
-calls, output = cli(args, "INSTALL vda sample")
+calls, output = cli(args + ["--preview-account"], "INSTALL vda sample")
 assert calls == [("preview", choices, True), ("install", choices, True)]
 assert "install app" in output and "trial signup link" in output and "product information link" in output
 for args in (["--link", "vibe", "--app", "vibe"], ["--app", "node", "--app", "node"],
