@@ -26,6 +26,12 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
 
+## Virtual disk installation
+
+Development tests on December 25, 2026 UTC installed LXQt from the read-only ISO into a new 8 GiB VirtIO disk and booted it offline with the ISO ejected. Both QEMU guests used two virtual CPUs and 2,560 MiB RAM. The amd64 run used the CLI and the arm64 run used the [graphical installer](evidence/arm64/installer.png). Both reached the desktop on the installed disk.
+
+Both guests then booted the matching Core ISO, verified a checkpoint, cancelled a restore and completed a confirmed restore. After reboot, the desktop came back, the home marker survived and the newer system marker was absent. These first Desktop runs preceded the APT hook integration. The [isolated APT tests](RECOVERY.md#apt-transaction-checkpoints) cover a failing package transaction separately. See [how to reproduce installation and recovery](INSTALL.md#reproduce-the-checks).
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.

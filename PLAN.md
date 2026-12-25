@@ -11,7 +11,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
-- [ ] Exercise the common CLI and graphical installer and boot the installed disk.
+- [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
 - [ ] Compare both profiles with stock Debian and publish physical device results.

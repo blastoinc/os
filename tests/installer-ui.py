@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 import runpy
+import subprocess
+from tempfile import TemporaryDirectory
 import sys
 import time
 
@@ -71,7 +73,12 @@ def picture(window, name):
 # runpy returns a copy of the execution namespace. Replace only the test client.
 Installer = ui["Installer"]
 Installer.begin.__globals__["request"] = request
-window = Installer(ROOT / "out/installer-artwork")
+with TemporaryDirectory() as tmp:
+    assets = Path(tmp)
+    subprocess.run([ROOT / "scripts/brand-assets", assets], check=True)
+    (assets / "lockup.png").rename(assets / "lockup-dark.png")
+    (assets / "horizon.png").rename(assets / "first-light.png")
+    window = Installer(assets)
 first = wait(window, "Continue")
 picture(window, "setup-review")
 settings = Gtk.Settings.get_default()
