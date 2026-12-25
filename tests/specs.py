@@ -51,6 +51,7 @@ import preview_fixture
 import portable_fixture
 import removable_fixture
 import windows_fixture
+import windows_kit_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -377,7 +378,7 @@ RUNNERS = {
         "scenario": span("portable-case", 39),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 38),
+        "scenario": span("preview-case", 44),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
@@ -385,6 +386,9 @@ RUNNERS = {
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
+    "windows-kit": ("os.windows.kit.v1", {
+        "scenario": span("windows-kit-case", 30),
+    }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
@@ -500,6 +504,8 @@ def measure(path, target):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
+        if tool == "windows-kit":
+            return windows_kit_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
         if tool == "removable":

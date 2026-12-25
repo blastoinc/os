@@ -1,0 +1,6 @@
+#!/bin/bash
+# Assemble one local kit. No signing, publication or access to Windows volumes.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+exec python3 -I release/windows_kit.py "$@"
