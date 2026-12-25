@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.windows.prepare.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Measure the AnyCPU Windows planner, local kit checks and readback for each CPU using an in-memory storage provider. Outputs distinguish no writes, an aborted first or second create, a verified pair, reuse, media and host acceptance.",
   "inputs": {
-    "scenario": {"min":0,"max":45,"unit":"windows-setup-case"}
+    "scenario": {"min":0,"max":50,"unit":"windows-setup-case"}
   },
   "output": {"min":0,"max":6,"unit":"windows-setup-result"},
   "examples": [
@@ -53,6 +53,11 @@
     {"id":"win-mismatch","rule":"Stop on a kit for the other architecture.","inputs":{"scenario":42},"expected":0},
     {"id":"win-dirty","rule":"Stop on a dirty Windows filesystem.","inputs":{"scenario":43},"expected":0},
     {"id":"win-admin","rule":"Require administrator access.","inputs":{"scenario":44},"expected":0},
-    {"id":"win-ok","rule":"Accept compatible Windows observations without a storage call.","inputs":{"scenario":45},"expected":6}
+    {"id":"win-ok","rule":"Accept compatible Windows observations without a storage call.","inputs":{"scenario":45},"expected":6},
+    {"id":"win-msr","rule":"Accept the reserved partition at the first usable GPT sector, before the ESP.","inputs":{"scenario":46},"expected":2},
+    {"id":"win-msr-early","rule":"Reject an entry that overlaps the primary GPT array.","inputs":{"scenario":47},"expected":0},
+    {"id":"win-online","rule":"Accept a Windows array containing only online status.","inputs":{"scenario":48},"expected":6},
+    {"id":"win-offline","rule":"Reject conflicting disk operational statuses.","inputs":{"scenario":49},"expected":0},
+    {"id":"win-unspecified","rule":"Absent disk status cannot authorize setup.","inputs":{"scenario":50},"expected":0}
   ]
 }

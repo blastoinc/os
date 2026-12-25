@@ -46,6 +46,12 @@ namespace Blasto.Setup
                 case 19: parts.Add(new Partition(Partition.Recovery, Key(5), 100 * GiB, ulong.MaxValue)); break;
                 case 28: parts.Add(new Partition(Partition.Boot, Key(5), 100 * GiB, Disk.BootBytes)); break;
                 case 29: parts.Add(new Partition(Partition.Root, Key(6), 100 * GiB, 32 * GiB - Disk.BootBytes)); break;
+                case 46:
+                case 47:
+                    ulong sector = test == 46 ? 34UL : 33UL;
+                    parts[0] = new Partition(Partition.Efi, Key(1), 48 * MiB, 256 * MiB);
+                    parts[1] = new Partition(Partition.Msr, Key(2), sector * 512, 16 * MiB - sector * 512);
+                    break;
                 case 31: parts.Add(new Partition(Partition.Recovery, Key(5), 84 * GiB, GiB)); break;
             }
         }
@@ -87,7 +93,14 @@ namespace Blasto.Setup
         {
             try
             {
-                if (scenario >= 38)
+                if (scenario >= 48)
+                {
+                    object status = scenario == 48 ? new ushort[] { 0xd010 } :
+                        scenario == 49 ? new ushort[] { 0xd010, 0xd011 } : null;
+                    Refused.Check(WindowsStorage.Online(status), "offline");
+                    return 6;
+                }
+                if (scenario >= 38 && scenario <= 45)
                 {
                     new WindowsStorage.Conditions {
                         Decrypted = scenario != 38, FullShutdown = scenario != 39, Uefi = scenario != 40,
@@ -96,7 +109,7 @@ namespace Blasto.Setup
                     }.Require(cpu);
                     return 6;
                 }
-                if (scenario >= 32) return CheckMedia(directory);
+                if (scenario >= 32 && scenario <= 37) return CheckMedia(directory);
                 Disk original = Snapshot(false);
                 Reservation plan = original.Plan(scenario == 1 ? 16 : scenario == 2 ? 128 : scenario == 7 ? 17 : 32);
                 if (scenario == 10) parts[2] = new Partition(Partition.Data, Key(8), GiB, 48 * GiB);

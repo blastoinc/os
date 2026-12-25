@@ -32,7 +32,8 @@ namespace Blasto.Setup
         static T Field<T>(ManagementBaseObject row, string key)
         {
             object value = row[key];
-            Refused.Check(value is T, "Windows did not report " + key + ". No further changes.");
+            Refused.Check(value is T, "Windows did not report " + key + " as " + typeof(T).Name +
+                " (received " + (value == null ? "none" : value.GetType().Name) + "). No further changes.");
             return (T)value;
         }
 
@@ -109,12 +110,17 @@ namespace Blasto.Setup
             host.Require(cpu);
         }
 
+        internal static bool Online(object status)
+        {
+            ushort[] values = status is ushort ? new[] { (ushort)status } : status as ushort[];
+            return values != null && values.Length != 0 && values.All(v => v == 0xd010 || v == 2);
+        }
+
         static Disk Inspect(ManagementObject device, string arch, bool system)
         {
             ushort bus = Field<ushort>(device, "BusType");
-            ushort online = Field<ushort>(device, "OperationalStatus");
             Refused.Check(Field<ushort>(device, "PartitionStyle") == 2 &&
-                Field<ushort>(device, "HealthStatus") == 0 && (online == 0xd010 || online == 2) &&
+                Field<ushort>(device, "HealthStatus") == 0 && Online(device["OperationalStatus"]) &&
                 !Field<bool>(device, "IsOffline") && !Field<bool>(device, "IsReadOnly") &&
                 !Field<bool>(device, "IsClustered") && Field<uint>(device, "LogicalSectorSize") == 512 &&
                 Field<bool>(device, "IsBoot") == system && Field<bool>(device, "IsSystem") == system &&
@@ -134,7 +140,7 @@ namespace Blasto.Setup
                     Field<bool>(row, "IsBoot") == (system && type == Partition.Data) &&
                     Field<bool>(row, "IsSystem") == (system && type == Partition.Efi) &&
                     (!system || type != Partition.Data || Field<char>(row, "DriveLetter") == 'C') &&
-                    !Field<bool>(row, "IsShadowCopy") && !Field<bool>(row, "IsOffline"),
+                    (type != Partition.Data || !Field<bool>(row, "IsShadowCopy")) && !Field<bool>(row, "IsOffline"),
                     "The EFI and Windows partitions must be on the same online disk.");
                 parts.Add(new Partition(type, Id(row, "Guid"), Field<ulong>(row, "Offset"), Field<ulong>(row, "Size")));
             }

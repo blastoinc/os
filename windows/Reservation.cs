@@ -74,7 +74,8 @@ namespace Blasto.Setup
             Refused.Check((Cpu == "amd64" || Cpu == "arm64") && !string.IsNullOrWhiteSpace(Device) &&
                 Id != Guid.Empty && Size >= 32 * GiB && Size % 512 == 0, "Unknown system disk or CPU.");
             var seen = new HashSet<Guid> { Id, Guid.Empty };
-            ulong cursor = MiB;
+            // Windows may put its MSR at the first usable GPT sector.
+            ulong cursor = 34 * 512;
             foreach (Partition p in Parts)
             {
                 Refused.Check(seen.Add(p.Id) && p.Start >= cursor && p.Start < Size - 33UL * 512 &&

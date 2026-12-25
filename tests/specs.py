@@ -381,7 +381,7 @@ RUNNERS = {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 45),
+        "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
