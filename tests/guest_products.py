@@ -166,6 +166,10 @@ class Outage:
     def reject(self, console, failure, message):
         console.send(b"! blasto-install --app vibe && printf 'BLASTO_%s_OK\\n' REFUSED" + failure)
         console.wait(b"Blasto Core required.")
+        if self.fixture.catalog.development:
+            console.wait(b"UNSIGNED DEVELOPMENT BUILD")
+            console.wait(b"Type DEV to allow unsigned development packages")
+            console.send(b"DEV")
         phrase = console.wait(rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n").group(1)
         console.send(phrase)
         console.wait(rb"Local password for blasto .*: ")

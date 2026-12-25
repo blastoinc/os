@@ -202,7 +202,7 @@ Append `--gui` for the GTK warning and consent test. These commands create a sim
 
 ### Test an unavailable installer
 
-Use the same fixture preparation in another clean build directory. For the final command use `python3 tests/install-vm.py "$arch" --profile desktop --fixture-outage --timeout 4800`. Append `--gui` for graphical fallback. The terminal test selects Vibe twice and confirms both installations. It withholds Stack Installer, then serves an altered copy of the same size. Both must fail with zero writes and discards on the blank disk. The test then skips all products, completes setup on that disk and removes the network adapter on reboot. It checks for leftover product tools and boots again after offline recovery.
+Prepare either the signed or unsigned fixture in a clean build. For the final command use `python3 tests/install-vm.py "$arch" --profile desktop --fixture-outage --timeout 4800`. Append `--gui` for graphical fallback. The terminal test selects Vibe twice. With unsigned fixtures it checks the warning and gives explicit development approval on each attempt. It withholds Stack Installer, then serves an altered copy of the same size. Both must fail with zero writes and discards on the blank disk. The test then skips all products, completes setup on that disk and removes the network adapter on reboot. It checks for leftover product tools and boots again after offline recovery.
 
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 
