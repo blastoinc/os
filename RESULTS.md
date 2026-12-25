@@ -51,7 +51,7 @@ On December 25, 2026 UTC, [live device tests](BUILD.md#test-desktop-input-and-so
 | PipeWire routed playback through ALSA to emulated Intel HDA | Passed | Passed |
 | 440 Hz followed by 880 Hz on both recorded channels | Passed | Passed |
 
-The first amd64 test missed the click. Grouping button press and release in one emulated input report made the click unreliable. A second attempt detected a click but the typed text differed. The passing amd64 test held each button across separate polls and waited for each character to appear. The audio check reads an output-only WAV capture after shutdown. Physical input and sound, audio quality under load, guest tools and commercial hypervisors require separate tests.
+The first amd64 test missed the click. That run grouped button press and release in one emulated input report. A second attempt detected a click but the typed text differed. The passing reruns on both CPUs held each button across separate polls and waited for the focused field to acknowledge each letter before sending the next one. The audio check reads an output-only WAV capture after shutdown. Physical input and sound, audio quality under load, guest tools and commercial hypervisors require separate tests.
 
 ## Rebuilt live filesystems
 
