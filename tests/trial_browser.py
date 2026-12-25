@@ -29,12 +29,23 @@ def selection(plan, *, profile, fresh, gui, apps, network):
     return b" --trial" if plan == "trial" else b" --link " + plan.encode()
 
 
-def check(console, plan, failure):
+def check(console, plan, failure, execute):
     url(plan)
     payload = base64.encodebytes(gzip.compress(Path(__file__).read_bytes(), mtime=0))
     console.send(b"set -o pipefail; base64 -d <<'BLASTOWEB' | gzip -d | python3 -I - " +
                  plan.encode() + failure + b"\n" + payload + b"BLASTOWEB")
-    console.wait(b"BLASTO_BROWSER_OK " + plan.encode())
+    # The keyboard belongs only to the disconnected VM. Do not type the URL.
+    # Have Firefox select and copy the current address within the guest.
+    while True:
+        step = console.wait(rb"BLASTO_(BAR_READY|BROWSER_OK) " + plan.encode())
+        if step.group(1) == b"BROWSER_OK":
+            execute({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": "esc"}]}})
+            time.sleep(2)
+            return
+        for letter in ("l", "c"):
+            keys = [{"type": "qcode", "data": k} for k in ("ctrl", letter)]
+            execute({"execute": "send-key", "arguments": {"keys": keys, "hold-time": 80}})
+            time.sleep(0.5)
 
 
 def validate(plan, command, interfaces, files):
@@ -62,6 +73,39 @@ def windows():
                 yield ident, (process / "cmdline").read_bytes().split(b"\0")
         except (FileNotFoundError, ProcessLookupError, subprocess.CalledProcessError):
             continue  # Transient X11 windows can disappear while being examined.
+
+
+def foreground(ident):
+    current = re.search(r"0x[0-9a-f]+", xprop("-root", "_NET_ACTIVE_WINDOW"))
+    return current is not None and current.group() == ident
+
+
+def matches(plan, text, active):
+    return active and text == url(plan)
+
+
+def address_bar(plan, ident):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gtk, Gdk
+    clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    for _ in range(30):
+        if not foreground(ident):
+            return False
+        # Only on a new, offline test desktop. Never send clipboard contents
+        # back to the host or compare with a previous attempt.
+        clipboard.set_text("", -1)
+        print("BLASTO_BAR_READY", plan, flush=True)
+        for _ in range(12):
+            time.sleep(0.5)
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            if not foreground(ident):
+                return False
+            if matches(plan, clipboard.wait_for_text(), foreground(ident)):
+                return True
+    raise RuntimeError("The active address bar did not show the selected signup page")
 
 
 def guest(plan):
@@ -92,7 +136,9 @@ def guest(plan):
         for ident, args in windows():
             if address in args:
                 time.sleep(3)
-                if any(key == ident and address in cmd for key, cmd in windows()):
+                if (any(key == ident and address in cmd for key, cmd in windows())
+                        and address_bar(plan, ident)
+                        and any(key == ident and address in cmd for key, cmd in windows())):
                     print("BLASTO_BROWSER_OK", plan, flush=True)
                     return
         time.sleep(1)
