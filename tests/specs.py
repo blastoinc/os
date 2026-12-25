@@ -33,6 +33,7 @@ import clean_fixture
 import inventory_fixture
 import download_fixture
 import preview_fixture
+import removable_fixture
 import browser_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -298,6 +299,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "live-removable": ("os.live.removable.v1", {
+        "scenario": span("removable-case", 22),
+    }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
@@ -373,6 +377,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "removable":
+            return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
