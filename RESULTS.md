@@ -241,6 +241,19 @@ On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-
 | Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
 | Default route on the restricted network | Absent | Absent |
 
+### Simulated Wi-Fi after installation and recovery
+
+On December 25, 2026 UTC, the [offline Wi-Fi test](INSTALL.md#test-simulated-wi-fi) ran against the [preview ISOs](#booting-the-extracted-isos) in two fresh Desktop VMs. QEMU attached no Ethernet or host wireless device. Before each exercise the guest saw only loopback. Debian’s `mac80211_hwsim` module supplied two simulated radios. NetworkManager used temporary profiles for one WPA2 access point and one client.
+
+| Guest | Installed Desktop | After Core recovery | Final disk check |
+| --- | --- | --- | --- |
+| amd64 | Connected and reconnected | Connected and reconnected | Passed |
+| arm64 | Connected and reconnected | Connected and reconnected | Passed |
+
+The [test](tests/virtual_wifi.py) verified the active access point’s address, network name and advertised WPA2 capabilities through NetworkManager. It checked that neither IPv4 nor IPv6 had a default route. It removed the profiles, unloaded the module and confirmed that no radio remained. The same steps ran again after restoring the Btrfs checkpoint.
+
+The test exercises local association and reconnection. It does not measure throughput, internet access, signal quality, roaming, suspend and resume, or physical firmware support.
+
 ### Public Debian updates
 
 The [manual internet check](INSTALL.md#run-the-internet-test-on-github) passed on both Core guests on December 25, 2026. Both jobs built [the same source revision](https://github.com/blastoinc/os/commit/cd2730838185bb371bfa4037bf3b32da970d5914) on fresh Linux runners and verified two live ISO boots. The installer and recovery ISO ran offline. The installed system received a different virtual Ethernet address after Btrfs recovery.
