@@ -80,6 +80,19 @@ def packages():
     for arch in ["amd64", "arm64"]:
         package = OUT / f"blasto-hw-{arch}.deb"
         assert run("dpkg-deb", "-f", package, "Architecture").strip() == arch
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            run("dpkg-deb", "--extract", package, root)
+            # The package hook refuses a missing or invalid Installed-Size.
+            seen = set()
+            kib = 1
+            for item in root.rglob("*"):
+                stat = item.lstat()
+                key = (stat.st_dev, stat.st_ino)
+                if key not in seen:
+                    seen.add(key)
+                    kib += (stat.st_size + 1023) // 1024 if item.is_symlink() or item.is_file() else 1
+            assert int(run("dpkg-deb", "-f", package, "Installed-Size")) == kib
         contents = run("dpkg-deb", "-c", package)
         assert "plan-fixture" not in contents
         assert "/usr/bin/blasto-vm-host" in contents and "/usr/lib/blasto/virtualization" in contents

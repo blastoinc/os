@@ -31,6 +31,8 @@ Try the fixture `out/adviser-amd64 present open failed unknown`. The final field
 
 ## Resource report
 
+The guest tool package includes a measured `Installed-Size` for the [APT checkpoint hook](RECOVERY.md#apt-transaction-checkpoints). The package tests unpack both builds and compare payload size with the declared KiB value.
+
 Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.
 
 A live session labels overlay usage as temporary. It cannot establish installed disk usage. Failed or invalid storage readings return a nonzero status.
