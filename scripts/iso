@@ -46,6 +46,7 @@ test -x "$cache/usr/bin/busybox"
 # Both pinned Debian generic images use an ext4 root at sector 262144.
 qemu-img convert --image-opts -O raw \
     "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$raw/root.img"
+python3 -I live/audit.py before "$raw/root.img" "$work/state" "$profile" "$arch" "$dir/packages.tsv"
 debugfs -R "dump /boot/vmlinuz-$version $work/iso/blasto/vmlinuz" "$raw/root.img"
 # GRUB's ARM64 loader requires an uncompressed kernel with a UEFI stub.
 if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then
@@ -60,7 +61,12 @@ install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"
 (cd "$work/early"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../iso/blasto/initrd)
-mksquashfs "$raw" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
+# Replace the working byte copy. Never put the original partition or its free
+# blocks into the live ISO. Only the freshly built filesystem goes to SquashFS.
+rm -- "$raw/root.img"
+live/repack "$arch" "$profile" "$disk" "$work" "$raw"
+python3 -I live/audit.py after "$raw/root.img" "$work/state"
+mksquashfs "$raw/root.img" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
 # The sparse temporary copy is no longer needed while writing the second ISO copy.
 rm -- "$raw/root.img"
 cat >"$work/grub.cfg" <<GRUB

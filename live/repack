@@ -1,0 +1,46 @@
+#!/bin/bash
+# Build only in the private working directories created by scripts/iso.
+set -euo pipefail
+umask 077
+arch=${1:?}; profile=${2:?}; disk=${3:?}; work=${4:?}; raw=${5:?}
+[[ $EUID != 0 && $work =~ ^out/live\.[a-zA-Z0-9]{6}$ && -d $work && ! -L $work ]]
+[[ -d $raw && ! -L $raw && ! -e $raw/root.img && ! -L $raw/root.img ]]
+case $profile in
+    core) size=4G; dir=out/$arch ;;
+    desktop) size=8G; dir=out/desktop-$arch ;;
+    *) exit 2 ;;
+esac
+[[ $disk == "$dir/$profile.qcow2" && -f $disk && ! -L $disk ]]
+case $arch in
+    amd64) vm=(qemu-system-x86_64 -machine q35 -accel "tcg,thread=single"); port=ttyS0 ;;
+    arm64) vm=(qemu-system-aarch64 -machine virt -accel tcg); port=ttyAMA0 ;;
+    *) exit 2 ;;
+esac
+stage=$work/repack
+mkdir "$stage"
+mkdir "$stage"/{base,dev,proc,sys,run}
+cp -a "$work"/early/{bin,modules} "$stage/"
+install -m755 live/repack-init "$stage/init"
+cp live/clean.py desktop/defaults "$stage/"
+printf '%s\n' "$profile" >"$stage/profile"
+(cd "$stage"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../repack.cpio.gz)
+# Only the new, empty *file* created here is writable by the guest.
+image=$raw/root.img
+(set -C; : >"$image")
+truncate -s "$size" "$image"
+mkfs.ext4 -q -L BLASTO_LIVE_ROOT "$image"
+share=${QEMU_SHARE:-/usr/share}
+if [[ $arch == amd64 ]]; then vm+=(-bios "$share/seabios/bios-256k.bin"); fi
+if [[ -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
+    export QEMU_MODULE_DIR="$share/../lib/x86_64-linux-gnu/qemu"
+fi
+timeout 2400 "${vm[@]}" -L "$share/qemu" -cpu max -m 1280 -smp 2 -display none \
+    -no-reboot -nodefaults -nic none -monitor none -serial stdio \
+    -kernel "$work/iso/blasto/vmlinuz" -initrd "$work/repack.cpio.gz" \
+    -append "console=$port,115200 rdinit=/init quiet panic=1" \
+    -drive "if=none,id=source,format=qcow2,readonly=on,file=$disk" \
+    -device virtio-blk-pci,drive=source,serial=BLASTO-SOURCE \
+    -drive "if=none,id=clean,format=raw,file=${image//,/,,}" \
+    -device virtio-blk-pci,drive=clean,serial=BLASTO-CLEAN </dev/null | tee "$work/repack.log"
+grep -aq '^BLASTO_REPACK_COMPLETE' "$work/repack.log"
+e2fsck -fn "$image"
