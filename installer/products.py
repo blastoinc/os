@@ -1,16 +1,20 @@
 """Offline, explicit desktop product choices. No account or service credentials."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 
 from checkpoints import require
-from stack import PRODUCTS, TRIAL_PAGES, decide, packages, write_links
+from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
+                   decide, packages, regular, write_links)
 from target import LIVE, MIB
 
 BUNDLE = LIVE / "media/blasto/apps"
 BASE = LIVE / "base"
+RUNTIME = LIVE / "media/blasto/app-runtime"
+LIBRARIES = {"libnotify4", "libnss3"}
 ESTIMATOR = "/usr/lib/blasto-live/installed/usr/lib/blasto/transaction"
 TRIAL = "https://blasto.dev/trial/"
 
@@ -20,6 +24,7 @@ class Plan:
     apps: dict
     links: dict
     trial: bool
+    files: dict = field(default_factory=dict)
 
 
 def catalogue(profile, arch):
@@ -49,9 +54,43 @@ def select(actions, trial, profile, arch, inventory, policy):
     return Plan(apps, links, trial)
 
 
-def simulate(apps, arch, base):
+def dependencies(apps, arch, base, runtime):
+    """Only add selected dependencies absent from the immutable base."""
+    needed = set()
+    for app in apps.values():
+        for dep in control(app.file, "Depends").split(","):
+            name = re.split(r"[\s:(]", dep.strip(), maxsplit=1)[0]
+            if name in LIBRARIES:
+                needed.add(name)
+    for name in list(needed):
+        state = subprocess.run(["dpkg-query", f"--admindir={base}/var/lib/dpkg", "-W",
+                                "-f=${db:Status-Status}", name], capture_output=True,
+                               text=True, timeout=15)
+        if state.returncode == 0 and state.stdout == "installed":
+            needed.remove(name)
+    if not needed:
+        return {}
+    index = regular(runtime / "SHA256SUMS")
+    require(index.stat().st_size < 4096, "Invalid library inventory")
+    found = {}
+    for row in index.read_text().splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  ([a-z0-9]+)_[a-zA-Z0-9.+~-]+_(arm64|amd64)\.deb", row)
+        require(match, "Invalid library record")
+        digest, name, cpu = match.groups()
+        require(name in LIBRARIES and cpu == arch and name not in found, "Unexpected runtime library")
+        file = regular(runtime / row.split("  ")[1])
+        require(checksum(file) == digest and control(file, "Package") == name
+                and control(file, "Architecture") == arch, "Changed runtime library")
+        kib = int(control(file, "Installed-Size"))
+        require(0 < kib <= 4294967295, "Invalid library size")
+        found[name] = Package(file, arch, digest, control(file, "Version"), kib)
+    require(needed <= found.keys(), "Missing runtime library")
+    return {name: item for name, item in found.items() if name in needed}
+
+
+def simulate(files, arch, base):
     """Ask APT about the immutable target package set without any online sources."""
-    wanted = {name + "-desktop" for name in apps}
+    wanted = set(files)
     with tempfile.TemporaryDirectory() as work:
         empty = Path(work)
         (empty / "empty.list").touch()
@@ -60,9 +99,10 @@ def simulate(apps, arch, base):
                 "-o", f"Dir::Etc::sourceparts={empty}", "-o", f"Dir::State::lists={empty}",
                 "-o", f"Dir::State::status={base}/var/lib/dpkg/status",
                 "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=",
-                "install", *(app.file for app in apps.values())]
+                "install", *(app.file for app in files.values())]
         result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 stdin=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C"), timeout=120)
+
     def actions(action):
         return [row.split()[1].split(":")[0] for row in result.stdout.splitlines()
                 if row.startswith(action + " ")]
@@ -73,27 +113,30 @@ def simulate(apps, arch, base):
     return order
 
 
-def prepare(actions, trial, disk, arch, inventory):
-    plan = select(actions, trial, disk.profile, arch, inventory, ("/usr/lib/blasto/app-choice",))
+def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,)):
+    plan = select(actions, trial, disk.profile, arch, inventory, policy)
     if not plan.apps:
         return plan
+    files = dependencies(plan.apps, arch, BASE, RUNTIME)
+    files.update({name + "-desktop": item for name, item in plan.apps.items()})
     stats = os.statvfs(BASE)
     used = (stats.f_blocks - stats.f_bfree) * stats.f_frsize
-    installed = sum(p.kib for p in plan.apps.values())
-    archives = sum((p.file.stat().st_size + 1023) // 1024 for p in plan.apps.values())
-    estimate = int(subprocess.check_output([ESTIMATOR, str(len(plan.apps)), str(installed), str(archives)],
+    installed = sum(p.kib for p in files.values())
+    archives = sum((p.file.stat().st_size + 1023) // 1024 for p in files.values())
+    estimate = int(subprocess.check_output([*estimator, str(len(files)), str(installed), str(archives)],
                                             timeout=15))
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
     require(estimate > 0 and used + (estimate + 128 + 1024) * MIB <= disk.size,
             "Use a larger disk or select fewer apps.")
-    order = simulate(plan.apps, arch, BASE)
-    names = [pkg.removesuffix("-desktop") for pkg in order]
-    return Plan({name: plan.apps[name] for name in names}, plan.links, plan.trial)
+    order = simulate(files, arch, BASE)
+    return Plan(plan.apps, plan.links, plan.trial, {name: files[name] for name in order})
 
 
 def apply(root, plan, progress):
     """Install authenticated packages into the new root before the first checkpoint."""
     if plan.apps:
+        require(set(plan.files) - LIBRARIES == {name + "-desktop" for name in plan.apps},
+                "The product plan has not passed dependency checks.")
         progress("Installing " + ", ".join(PRODUCTS[name] for name in plan.apps))
         # Only trusted publishers can supply maintainer scripts. Isolate their
         # networking, give them no UI input and never start services in setup.
@@ -103,16 +146,19 @@ def apply(root, plan, progress):
             stream.write("#!/bin/sh\nexit 101\n")
         policy.chmod(0o755)
         try:
-            args = ["unshare", "--net", "--", "dpkg", f"--root={root}", "--install",
-                    *(item.file for item in plan.apps.values())]
+            # An isolated procfs lets standard maintainer scripts observe the
+            # guest kernel without binding the live system's processes or devices.
+            args = ["unshare", "--net", "--pid", "--fork", "--kill-child",
+                    f"--mount-proc={root}/proc", "--", "dpkg", f"--root={root}", "--install",
+                    *(item.file for item in plan.files.values())]
             subprocess.run(args, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"),
                            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=900)
         finally:
             policy.unlink()
-        for name, item in plan.apps.items():
+        for name, item in plan.files.items():
             status = subprocess.check_output(
                 ["dpkg-query", f"--admindir={root}/var/lib/dpkg", "-W",
-                 "-f=${Status} ${Version} ${Architecture}", name + "-desktop"], text=True)
+                 "-f=${Status} ${Version} ${Architecture}", name], text=True)
             require(status == f"install ok installed {item.version} {item.arch}", "Incomplete app install.")
     write_links(root, plan.links)
     if plan.trial:

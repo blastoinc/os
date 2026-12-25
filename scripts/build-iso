@@ -27,6 +27,10 @@ flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
 scripts/check
 scripts/fetch
 scripts/cache-boot
+if [[ -v BLASTO_APP_KEYRING ]]; then
+    [[ $profile == desktop && -n $BLASTO_APP_KEYRING ]] || usage
+    scripts/cache-app-runtime "$arch"
+fi
 if [[ $profile == desktop ]]; then scripts/cache-profile "$arch" desktop; fi
 python3 tests/boot.py "$arch" --profile "$profile" --timeout 4800
 scripts/manifest "$arch" "$profile"

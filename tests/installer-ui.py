@@ -130,13 +130,14 @@ picture(window, "setup-confirm")
 entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()
 entry.set_text("INSTALL vda WRONG")
-assert not confirm.get_sensitive() and len(calls) == 1
+assert not confirm.get_sensitive() and all(c[0] == "preview" for c in calls)
 entry.set_text(phrase)
 assert confirm.get_sensitive()
 confirm.clicked()
 assert window.busy
 wait(window, "Close")
-assert not window.busy and calls == [("preview", "", {}, False), ("install", phrase,
-    {"vibe": "install", "bots": "link", "command-center": "link"}, True)]
+expected = {"vibe": "install", "bots": "link", "command-center": "link"}
+assert not window.busy and calls == [("preview", "", {}, False), ("preview", "", expected, True),
+                                     ("preview", "", expected, True), ("install", phrase, expected, True)]
 picture(window, "setup-complete")
 print("GTK preview, incorrect and correct confirmation, progress and completion passed")

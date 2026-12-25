@@ -8,6 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps"))
 from stack import ARCHES, require, stage
+sys.path.insert(0, str(ROOT / "vm"))
+from optional import runtime
 
 
 def main():
@@ -25,6 +27,7 @@ def main():
     # Do not trust a key carried over from a staged download. Verify against the
     # independently supplied key and copy only the authenticated files.
     names = stage(ROOT / "out" / ("apps-" + arch), arch, Path(key), target / "apps")
+    runtime(arch, target / "app-runtime")
     print("Private Desktop image with verified packages for", ", ".join(names))
 
 
