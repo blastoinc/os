@@ -24,6 +24,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Preserve a later Docker image and named volume through a [system rollback](RESULTS.md#docker-data-after-an-installed-rollback) and verify both with Compose on amd64 and arm64.
 - [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
 - [x] Rebuild [all four live roots](RESULTS.md#rebuilt-live-filesystems) on fresh filesystems and check the final ISOs for the original machine ID and package changes.
+- [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
 - [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
 - [ ] Validate redistribution terms and release signing.
 
@@ -102,6 +103,7 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 - [x] **Offer a trial through the service.** Allow individual signup links with verified Vibe, Bots and Pulse installs. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen signup links on both boots and launch each product after rollback.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
+- [x] **Check compact setup.** Verify [keyboard navigation and large text](RESULTS.md#setup-on-small-displays) with all six products on small virtual displays.
 - [x] **Check the browser.** Open the selected trial shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
 - [x] **Check the public pages.** Compare the installer links with the [public catalog and signup forms](RESULTS.md#public-signup-pages). Record whether the service is using fallback data.
 - [ ] **Verify the products and trial service.** Record supported commercial builds on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.

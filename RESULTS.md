@@ -178,6 +178,23 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
 
+## Power loss during setup
+
+The [first-checkpoint test](INSTALL.md#interrupt-the-first-checkpoint) ran on December 25, 2026 UTC with [these Core ISOs and VM controls](https://github.com/blastoinc/os/commit/6b5a51098c825ff52dd5950773b2b0210fbae9ef). Both QEMU runs used a fresh 4 GiB disk, UEFI firmware and no network. The host paused and terminated the VM when the installer announced the first read-only checkpoint.
+
+| Check after interruption | amd64 | arm64 |
+| --- | --- | --- |
+| QCOW2 check and read-only FAT check | Passed | Passed |
+| Entries on the EFI partition | None | None |
+| Retry on a new overlay of the interrupted disk | Refused, contains data | Refused, contains data |
+| Logical sectors changed by retry | 0 | 0 |
+
+Both [repeat tests](https://github.com/blastoinc/os/commit/4638bb24e4f00e4dd0f4a2b0a7c27619707fc2bc) required the QEMU process to exit from SIGKILL. They used the same media and reproduced the empty EFI partition, specific refusal and full disk comparison.
+
+Separate fresh installs from the same two Core images completed setup and booted without the ISO. Both the [amd64](https://github.com/blastoinc/os/commit/834fc612b39bfdffce768ef13a152e34dc9745d5) and [arm64](https://github.com/blastoinc/os/commit/d9bbcb3e397d52aa50fa9c324dede0da3f14663a) runs removed the fallback file on the test disk, cancelled a repair, confirmed a repair from live media and booted from the repaired disk. Both final QCOW2 checks passed.
+
+The interruption test covers the checkpoint stage. It leaves an incomplete disk for inspection. It does not prove recovery during a write to the FAT partition or resilience to faults in a physical storage device.
+
 ## Missing EFI boot file
 
 On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missing-efi-loader) passed on two fresh offline QEMU Core VMs at [83933fd](https://github.com/blastoinc/os/commit/83933fd950c063739ed53d01074a0f0eb41cd2ef). Each installer created a 4 GiB virtual system disk with a local owner. The guest saved a copy of the fallback loader and removed it from the 128 MiB FAT partition.
@@ -208,6 +225,19 @@ On December 25, the [graphical setup test](https://github.com/blastoinc/os/commi
 The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67f5f7ee6943abc9d8c8028d239cbf0e6) also installed the Pulse fixture without a Pulse signup link. Both packages, the same four links, owner access and LXQt passed before and after rollback. The final disk check passed.
 
 These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
+
+### Setup on small displays
+
+On December 25, 2026 UTC the [GTK test](tests/installer-ui.py) ran on an amd64 host with a simulated disk service. Each Xvfb work area passed with the normal font and again with Sans 16. All six product menus started on Skip. Tab reached every product, the general signup option, navigation, account fields and disk confirmation. The product notice was visible on entry. Only the matching disk phrase enabled installation. The test service received one installation request.
+
+| Work area in logical pixels | Window | Branding panel |
+| --- | --- | --- |
+| 640 × 448 | 600 × 384 | Hidden |
+| 800 × 568 | 760 × 504 | Narrow |
+| 814 × 648 | 774 × 584 | Full |
+| 1280 × 800 | 780 × 620 | Full |
+
+A separate [ARM64 QEMU run](https://github.com/blastoinc/os/commit/643fe2df516f56250c694b64aa587bcf9f4b11c2) used a 1280 × 800 display and fresh Desktop media. Setup created a local administrator and installed signed Vibe and Pulse test packages with signup links for Vibe, Bots and the general catalog plus a Command Center information link. The owner signed in, restored the initial checkpoint from Core media and signed in again. Package checks, shortcuts and the final QCOW2 check passed. No online account was involved. The small work areas still need direct testing on the target VM products.
 
 ### Installed trial shortcuts
 
