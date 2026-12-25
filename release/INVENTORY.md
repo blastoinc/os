@@ -62,3 +62,37 @@ On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://git
 | arm64 | 78 | 70 | 120 | 56 | 26 | 0 |
 
 These records do not establish publisher identity, verify every base package against a signed Debian index or supply corresponding source. Keep the reports marked **review required**. Recheck the final archives, license obligations, linked code and distribution rights before publishing to a registry.
+
+## Match Debian sources
+
+After creating the inventories, use the [source review tool](source_review.py) with one or more of their directories. Run it as an ordinary user with Debian's archive keyring, `sqv`, `curl` and Python. Use a new output directory for every review. These examples assume both Core and Desktop editions and both CLI images were built in this checkout.
+
+```sh
+scripts/source-review --online out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64}
+scripts/source-review --indexes out/source-review/indexes --output out/source-replay \
+  out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64}
+diff -qr out/source-review out/source-replay
+```
+
+The first command retrieves Debian metadata for Trixie, updates and security. The second verifies the saved metadata offline. Both check suite signatures and dates, the compressed and expanded source index digests, and the exact versions in the binary and linked-source tables. Expired metadata stops the review. Use trusted local inventories from the actual artifacts. A report cannot prove which archive originally supplied an installed file.
+
+| Output | Use |
+| --- | --- |
+| `summary.json` | Match each disk or CLI archive, platform manifest and signed release digest. Estimate storage for the source files. |
+| `requirements.tsv` | Check each source name and version, including epochs, and every image that needs it. Handle `blasto-hw` as a local source. |
+| `source-files.tsv` | Find the exact Debian source description, archives and related files with HTTPS URL, size, suite and SHA-256. |
+| `indexes/` | Keep the authenticated metadata with the evidence. It cannot replace the actual source archives. |
+
+Exit code 3 preserves a report with unresolved Debian source versions. A newer version cannot substitute for a missing one. Locate trustworthy archived sources or rebuild and retest affected images before distribution. An exit code of 0 only establishes index coverage. Review local sources, including the Blasto compiler and Rust dependencies, separately.
+
+### Six local inventories
+
+On December 25, 2026 UTC, both CPUs used `blasto-hw` 0.4.0-1. The updated Desktop builds included the setup browser dependencies. The online report and offline replay were byte-identical, including the metadata used to verify the indexes.
+
+| Edition | amd64 source versions | arm64 source versions |
+| --- | ---: | ---: |
+| Core | 292 | 291 |
+| Desktop | 531 | 530 |
+| CLI | 121 | 120 |
+
+Across these six inventories, 533 distinct Debian name and version pairs matched signed source indexes. One local pair requires the Blasto source. The 1,800 distinct archive paths total 2,551,734,616 bytes. The SHA-256 of `source-files.tsv` was `6b6a16ae8e649df54dc02e2c6391e4dcded18a7bdd9afae09d61e9fc27c31182`. This measurement covers index references. It does not demonstrate file availability, source completeness or permission to redistribute an image.
