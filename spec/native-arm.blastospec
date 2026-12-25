@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "operation": "os.build.native-arm.v1",
+  "revision": 2,
+  "purpose": "Check the host, compiler output and directly executed ARM64 tools against a reference build.",
+  "inputs": {
+    "scenario": {"min":0,"max":28,"unit":"native-arm-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"native-arm-result"},
+  "examples": [
+    {"id":"native","rule":"Accept matching compiler output and direct ARM64 ELF programs on Linux.","inputs":{"scenario":0},"expected":1},
+    {"id":"not-linux","rule":"Require a Linux host.","inputs":{"scenario":1},"expected":0},
+    {"id":"x86","rule":"Do not count cross-compilation on x86-64 as a native run.","inputs":{"scenario":2},"expected":0},
+    {"id":"root","rule":"Require an unprivileged user.","inputs":{"scenario":3},"expected":0},
+    {"id":"uid","rule":"Require the same real and effective user.","inputs":{"scenario":4},"expected":0},
+    {"id":"emulator","rule":"Refuse an emulation prefix for the programs being measured.","inputs":{"scenario":5},"expected":0},
+    {"id":"missing-hash","rule":"Require the digest from the independent reference build.","inputs":{"scenario":6},"expected":0},
+    {"id":"hash-case","rule":"Require a canonical lowercase digest.","inputs":{"scenario":7},"expected":0},
+    {"id":"partial","rule":"Refuse missing generated policy source.","inputs":{"scenario":8},"expected":0},
+    {"id":"changed","rule":"Reject changes to generated source bytes.","inputs":{"scenario":9},"expected":0},
+    {"id":"unselected","rule":"Include generated code outside the selected policy tests.","inputs":{"scenario":10},"expected":0},
+    {"id":"extra","rule":"Reject additional compiler output.","inputs":{"scenario":11},"expected":0},
+    {"id":"empty","rule":"Refuse empty generated code.","inputs":{"scenario":12},"expected":0},
+    {"id":"link","rule":"Never follow a generated file symlink.","inputs":{"scenario":13},"expected":0},
+    {"id":"name","rule":"Reject unexpected source names.","inputs":{"scenario":14},"expected":0},
+    {"id":"too-large","rule":"Limit each compiler output to one MiB.","inputs":{"scenario":15},"expected":0},
+    {"id":"executable","rule":"Require each selected executable.","inputs":{"scenario":16},"expected":0},
+    {"id":"program-link","rule":"Do not follow executable symlinks.","inputs":{"scenario":17},"expected":0},
+    {"id":"mode","rule":"Require executable permission.","inputs":{"scenario":18},"expected":0},
+    {"id":"short","rule":"Reject a truncated ELF header.","inputs":{"scenario":19},"expected":0},
+    {"id":"class","rule":"Require 64-bit binaries.","inputs":{"scenario":20},"expected":0},
+    {"id":"order","rule":"Require little-endian binaries.","inputs":{"scenario":21},"expected":0},
+    {"id":"file-kind","rule":"Reject relocatable objects.","inputs":{"scenario":22},"expected":0},
+    {"id":"wrong-arch","rule":"Reject x86-64 code with an ARM64 filename.","inputs":{"scenario":23},"expected":0},
+    {"id":"pie","rule":"Accept position-independent ARM64 executables.","inputs":{"scenario":24},"expected":1},
+    {"id":"limit","rule":"Allow an output of exactly one MiB.","inputs":{"scenario":25},"expected":1},
+    {"id":"absent-compiler","rule":"The compiler must be on the execution path.","inputs":{"scenario":26},"expected":0},
+    {"id":"foreign-compiler","rule":"An x86-64 compiler cannot attest native ARM64 compilation.","inputs":{"scenario":27},"expected":0},
+    {"id":"emulation-wrapper","rule":"A script cannot stand in for the ARM64 compiler.","inputs":{"scenario":28},"expected":0}
+  ]
+}

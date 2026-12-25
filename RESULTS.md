@@ -152,6 +152,19 @@ On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup
 
 The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
 
+### Virtual disk model checks
+
+The [updated live report](https://github.com/blastoinc/os/commit/184a886ac18a78a1007679a15dd0a957960a387a) checks the virtual disk model on Parallels, VMware, Hyper-V and VirtualBox. The [36 model cases](spec/install-guest-model.blastospec) use simulated sysfs data and include absent fields, conflicting observations, malformed strings and comparisons with the installer’s existing model rules. The [40 guest report cases](spec/install-guest-check.blastospec) also ran on both CPU targets. Missing attributes now produce a model warning when a platform requires them. No raw model, vendor or serial is printed.
+
+Two fresh Core builds from the pinned Debian inputs used `blasto-hw` 0.5.0-1. Each booted once for provisioning and once offline. After two diskless optical boots, the test attached one blank emulated 4 GiB NVMe disk for setup and recovery.
+
+| Core | Disk before setup | Recovery report | Installed and restored boots | ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| amd64 | Preview | Occupied | Passed | `25daf91ec7a743fdf9dc78058060af610b35eac506b7e2fc3508ec025be6c6a6` |
+| arm64 | Preview | Occupied | Passed | `fa26cf262bc33d458e1231592876f11d11abb7ce914f0d1cef42b9ca99d5c216` |
+
+Both runs checked the mounted root, separate home subvolume, EFI partition and NVMe driver before and after rollback. The final disk checks and media checksums passed. QEMU uses its own test disk rules. The commercial VM checks above still need direct testing on each host product.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
@@ -267,6 +280,19 @@ On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-
 | Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
 | Default route on the restricted network | Absent | Absent |
 
+### Simulated Wi-Fi after installation and recovery
+
+On December 25, 2026 UTC, the [offline Wi-Fi test](INSTALL.md#test-simulated-wi-fi) ran against the [preview ISOs](#booting-the-extracted-isos) in two fresh Desktop VMs. QEMU attached no Ethernet or host wireless device. Before each exercise the guest saw only loopback. Debian’s `mac80211_hwsim` module supplied two simulated radios. NetworkManager used temporary profiles for one WPA2 access point and one client.
+
+| Guest | Installed Desktop | After Core recovery | Final disk check |
+| --- | --- | --- | --- |
+| amd64 | Connected and reconnected | Connected and reconnected | Passed |
+| arm64 | Connected and reconnected | Connected and reconnected | Passed |
+
+The [test](tests/virtual_wifi.py) verified the active access point’s address, network name and advertised WPA2 capabilities through NetworkManager. It checked that neither IPv4 nor IPv6 had a default route. It removed the profiles, unloaded the module and confirmed that no radio remained. The same steps ran again after restoring the Btrfs checkpoint.
+
+The test exercises local association and reconnection. It does not measure throughput, internet access, signal quality, roaming, suspend and resume, or physical firmware support.
+
 ### Public Debian updates
 
 The [manual internet check](INSTALL.md#run-the-internet-test-on-github) passed on both Core guests on December 25, 2026. Both jobs built [the same source revision](https://github.com/blastoinc/os/commit/cd2730838185bb371bfa4037bf3b32da970d5914) on fresh Linux runners and verified two live ISO boots. The installer and recovery ISO ran offline. The installed system received a different virtual Ethernet address after Btrfs recovery.
@@ -284,6 +310,19 @@ Each connected boot obtained a DHCP lease and resolved its gateway. The [guest t
 4. Simulate an upgrade and confirm a clean package audit.
 
 An earlier local amd64 attempt resolved the mirror but failed to reach HTTPS. The hosted runs confirm the public route in that environment. They left package versions unchanged. Physical Wi-Fi and vendor hypervisors still need direct tests.
+
+### Debian package upgrade and rollback
+
+Both [manual upgrade tests](INSTALL.md#upgrade-one-debian-package-and-roll-back) ran on fresh hosted Linux runners on December 25, 2026. They built the [same source revision](https://github.com/blastoinc/os/commit/97453b49ba27f25cf89dbff77f0ea48a4e979bbc) and booted each live ISO twice. After offline setup, each Core VM used Debian's signed public indexes to install `iotop-c` from Trixie and upgrade only that package from Trixie backports. Each APT operation created a separate verified Btrfs checkpoint.
+
+| QEMU guest | Stable | Upgraded | After rollback | Core ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| [amd64](https://github.com/blastoinc/os/actions/runs/51817402005/job/160196203710) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `91b570298ec3835656b8f384e84893ba7ffb0c3c466cc1ffb7a38c155e87171f` |
+| [arm64](https://github.com/blastoinc/os/actions/runs/51817405123/job/160196213307) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `dc3e60e7234c92c92799fbfc75bdbead86852d851f38f4a31e5f3f7ebfd2db72` |
+
+The recovery ISO ran offline and selected the checkpoint immediately before the upgrade. After reboot, the version matched the stable release. The [guest check](tests/online_upgrade.py) matched SHA-256 hashes for the original executable and the full dpkg status file. The home record survived and a system marker written after the checkpoint disappeared. The installed and restored guests both passed DNS, HTTPS, signed index refresh and upgrade simulation. Each virtual disk passed `qemu-img check`.
+
+This exercise covers one real package change on Core. See the separate [kernel recovery test](#installed-kernel-recovery). A major Debian release upgrade and physical hardware still need direct verification.
 
 ### Signed Debian packages on an isolated network
 

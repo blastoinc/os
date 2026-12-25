@@ -36,7 +36,7 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     if (disk === "removable") {
         return "[removable] Attach a fixed virtual disk.";
     }
-    if (disk !== "candidate" || sizeMiB === 0 || sector === 0) {
+    if ((disk !== "candidate" && disk !== "model") || sizeMiB === 0 || sector === 0) {
         return "[unknown] Could not read all required disk properties.";
     }
     if (sector !== 512) {
@@ -47,6 +47,21 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     }
     if (sizeMiB > 131072) {
         return "[large] Use a virtual disk of at most 128 GiB for this preview.";
+    }
+    if (disk === "model") {
+        if (vm === "parallels") {
+            return "[model] Parallels disk unconfirmed. Check that you attached a new virtual hard disk.";
+        }
+        if (vm === "vmware") {
+            return "[model] VMware disk unconfirmed. Check the virtual controller and disk type.";
+        }
+        if (vm === "microsoft") {
+            return "[model] Hyper-V disk unconfirmed. Check that the VM uses a new virtual hard disk.";
+        }
+        if (vm === "oracle") {
+            return "[model] VirtualBox disk unconfirmed. Check the virtual disk attachment.";
+        }
+        return "[unknown] Could not read all required disk properties.";
     }
     return "[preview] Run blasto-install --preview to check the model and installation policy.";
 }
@@ -62,3 +77,8 @@ test(nextStep("amd64", "none", "uefi", "optical", "desktop", "candidate", 8192, 
 test(nextStep("arm64", "qemu", "uefi", "usb", "core", "absent", 0, 0) === "[absent] No virtual disk detected. Check the controller and disk attachment.");
 test(nextStep("amd64", "qemu", "uefi", "usb", "core", "candidate", 4096, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
 test(nextStep("amd64", "qemu", "uefi", "unknown", "core", "candidate", 4096, 512) === "[media] Use a read-only virtual CD or a read-only removable USB image.");
+test(nextStep("arm64", "parallels", "uefi", "optical", "desktop", "model", 8192, 512) === "[model] Parallels disk unconfirmed. Check that you attached a new virtual hard disk.");
+test(nextStep("amd64", "vmware", "uefi", "optical", "core", "model", 4096, 512) === "[model] VMware disk unconfirmed. Check the virtual controller and disk type.");
+test(nextStep("amd64", "microsoft", "uefi", "optical", "core", "model", 4096, 512) === "[model] Hyper-V disk unconfirmed. Check that the VM uses a new virtual hard disk.");
+test(nextStep("amd64", "oracle", "uefi", "optical", "core", "model", 4096, 512) === "[model] VirtualBox disk unconfirmed. Check the virtual disk attachment.");
+test(nextStep("arm64", "vmware", "uefi", "optical", "core", "model", 4096, 4096) === "[sector] Use a virtual disk with 512-byte logical sectors.");

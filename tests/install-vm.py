@@ -342,6 +342,7 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, usb=False):
+    requested_profile = profile
     live = phase in ("install", "recover", "repair")
     update = apt or kernel or docker or debian_upgrade
     if phase in ("recover", "repair"):
@@ -352,7 +353,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
-                                        fresh=fresh, transaction=apt or kernel or docker or engine)
+                                        fresh=fresh, transaction=apt or kernel or docker or engine,
+                                        profile=requested_profile)
         if network == "mirror" and phase == "installed":
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
@@ -569,8 +571,8 @@ def main():
                         help="Install and restore a new offline VM from read-only virtual USB media")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install Core and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror"), default="offline",
-                        help="Test restricted DHCP, a local Debian mirror or external HTTPS on a new owner VM")
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
+                        help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
     parser.add_argument("--test-debian-upgrade", action="store_true",
                         help="Install iotop-c, upgrade from backports and restore the pre-upgrade Core snapshot")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
@@ -628,7 +630,8 @@ def main():
         args.owner = True
         try:
             guest_network.devices(args.network_test, "installed", owner=True, apps=args.fixture_apps,
-                                  fresh=not args.boot_only, transaction=transaction or args.install_docker)
+                                  fresh=not args.boot_only, transaction=transaction or args.install_docker,
+                                  profile=args.profile)
         except ValueError as error:
             parser.error(str(error))
     if transaction:

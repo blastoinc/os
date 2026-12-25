@@ -1,0 +1,73 @@
+"""Measure host and file checks on synthetic temporary inputs. Never launch a binary."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import arm_host
+
+
+def measure(case):
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        header = bytearray(64)
+        header[:7] = b"\x7fELF\x02\x01\x01"
+        header[16:20] = b"\x02\0\xb7\0"
+        for name in set(arm_host.POLICIES.values()):
+            (folder / (name + ".rs")).write_text(name)
+            path = folder / (name + "-arm64")
+            path.write_bytes(header)
+            path.chmod(0o700)
+        compiler = folder / "blasto"
+        compiler.write_bytes(header)
+        compiler.chmod(0o700)
+        extra = folder / "other.rs"
+        extra.write_text("other")
+        source, exe = folder / "budget.rs", folder / "budget-arm64"
+        if case == 25:
+            source.write_bytes(b"x" * (1024 * 1024))
+        expected = arm_host.generated(folder)
+        if case == 6:
+            expected = ""
+        elif case == 7:
+            expected = expected.upper()
+        elif case == 8:
+            source.unlink()
+        elif case == 9:
+            source.write_text("modified")
+        elif case == 10:
+            extra.write_text("ignored?")
+        elif case == 11:
+            (folder / "new.rs").write_text("extra")
+        elif case == 12:
+            source.write_bytes(b"")
+        elif case in (13, 17):
+            item = source if case == 13 else exe
+            item.rename(folder / "actual")
+            item.symlink_to("actual")
+        elif case == 14:
+            (folder / "bad name.rs").write_text("bad")
+        elif case == 15:
+            source.write_bytes(b"x" * (1024 * 1024 + 1))
+        elif case == 16:
+            exe.unlink()
+        elif case == 18:
+            exe.chmod(0o600)
+        elif case == 19:
+            exe.write_bytes(header[:20])
+        elif 20 <= case <= 24:
+            offset, value = ((4, 1), (5, 2), (16, 1), (18, 62), (16, 3))[case - 20]
+            header[offset] = value
+            exe.write_bytes(header)
+        elif case == 26:
+            compiler = None
+        elif case == 27:
+            header[18] = 62
+            compiler.write_bytes(header)
+        elif case == 28:
+            compiler.write_bytes(b"#!/bin/sh\n")
+        try:
+            arm_host.check(folder, expected, compiler=compiler, system="Darwin" if case == 1 else "Linux",
+                           machine="x86_64" if case == 2 else "aarch64", uid=0 if case == 3 else 1000,
+                           euid={3: 0, 4: 1001}.get(case, 1000), prefix=["qemu-aarch64"] if case == 5 else [])
+        except ValueError:
+            return 0
+        return 1

@@ -3,12 +3,57 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import guest_report as guest
+import target
 
 RESULTS = ("", "[preview]", "[cpu]", "[firmware]", "[physical]", "[platform]", "[media]", "[absent]",
-           "[multiple]", "[occupied]", "[readonly]", "[removable]", "[unknown]", "[sector]", "[small]", "[large]")
+           "[multiple]", "[occupied]", "[readonly]", "[removable]", "[unknown]", "[sector]", "[small]", "[large]", "[model]")
 
 
-def measure(arch, policy, case):
+def measure_model(arch, policy, case):
+    # These are synthetic labels. Actual vendor VMs still require testing.
+    observations = (
+        (0, "parallels", "Virtual HDD", None, None),
+        (0, "parallels", " Parallels Virtual HDD  ", None, None),
+        (0, "parallels", "PRIVATE_IDENTIFIER", None, None),
+        (0, "parallels", "Virtual HDD extra", None, None),
+        (0, "parallels", "virtual hdd", None, None),
+        (2, "vmware", "VMware Virtual S", "VMware, ", None),
+        (2, "vmware", "VMware Virtual PRIVATE_IDENTIFIER", "VMware", None),
+        (2, "vmware", "VMware Virtual NVMe Disk", None, None),
+        (2, "vmware", "VMware Virtual S", "PRIVATE_IDENTIFIER", None),
+        (2, "vmware", "Virtual HDD", "VMware", None),
+        (3, "microsoft", "Virtual Disk", "Msft", None),
+        (3, "microsoft", " Virtual Disk ", "Msft    ", None),
+        (3, "microsoft", "Virtual Disk", "Other", None),
+        (3, "microsoft", "Virtual Disk 1", "Msft", None),
+        (4, "oracle", "VBOX HARDDISK", None, None),
+        (4, "oracle", "VBOX HARDDISK PRIVATE_IDENTIFIER", None, None),
+        (0, "unknown", "Virtual HDD", None, None),
+        (0, "none", "Virtual Disk", "Msft", None),
+        (0, "qemu", None, None, None),
+        (0, "kvm", None, None, None),
+        (14, "oracle", None, None, None),
+        (15, "parallels", None, None, None),
+        (16, "vmware", None, None, None),
+        (17, "microsoft", None, None, None),
+        (22, "parallels", None, None, None),
+        (24, "parallels", None, None, None),
+        (27, "vmware", None, None, None),
+        (2, "vmware", "VMware Virtual\nPRIVATE_IDENTIFIER", "VMware", None),
+        (2, "vmware", "VMware Virtual \u00b5", "VMware", None),
+        (0, "parallels", "", None, None),
+        (2, "vmware", "VMware Virtual " + "x" * 250, "VMware", None),
+        (1, "parallels", "Virtual HDD", None, "link"),
+        (1, "parallels", "Virtual HDD", None, "outside"),
+        (25, "parallels", "Virtual HDD", None, None),
+        (10, "oracle", "VBOX HARDDISK", None, None),
+        (2, "vmware", "VMware Virtual\u001b[2J", "VMware", None),
+    )
+    scenario, machine, model, vendor, special = observations[case]
+    return measure(arch, policy, scenario, identity=(machine, model, vendor, special))
+
+
+def measure(arch, policy, case, identity=None):
     with TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         sysfs, live = base / "sys", base / "live"
@@ -22,6 +67,8 @@ def measure(arch, policy, case):
         if case >= 40:
             mount = {50: "iso9660 /dev/sda1 ro 8:1", 51: "iso9660 /dev/sda rw 8:0",
                      52: "ext4 /dev/sda ro 8:0"}.get(case, "iso9660 /dev/sda ro,relatime 8:0")
+        if identity:
+            machines[case] = identity[0]
         queries = {
             ("/usr/bin/dpkg", "--print-architecture"): private if case == 6 else arch,
             ("/usr/bin/systemd-detect-virt", "--vm"): machines.get(case, "qemu"),
@@ -78,6 +125,17 @@ def measure(arch, policy, case):
             (disk / "queue").mkdir(parents=True)
             if case != 29:
                 attach(device, bus)
+            if identity:
+                machine, model, vendor, special = identity
+                attrs = device if special != "outside" else base / "other"
+                attrs.mkdir(exist_ok=True)
+                (disk / "device").symlink_to(attrs)
+                for name, value in (("model", model), ("vendor", vendor)):
+                    if value is not None:
+                        field = attrs / name
+                        if name == "model" and special == "link":
+                            field.symlink_to(base / "named")
+                        field.write_text(value + "\n", encoding="utf-8")
             (block / {2: "nvme0n1", 3: "sda"}.get(case, "vda")).symlink_to(disk)
             if case == 14:
                 (block / "sda").mkdir()
@@ -106,4 +164,15 @@ def measure(arch, policy, case):
         assert lines[4] == "Network | " + {28: "unknown", 32: "none"}.get(case, "hv_netvsc")
         if case in (23, 24):
             assert ("4096 MiB" if case == 23 else "8192 MiB") in lines[5]
+        if identity and lines[5].startswith(("[model]", "[preview]")):
+            vm, model, vendor, special = identity
+            fields = (model or "", vendor or "")
+            if (vm in {"parallels", "vmware", "microsoft", "oracle"} and not special and
+                    all(len(s) < 256 and s.isascii() and s.isprintable() for s in fields)):
+                accepted = target.supported(vm, "sda", fields[0].strip(), fields[1].strip(), private)
+                assert accepted == lines[5].startswith("[preview]")
+        if "[model]" in lines[5]:
+            label = {"microsoft": "Hyper-V", "vmware": "VMware", "parallels": "Parallels", "oracle": "VirtualBox"}
+            assert label[machines[case]] in lines[5] and "model unconfirmed" in lines[2]
+        assert "\x1b" not in text and "µ" not in text
         return RESULTS.index(lines[5].split()[0])
