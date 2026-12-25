@@ -3,7 +3,8 @@
 set -euo pipefail
 systemd-detect-virt --vm | grep -Ex '(qemu|kvm)'
 test -f /mnt/seed/hook.tar.gz
-case "$(dpkg --print-architecture)" in
+arch=$(dpkg --print-architecture)
+case "$arch" in
     amd64) port=ttyS0 ;;
     arm64) port=ttyAMA0 ;;
     *) exit 1 ;;
@@ -40,7 +41,6 @@ mkdir -p "$sys"/{dev,proc,sys,run,tmp,root,home,var/{lib/{apt/lists/partial,cont
 cp -a /var/lib/dpkg "$sys/var/lib/"
 chmod 1777 "$sys/"{tmp,var/tmp}
 printf '%s\n' "$uuid" >"$sys/etc/blasto-root"
-echo 'test boot entry' >"$sys/boot/blasto.cfg"
 for item in dev proc sys; do mount --bind "/$item" "$sys/$item"; done
 mount -t tmpfs tmpfs "$sys/run"
 for item in home log docker containerd; do
@@ -54,6 +54,15 @@ done
 tar -C "$sys" -xzf /mnt/seed/hook.tar.gz
 # Recovery code belongs to the test medium, independent of the disrupted root.
 tar -C / -xzf /mnt/seed/hook.tar.gz ./usr/lib/blasto
+python3 -I - "$sys" "$uuid" "$arch" <<'BOOT'
+import os
+from pathlib import Path
+import sys
+sys.path.insert(0, "/usr/lib/blasto")
+from bootmenu import render
+root, uuid, arch = sys.argv[1:]
+(Path(root) / "boot/blasto.cfg").write_text(render(uuid, arch, [os.uname().release]))
+BOOT
 mkdir -p "$sys/run/empty-sources"
 touch "$sys/run/offline.list"
 echo BLASTO_APT_STAGED

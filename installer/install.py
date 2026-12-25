@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
+from bootmenu import HOOKS, publish
 from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
 import owner
 from products import apply, catalogue, prepare
@@ -14,7 +15,8 @@ from target import LIVE, detect, verified_disk
 PAYLOAD = Path("/usr/lib/blasto-live/installed")
 REQUIRED = ("usr/sbin/blasto-checkpoint", "usr/lib/blasto/checkpoints.py",
             "usr/lib/blasto/snapshot", "usr/lib/blasto/transaction",
-            "etc/apt/apt.conf.d/10blasto-checkpoint")
+            "etc/apt/apt.conf.d/10blasto-checkpoint", "usr/lib/blasto/bootmenu.py",
+            "usr/lib/blasto/kernel-action", *HOOKS)
 
 
 @contextmanager
@@ -86,16 +88,13 @@ def layout(top, uuid, esp_uuid):
 
 
 def bootloader(root, esp, uuid, kernel, arch):
-    target, boot, serial = {
-        "amd64": ("x86_64-efi", "BOOTX64.EFI", "ttyS0"),
-        "arm64": ("arm64-efi", "BOOTAA64.EFI", "ttyAMA0"),
+    target, boot = {
+        "amd64": ("x86_64-efi", "BOOTX64.EFI"),
+        "arm64": ("arm64-efi", "BOOTAA64.EFI"),
     }[arch]
     require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid), "Unexpected boot parameters")
     # Resolve the root subvolume by name at every boot, including after a restore.
-    (root / "boot/blasto.cfg").write_text(
-        f"linux /@root/boot/vmlinuz-{kernel} root=UUID={uuid} rootfstype=btrfs "
-        f"rootflags=subvol=@root rw console=tty0 console={serial},115200 systemd.gpt_auto=0\n"
-        f"initrd /@root/boot/initrd.img-{kernel}\nboot\n")
+    publish(root, uuid, arch, "setup", kernel, kernel)
     destination = esp / "EFI/BOOT"
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/run") as folder:
