@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "operation": "os.vm.ethernet.v1",
+  "revision": 1,
+  "purpose": "Require five matching guest Ethernet drivers and five isolated DHCP leases on a diskless Core boot.",
+  "inputs": {
+    "scenario": {"min":0,"max":20,"unit":"ethernet-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"ethernet-check"},
+  "examples": [
+    {"id":"launch","rule":"Build five restricted networks and no hard disk.","inputs":{"scenario":0},"expected":1},
+    {"id":"unknown-cpu","rule":"Require a supported UEFI architecture.","inputs":{"scenario":1},"expected":0},
+    {"id":"changed-iso","rule":"Reject changed installation media.","inputs":{"scenario":2},"expected":0},
+    {"id":"other-iso","rule":"Check the local checksum filename.","inputs":{"scenario":3},"expected":0},
+    {"id":"missing-code","rule":"Require the guest CPU firmware.","inputs":{"scenario":4},"expected":0},
+    {"id":"prior-vars","rule":"Preserve existing VM variables.","inputs":{"scenario":5},"expected":0},
+    {"id":"indirect","rule":"Reject a symbolic link to an ISO.","inputs":{"scenario":6},"expected":0},
+    {"id":"all","rule":"Accept the five bound drivers with dynamic addresses.","inputs":{"scenario":7},"expected":2},
+    {"id":"legacy-rtl","rule":"Allow the compatible older Realtek driver.","inputs":{"scenario":8},"expected":2},
+    {"id":"one-missing","rule":"Require all expected models.","inputs":{"scenario":9},"expected":0},
+    {"id":"repeated","rule":"Reject a repeated adapter report.","inputs":{"scenario":10},"expected":0},
+    {"id":"unknown-model","rule":"Reject a model outside the suite.","inputs":{"scenario":11},"expected":0},
+    {"id":"wrong-vmx","rule":"Require the correct VMware driver.","inputs":{"scenario":12},"expected":0},
+    {"id":"wrong-virtio","rule":"Verify the guest driver for VirtIO.","inputs":{"scenario":13},"expected":0},
+    {"id":"unleased","rule":"Reject a missing DHCP lease.","inputs":{"scenario":14},"expected":0},
+    {"id":"malformed","rule":"Reject an incomplete report line.","inputs":{"scenario":15},"expected":0},
+    {"id":"extra","rule":"Reject trailing data in an adapter report.","inputs":{"scenario":16},"expected":0},
+    {"id":"similar","rule":"Reject an unrecognized result marker.","inputs":{"scenario":17},"expected":0},
+    {"id":"non-ascii","rule":"Reject invalid report encoding.","inputs":{"scenario":18},"expected":0},
+    {"id":"empty","rule":"Never qualify an empty report.","inputs":{"scenario":19},"expected":0},
+    {"id":"mixed","rule":"Accept a full report surrounded by boot messages.","inputs":{"scenario":20},"expected":2}
+  ]
+}

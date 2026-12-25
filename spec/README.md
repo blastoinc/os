@@ -17,6 +17,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
+| [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
@@ -117,6 +118,8 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
 
 ### Controller tests
+
+[os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
 
 [os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
 
