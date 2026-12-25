@@ -9,6 +9,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
@@ -91,6 +92,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Desktop artwork
 
 `os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.
+
+### Blasto package updates
+
+[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, missing or truncated payloads, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
 
 ### Offline recovery
 

@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import upstream_fixture
+import channel_fixture
 import stack_fixture
 import recovery_fixture
 from vm_fixture import connection
@@ -163,6 +164,9 @@ RUNNERS = {
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "updates-channel": ("os.updates.channel.v1", {
+        "scenario": span("channel-case", 23),
+    }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
@@ -249,6 +253,8 @@ def measure(path, target):
             return recovery_fixture.restore(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
+        if tool == "channel":
+            return channel_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
         if tool == "vm":
