@@ -36,6 +36,14 @@ A second run installed Core from the terminal on new 4 GiB virtual disks for amd
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
 
+## Optional products
+
+The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
+
+In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
+
+The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
+
 ## Developer VM
 
 On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.

@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
+from products import apply, catalogue, prepare
 from target import LIVE, detect, verified_disk
 
 PAYLOAD = Path("/usr/lib/blasto-live/installed")
@@ -122,15 +123,17 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress):
+def install(confirmation, progress, actions, trial):
     kernel, arch = preflight()
     disk = detect()
+    inventory, _ = catalogue(disk.profile, arch)
+    plan = prepare(actions, trial, disk, arch, inventory)
     progress("Checking every block of the virtual disk")
     with verified_disk(disk, confirmation) as view:
-        return initialize(view, kernel, arch, progress)
+        return initialize(view, kernel, arch, progress, plan)
 
 
-def initialize(view, kernel, arch, progress):
+def initialize(view, kernel, arch, progress, plan):
     progress("Creating the EFI partition and Btrfs filesystem")
     table = ("label: gpt\n"
              "start=2048, size=262144, type=U, name=BLASTO-EFI\n"
@@ -161,6 +164,7 @@ def initialize(view, kernel, arch, progress):
             progress("Copying Debian and the Blasto tools from the read-only image")
             copy_system(top)
             layout(top, uuid, esp_uuid)
+            apply(top / "@root", plan, progress)
             # This is the complete allowlist for the installed system. Never copy
             # the live service, its passwordless rule or the active overlay.
             for name in REQUIRED:

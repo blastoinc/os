@@ -63,9 +63,9 @@ def release(text, now):
     return date, found
 
 
-def records(path, arch, expected):
+def records(path, arch, expected, pools=POOLS):
     require((digest(path), path.stat().st_size) == expected, f"Index mismatch for {arch}")
-    wanted = set(POOLS)
+    wanted = set(pools)
     found = {}
     with lzma.open(path, "rt") as index:
         lines = []
@@ -79,7 +79,7 @@ def records(path, arch, expected):
                 sha = field(lines, "SHA256")
                 base = Path(filename).name
                 require(field(lines, "Architecture") == arch and name not in found and
-                        re.fullmatch("[a-f0-9]{64}", sha) and filename == package_path(name, arch, base),
+                        re.fullmatch("[a-f0-9]{64}", sha) and filename == package_path(name, arch, base, pools),
                         f"Invalid or duplicate package {name}")
                 found[name] = f"{sha}  {arch}/{base}"
             lines = []

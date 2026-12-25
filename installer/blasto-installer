@@ -107,7 +107,7 @@ class Installer(Gtk.Window):
         self.body.pack_start(text(title, "title"), False, False, 0)
         self.body.pack_start(text(message), False, False, 0)
 
-    def actions(self, label, callback, secondary=None):
+    def actions(self, label, callback, secondary=None, back=None):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.body.pack_end(row, False, False, 0)
         button = Gtk.Button.new_with_label(label)
@@ -118,16 +118,23 @@ class Installer(Gtk.Window):
             cancel = Gtk.Button.new_with_label(secondary)
             cancel.connect("clicked", lambda _: self.destroy())
             row.pack_end(cancel, False, False, 0)
+        if back:
+            previous = Gtk.Button.new_with_label("Back")
+            previous.connect("clicked", lambda _: back())
+            row.pack_start(previous, False, False, 0)
         self.show_all()
         return button
 
     def start_preview(self):
+        self.apps = {}
+        self.trial = False
+        self.checking = None
         self.page("VIRTUAL MACHINE", "Checking the target", "Looking for one new virtual disk.")
         self.show_all()
         self.begin("preview", "", self.show_plan)
 
     def show_plan(self, plan):
-        self.page("STEP 1 OF 2", "Review the virtual disk",
+        self.page("STEP 1 OF 3", "Review the virtual disk",
                   "Setup writes a new partition table. Only an empty virtual disk is accepted. "
                   "Leave the ISO attached until installation finishes.")
         size = plan["size"] / 1073741824
@@ -137,12 +144,96 @@ class Installer(Gtk.Window):
         card.pack_start(text("128 MiB EFI boot partition\nBtrfs system with read-only snapshots"), False, False, 0)
         self.body.pack_start(card, False, False, 0)
         self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
-        self.actions("Continue", lambda: self.confirm(plan), "Cancel")
+        self.actions("Continue", lambda: self.products(plan), "Cancel")
+
+    def products(self, plan):
+        any_package = any(p["version"] for p in plan["products"].values())
+        message = ("Choose each app separately or skip them all. Nothing is selected by default."
+                   if any_package else "No apps are bundled with this ISO. Add links or skip this step.")
+        self.page("STEP 2 OF 3", "Optional Blasto products", plan["warning"] or message)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=4)
+        controls = {}
+        for row, (name, product) in enumerate(plan["products"].items()):
+            grid.attach(text(product["label"], "body"), 0, row, 1, 1)
+            field = Gtk.ComboBoxText()
+            field.get_accessible().set_name(product["label"])
+            field.set_hexpand(True)
+            field.append("skip", "Skip")
+            if product["version"]:
+                field.append("install", "Install app")
+                field.set_tooltip_text(f'{product["label"]} {product["version"]}')
+            field.append("link", "Trial signup link" if product["trial"] else "Product page link")
+            field.set_active_id(self.apps.get(name, "skip"))
+            grid.attach(field, 1, row, 1, 1)
+            controls[name] = field
+        area = Gtk.ScrolledWindow()
+        area.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        area.set_min_content_height(165)
+        area.add(grid)
+        self.body.pack_start(area, True, True, 0)
+        signup = Gtk.CheckButton.new_with_label("Add Blasto trial signup to the app menu")
+        signup.set_active(self.trial)
+        self.body.pack_start(signup, False, False, 0)
+        self.body.pack_start(text("Signup is optional. The service sets eligibility and trial length."), False, False, 0)
+
+        def remember():
+            self.apps = {name: field.get_active_id() for name, field in controls.items()
+                         if field.get_active_id() != "skip"}
+            self.trial = signup.get_active()
+
+        def go(page):
+            remember()
+            page(plan)
+
+        def skip():
+            self.apps = {}
+            self.trial = False
+            self.confirm(plan)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.body.pack_end(row, False, False, 0)
+        for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip all", skip),
+                                ("Continue", lambda: go(self.check_products))):
+            button = Gtk.Button.new_with_label(label)
+            button.connect("clicked", lambda _, callback=callback: callback())
+            if label == "Continue":
+                button.set_name("primary")
+                row.pack_end(button, False, False, 0)
+            else:
+                row.pack_start(button, False, False, 0)
+        self.show_all()
+
+    def check_products(self, plan):
+        if not self.apps and not self.trial:
+            self.confirm(plan)
+            return
+        self.checking = plan
+        self.page("STEP 2 OF 3", "Checking your choices",
+                  "Checking packages, offline dependencies and available storage. The disk is unchanged.")
+        self.show_all()
+
+        def ready(updated):
+            if updated["confirmation"] != plan["confirmation"] or updated["products"] != plan["products"]:
+                self.checking = None
+                self.failed("The disk or available products changed. Check the target again.")
+                return
+            self.checking = None
+            self.confirm(updated)
+
+        self.begin("preview", "", ready)
 
     def confirm(self, plan):
-        self.page("STEP 2 OF 2", "Confirm installation",
+        self.page("STEP 3 OF 3", "Confirm installation",
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
+        summary = []
+        for key, label in (("install", "Install "), ("link", "Add links for ")):
+            names = [plan["products"][n]["label"] for n, action in self.apps.items() if action == key]
+            if names:
+                summary.append(label + ", ".join(names))
+        if self.trial:
+            summary.append("Add the Blasto trial signup link")
+        self.body.pack_start(text("\n".join(summary) or "Skip all optional products."), False, False, 0)
         challenge = text(plan["confirmation"], "code")
         self.body.pack_start(challenge, False, False, 0)
         entry = Gtk.Entry()
@@ -150,7 +241,8 @@ class Installer(Gtk.Window):
         entry.get_accessible().set_name("Disk confirmation")
         self.body.pack_start(entry, False, False, 0)
         self.body.pack_start(text("Cancel to leave the virtual disk unchanged."), False, False, 0)
-        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text()), "Cancel")
+        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text()), "Cancel",
+                              lambda: self.products(plan))
         button.set_sensitive(False)
         entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == plan["confirmation"]))
         entry.grab_focus()
@@ -176,6 +268,13 @@ class Installer(Gtk.Window):
         self.actions("Close", self.destroy)
 
     def failed(self, message):
+        if self.checking is not None:
+            plan = self.checking
+            self.checking = None
+            self.page("STEP 2 OF 3", "Review your choices", message)
+            self.body.pack_start(text("The disk is unchanged. You can skip all products and install offline."), False, False, 0)
+            self.actions("Edit choices", lambda: self.products(plan), "Cancel")
+            return
         writing = self.busy
         self.busy = False
         self.page("SETUP STOPPED", "Installation unavailable", message)
@@ -186,7 +285,8 @@ class Installer(Gtk.Window):
     def begin(self, op, phrase, complete):
         def worker():
             try:
-                result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line))
+                result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
+                                 apps=self.apps, trial=self.trial)
                 GLib.idle_add(complete, result)
             except (ValueError, OSError, RuntimeError) as error:
                 GLib.idle_add(self.failed, str(error))

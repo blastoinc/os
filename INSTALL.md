@@ -26,6 +26,15 @@ blasto-install --preview
 blasto-install
 ```
 
+On Desktop, the next page lets you choose [optional Blasto products](APPS.md). The standard ISO offers links. A private ISO with verified packages also offers **Install app** for available products. Review the summary before confirming, or skip all products. The OS works offline without signup. The trial menu entry opens the service only when you click it after boot.
+
+To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. On a private bundle, use `--app ID` for an available app in place of its `--link ID`. Omit all options to skip.
+
+```sh
+blasto-install --preview --link vibe --link command-center --trial
+blasto-install --link vibe --link command-center --trial
+```
+
 The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes.
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
