@@ -58,6 +58,7 @@ import download_fixture
 import signing_fixture
 import windows_signing_fixture
 import preview_fixture
+import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
 import install_usb_fixture
@@ -439,6 +440,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 60),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "kernel-drivers": ("os.vm.kernel-drivers.v1", {
+        "scenario": span("driver-case", 39),
+    }, span("driver-state", 4), lambda run, v: run("kernel-drivers", v["scenario"])),
     "release-owner-files": ("os.release.owner-files.v1", {
         "scenario": span("owner-file-case", 20),
     }, span("owner-files-match", 1), lambda run, v: run("owner-files", v["scenario"])),
@@ -625,6 +629,8 @@ def measure(path, target):
             return removable_fixture.measure(target, *args)
         if tool == "portable":
             return portable_fixture.exercise(target, run, *args)
+        if tool == "kernel-drivers":
+            return kernel_inventory_fixture.measure(target, *args)
         if tool == "owner-files":
             return preview_fixture.owner_payload(target, *args)
         if tool == "preview-kit":
