@@ -110,7 +110,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Controller tests
 
-[os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Output 0 means the requested setup succeeded. Output 1 means refusal. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
+[os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
 
 ### Optional VM hosting
 

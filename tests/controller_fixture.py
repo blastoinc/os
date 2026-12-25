@@ -7,7 +7,33 @@ from tempfile import TemporaryDirectory
 import controller_probe as probe
 
 
+def report(arch, case):
+    lines = [b"BLASTO_CONTROLLER " + name.encode() for name in probe.DEVICES]
+    if case in (19, 20):
+        arch = "arm64" if case == 19 else "amd64"
+        lines[-1] = b"BLASTO_CONTROLLER_UNSUPPORTED PVSCSI"
+    elif case == 21:
+        lines[2] = b"BLASTO_CONTROLLER_UNSUPPORTED NVME"
+    elif case == 22:
+        lines.pop()
+    elif case == 23:
+        lines.append(lines[0])
+    elif case == 24:
+        lines[1] = b"BLASTO_CONTROLLER"
+    elif case == 25:
+        lines[1] = b"BLASTO_CONTROLLER UNKNOWN"
+    elif case == 26:
+        lines[1] = b"BLASTO_CONTROLLER_UNKNOWN SCSI"
+    try:
+        missing = probe.validate(arch, lines)
+    except ValueError:
+        return 1
+    return 2 if missing else 0
+
+
 def measure(arch, case):
+    if case >= 18:
+        return report(arch, case)
     with TemporaryDirectory() as temp:
         root = Path(temp)
         media = root / ("media,one" if case == 13 else "media")

@@ -70,7 +70,7 @@ python3 tests/controller_probe.py amd64
 python3 tests/controller_probe.py arm64
 ```
 
-Each QEMU guest boots its verified optical image with five labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires five distinct, unmounted disks. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
+Each QEMU guest boots its verified optical image with five labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
 
 | Model in QEMU | Expected Linux driver |
 | --- | --- |
@@ -78,9 +78,9 @@ Each QEMU guest boots its verified optical image with five labeled 24 MiB test d
 | VirtIO SCSI | `virtio_scsi` |
 | NVMe | `nvme` |
 | SATA | `ahci` |
-| VMware PVSCSI | `vmw_pvscsi` |
+| VMware PVSCSI | `vmw_pvscsi` on amd64. Unavailable on this arm64 kernel. |
 
-These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. The test does not enable new installer disk models.
+See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. The test does not enable new installer disk models.
 
 ## Release gate
 

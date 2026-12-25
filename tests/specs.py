@@ -237,8 +237,8 @@ RUNNERS = {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
     "vm-controllers": ("os.vm.controllers.v1", {
-        "scenario": span("controller-case", 17),
-    }, span("controller-result", 1), lambda run, v: run("controllers", v["scenario"])),
+        "scenario": span("controller-case", 26),
+    }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),

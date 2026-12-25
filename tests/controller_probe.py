@@ -104,12 +104,32 @@ def main():
         before = inventory(work)
         report, _ = boot(args.arch, "live", args.timeout, probe=lambda fd: command(
             args.arch, media, work, SHARE, fd))
-        results = report.read_bytes().splitlines()
-        for name in DEVICES:
-            require(results.count(b"BLASTO_CONTROLLER " + name.encode()) == 1,
-                    f"Missing {name} evidence")
+        missing = validate(args.arch, report.read_bytes().splitlines())
         require(inventory(work) == before, "A test filesystem changed")
-        print("Verified all five labels, controller paths and unchanged fixture images on", args.arch)
+        print(f"Verified {len(DEVICES) - len(missing)} drivers and all five unchanged images on {args.arch}")
+        if missing:
+            print("Unsupported controller on this kernel", ", ".join(missing))
+
+
+def validate(arch, lines):
+    require(arch in ("amd64", "arm64"), "Unexpected architecture")
+    seen = set()
+    missing = []
+    for line in lines:
+        if not line.startswith(b"BLASTO_CONTROLLER"):
+            continue
+        fields = line.split()
+        require(len(fields) == 2, "Invalid controller report")
+        state, name = fields[0], fields[1].decode("ascii")
+        require(name in DEVICES and name not in seen, "Unknown or repeated controller")
+        if state == b"BLASTO_CONTROLLER_UNSUPPORTED":
+            require(arch == "arm64" and name == "PVSCSI", "Required driver unavailable")
+            missing.append(name)
+        else:
+            require(state == b"BLASTO_CONTROLLER", "Invalid controller result")
+        seen.add(name)
+    require(seen == set(DEVICES), "Incomplete controller report")
+    return missing
 
 
 if __name__ == "__main__":

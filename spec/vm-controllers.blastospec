@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.vm.controllers.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Attach only the verified Core ISO and five temporary QEMU storage fixtures in a dedicated offline test.",
   "inputs": {
-    "scenario": {"min":0,"max":17,"unit":"controller-case"}
+    "scenario": {"min":0,"max":26,"unit":"controller-case"}
   },
-  "output": {"min":0,"max":1,"unit":"controller-result"},
+  "output": {"min":0,"max":2,"unit":"controller-result"},
   "examples": [
     {"id":"complete","rule":"Create one isolated guest with five disposable controller models and optical media.","inputs":{"scenario":0},"expected":0},
     {"id":"iso-missing","rule":"Require a matching Core ISO.","inputs":{"scenario":1},"expected":1},
@@ -25,6 +25,15 @@
     {"id":"occupied","rule":"Leave an existing file unchanged when creating fresh fixtures.","inputs":{"scenario":14},"expected":1},
     {"id":"labels","rule":"Format new image files with distinct readable filesystem labels.","inputs":{"scenario":15},"expected":0},
     {"id":"empty-iso","rule":"Refuse empty media even if a digest was supplied.","inputs":{"scenario":16},"expected":1},
-    {"id":"additional-input","rule":"Reject a checksum file containing unexpected extra entries.","inputs":{"scenario":17},"expected":1}
+    {"id":"additional-input","rule":"Reject a checksum file containing unexpected extra entries.","inputs":{"scenario":17},"expected":1},
+    {"id":"supported","rule":"Require exactly one observation for every controller.","inputs":{"scenario":18},"expected":0},
+    {"id":"unbound-arm","rule":"Report ARM64 PVSCSI as unavailable when the guest verified an unbound device.","inputs":{"scenario":19},"expected":2},
+    {"id":"unbound-x86","rule":"Require PVSCSI support on amd64.","inputs":{"scenario":20},"expected":1},
+    {"id":"unbound-nvme","rule":"Require NVMe support on both CPUs.","inputs":{"scenario":21},"expected":1},
+    {"id":"dropped","rule":"Reject an omitted PVSCSI observation on either CPU.","inputs":{"scenario":22},"expected":1},
+    {"id":"extra","rule":"Reject a repeated support claim.","inputs":{"scenario":23},"expected":1},
+    {"id":"malformed","rule":"Reject incomplete controller observations.","inputs":{"scenario":24},"expected":1},
+    {"id":"unknown","rule":"Reject an unexpected controller.","inputs":{"scenario":25},"expected":1},
+    {"id":"wrong-state","rule":"Reject unsupported result tags.","inputs":{"scenario":26},"expected":1}
   ]
 }

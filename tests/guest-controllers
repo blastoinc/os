@@ -20,6 +20,24 @@ for label in VIRTIO SCSI NVME SATA PVSCSI; do
         PVSCSI) expected=vmw_pvscsi ;;
     esac
     link="/dev/disk/by-label/BST-$label"
+    # Debian's current ARM64 image omits vmw_pvscsi. Report the limitation
+    # only if QEMU actually presented the device and no driver bound to it.
+    if [[ $arch == arm64 && $label == PVSCSI ]] && ! /usr/sbin/modinfo "$expected" >/dev/null 2>&1; then
+        /usr/sbin/modinfo nvme >/dev/null
+        udevadm settle --timeout=30
+        present=0
+        for pci in /sys/bus/pci/devices/*; do
+            if [[ $(<"$pci/vendor") == 0x15ad && $(<"$pci/device") == 0x07c0 ]]; then
+                test ! -L "$pci/driver"
+                present=$((present + 1))
+            fi
+        done
+        test "$present" = 1
+        test ! -e "$link"
+        test ! -L "$link"
+        echo "BLASTO_CONTROLLER_UNSUPPORTED PVSCSI"
+        continue
+    fi
     for _ in {1..60}; do
         if [[ -b $link ]]; then break; fi
         sleep 1
