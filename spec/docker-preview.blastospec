@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "operation": "os.docker.preview.v1",
+  "revision": 1,
+  "purpose": "Report the optional local Docker service and plugins while keeping the preview account outside privileged access.",
+  "inputs": {
+    "account": {"min":0,"max":2,"unit":"account-access"},
+    "socket": {"min":0,"max":3,"unit":"socket-access"},
+    "service": {"min":0,"max":2,"unit":"daemon-state"},
+    "compose": {"min":0,"max":1,"unit":"availability"},
+    "buildx": {"min":0,"max":1,"unit":"availability"}
+  },
+  "output": {"min":0,"max":7,"unit":"docker-report"},
+  "examples": [
+    {"id":"normal","rule":"A running service and both plugins leave the local preview account restricted.","inputs":{"account":0,"socket":0,"service":0,"compose":1,"buildx":1},"expected":0},
+    {"id":"group","rule":"Warn if the account is privileged even when the socket appears restricted.","inputs":{"account":1,"socket":0,"service":0,"compose":1,"buildx":1},"expected":1},
+    {"id":"access","rule":"A writable daemon socket overrides successful plugin checks.","inputs":{"account":0,"socket":1,"service":0,"compose":1,"buildx":1},"expected":1},
+    {"id":"disabled","rule":"A stopped service is distinct from a missing plugin.","inputs":{"account":0,"socket":2,"service":1,"compose":0,"buildx":0},"expected":3},
+    {"id":"missing","rule":"A running daemon must expose the expected restricted local socket.","inputs":{"account":0,"socket":2,"service":0,"compose":1,"buildx":1},"expected":4},
+    {"id":"unknown","rule":"An unidentified account cannot pass.","inputs":{"account":2,"socket":0,"service":0,"compose":1,"buildx":1},"expected":2},
+    {"id":"file","rule":"An unexpected socket type cannot pass.","inputs":{"account":0,"socket":3,"service":0,"compose":1,"buildx":1},"expected":2},
+    {"id":"uncertain","rule":"An unknown daemon state cannot pass.","inputs":{"account":0,"socket":0,"service":2,"compose":1,"buildx":1},"expected":2},
+    {"id":"neither","rule":"Report both missing plugins.","inputs":{"account":0,"socket":0,"service":0,"compose":0,"buildx":0},"expected":5},
+    {"id":"compose","rule":"Report just the absent Compose plugin.","inputs":{"account":0,"socket":0,"service":0,"compose":0,"buildx":1},"expected":6},
+    {"id":"buildx","rule":"Report just the absent Buildx plugin.","inputs":{"account":0,"socket":0,"service":0,"compose":1,"buildx":0},"expected":7}
+  ]
+}

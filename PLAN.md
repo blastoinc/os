@@ -76,7 +76,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [ ] Provide CLI and GUI setup. Verify they use the same installation policy, never replace an existing disk silently and can cancel without modifying the target.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
-- [ ] Test Docker Engine, Compose and Buildx separately from the base system with a local test image. Check failure messages where a daemon or permission is unavailable.
+- [x] Test [Docker Engine, Compose and Buildx](RESULTS.md#developer-vm) in the optional developer VM with a local image. Exercise missing service and permission reports.
 - [ ] Document optional VM hosting and hardware acceleration separately from running Blasto OS as a guest.
 
 ## 7. Ordered AI checklist

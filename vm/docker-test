@@ -1,0 +1,41 @@
+#!/bin/bash
+# This test runs inside the disposable developer VM only.
+set -euo pipefail
+install -D -m755 /mnt/seed/engine /usr/local/lib/blasto/engine
+install -D -m755 /mnt/seed/blasto-docker /usr/local/bin/blasto-docker
+systemctl enable --now docker.service
+docker version --format '{{.Server.Version}}'
+docker compose version
+docker buildx version
+# Assemble a local scratch filesystem from the user's own Blasto build and
+# the guest's runtime libraries. No registry connection is required.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+binary=/usr/lib/blasto/adviser
+mkdir -p "$work/root"
+cp --parents "$binary" "$work/root/"
+while read -r lib; do
+    cp -L --parents "$lib" "$work/root/"
+done < <(ldd "$binary" | awk '$1 ~ /^\// {print $1} $3 ~ /^\// {print $3}')
+printf 'FROM scratch\nCOPY root/ /\n' >"$work/Dockerfile"
+docker buildx build --builder default --network=none --pull=false --load --provenance=false \
+    --progress=plain -t blasto-check:local "$work"
+echo BLASTO_BUILDX_PASSED
+cat >"$work/compose.yaml" <<'COMPOSE'
+services:
+  adviser:
+    image: blasto-check:local
+    pull_policy: never
+    network_mode: none
+    read_only: true
+    user: "65534:65534"
+    command: ["/usr/lib/blasto/adviser", "present", "open", "passed", "unknown"]
+COMPOSE
+docker compose -p blasto-test -f "$work/compose.yaml" run --rm adviser | grep -F '[scanned]'
+docker image rm blasto-check:local
+if id -nG blasto | tr ' ' '\n' | grep -qx docker; then
+    echo 'Unexpected Docker group membership' >&2
+    exit 1
+fi
+runuser -u blasto -- /usr/local/bin/blasto-docker | grep -F '[restricted]'
+echo BLASTO_DOCKER_PASSED

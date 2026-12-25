@@ -7,6 +7,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | File | Decision | Observable output |
 | --- | --- | --- |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
+| [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
@@ -43,6 +44,8 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Edition | Core, Desktop, CLI, unknown |
 | Artifact | ISO, QCOW2, VMDK, VHDX, VDI, Docker tar, CLI only, unplanned platform, unknown CPU, unknown product, unknown edition |
 | Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
+
+For Docker VM observations, account codes mean ordinary, privileged and unknown. Socket codes mean restricted, writable, missing and unknown. Service codes mean active, inactive and unknown. Compose and Buildx use 0 for unavailable and 1 for present. The output order is restricted, elevated access, unknown, inactive, missing socket, both plugins unavailable, Compose unavailable and Buildx unavailable. The [VM checks](../BUILD.md#docker-engine-guest) run real Docker separately.
 
 ## How the check works
 

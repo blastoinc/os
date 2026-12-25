@@ -111,6 +111,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     else:
                         done = all(marker in data for marker in (
                             b"BLASTO_INSTALLING", b"BLASTO_BASE Debian", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
+            if profile == "docker" and mode == "provision" and b"BLASTO_DOCKER_PASSED" not in data:
+                raise RuntimeError(f"Docker smoke test failed, see {path}")
             if b"failed schema validation" in data:
                 raise RuntimeError(f"Invalid cloud-config in {path}")
             if mode == "live" and b"BLASTO_LIVE_OVERLAY" not in data:
@@ -132,7 +134,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
-    parser.add_argument("--profile", choices=["core", "desktop", "recovery"], default="core")
+    parser.add_argument("--profile", choices=["core", "desktop", "recovery", "docker"], default="core")
     parser.add_argument("--live", action="store_true", help="Boot only the generated ISO")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
