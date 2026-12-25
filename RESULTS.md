@@ -182,7 +182,7 @@ The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB
 
 The [Windows reservation test](tests/windows/test.ps1) used Microsoft’s Storage provider and a temporary VHDX on Windows Server 2022. A separate [offline QEMU exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) consumed the C# planner's test geometry and code. Each synthetic 256 GiB GPT disk had a Windows-style EFI partition, Microsoft Reserved space, a test NTFS volume, a recovery marker, a 16 GiB reservation and additional unallocated space.
 
-| Core guest | amd64 | arm64 |
+| Core and Desktop guests | amd64 | arm64 |
 | --- | --- | --- |
 | Preview, cancellation and incorrect code | Zero target writes | Zero target writes |
 | Ten-second default choice | GNU EFI sample reached | GNU EFI sample reached |
@@ -192,7 +192,7 @@ The [Windows reservation test](tests/windows/test.ps1) used Microsoft’s Storag
 
 The first amd64 trial caught Debian’s cloud-image initramfs growing the root partition on boot. The installer now sets `/etc/growroot-disabled` before checkpoint creation. On clean reruns every changed qcow2 cluster remained within the two Blasto partitions after setup, both boot choices, restoration and both post-recovery boots. The test data outside included both GPT copies and the Windows EFI volume. The root marker disappeared on restore. The separate home file survived.
 
-The [Desktop review](evidence/windows/dual-review.png) and [confirmation](evidence/windows/dual-confirm.png) were captured from the live amd64 VM. Eight GTK layout checks covered normal and larger text at 640×448, 800×568, 814×648 and 1280×800.
+The [Desktop review](evidence/windows/dual-review.png) and [confirmation](evidence/windows/dual-confirm.png) were captured from the live amd64 VM. Both Desktop guests completed the GTK flow and reached the desktop with the local owner before and after restore. The four tests used the same six phases and each checked the disk write map after every phase. Eight GTK layout checks covered normal and larger text at 640×448, 800×568, 814×648 and 1280×800.
 
 Both Core interruption tests seeded old data in one reservation and confirmed that setup stopped before writing to the disk. On a fresh fixture the harness cut power during Debian file copying, verified the original firmware boot choice, tried the partial disk again and checked that no further sectors were written. The original choice booted again on each CPU.
 
