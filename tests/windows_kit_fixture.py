@@ -34,7 +34,7 @@ def installer(case):
     if case in (18, 19, 20):
         names.append("install/usr/lib/blasto-live/" +
                      ("products.json", "vibe.deb", "product-test-ca.pem")[case - 18])
-    desktop = case in (32, 34)
+    desktop = case == 34
     if desktop:
         names += ["install/usr/bin/blasto-installer", "install/usr/local/share/applications/blasto-guest.desktop"]
     owner = preview_fixture.owner_files(desktop)
@@ -149,7 +149,9 @@ def measure(arch, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         try:
-            if 9 <= case <= 20 or case >= 31:
+            if case in (31, 32):
+                return preview_fixture.staged(arch, "desktop" if case == 32 else "core", windows=True)
+            if 9 <= case <= 20 or case >= 33:
                 return installer(case)
             if 21 <= case <= 26:
                 return resource(root, arch, case)

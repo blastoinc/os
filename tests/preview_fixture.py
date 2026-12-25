@@ -62,6 +62,27 @@ def owner_files(desktop):
     return ["install/usr/lib/blasto-live/installed/" + name for name in files]
 
 
+def staged(arch, profile, *, windows=False):
+    """Inspect the real installer subtree before scripts/iso adds the kernel and early boot tools."""
+    with TemporaryDirectory(prefix="live.", dir=ROOT / "out") as tmp:
+        folder = Path(tmp) / "early"
+        folder.mkdir()
+        mode = "windows" if windows else "blank"
+        subprocess.run(["installer/stage", arch, folder.relative_to(ROOT), profile, mode],
+                       cwd=ROOT, check=True, timeout=45)
+        entries = [path.relative_to(folder).as_posix() for path in folder.rglob("*")]
+        preview.check_initrd(["init", "bin/busybox", *entries], profile, windows=windows,
+                             kind=(folder / preview.TARGET).read_bytes())
+        for item in owner_files(profile == "desktop"):
+            path = folder / item
+            assert path.is_file() and not path.is_symlink() and path.stat().st_size > 0
+            program = path.name in ("blasto-apps", "install-common", "common-app")
+            assert bool(path.stat().st_mode & 0o111) == program
+            if path.name == "common-app":
+                assert path.read_bytes() == (ROOT / "out" / ("common-app-" + arch)).read_bytes()
+    return 1
+
+
 def installer(case):
     paths = ["init", "bin/busybox", "install/usr/bin/blasto-install"]
     if case in (15, 16):
@@ -74,7 +95,7 @@ def installer(case):
         paths.append("init")
     if case == 19:
         paths.pop()
-    desktop = case in (15, 17, 35, 36, 39, 46, 53, 54, 55, 56, 59, 60)
+    desktop = case in (15, 17, 35, 36, 39, 53, 54, 55, 56, 59, 60)
     if desktop and case not in (15, 17):
         paths.append("install/usr/bin/blasto-installer")
     for index, path in enumerate(("install/usr/bin/blasto-guest", "install/usr/lib/blasto-live/guest_report.py",
@@ -169,6 +190,8 @@ def transfer(arch, run, case, root):
 
 def measure(arch, run, case):
     try:
+        if case in (45, 46):
+            return staged(arch, "desktop" if case == 46 else "core")
         if case <= 9:
             return catalog(case)
         if case <= 13:
