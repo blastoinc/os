@@ -62,7 +62,7 @@ The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged p
 
 Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
 
-To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The runner must already expose KVM to the build account. The check stops before building the ISO if the preflight fails.
+To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The hosted runner must expose a KVM device. If the ordinary account lacks access, the manual workflow can run just the preflight and two-boot command under the same non-root user with the device’s existing `kvm` group. ISO construction and checksum checks run with the usual account. The workflow leaves group membership and device permissions intact. A failed preflight stops the test before the ISO build. Local checks never request a group change.
 
 This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
 
