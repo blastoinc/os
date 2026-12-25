@@ -7,6 +7,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | File | Decision | Observable output |
 | --- | --- | --- |
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
+| [Common applications](apps-common-catalog.blastospec) | Select a native Debian offer by activity and edition | Exact package, launcher or terminal-only flag, or refusal |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
