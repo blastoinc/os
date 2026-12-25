@@ -9,7 +9,7 @@ def devices(mode, phase, *, owner, apps, fresh, transaction):
     offline = ["-nic", "none"]
     if mode == "offline":
         return offline
-    if mode not in ("isolated", "internet") or not owner or apps or not fresh or transaction:
+    if mode not in ("isolated", "internet", "mirror") or not owner or apps or not fresh or transaction:
         raise ValueError("Network tests require a fresh owner install without package or product tests.")
     if phase in ("install", "recover"):
         return offline
@@ -18,19 +18,20 @@ def devices(mode, phase, *, owner, apps, fresh, transaction):
     # A new NIC address after recovery must still receive a fresh DHCP lease.
     suffix = "01" if phase == "installed" else "02"
     network = "user,id=n1,ipv6=off"
-    if mode == "isolated":
+    if mode in ("isolated", "mirror"):
         network += ",restrict=on"
     return ["-netdev", network, "-device",
             f"virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:ba:57:{suffix}"]
 
 
 def check(console, mode, phase, failure):
-    if mode not in ("isolated", "internet") or phase not in ("installed", "restored"):
+    if mode not in ("isolated", "internet", "mirror") or phase not in ("installed", "restored"):
         raise ValueError("Invalid network check")
+    link = "isolated" if mode == "mirror" else mode
     body = Path(__file__).with_name("installed-network").read_bytes()
     payload = base64.encodebytes(gzip.compress(body, mtime=0))
     console.send(b"set -o pipefail; base64 -d <<'BLASTONET' | gzip -d | bash -s -- " +
-                 mode.encode() + b" " + phase.encode() + failure + b"\n" + payload + b"BLASTONET")
+                 link.encode() + b" " + phase.encode() + failure + b"\n" + payload + b"BLASTONET")
     console.wait(b"BLASTO_NET_ADAPTER")
     console.wait(b"BLASTO_NET_DHCP")
     console.wait(b"BLASTO_NET_GATEWAY" if mode == "internet" else rb"BLASTO_NET_(?:GATEWAY|NO_DEFAULT)")
@@ -38,3 +39,13 @@ def check(console, mode, phase, failure):
         for result in (b"DNS", b"HTTPS", b"SOURCES", b"SIMULATION"):
             console.wait(b"BLASTO_NET_" + result)
     console.wait(b"BLASTO_NET_PASSED")
+
+    if mode == "mirror":
+        body = Path(__file__).with_name("installed-mirror").read_bytes()
+        payload = base64.encodebytes(gzip.compress(body, mtime=0))
+        console.send(b"set -o pipefail; base64 -d <<'BLASTOAPT' | gzip -d | bash -s -- " +
+                     phase.encode() + failure + b"\n" + payload + b"BLASTOAPT")
+        if phase == "installed":
+            console.wait(b"BLASTO_MIRROR_INDEXES")
+            console.wait(b"BLASTO_MIRROR_SIMULATED")
+        console.wait(b"BLASTO_MIRROR_" + phase.upper().encode())
