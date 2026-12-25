@@ -216,18 +216,22 @@ These commands attach no host USB devices. They do not qualify physical flash dr
 
 ## Test a storage controller
 
-On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first. Keep its verified GRUB package in the cache. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
+On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first and keep its verified GRUB package in the cache. For Desktop, build the matching Desktop ISO too. Leave each `.iso.sha256` file alongside its ISO. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
 
 ```sh
 python3 tests/firmware-storage.py amd64
 python3 tests/firmware-storage.py arm64
 python3 tests/install-vm.py amd64 --storage nvme
 python3 tests/install-vm.py arm64 --storage scsi
+
+# Use a fresh directory for each test. Keep both matching ISOs and checksums.
+python3 tests/install-vm.py arm64 --profile desktop --gui --storage nvme
+python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme
 ```
 
 The [firmware check](tests/firmware-storage.py) puts a standalone GRUB marker on a temporary EFI partition and tries each controller without an ISO or network. A difference from the [recorded results](RESULTS.md#starting-and-recovering-from-a-virtual-disk) requires investigation. It never changes installer policy.
 
-Use `--storage virtio`, `--storage nvme` or `--storage scsi` on either CPU. `scsi` selects VirtIO SCSI. Use `--storage sata` only on amd64. The runner rejects unsupported combinations before creating a disk. Each run installs Core offline with an owner, verifies the boot disk, restores the first Btrfs checkpoint and checks the disk again. The new controller choices require the specific QEMU model, transport, device name and test serial checked by [Blasto](src/storage-action.blasto). A matching controller alone never permits installation.
+Use `--storage virtio`, `--storage nvme` or `--storage scsi` on either CPU. `scsi` selects VirtIO SCSI. Use `--storage sata` only on amd64. The runner rejects unsupported combinations before creating a disk. Each run installs offline with a local owner, verifies the boot disk, restores the first Btrfs checkpoint using Core and checks the disk again. Core uses a 4 GiB test disk. The Desktop storage test uses a 24 GiB disk and 4 GiB of RAM. Omit `--gui` to run the Desktop terminal installer. The runner checks both ISO digests before and after testing. The new controller choices require the specific QEMU model, transport, device name and test serial checked by [Blasto](src/storage-action.blasto). A matching controller alone never permits installation.
 
 ## Test the installed network
 
