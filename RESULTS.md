@@ -370,6 +370,19 @@ An earlier amd64 run found that APT refused to acquire the local client archive 
 
 These tests verify the installer workflow. Real Stack Installer deployments, commercial binaries on each CPU and [trial eligibility and expiry](PLAN.md#before-item-1--optional-product-setup) still require approved releases and a service test account. The standard preview ZIPs offer links only.
 
+### Unsigned development checks
+
+Two private [development builds](APPS.md#unsigned-development-only) exercised the warning, the separate decision to run services and the download boundary. The test HTTPS server was confined to the QEMU network. Neither ISO contained the installer or desktop clients. The base OS and signup preview made no requests.
+
+| Desktop guest | What the owner tested | ISO SHA-256 |
+| --- | --- | --- |
+| [amd64](https://github.com/blastoinc/os/commit/53b793472cac15dc2c6510e7f702fa25cbe97a26) | Actual Stack Installer, help only | `253d6f30686432b2002e20990edf9d43fe5c8a57669d8cee165b7400a75f14de` |
+| [arm64](https://github.com/blastoinc/os/commit/e562013b7038b84a04cf17e17de9f2f15602caa1) | Simulated service consent, cancellation and client retry | `c1c06bdbd7d30ac17f22551219b11d256d31904ba8a4839dafb7b97b73e3963c` |
+
+The amd64 owner declined service setup. Only two library packages and the reviewed Stack Installer were fetched. `blasto-stack --help` opened as the owner before and after Btrfs recovery. There were no service deployments or desktop client downloads. The arm64 exercise used a simulator. Cancelling service setup blocked the client downloads. After a simulated deployment succeeded, the owner could retry an unavailable client without repeating service setup.
+
+A development digest identifies a particular file. It cannot authenticate a publisher. Both tests used disposable disks. They did not start a trial, create an account or test a production service. Trial length remains a service decision.
+
 ### Earlier offline packaging tests
 
 
