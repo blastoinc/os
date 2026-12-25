@@ -41,7 +41,18 @@ These timings include the test commands and shutdown. They describe this runner 
 
 An [ARM64 Linux runner](https://github.com/blastoinc/os/actions/runs/51833598587/job/160249959119) built Blasto 0.8.0 natively [at revision 3468a71](https://github.com/blastoinc/os/commit/3468a71f8e0f43e6590d739eb949d131db8eff94). The generated Rust files matched the x86-64 reference digest. The runner executed 251 examples across 14 operations directly on ARM64. The subsequent KVM preflight failed because the runner had no `/dev/kvm`. That run stopped before building media and gives no evidence of ARM64 acceleration.
 
-Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. Neither result qualifies an installed Blasto OS system as a nested VM host or verifies a commercial hypervisor.
+A [second ARM64 run](https://github.com/blastoinc/os/actions/runs/51836652858/job/160259802023) selected `tcg` [at revision 1388fc8](https://github.com/blastoinc/os/commit/1388fc872385b142e3ec5c172fb5eda6504f5957). The generated Rust matched the x86-64 reference. The ARM64 host ran 316 examples directly across 15 operations, including all 49 [common application choices](spec/apps-common-catalog.blastospec). The guest used QEMU software emulation.
+
+| Core arm64 on the second runner | Elapsed | Evidence |
+| --- | ---: | --- |
+| Provision and start the virtual disk | 540.9 s | Built a fresh system and recorded 324 packages |
+| Boot the disk offline | 90.7 s | Passed without a virtual network adapter |
+| Boot the live ISO | 136.0 s | Passed the live guest checks |
+| Boot the same ISO again | 135.9 s | Passed the guest checks again |
+
+The live ISO SHA-256 was `6949337b43dc37b4cdb17d4c466485d971258f449b6579e2d969ea3ddd169dc2`. The checksum matched before and after both boots. The job skipped the KVM steps as requested. It did not test the installed app guide or publish a download.
+
+Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. These results do not qualify an installed Blasto OS system as a nested VM host or verify a commercial hypervisor.
 
 ### Emulated USB boot
 
