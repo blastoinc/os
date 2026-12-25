@@ -38,14 +38,20 @@ try {
     $disk = Get-TestDisk
     if ($disk.PartitionStyle -ne 'GPT' -or !$disk.Guid) { throw 'Missing GPT identity' }
     $msr = '{e3c9e316-0b5c-4db8-817d-f92df00215ae}'
-    if (!(Get-Partition -DiskId $disk.UniqueId -ErrorAction SilentlyContinue | Where-Object GptType -eq $msr)) {
+    $initial = @(Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($disk.Number)")
+    Write-Output "New GPT has $($disk.NumberOfPartitions) entries and $($initial.Count) Storage partitions"
+    if ($disk.NumberOfPartitions -eq 0 -and $initial.Count -eq 0) {
         $null = New-Partition -InputObject $disk -Offset 320MB -Size 16MB -GptType $msr
     }
     $null = New-Partition -InputObject $disk -Offset 48MB -Size 256MB -GptType '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
     $null = New-Partition -InputObject $disk -Offset 1GB -Size 48GB -GptType '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}'
     $null = New-Partition -InputObject $disk -Offset 49GB -Size 1GB -GptType '{de94bba4-06d1-4d40-a16a-bfd50179d6ac}'
     $current = Get-TestDisk
-    if ($current.Guid -ne $disk.Guid -or $current.NumberOfPartitions -ne 4) { throw 'Invalid test layout' }
+    if ($current.Guid -ne $disk.Guid) { throw 'Virtual disk identity changed' }
+    Write-Output "Fixture with $($current.NumberOfPartitions) GPT entries"
+    Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($current.Number)" |
+        Sort-Object Offset | Format-Table GptType, Offset, Size, IsSystem, IsBoot, IsOffline, IsShadowCopy
+    if ($current.NumberOfPartitions -ne 4) { throw 'Invalid test layout' }
     & $test $current.Guid
     if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
     $after = Get-TestDisk
