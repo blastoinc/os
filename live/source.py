@@ -12,6 +12,27 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+def package_installed(status):
+    """dpkg stores the desired selection separately from the current state."""
+    fields = status.split()
+    require(len(fields) == 3, "Invalid package status")
+    selection, error, state = fields
+    require(selection in ("unknown", "install", "hold", "deinstall", "purge"),
+            "Invalid package selection")
+    require(error == "ok", "Package needs repair")
+    require(state in ("installed", "not-installed", "config-files"),
+            "Incomplete guest package transaction")
+    return state == "installed"
+
+
+def standalone(disk):
+    image = json.loads(subprocess.check_output(
+        ["qemu-img", "info", "--output=json", "-f", "qcow2", disk]))
+    require(not image.get("backing-filename") and
+            not image["format-specific"]["data"].get("data-file") and
+            not image.get("dirty-flag"), "Require a standalone, cleanly shut down qcow2 image")
+
+
 def verify(root, profile, arch):
     require(profile in ("desktop", "core") and arch in ("amd64", "arm64"), "Unknown profile")
     manifest = root / "SHA256SUMS"
@@ -28,11 +49,7 @@ def verify(root, profile, arch):
                     f"Changed file {name}. Rebuild the inventory after a clean shutdown.")
         expected.remove(name)
     require(not expected, "Incomplete inventory")
-    image = json.loads(subprocess.check_output(
-        ["qemu-img", "info", "--output=json", "-f", "qcow2", disk]))
-    require(not image.get("backing-filename") and
-            not image["format-specific"]["data"].get("data-file") and
-            not image.get("dirty-flag"), "Require a standalone, cleanly shut down qcow2 image")
+    standalone(disk)
     versions = []
     for row in (root / "packages.tsv").read_text().splitlines():
         name, _, cpu = row.split("\t")
@@ -44,6 +61,11 @@ def verify(root, profile, arch):
 
 if __name__ == "__main__":
     try:
-        print(verify(Path(sys.argv[1]), sys.argv[2], sys.argv[3]))
+        if len(sys.argv) == 3 and sys.argv[1] == "--check-disk":
+            standalone(Path(sys.argv[2]))
+        elif len(sys.argv) == 4:
+            print(verify(Path(sys.argv[1]), sys.argv[2], sys.argv[3]))
+        else:
+            raise ValueError("Expected an image check or a build directory, profile and architecture")
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(f"Cannot build media. {error}")
