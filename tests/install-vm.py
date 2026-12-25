@@ -18,12 +18,13 @@ import subprocess
 import time
 
 from boot import poweroff
+import guest_network
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
-def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False):
+def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -38,13 +39,17 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
     accel = "tcg,thread=single" if arch == "amd64" else "tcg"
     command += ["-cpu", "max", "-accel", accel, "-smp", "2", "-m", "2560",
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
-                "-display", "none", "-monitor", "none", "-nic", "none",
+                "-display", "none", "-monitor", "none",
                 "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",
                 "-chardev", f"socket,id=control,fd={channel.fileno()}",
                 "-mon", "chardev=control,mode=control",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={SHARE / code}",
                 "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
                 "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}"]
+    if live or swap or kernel_media or network is None:
+        command += ["-nic", "none"]
+    else:
+        command += network
     if swap:
         command += ["-device", "pcie-root-port,addr=0x4,chassis=1,id=diskport",
                     "-device", "virtio-blk-pci,drive=target,id=first,bus=diskport,serial=BLASTO-TARGET,bootindex=2",
@@ -252,7 +257,8 @@ def kernel_test(console, arch, folder, phase, failure):
     console.wait(b"BLASTO_KERNEL_PASSED " + phase.encode())
 
 
-def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False, engine=False):
+def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
+        network="offline", fresh=True, engine=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -261,7 +267,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     print(f"{phase} on {arch}, see {path}", flush=True)
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
-        proc = launch(arch, profile, folder, live, channel, kernel_media=kernel and phase == "installed")
+        options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
+                                        fresh=fresh, transaction=apt or kernel or engine)
+        proc = launch(arch, profile, folder, live, channel,
+                      kernel_media=kernel and phase == "installed", network=options)
         channel.close()
         try:
             private = BytesIO() if password else None
@@ -369,6 +378,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                                  b"sudo -n docker version && docker compose version && docker buildx version && "
                                  b"printf 'BLASTO_%s_OK\\n' ENGINE" + failure)
                     console.wait(b"BLASTO_ENGINE_OK")
+                if network != "offline":
+                    guest_network.check(console, network, phase, failure)
                 if apt:
                     package_test(console, folder, phase, failure)
                 if kernel:
@@ -420,11 +431,21 @@ def main():
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
+    parser.add_argument("--network-test", choices=("isolated", "internet"), default="offline",
+                        help="Opt in to DHCP only or external Debian HTTPS and APT checks on a new owner VM")
     args = parser.parse_args()
     if args.install_docker:
         if args.apt_recover or args.kernel_recover:
             parser.error("Run the Docker setup test separately from package recovery drills")
         args.owner = True
+    if args.network_test != "offline":
+        args.owner = True
+        try:
+            guest_network.devices(args.network_test, "installed", owner=True, apps=args.fixture_apps,
+                                  fresh=not args.boot_only,
+                                  transaction=args.apt_recover or args.kernel_recover or args.install_docker)
+        except ValueError as error:
+            parser.error(str(error))
     if args.apt_recover or args.kernel_recover:
         args.owner = args.recover = True
         if args.profile != "core":
@@ -435,7 +456,8 @@ def main():
         kernel_digest(args.arch)
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
-    extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover, engine=args.install_docker)
+    extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
+                 network=args.network_test, fresh=not args.boot_only, engine=args.install_docker)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
