@@ -222,7 +222,23 @@ On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-
 | Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
 | Default route on the restricted network | Absent | Absent |
 
-A separate amd64 internet attempt with an earlier version of the check obtained DHCP, found its gateway and resolved the Debian mirror. The HTTPS request failed with a network-unreachable error. The guest did not complete an online index refresh or upgrade simulation. That run preceded the separate reporting of restricted leases without a default route. External access on both CPUs, Wi-Fi and real hypervisors remain open.
+### Public Debian updates
+
+The [manual internet check](INSTALL.md#run-the-internet-test-on-github) passed on both Core guests on December 25, 2026. Both jobs built [the same source revision](https://github.com/blastoinc/os/commit/cd2730838185bb371bfa4037bf3b32da970d5914) on fresh Linux runners and verified two live ISO boots. The installer and recovery ISO ran offline. The installed system received a different virtual Ethernet address after Btrfs recovery.
+
+| QEMU guest | First installed boot | Restored boot | Core ISO SHA-256 |
+| --- | --- | --- | --- |
+| [amd64](https://github.com/blastoinc/os/actions/runs/51809821173/job/160171982603) | All four checks passed | All four checks passed | `414ecdd117c111bcbf5db3cb86b6d03f98f7160433986d73aa4aa5f3f6fcb082` |
+| [arm64](https://github.com/blastoinc/os/actions/runs/51809823877/job/160171994341) | All four checks passed | All four checks passed | `42abd60b3dc83959edaa9122b0bfeecdfa71e080fbd668637f0543d07231a10b` |
+
+Each connected boot obtained a DHCP lease and resolved its gateway. The [guest test](tests/installed-network) then verified four operations.
+
+1. Resolve `deb.debian.org`.
+2. Retrieve the signed Trixie release over HTTPS using the normal guest trust store.
+3. Refresh signed APT indexes for Trixie, updates, security and backports.
+4. Simulate an upgrade and confirm a clean package audit.
+
+An earlier local amd64 attempt resolved the mirror but failed to reach HTTPS. The hosted runs confirm the public route in that environment. They left package versions unchanged. Physical Wi-Fi and vendor hypervisors still need direct tests.
 
 ### Signed Debian packages on an isolated network
 
@@ -232,7 +248,7 @@ After restoring the initial checkpoints, both guests signed in again with the mi
 
 An earlier ARM64 attempt installed the package and completed recovery but dropped into the initramfs shell while opening the console on the final boot. The successful repeat used single-threaded CPU emulation. The emulator paused briefly during the recovery step to manage build-host memory. These are functional tests. The original boot failure remains unexplained.
 
-The guest-only mirror supplies one installable package. This exercise leaves the public HTTPS route, a full upgrade and wireless hardware unverified.
+The guest-only mirror supplies one installable package. The [public network test](#public-debian-updates) covers a separate route. A full upgrade and wireless hardware still need verification.
 
 ## Desktop owner sign-in
 
