@@ -1,0 +1,23 @@
+#!/bin/bash
+# Test the hook in a dedicated Btrfs chroot INSIDE an isolated guest.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?usage: tests/apt-vm amd64|arm64}
+[[ $arch == amd64 || $arch == arm64 ]]
+work=$(mktemp -d out/apt-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work"/{scripts,vm,out,payload}
+cp scripts/{vm,seed} "$work/scripts/"
+cp vm/{images.sha512,sources.sha256,user-data} "$work/vm/"
+cp "out/blasto-hw-$arch.deb" "$work/out/"
+ln -s "$PWD/out/cache" "$work/out/cache"
+cp tests/apt-guest "$work/vm/provision"
+recovery/stage "$arch" "$work/payload"
+tar -C "$work/payload" --owner=0 --group=0 -czf "$work/vm/hook.tar.gz" .
+cat >>"$work/scripts/seed" <<'SEED'
+mcopy -i "$dir/seed.img" vm/hook.tar.gz ::
+SEED
+log="out/apt-$arch.log"
+BLASTO_PROFILE=core timeout 1800 "$work/scripts/vm" "$arch" provision </dev/null >"$log" 2>&1
+grep -a '^BLASTO_APT_' "$log"
+grep -aq '^BLASTO_APT_PASSED' "$log" && grep -aq '^BLASTO_PROVISIONED' "$log"
