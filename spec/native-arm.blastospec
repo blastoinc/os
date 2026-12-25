@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.native-arm.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check the host, compiler output and directly executed ARM64 tools against a reference build.",
   "inputs": {
-    "scenario": {"min":0,"max":25,"unit":"native-arm-case"}
+    "scenario": {"min":0,"max":28,"unit":"native-arm-case"}
   },
   "output": {"min":0,"max":1,"unit":"native-arm-result"},
   "examples": [
@@ -33,6 +33,9 @@
     {"id":"file-kind","rule":"Reject relocatable objects.","inputs":{"scenario":22},"expected":0},
     {"id":"wrong-arch","rule":"Reject x86-64 code with an ARM64 filename.","inputs":{"scenario":23},"expected":0},
     {"id":"pie","rule":"Accept position-independent ARM64 executables.","inputs":{"scenario":24},"expected":1},
-    {"id":"limit","rule":"Allow an output of exactly one MiB.","inputs":{"scenario":25},"expected":1}
+    {"id":"limit","rule":"Allow an output of exactly one MiB.","inputs":{"scenario":25},"expected":1},
+    {"id":"absent-compiler","rule":"The compiler must be on the execution path.","inputs":{"scenario":26},"expected":0},
+    {"id":"foreign-compiler","rule":"An x86-64 compiler cannot attest native ARM64 compilation.","inputs":{"scenario":27},"expected":0},
+    {"id":"emulation-wrapper","rule":"A script cannot stand in for the ARM64 compiler.","inputs":{"scenario":28},"expected":0}
   ]
 }

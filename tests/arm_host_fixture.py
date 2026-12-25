@@ -16,6 +16,9 @@ def measure(case):
             path = folder / (name + "-arm64")
             path.write_bytes(header)
             path.chmod(0o700)
+        compiler = folder / "blasto"
+        compiler.write_bytes(header)
+        compiler.chmod(0o700)
         extra = folder / "other.rs"
         extra.write_text("other")
         source, exe = folder / "budget.rs", folder / "budget-arm64"
@@ -54,8 +57,15 @@ def measure(case):
             offset, value = ((4, 1), (5, 2), (16, 1), (18, 62), (16, 3))[case - 20]
             header[offset] = value
             exe.write_bytes(header)
+        elif case == 26:
+            compiler = None
+        elif case == 27:
+            header[18] = 62
+            compiler.write_bytes(header)
+        elif case == 28:
+            compiler.write_bytes(b"#!/bin/sh\n")
         try:
-            arm_host.check(folder, expected, system="Darwin" if case == 1 else "Linux",
+            arm_host.check(folder, expected, compiler=compiler, system="Darwin" if case == 1 else "Linux",
                            machine="x86_64" if case == 2 else "aarch64", uid=0 if case == 3 else 1000,
                            euid={3: 0, 4: 1001}.get(case, 1000), prefix=["qemu-aarch64"] if case == 5 else [])
         except ValueError:
