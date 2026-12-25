@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import upstream_fixture
+import stack_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -102,6 +103,20 @@ def checkpoint(run, values):
             "low-data", "low-metadata", "create-checkpoint").index(result)
 
 
+def app_selection(run, values):
+    product = ("vibe", "pulse", "bots", "node", "command-center", "core", "unknown")[values["product"]]
+    action = ("skip", "link", "install", "unknown")[values["choice"]]
+    edition = ("core", "desktop", "unknown")[values["edition"]]
+    cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
+    bundle = ("absent", "amd64", "arm64", "unknown")[values["bundle"]]
+    url = {"vibe": "trial/?plan=vibe", "pulse": "trial/?plan=pulse", "bots": "trial/?plan=bots",
+           "core": "core/", "node": "node/", "command-center": "#command-center"}.get(product, "invalid")
+    actual = run("app-choice", product, action, edition, cpu, bundle)
+    return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
+            "desktop-required", "unknown-cpu", "unknown-action", "no-package",
+            "wrong-package-cpu").index(actual)
+
+
 def download(run, values):
     product = ("parallels", "installer", "utm", "qemu", "fusion", "workstation",
                "hyper-v", "virtualbox", "docker", "unknown")[values["product"]]
@@ -163,6 +178,13 @@ RUNNERS = {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
+    "apps-bundle": ("os.apps.bundle.v1", {
+        "scenario": span("bundle-case", 12),
+    }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
+    "apps-selection": ("os.apps.selection.v1", {
+        "product": span("app", 6), "choice": span("app-choice", 3),
+        "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
+    }, span("app-action", 8), app_selection),
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
@@ -193,6 +215,8 @@ def measure(path, target):
             return media_fixture.source(target, *args)
         if tool == "media":
             return media_fixture.live(target, *args)
+        if tool == "bundle":
+            return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
         if tool == "artwork":
