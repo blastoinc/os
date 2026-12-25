@@ -39,6 +39,8 @@ On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-file
 
 For each completed ISO, a separate local check extracted SquashFS and the underlying ext4 file, ran a read-only `e2fsck`, compared the dpkg status bytes and package inventory with the source VM, then scanned the entire ext4 file for that build’s machine ID. All four matched their package data and had no copy of the original literal machine ID. The check also confirmed empty machine ID and mount table files and the absence of the build log, old home cache, previous cloud-init instance, random seed and SSH host key. This does not rule out every possible identifier.
 
+Each standard image passed two offline UEFI boots in QEMU, including the new checks on the read-only base. The [package inventory](release/INVENTORY.md) covered the 2,023 installed package entries across these four builds plus two boot packages per image. It reported no missing package notices. A package used by two images counts twice here.
+
 The first attempt used an old Desktop package cache without the required GTK bindings. The new cache check rejected both outdated sets. Both fresh Desktop VMs passed offline session and browser checks with complete inputs. These are build checks only. Public distribution still requires source and license review, signature verification and tests on each advertised host.
 
 ## Guest storage controllers
