@@ -9,6 +9,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
+| [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
+| [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
 | [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
@@ -207,6 +209,10 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 [os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.
 
 ### Products during installation
+
+[os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
+
+[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Cases 0–17 exercise transfers and cases 18–22 cover the handoff. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
 
 [os.apps.media.v1](apps-media.blastospec) revision 2 tests exclusion on both editions. The [runner](../tests/app_media_fixture.py) exercises staged products, legacy options, unexpected contents, Docker, wrong CPUs, changed paths and package records. Output 0 means an allowed product-free result and 1 means refusal. Previous private media inclusion is retired.
 

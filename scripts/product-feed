@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -I
+"""Prepare an approved download folder locally. No upload or deployment."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+from product_catalog import ARCHES, publish
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=ARCHES)
+    parser.add_argument("--url", required=True, help="versioned HTTPS directory for these downloads")
+    parser.add_argument("--keyring", type=Path, required=True, help="trusted publisher certificate")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Use an unprivileged build user.")
+    os.umask(0o077)
+    source = ROOT / "out" / ("apps-" + args.arch)
+    target = ROOT / "out" / ("delivery-" + args.arch)
+    result = publish(args.arch, args.url, args.keyring, source, target)
+    print(f"Verified {len(result.entries)} downloads for {args.arch} in {target / 'downloads'}.")
+    print("Nothing uploaded. Check licensing, notice and source obligations before distribution.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"Product staging stopped. {error}")

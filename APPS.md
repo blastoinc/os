@@ -40,7 +40,7 @@ blasto-install --link vibe --link command-center --trial
 
 1. Keep every Blasto application, Core, Stack Installer, service image and AI component out of installation media, VM downloads and container images. The [media checks](scripts/media-apps) reject the legacy build flag, extra archives and unexpected media files. The [base audit](live/audit.py) checks package records in the manifest and the disk. Build from a clean, verified source. These checks cannot detect arbitrary renamed binaries on a modified disk.
 2. Use [Blasto Stack Installer](https://github.com/blastoinc/stack-installer) on demand to set up Core and the service components needed for AI. Download it only for a confirmed selection. Use trusted release artifacts for the correct CPU. Never use a source checkout, unsigned CI build or installer copied onto the ISO.
-3. Explain the required services before consent. Selecting one desktop app must not silently deploy other services. A download, link or installer launch cannot prove Core setup succeeded. A failed or cancelled operation must leave the base usable.
+3. Explain the required services before consent. Let people choose desktop clients individually. Show the full service stack and obtain separate consent before running Stack Installer. Declining the services leaves the base usable and the clients uninstalled. A download, link or installer launch cannot prove Core setup succeeded. A failed or cancelled operation must leave the base usable.
 4. Keep installation separate from signup. Keep billing and account decisions with the service. The [AI checklist](docs/ai/README.md) stays on hold until the non-AI prerequisites are complete.
 
 ## Check private product installers
@@ -57,6 +57,26 @@ scripts/stage-stack amd64 /path/to/approved-apps --keyring /path/to/trusted/publ
 
 The command verifies signatures with `sqv`, verifies the copied files again and checks both metadata and complete data archive readability with `dpkg-deb` before publishing a new `out/apps-amd64/` directory. Use `arm64` for an ARM64 bundle. Existing output is left alone. No package script runs on the build host. Staging is a local preparation step. A shipping release still requires verified media, license review, per-CPU dependency checks and direct tests.
 
+## Prepare a download feed
+
+**Publisher workflow.** Use approved Linux releases for one CPU. [Stack Installer](https://github.com/blastoinc/stack-installer) supplies the interactive setup for Blasto Core. Obtain its Debian package and detached OpenPGP signature through an authorized distribution channel. Name the two files `stack-installer_amd64.deb` and `stack-installer_amd64.deb.asc` in the approved folder. Renaming the pair must preserve their contents. Include only the approved desktop clients in that folder. A [signed checksum list](#check-private-product-installers) can also authenticate the complete set.
+
+Use a keyring you verified independently. Include only keys authorized to sign all of these packages. Run these commands in a clean checkout, replacing the example paths and the reserved example URL. Use `arm64` throughout for the other CPU.
+
+```sh
+scripts/fetch
+scripts/cache-app-runtime amd64
+scripts/stage-stack amd64 /path/to/approved --keyring /path/to/authorized-publishers.pgp
+scripts/product-feed amd64 --keyring /path/to/authorized-publishers.pgp \
+  --url https://packages.example.invalid/release/amd64
+```
+
+The [feed builder](vm/product_catalog.py) verifies each signature or signed checksum, package, CPU and archive. It obtains required copies of libnotify4 and libnss3 from the local Debian cache and verifies them against pinned, signed Debian metadata. An app-only set, a missing library, an unexpected architecture or an existing destination stops the build. Keep the private inputs and certificate outside the download directory.
+
+`out/delivery-amd64/downloads/` contains only the requested release inputs named by SHA-256. `out/delivery-amd64/products.json` records the approved origin, versions, lengths, installed sizes, library requirements and digests. The script does not upload files or change any ISO. Review the [redistribution terms](THIRD_PARTY_LICENSES.md), notices, sources and release authorization for the downloads separately. Never publish CI fixtures or a commercial release without authorization.
+
+Use an immutable HTTPS directory with no redirects, URL parameters or embedded credentials. The [download client](apps/product_feed.py) sends only the digest filename under that directory. It enforces time and size limits and verifies the entire package before installation. A product mirror cannot provide its own new trust key or change the approved version.
+
 ## Tests
 
 Install the host tools listed in [Build](BUILD.md#host-prerequisites) and [Install](INSTALL.md#reproduce-the-checks), including APT, dpkg, sqv, desktop-file-utils and xdg-utils.
@@ -64,11 +84,14 @@ Install the host tools listed in [Build](BUILD.md#host-prerequisites) and [Insta
 ```sh
 scripts/check
 python3 tests/check-apps.py
+python3 tests/check-product-feed.py
 python3 tests/check-setup.py
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 ```
 
 The tests cover mixed choices, skip, cancellation, signatures, modified packages, wrong CPU, missing dependencies, low space and recovery. A local browser substitute records the exact URL handed to `xdg-open` and exercises a failed handoff. No account is created.
+
+The HTTPS test requires OpenSSL, curl and a temporary loopback listener. It generates a disposable certificate and tests valid downloads, untrusted TLS, modified files and a missing object. The signed fixtures use an inert CLI simulator and data-only clients. No account or service is involved.
 
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 
