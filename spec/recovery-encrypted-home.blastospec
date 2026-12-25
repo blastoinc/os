@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.encrypted-home.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Validate the encrypted home mapping and configuration across checkpoint creation, recovery and a later boot.",
   "inputs": {
-    "scenario": {"min":0,"max":36,"unit":"protected-case"}
+    "scenario": {"min":0,"max":42,"unit":"protected-case"}
   },
   "output": {"min":0,"max":5,"unit":"protected-outcome"},
   "examples": [
@@ -44,6 +44,12 @@
     {"id":"efi","rule":"Keep the destructive EFI fixture separate.","inputs":{"scenario":33},"expected":0},
     {"id":"trial","rule":"Use a separate browser-only check.","inputs":{"scenario":34},"expected":0},
     {"id":"network","rule":"Require an offline guest for the encryption exercise.","inputs":{"scenario":35},"expected":0},
-    {"id":"valid-test","rule":"Allow an isolated test on a fresh standard guest.","inputs":{"scenario":36},"expected":5}
+    {"id":"valid-test","rule":"Allow an isolated test on a fresh standard guest.","inputs":{"scenario":36},"expected":5},
+    {"id":"mapper-name","rule":"Reject an unrelated device mapper name.","inputs":{"scenario":37},"expected":0},
+    {"id":"mapper-id","rule":"Require the selected LUKS2 header and mapping name.","inputs":{"scenario":38},"expected":0},
+    {"id":"extra-slave","rule":"Reject an extra backing device.","inputs":{"scenario":39},"expected":0},
+    {"id":"mapper-number","rule":"Verify the opened kernel device number before formatting.","inputs":{"scenario":40},"expected":0},
+    {"id":"multiple-mappers","rule":"Require exactly one matching device mapping.","inputs":{"scenario":41},"expected":0},
+    {"id":"backing-number","rule":"Refuse a backing device with a different major or minor number.","inputs":{"scenario":42},"expected":0}
   ]
 }

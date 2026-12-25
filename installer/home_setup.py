@@ -14,6 +14,10 @@ from home_choice import select
 SERVICE = Path("/usr/lib/blasto-live")
 MEDIA = LIVE / "media/blasto/home-packages"
 NAMES = frozenset(("libcryptsetup12", "cryptsetup-bin", "systemd-cryptsetup"))
+BLOCK = Path("/sys/class/block")
+DEV = Path("/dev")
+
+
 def records(arch):
     require(arch in ("amd64", "arm64") and MEDIA.is_dir() and not MEDIA.is_symlink(),
             "Encrypted home requires the Debian storage packages on this ISO.")
@@ -72,6 +76,31 @@ def preflight():
     require(not os.path.lexists("/dev/mapper/blasto-home"), "The home volume is already open.")
 
 
+def matches(node, device):
+    if not device.is_block_device():
+        return False
+    number = device.stat().st_rdev
+    return (node / "dev").read_text().strip() == f"{os.major(number)}:{os.minor(number)}"
+
+
+def mapped_device(name, part, luks):
+    # A device-mapper node has a list of backing devices, not a partition
+    # parent. PKNAME can be empty when lsblk is queried for the mapper alone.
+    nodes = [node for node in BLOCK.glob("dm-*")
+             if re.fullmatch(r"dm-[0-9]+", node.name) and
+             (node / "dm/name").read_text().strip() == name]
+    require(len(nodes) == 1, "Missing or ambiguous encrypted home mapping.")
+    node, = nodes
+    identity = "CRYPT-LUKS2-" + luks.replace("-", "") + "-" + name
+    require((node / "dm/uuid").read_text().strip() == identity, "Unexpected encrypted home identity.")
+    backing = list((node / "slaves").iterdir())
+    require(len(backing) == 1 and backing[0].name == part.name and matches(backing[0], part),
+            "Encrypted home must use only the selected home partition.")
+    mapper = DEV / node.name
+    require(matches(node, mapper), "Missing encrypted home device node.")
+    return mapper
+
+
 @contextmanager
 def unlock(view, selection):
     part = view.part(3)
@@ -85,14 +114,13 @@ def unlock(view, selection):
     require(UUID.fullmatch(luks) and run("blkid", "-p", "-s", "TYPE", "-o", "value", part) == "crypto_LUKS",
             "Missing encrypted home header.")
     name = "blasto-setup-" + secrets.token_hex(8)
-    mapper = Path("/dev/mapper") / name
     view.check()
     crypt("open", "--type", "luks2", "--key-file", "-", part, name, password=selection.password)
     try:
         run("udevadm", "settle", "--timeout=30")
         view.check()
-        require(mapper.is_block_device() and run("lsblk", "-ndo", "TYPE,PKNAME", mapper).split()
-                == ["crypt", part.name], "Unexpected encrypted home mapping.")
+        mapper = mapped_device(name, part, luks)
+        view.check()
         run("mkfs.btrfs", "-q", "-L", "BLASTO_HOME", mapper)
         home = run("blkid", "-p", "-s", "UUID", "-o", "value", mapper)
         require(UUID.fullmatch(home) and home != luks, "Invalid home filesystem.")

@@ -86,8 +86,6 @@ def binding(case, top):
         events.append(args[0])
         if args[0] == "lsblk" and args[-1] == part:
             return "loop21" if case == 14 else "loop42"
-        if args[0] == "lsblk":
-            return "crypt loop9p3" if case == 21 else "crypt loop42p3"
         if args[0] == "blkid":
             if "TYPE" in args:
                 return "vfat" if case == 15 else "crypto_LUKS"
@@ -104,12 +102,31 @@ def binding(case, top):
         events.append(action)
         if action == "luksFormat":
             assert args[-1] == part and "luks2" in args and "argon2id" in args
-        if action == "open" and case == 20:
+        if action != "open":
+            return
+        if case == 20:
             raise Refused("Open refused")
+        name = args[-1]
+        for index in range(2 if case == 41 else 1):
+            node = top / "block" / ("dm-" + str(index))
+            (node / "dm").mkdir(parents=True)
+            (node / "dm/name").write_text("other" if case == 37 else name)
+            uuid = SYSTEM if case == 38 else LUKS
+            (node / "dm/uuid").write_text("CRYPT-LUKS2-" + uuid.replace("-", "") + "-" + name)
+            # Ordinary files have st_rdev 0. Unexpected major or minor numbers
+            # must be rejected before any filesystem is created.
+            (node / "dev").write_text("1:1" if case == 40 else "0:0")
+            (top / node.name).touch()
+            backing = node / "slaves" / ("loop9p3" if case == 21 else "loop42p3")
+            backing.mkdir(parents=True)
+            (backing / "dev").write_text("0:1" if case == 42 else "0:0")
+            if case == 39:
+                (node / "slaves/loop1p1").mkdir()
 
     view = SimpleNamespace(path=top / "loop42", part=partition, check=check)
     with patch.object(Path, "is_block_device", return_value=case != 13), \
             patch.object(rollback, "run", command), patch.object(home_setup, "run", command), \
+            patch.object(home_setup, "BLOCK", top / "block"), patch.object(home_setup, "DEV", top), \
             patch.object(home_setup, "crypt", crypt):
         if case < 18:
             data = None if case in (11, 12) else (LUKS, HOME)
@@ -128,7 +145,7 @@ def binding(case, top):
                 assert "mkfs.btrfs" not in events and "close" not in events
             else:
                 assert events.count("close") == 1 and events[-1] == "close"
-                assert ("mkfs.btrfs" in events) == (case != 21)
+                assert ("mkfs.btrfs" in events) == (case != 21 and case < 37)
         return 4
 
 
@@ -165,7 +182,7 @@ def exercise(case):
         try:
             if case < 10:
                 return configuration(case, Path(tmp))
-            if case < 24:
+            if case < 24 or case >= 37:
                 return binding(case, Path(tmp))
             if case < 30:
                 return running(case, Path(tmp))
