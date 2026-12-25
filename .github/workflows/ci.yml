@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       guest_cpu:
-        description: Allow a fresh Core guest on main to contact Debian before and after restore
+        description: Choose a Core guest CPU on main. KVM requires amd64 on this runner.
         required: true
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Optionally upgrade one Debian package in the temporary VM and restore its previous version
+        description: Allow Debian internet access for simulate or upgrade, or use kvm for two offline boots.
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade]
+        options: [simulate, upgrade, kvm]
   pull_request:
   push:
     branches: [main]
@@ -93,7 +93,7 @@ jobs:
         run: |
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
-      - name: Test a fresh Core guest against Debian before and after recovery
+      - name: Run the selected Core guest test
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         timeout-minutes: 180
         env:

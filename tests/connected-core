@@ -13,11 +13,18 @@ extra=()
 case ${2-simulate} in
     simulate) ;;
     upgrade) extra+=(--test-debian-upgrade) ;;
-    *) echo 'Select simulate or upgrade.' >&2; exit 2 ;;
+    kvm) python3 -IS tests/live_kvm.py "$arch" ;;
+    *) echo 'Select simulate, upgrade or kvm.' >&2; exit 2 ;;
 esac
 for path in "out/$arch" "out/installed-core-$arch"; do
     [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }
 done
 scripts/build-iso "$arch" core
+if [[ ${2-simulate} == kvm ]]; then
+    (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
+    python3 tests/boot.py "$arch" --profile core --live-kvm
+    (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
+    exit 0
+fi
 python3 tests/install-vm.py "$arch" --profile core --network-test internet --recover --timeout 4800 "${extra[@]}"
 echo "$arch Core passed guest DNS, HTTPS, signed APT refresh and simulated upgrade before and after restore."
