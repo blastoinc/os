@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "operation": "os.vm.installed-network.v1",
+  "revision": 1,
+  "purpose": "Use network access only for explicitly requested tests of fresh installed owner VMs.",
+  "inputs": {
+    "scenario": {"min":0,"max":19,"unit":"network-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"network-mode"},
+  "examples": [
+    {"id":"offline-setup","rule":"Give the standard installer no network card.","inputs":{"scenario":0},"expected":0},
+    {"id":"offline-installed","rule":"Keep installed boots offline by default.","inputs":{"scenario":1},"expected":0},
+    {"id":"offline-restored","rule":"Keep restored boots offline by default.","inputs":{"scenario":2},"expected":0},
+    {"id":"isolated-setup","rule":"Keep the live installer offline during a DHCP test.","inputs":{"scenario":3},"expected":0},
+    {"id":"isolated-boot","rule":"Use restricted networking on the installed system.","inputs":{"scenario":4},"expected":1},
+    {"id":"isolated-recovery","rule":"Recover the disk offline during the DHCP test.","inputs":{"scenario":5},"expected":0},
+    {"id":"isolated-restored","rule":"Verify the restored system with a changed adapter address.","inputs":{"scenario":6},"expected":1},
+    {"id":"online-setup","rule":"Only the installed system can reach Debian.","inputs":{"scenario":7},"expected":0},
+    {"id":"online-boot","rule":"Allow outbound traffic for the explicit internet test without port forwarding.","inputs":{"scenario":8},"expected":2},
+    {"id":"online-recovery","rule":"Keep the recovery system offline during an internet test.","inputs":{"scenario":9},"expected":0},
+    {"id":"online-restored","rule":"Use a changed adapter address after the opt-in internet test restores.","inputs":{"scenario":10},"expected":2},
+    {"id":"invalid-mode","rule":"Reject an unknown networking mode.","inputs":{"scenario":11},"expected":3},
+    {"id":"preview","rule":"Require an owner account.","inputs":{"scenario":12},"expected":3},
+    {"id":"products","rule":"Keep package fixture tests offline.","inputs":{"scenario":13},"expected":3},
+    {"id":"old-disk","rule":"Never give an existing test disk internet access.","inputs":{"scenario":14},"expected":3},
+    {"id":"transaction","rule":"Keep failed upgrade and kernel tests disconnected.","inputs":{"scenario":15},"expected":3},
+    {"id":"phase","rule":"Reject unknown connected phases.","inputs":{"scenario":16},"expected":3},
+    {"id":"force-live","rule":"The VM launcher strips optional network arguments for live media.","inputs":{"scenario":17},"expected":0},
+    {"id":"force-swap","rule":"The replacement test always stays disconnected.","inputs":{"scenario":18},"expected":0},
+    {"id":"force-kernel","rule":"A kernel fixture disk blocks connected tests.","inputs":{"scenario":19},"expected":0}
+  ]
+}

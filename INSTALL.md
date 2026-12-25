@@ -96,3 +96,16 @@ python3 tests/install-vm.py arm64 --profile desktop --gui --owner --recover
 The owner tests generate a temporary password and verify console login and `sudo`. The Core test deliberately fails a package upgrade and restores the pre-upgrade checkpoint. The Desktop test also enters the password in GTK, signs in at the VM keyboard and checks LXQt after each installed boot. To include the signed data-only [app fixtures](APPS.md#tests), build the matching test ISO and add `--fixture-apps` to the Desktop command. The harness discards the password. Use only disposable test disks.
 
 Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.
+
+## Test the installed network
+
+The default installer tests have no guest network adapter. On a fresh test disk, opt in to one of the following modes after building a Core ISO. Use separate output directories and repeat on both guest CPUs.
+
+```sh
+python3 tests/install-vm.py amd64 --network-test isolated --recover
+python3 tests/install-vm.py arm64 --network-test internet --recover
+```
+
+Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
+
+**Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. It makes no package upgrade and does not change trust settings. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import network_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -189,6 +190,9 @@ RUNNERS = {
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
+    "installed-network": ("os.vm.installed-network.v1", {
+        "scenario": span("network-case", 19),
+    }, span("network-mode", 3), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
     }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
@@ -295,6 +299,8 @@ def measure(path, target):
             return channel_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
+        if tool == "installed-network":
+            return network_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
         if tool == "vm":

@@ -50,6 +50,19 @@ A second run installed Core from the terminal on new 4 GiB virtual disks for amd
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
 
+## Installed guest networking
+
+On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-network) used a new Core owner account and a restricted QEMU network on each architecture. The live install and recovery environments had no network device. The test changed the simulated Ethernet address between the installed boot and the restored boot.
+
+| Installed system check | amd64 | arm64 |
+| --- | --- | --- |
+| Detect the expected VirtIO adapter and obtain a dynamic IPv4 lease | Passed | Passed |
+| Cancel once, restore the Btrfs checkpoint and sign in again | Passed | Passed |
+| Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
+| Default route on the restricted network | Absent | Absent |
+
+A separate amd64 internet attempt with an earlier version of the check obtained DHCP, found its gateway and resolved the Debian mirror. The HTTPS request failed with a network-unreachable error. The guest did not complete an online index refresh or upgrade simulation. That run preceded the separate reporting of restricted leases without a default route. External access on both CPUs, Wi-Fi and real hypervisors remain open.
+
 ## Desktop owner sign-in
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
