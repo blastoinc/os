@@ -62,7 +62,7 @@ def owner_files(desktop):
     return ["install/usr/lib/blasto-live/installed/" + name for name in files]
 
 
-def staged(arch, profile, *, windows=False):
+def staged(arch, profile, *, windows=False, change=None):
     """Inspect the real installer subtree before scripts/iso adds the kernel and early boot tools."""
     with TemporaryDirectory(prefix="live.", dir=ROOT / "out") as tmp:
         folder = Path(tmp) / "early"
@@ -80,6 +80,47 @@ def staged(arch, profile, *, windows=False):
             assert bool(path.stat().st_mode & 0o111) == program
             if path.name == "common-app":
                 assert path.read_bytes() == (ROOT / "out" / ("common-app-" + arch)).read_bytes()
+        # Keep the archive small but use the real staging script, file
+        # modes and newc encoding from scripts/iso.
+        files = owner_files(profile == "desktop")
+        owner = {"uid": "1:0", "gid": "0:1"}.get(change, "0:0")
+        if change and change not in ("uid", "gid"):
+            selected = {"catalog": "common-app", "mode": "install-common", "autostart": "blasto-welcome.desktop",
+                        "list": "common.list", "hint": "blasto-apps.sh", "writer": "common_desktop.py",
+                        "symlink": "common_apps.py", "menu": "blasto-apps.desktop", "foreign": "common-app",
+                        "empty": "install-common", "execdata": "common.list", "hardlink": "common.list",
+                        "command": "blasto-apps", "selection": "common_apps.py", "truncated": "common_gui.py",
+                        "wrongcpu": "common-app", "nonelf": "common-app"}
+            chosen, = (folder / name for name in files if Path(name).name == selected[change])
+            if change == "mode":
+                chosen.chmod(0o644)
+            elif change == "empty":
+                chosen.write_bytes(b"")
+            elif change == "execdata":
+                chosen.chmod(0o755)
+            elif change == "truncated":
+                chosen.write_bytes(chosen.read_bytes()[:-1])
+            elif change == "hardlink":
+                (folder / "another-link").hardlink_to(chosen)
+                files.append("another-link")
+            elif change in ("foreign", "wrongcpu"):
+                other = "arm64" if arch == "amd64" else "amd64"
+                chosen.write_bytes((ROOT / "out" / ("common-app-" + other)).read_bytes())
+            elif change == "nonelf":
+                chosen.write_bytes(b"invalid" + chosen.read_bytes()[7:])
+            elif change == "symlink":
+                chosen.unlink()
+                chosen.symlink_to("common.list")
+            else:
+                data = chosen.read_bytes()
+                chosen.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+        packed = subprocess.run(["cpio", "--quiet", "--null", "-o", "--format=newc", "--owner=" + owner],
+                                input=b"".join(name.encode() + b"\0" for name in files),
+                                cwd=folder, check=True, timeout=45, capture_output=True)
+        if change in ("wrongcpu", "nonelf"):
+            (folder / ("common-app-" + arch)).write_bytes(chosen.read_bytes())
+        with patch.object(preview, "OUT", folder if change in ("wrongcpu", "nonelf") else preview.OUT):
+            preview.verify_common_apps(packed.stdout, arch, profile)
     return 1
 
 
@@ -186,6 +227,16 @@ def transfer(arch, run, case, root):
     assert checksum in (dest / "README.txt").read_text() and name in (dest / "README.txt").read_text()
     subprocess.run(["sha256sum", "--check", "--quiet", "SHA256SUMS"], check=True, cwd=dest)
     return 2
+
+
+def owner_payload(arch, case):
+    change = (None, None, "catalog", "mode", "list", "hint", "writer", "symlink", "menu", "autostart",
+              "foreign", "uid", "gid", "empty", "execdata", "hardlink", "command", "selection", "truncated",
+              "wrongcpu", "nonelf")[case]
+    try:
+        return staged(arch, "core" if case in (0, 2, 3, 4, 5) else "desktop", change=change)
+    except ValueError:
+        return 0
 
 
 def measure(arch, run, case):
