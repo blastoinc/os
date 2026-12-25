@@ -34,6 +34,12 @@ Both guests then booted the matching Core ISO, verified a checkpoint, cancelled 
 
 A second run installed Core from the terminal on new 4 GiB virtual disks for amd64 and arm64. Both passed confirmation cancellation, installation, an offline boot, recovery from Core media and a second offline boot. The tests checked Btrfs mounts, the EFI partition, the APT hook configuration, a clean package audit and removal of the live installer and its sudo rule. Both mounted a writable restored system and kept changes in home. These runs used the initial checkpoint.
 
+## Optional products
+
+The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
+
+The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
+
 ## Developer VM
 
 On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.

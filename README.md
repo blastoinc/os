@@ -62,7 +62,7 @@ The [source directory](src/) contains native tools for hardware advice, resource
 
 ### Optional Blasto products
 
-[Planned for setup](PLAN.md#before-item-1--optional-product-setup) before any AI work. Choose individual products such as Vibe, Bots, Pulse and Command Center or skip all of them. The service will offer available trials and set their terms. The OS will work without signup. See [package verification and trial behavior](APPS.md).
+During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
 
 ## Future ideas
 
