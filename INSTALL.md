@@ -6,7 +6,7 @@ Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use 
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
-For a Windows installation on the same disk, see the [dual-boot development guide](WINDOWS.md). Never use the whole-disk installer for this.
+Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same disk. That path requires a matching Windows wizard and dedicated ISO. The whole-disk installer below refuses a partitioned disk.
 
 ## Prepare a virtual machine
 

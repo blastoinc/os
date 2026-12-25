@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+from tempfile import TemporaryDirectory
 import zipfile
 
 from source import require
@@ -16,11 +17,13 @@ MANIFEST = "SHA256SUMS"
 NOTICE = re.compile(r"inventory/notices/([0-9a-f]{64})\.txt")
 
 
-def members(folder, iso, hashes):
+def members(folder, iso, hashes, *, windows=False):
     """Accept exactly the kit just inspected. Never include neighbors or symlinks."""
     require(re.fullmatch(r"blasto-(?:core|desktop)-(?:amd64|arm64)\.iso", iso), "Invalid preview name")
     require(folder.is_dir() and folder.resolve() == folder, "Use a dedicated local preview folder")
     required = DOCUMENTS | {iso, MANIFEST}
+    if windows:
+        required.add("BlastoSetup.exe")
     files, directories = set(), set()
     for path in folder.rglob("*"):
         name = path.relative_to(folder).as_posix()
@@ -55,12 +58,16 @@ def check(file, prefix, hashes):
                         "The ZIP differs from the inspected preview")
 
 
-def write(folder, iso, hashes, output):
-    """Stage next to the kit and publish only after the final readback passes."""
-    prefix = Path(iso).stem + "-preview"
+def write(folder, iso, hashes, output, *, windows=False):
+    """Stage next to the destination and publish only after the final readback passes."""
+    prefix = Path(iso).stem + ("-windows" if windows else "-preview")
     require(output.name == prefix + ".zip", "Unexpected preview ZIP destination")
-    names = members(folder, iso, hashes)
-    candidate = folder.parent / "preview.zip"
+    names = members(folder, iso, hashes, windows=windows)
+    with TemporaryDirectory(dir=output.parent) as temp:
+        package(folder, iso, names, prefix, hashes, Path(temp) / "kit.zip", output)
+
+
+def package(folder, iso, names, prefix, hashes, candidate, output):
     try:
         with zipfile.ZipFile(candidate, mode="x", allowZip64=False) as archive:
             for name in names:

@@ -6,7 +6,7 @@ import warnings
 import sys
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import download_review, request
+from client import confirmed, review_space, download_review, request
 from product_feed import development_banner
 import owner
 import home_choice
@@ -131,9 +131,16 @@ def main():
     phrase = home_choice.phrase(plan["confirmation"], options.encrypt_home)
     print(f"Blasto OS {plan['profile'].title()}  |  /dev/{plan['disk']}  |  {plan['model']}  |  "
           f"{plan['size'] // 1048576} MiB")
-    print("Virtual machine preview. This writes a new GPT with a 128 MiB EFI partition and a Btrfs system.")
+    if "windows" in plan:
+        if options.preview_account:
+            raise ValueError("Dual boot requires a local administrator password.")
+        print("INSTALL ALONGSIDE WINDOWS | UNSIGNED DEVELOPMENT BUILD")
+        print("Use a disposable test VM with a verified backup. A partition error can cause data loss.")
+        print(review_space(plan))
+    else:
+        print("Virtual machine preview. This writes a new GPT with a 128 MiB EFI partition and a Btrfs system.")
+        print("A disk containing any data will be refused. Use a new virtual disk with no other drives.")
     print("Home, logs and container data stay outside system snapshots. Keep a separate backup.")
-    print("A disk containing any data will be refused. Use a new virtual disk with no other drives.")
     if options.encrypt_home:
         if not plan.get("home_system_mib"):
             raise ValueError("Encrypted home is unavailable. Check the ISO and disk capacity.")
@@ -189,13 +196,16 @@ def main():
         if approved != "DEV":
             print("Cancelled. No changes made. Omit --app and --app-and-trial-link to install offline.")
             return
-    print("Type the following phrase to begin. Press Enter to cancel.")
+    if "windows" in plan:
+        print("Type the following phrase, a space and the installation code from Windows. Enter cancels.")
+    else:
+        print("Type the following phrase to begin. Press Enter to cancel.")
     print(phrase, flush=True)
     try:
         answer = input("> ")
     except (KeyboardInterrupt, EOFError):
         answer = ""
-    if answer != phrase:
+    if not confirmed({**plan, "confirmation": phrase}, answer):
         print("Cancelled. No changes made.")
         return
     account = local_account(options.preview_account)
@@ -212,7 +222,10 @@ def main():
     result = request("install", answer, apps=apps, trial=options.trial, account=account,
                      docker=options.docker, development=development, **extra)
     print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
-    print("Shut down, eject the ISO and start the VM from its virtual disk.")
+    if result.get("windows"):
+        print("Eject the ISO. Choose Blasto OS at startup or wait 10 seconds for Windows.")
+    else:
+        print("Shut down, eject the ISO and start the VM from its virtual disk.")
     if plan.get("downloads"):
         print("After login, run blasto-products to review the full service stack and finish setup.")
 

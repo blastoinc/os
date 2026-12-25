@@ -1,6 +1,6 @@
 # Authenticate VM and container downloads
 
-The [download tool](../scripts/download-index) prepares a versioned file list for review and verifies downloads against a separate OpenPGP signature. It works offline. It cannot approve a release, upload files, inspect a guest OS or qualify a hypervisor. Sign a reviewed candidate with [Linux release signing](../docs/CODE_SIGNING.md). There is no official signed public release yet.
+The [download tool](../scripts/download-index) prepares a versioned file list for review and verifies downloads against a separate OpenPGP signature. It works offline. It cannot approve a release, upload files, inspect a guest OS or qualify a hypervisor. Sign a reviewed candidate with [Linux release signing](../docs/CODE_SIGNING.md). Windows setup signing is described in the same guide. There is no official signed public release yet.
 
 ## Check one download
 

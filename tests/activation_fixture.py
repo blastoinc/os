@@ -23,8 +23,15 @@ def measure(arch, run, case):
         esp.mkdir()
         root = top / "@root"
         status = root / "var/lib/dpkg/status"
-        target = esp / "EFI/BOOT" / install.EFI[arch][1]
-        if case == 17:
+        dual = case >= 20
+        fat = "A1B2-C3D4" if dual else None
+        target = esp / ("EFI/Blasto/chooser.efi" if dual else "EFI/BOOT/" + install.EFI[arch][1])
+        snapshot = top / "saved"
+        if dual and case != 21:
+            write(root / "etc/growroot-disabled", "fixed")
+        if dual and case != 22:
+            write(snapshot / "etc/growroot-disabled", "fixed")
+        if case in (17, 23):
             write(target, "preserve")
         write(root / "etc/blasto-root", uuid + "\n")
         write(root / "etc/fstab", "fixture\n")
@@ -39,8 +46,8 @@ def measure(arch, run, case):
                 raise Refused("kernel menu")
             write(root / "boot/blasto.cfg", bootmenu.render(uuid, arch, [kernel]))
 
-        def build(output, disk, cpu):
-            assert output == work / target.name and (disk, cpu) == (uuid, arch)
+        def build(output, disk, cpu, *, windows_fat):
+            assert output == work / install.EFI[arch][1] and (disk, cpu, windows_fat) == (uuid, arch, fat)
             output.write_bytes(b"" if case == 15 else payload)
             if case == 2:
                 raise OSError("loader")
@@ -66,7 +73,7 @@ def measure(arch, run, case):
                 if case == 10:
                     status.write_text("changed")
                 events.append("verified")
-                return None, {"files": self.files, "kernel": "other" if case == 9 else kernel}
+                return snapshot, {"files": self.files, "kernel": "other" if case == 9 else kernel}
 
         def flush(*args):
             assert args[:2] == ("sync", "-f")
@@ -108,8 +115,11 @@ def measure(arch, run, case):
                 patch.object(efi_file.shutil, "copyfileobj", transfer), \
                 patch.object(efi_file.os, "fsync", side_effect=OSError("flush") if case == 18 else os.fsync):
             try:
-                key = install.finish(View(), top, work, "esp", uuid, kernel, arch, lambda _: None)
+                key = install.finish(View(), top, work, "esp", uuid, kernel, arch, lambda _: None,
+                                     windows_fat=fat)
             except (OSError, Refused, ValueError):
+                if case in (21, 22):
+                    assert events == ["verified"]
                 if case in (12, 14):
                     assert (case == 12 and "mounted" not in events) or (case == 14 and events[-1] == "mounted")
                 if not target.exists():
@@ -122,4 +132,5 @@ def measure(arch, run, case):
             assert events == ["verified", "synced", "mounted", "published", "unmounted"]
             assert key == "first" and list(target.parent.iterdir()) == [target]
             assert target.read_bytes() == payload
+            assert not dual or not (esp / "EFI/BOOT").exists()
             return 1

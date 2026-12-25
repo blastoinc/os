@@ -2,11 +2,11 @@
 
 Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
 
-The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages.
+The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages. For an unsigned Windows wizard and matching ISO in one ZIP, [build a Windows kit](WINDOWS.md#build-one-windows-kit). The [dual-boot VM exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) uses a separate ISO, GNU EFI test program, NTFS tools and disposable UEFI variables.
 
 ## Native tools
 
-The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux release signing is described in [code signing](docs/CODE_SIGNING.md).
+The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
 

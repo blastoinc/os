@@ -9,9 +9,11 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). Core and LXQt Desktop boot from disk and from a read-only [live ISO](BUILD.md#live-iso) in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). [Install from the terminal or desktop](INSTALL.md) on a blank virtual disk and restore the first Btrfs checkpoint from live media. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Screenshots](docs/screenshots/README.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
+
+[View all 254 screenshots in one PDF](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) (34.6 MiB) · [Browse on GitHub](docs/screenshots/README.md) · [Download the ZIP](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) (31.2 MiB)
 
 **Try a private VM build.** On a [prepared Linux host](BUILD.md#host-prerequisites), run `scripts/build-iso arm64 desktop --preview-zip` for Apple silicon or `scripts/build-iso amd64 desktop --preview-zip` for Intel Macs and x86-64 Windows PCs. [Verify the ZIP and extract the ISO](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) before creating a disposable VM. These previews are unsigned.
 
@@ -28,7 +30,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 Use the image matching the VM's CPU architecture. In the live session, run [`blasto-guest`](INSTALL.md#inspect-a-vm-before-setup) or open **Blasto VM Check** to inspect the guest hardware before setup. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
 
-**Windows dual boot** is a [separate development project](WINDOWS.md). Its Windows wizard plans new partitions in unallocated space. The current VM installer refuses an existing Windows disk. Keep personal disks detached.
+**Windows dual boot** has a [separate development installer](WINDOWS.md) for disposable VMs. The Windows wizard reserves free space. [Build a paired ZIP](WINDOWS.md#build-one-windows-kit) with `scripts/build-iso amd64 desktop --windows-kit` or substitute `arm64`. Dedicated media installs Blasto into the new partitions and adds a ten-second menu with Windows as the default. A real Windows boot remains unverified. Keep personal disks detached.
 
 ### Apps and commands
 
@@ -36,7 +38,7 @@ Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `
 
 ### Updates
 
-Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. The [Linux signing guide](docs/CODE_SIGNING.md) covers ISO, VM image and APT signatures. A public signed Blasto package channel is still pending.
+Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. The [code signing guide](docs/CODE_SIGNING.md) covers ISO, VM image and APT signatures, and Authenticode signing for `BlastoSetup.exe`. A public signed Blasto package channel is still pending.
 
 ## What we want to improve
 

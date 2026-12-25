@@ -29,7 +29,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None, product_server=None, restore_disk=None):
+           docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -61,7 +61,14 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         command += ["-nic", "none"]
     else:
         command += network
-    if controller is not None:
+    if windows:
+        if (swap or kernel_media or docker_media or product_server or controller or restore_disk
+                or network is not None):
+            raise ValueError("Windows dual boot requires an isolated synthetic disk")
+        # Let the saved firmware control disk boots. A bootindex on the disk
+        # would override the chooser on each subsequent restart.
+        command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-WINDOWS"]
+    elif controller is not None:
         if swap or kernel_media or docker_media or profile != "core" or network != ["-nic", "none"]:
             raise ValueError("Controller tests need one offline Core disk.")
         command += storage.device(arch, controller)
@@ -87,6 +94,8 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                     "-device", "virtio-tablet-pci"]
     if live:
         images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
+        if windows:
+            images = ROOT / "out" / f"dual-{profile}-{arch}"
         iso = images / f"blasto-{profile}-{arch}.iso"
         command += ["-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso}"]
         if arch == "amd64":
@@ -94,6 +103,9 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         else:
             command += ["-device", "virtio-scsi-pci,id=optical", "-device",
                         "scsi-cd,bus=optical.0,drive=cd,bootindex=1"]
+    if windows:
+        # A QEMU bootindex rewrites BootOrder at every restart, removing the test Windows entry.
+        command = [arg.removesuffix(",bootindex=1") for arg in command]
     return subprocess.Popen(command, stdout=subprocess.PIPE, stdin=subprocess.PIPE,
                             stderr=subprocess.STDOUT, pass_fds=(channel.fileno(),))
 
@@ -163,7 +175,8 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *, unlock=None):
+def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
+                      unlock=None, windows_code=None):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -172,6 +185,7 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
                  (b" --install-docker" if engine else b"") + (b" --encrypt-home" if unlock else b"") +
                  (b" --development" if development else b"") +
+                 (b" --windows" if windows_code else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
@@ -189,6 +203,9 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                 if unlock:
                     console.wait(b"BLASTO_GUI_UNLOCK ")
                     console.send(unlock)
+            if stage == "confirm" and windows_code:
+                console.wait(b"BLASTO_GUI_CODE ")
+                console.send(windows_code.encode("ascii"))
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 

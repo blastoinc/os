@@ -35,6 +35,7 @@ secret = secrets.token_hex(24)
 protected_calls = []
 docker_calls = []
 unsigned = False
+alongside = False
 development_calls = []
 phrase = "INSTALL vda c8454570"
 
@@ -60,16 +61,18 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
             action.startswith("install") for action in apps.values()) else None
         if downloads and unsigned:
             downloads["development"] = True
-        return {"warning": UNSIGNED if unsigned else "", "downloads": downloads, "home_system_mib": 8192 if protected else None,
+        pair = {"windows": {"boot": "/dev/vda5", "system": "/dev/vda6", "capacity": 32768,
+                             "start": 51200}} if alongside else {}
+        return {**pair, "warning": UNSIGNED if unsigned else "", "downloads": downloads, "home_system_mib": 8192 if protected else None,
                 "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
                   "version": "1" if key in ("vibe", "pulse", "node", "core") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
-                "size": (12 if protected else 8) * 1073741824, "confirmation": phrase}
-    if (action, confirmation) != ("install", phrase + (" HOME" if encrypted else "")):
+                "size": (128 if alongside else 12 if protected else 8) * 1073741824, "confirmation": phrase}
+    if (action, confirmation) != ("install", phrase + (" 68EF-EC01-293D-1ACA" if alongside else " HOME" if encrypted else "")):
         raise ValueError("Wrong confirmation")
     progress("Creating a test checkpoint")
-    return {"checkpoint": "20261225T012345Z-abcdeffedcba"}
+    return {"windows": alongside, "checkpoint": "20261225T012345Z-abcdeffedcba"}
 
 
 def widgets(parent):
@@ -445,3 +448,35 @@ confirm.clicked()
 wait(window, "Close")
 assert development_calls.count(True) == 1 and development_calls[-1]
 print("Unsigned development warning, explicit consent, Back, offline skip and confirmation passed")
+
+unsigned = engine = False
+alongside = True
+calls.clear()
+window.start_preview()
+go = wait(window, "Continue")
+labels = [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
+assert UNSIGNED in labels and "Install alongside Windows" in labels and any("Format only /dev/vda5" in s for s in labels)
+assert not any("new partition table" in s for s in labels)
+picture(window, "dual-review")
+go.clicked()
+wait(window, "Skip all").clicked()
+review = wait(window, "Review setup")
+preview, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+assert not preview.get_sensitive() and not preview.get_active()
+for field in widgets(window):
+    if isinstance(field, Gtk.Entry):
+        field.set_text(sample)
+review.clicked()
+confirm = wait(window, "Install Blasto OS")
+entry, = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+assert any(w.get_text() == UNSIGNED for w in widgets(window) if isinstance(w, Gtk.Label))
+picture(window, "dual-confirm")
+for answer in (phrase, "68EF-EC01-293D-1ACA", phrase + " 68EF-EC01-293D-1AC"):
+    entry.set_text(answer)
+    assert not confirm.get_sensitive()
+entry.set_text(phrase + " 68EF-EC01-293D-1ACA")
+assert confirm.get_sensitive()
+confirm.clicked()
+wait(window, "Close")
+assert any("10 seconds for Windows" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+print("Dual-boot layout, local owner, Windows confirmation and startup choice passed")

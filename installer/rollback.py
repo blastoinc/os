@@ -70,17 +70,21 @@ def access(disk, uuid, write=False):
 
 def inventory(disk):
     uuid = filesystem(disk)
-    records = []
     with access(disk, uuid) as store:
-        for record in sorted(store.snapshots.iterdir(), reverse=True):
-            if not KEY.fullmatch(record.name):
-                continue
-            try:
-                _, manifest = store.verify(record.name)
-                records.append({"id": record.name, "kernel": manifest["kernel"]})
-            except (OSError, ValueError, KeyError, TypeError, Refused, subprocess.CalledProcessError):
-                records.append({"id": record.name, "error": "Checkpoint failed validation"})
-    return {"disk": disk.name, "uuid": uuid, "records": records}
+        return records(disk, store)
+
+
+def records(disk, store):
+    rows = []
+    for record in sorted(store.snapshots.iterdir(), reverse=True):
+        if not KEY.fullmatch(record.name):
+            continue
+        try:
+            _, manifest = store.verify(record.name)
+            rows.append({"id": record.name, "kernel": manifest["kernel"]})
+        except (OSError, ValueError, KeyError, TypeError, Refused, subprocess.CalledProcessError):
+            rows.append({"id": record.name, "error": "Checkpoint failed validation"})
+    return {"disk": disk.name, "uuid": store.uuid, "records": rows}
 
 
 def restore(disk, confirmation):

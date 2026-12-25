@@ -49,10 +49,13 @@ import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
 import signing_fixture
+import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
 import windows_fixture
+import windows_kit_fixture
+import windows_live_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -149,6 +152,17 @@ def transaction(run, values):
     return int(run("transaction", *args))
 
 
+def windows_action(run, v):
+    platform = ("windows-uefi-reserved", "unknown")[v["platform"]]
+    profile = ("core", "desktop", "unknown")[v["profile"]]
+    state = ("reserved", "empty-pair", "occupied", "checkpoint-and-loader", "unknown")[v["state"]]
+    reply = ("inspect", "matched", "cancel", "wrong")[v["reply"]]
+    result = run("windows-action", platform, profile, str(v["capacity"]), state, reply)
+    return ("cancelled", "unsupported-layout", "unsupported-size", "preserve-existing",
+            "review-reservation", "require-windows-code", "inspect-both-partitions",
+            "install-in-pair", "add-boot-choice", "unknown-state").index(result)
+
+
 def installer(run, values):
     platform = ("live-virtual-disk", "physical")[values["platform"]]
     profile = ("core", "desktop", "unknown")[values["profile"]]
@@ -210,7 +224,7 @@ MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
     "install-activation": ("os.install.activation.v1", {
-        "scenario": span("activation-case", 19),
+        "scenario": span("activation-case", 23),
     }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
@@ -365,7 +379,7 @@ RUNNERS = {
         "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
     "install-encrypted-home": ("os.install.encrypted-home.v1", {
-        "scenario": span("home-case", 43),
+        "scenario": span("home-case", 48),
     }, span("home-result", 4), lambda run, v: run("encrypted-home", v["scenario"])),
     "install-home-packages": ("os.install.home-packages.v1", {
         "scenario": span("home-package-case", 24),
@@ -385,7 +399,7 @@ RUNNERS = {
         "scenario": span("portable-case", 40),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 38),
+        "scenario": span("preview-case", 44),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
@@ -393,6 +407,16 @@ RUNNERS = {
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
+    "windows-kit": ("os.windows.kit.v1", {
+        "scenario": span("windows-kit-case", 30),
+    }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-live": ("os.windows.live.v1", {
+        "scenario": span("windows-live-case", 57),
+    }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
+    "windows-action": ("os.windows.action.v1", {
+        "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
+        "state": span("partition-state", 4), "reply": span("confirmation", 3),
+    }, span("decision", 9), windows_action),
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
@@ -405,6 +429,9 @@ RUNNERS = {
     "release-signing": ("os.release.signing.v1", {
         "scenario": span("signing-case", 12),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
+    "windows-signing": ("os.release.windows-signing.v1", {
+        "scenario": span("windows-signing-case", 8),
+    }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -510,6 +537,10 @@ def measure(path, target):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
+        if tool == "windows-kit":
+            return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-live":
+            return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
         if tool == "removable":
@@ -522,6 +553,8 @@ def measure(path, target):
             return download_fixture.measure(target, run, *args)
         if tool == "linux-signing":
             return signing_fixture.measure(target, *args)
+        if tool == "windows-signing":
+            return windows_signing_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
         if tool == "source-archive":

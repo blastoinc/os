@@ -114,20 +114,26 @@ def layout(top, uuid, esp_uuid, protected=None):
 EFI = {"amd64": ("x86_64-efi", "BOOTX64.EFI"), "arm64": ("arm64-efi", "BOOTAA64.EFI")}
 
 
-def build_loader(output, uuid, arch):
+def build_loader(output, uuid, arch, *, windows_fat=None):
     require(arch in EFI and UUID.fullmatch(uuid), "Unexpected EFI target")
     target, _ = EFI[arch]
     with tempfile.TemporaryDirectory(dir="/run") as folder:
         config = Path(folder) / "grub.cfg"
-        config.write_text(f"search --no-floppy --fs-uuid --set=root {uuid}\n"
-                          "configfile /@root/boot/blasto.cfg\n")
+        modules = "normal linux btrfs search search_fs_uuid part_gpt configfile"
+        if windows_fat is None:
+            config.write_text(f"search --no-floppy --fs-uuid --set=root {uuid}\n"
+                              "configfile /@root/boot/blasto.cfg\n")
+        else:
+            from windows_uefi import menu
+            config.write_text(menu(uuid, windows_fat))
+            modules += " chain fat"
         run("grub-mkstandalone", "-O", target, "--locales=", "--fonts=", "--themes=",
-            "--modules=normal linux btrfs search search_fs_uuid part_gpt configfile",
+            f"--modules={modules}",
             "-o", output, f"boot/grub/grub.cfg={config}")
     require(output.stat().st_size > 0, "Missing EFI fallback loader")
 
 
-def finish(view, top, work, efi, uuid, kernel, arch, progress):
+def finish(view, top, work, efi, uuid, kernel, arch, progress, *, windows_fat=None):
     """Keep the fallback path absent until the initial checkpoint is durable."""
     require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid) and arch in EFI, "Unexpected boot parameters")
     view.check()
@@ -136,23 +142,27 @@ def finish(view, top, work, efi, uuid, kernel, arch, progress):
     publish(root, uuid, arch, "setup", kernel, kernel)
     # Build in the live system. The new FAT partition stays unmounted.
     source = work / EFI[arch][1]
-    build_loader(source, uuid, arch)
+    build_loader(source, uuid, arch, windows_fat=windows_fat)
     view.check()
     progress("Creating the first read-only checkpoint")
     store = Store(top)
     require(store.uuid == uuid, "Unexpected system filesystem.")
     key = store.create(kernel, 128)
-    _, manifest = store.verify(key)
+    source_root, manifest = store.verify(key)
+    if windows_fat is not None:
+        from windows_install import protected
+        protected(source_root)
+        protected(root)
     require(manifest["kernel"] == kernel and boot_files(root, kernel) == manifest["files"],
             "The installed boot files changed after the first checkpoint.")
     run("sync", "-f", top)
     view.check()
     progress("Installing the verified system's UEFI bootloader")
     with mounted(efi, work / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
-        destination = esp / "EFI/BOOT"
+        destination = esp / ("EFI/BOOT" if windows_fat is None else "EFI/Blasto")
         destination.mkdir(parents=True)
         view.check()
-        publish_loader(source, destination / source.name)
+        publish_loader(source, destination / (source.name if windows_fat is None else "chooser.efi"))
         run("sync", "-f", esp)
     view.check()
     return key
@@ -211,10 +221,16 @@ def initialize(view, kernel, arch, progress, plan, account, secure=None):
     for part in (efi, system):
         require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name,
                 "Missing or unexpected virtual partition")
+    return populate(view, efi, system, kernel, arch, progress, plan, account, secure=secure)
+
+
+def populate(view, efi, system, kernel, arch, progress, plan, account, *, windows=None, secure=None):
+    """Populate a verified target. Only fresh disks can have a separate encrypted home."""
+    require(windows is None or secure is None, "Encrypted home requires a blank virtual disk.")
     view.check()
     run("mkfs.fat", "-F", "32", "-n", "BLASTO_EFI", efi)
     view.check()
-    run("mkfs.btrfs", "-q", "-L", "BLASTO_SYSTEM", system)
+    run("mkfs.btrfs", "-q", *(["-K"] if windows else []), "-L", "BLASTO_SYSTEM", system)
     run("udevadm", "settle", "--timeout=30")
     view.check()
     esp_uuid, uuid = [run("blkid", "-p", "-s", "UUID", "-o", "value", dev) for dev in (efi, system)]
@@ -238,6 +254,11 @@ def initialize(view, kernel, arch, progress, plan, account, secure=None):
             else:
                 populate_home(top / "@root", top)
                 layout(top, uuid, esp_uuid)
+            if windows:
+                require(esp_uuid != windows.fat, "The boot filesystem IDs collide.")
+                from windows_install import protect
+                protect(top / "@root")
+                (top / ".blasto-windows").write_text(f"{windows.layout.code} {uuid} {esp_uuid}\n")
             apply(top / "@root", plan, progress)
             delivery.install_followup(top / "@root", plan)
             progress("Configuring local sign-in")
@@ -247,4 +268,5 @@ def initialize(view, kernel, arch, progress, plan, account, secure=None):
             for name in REQUIRED:
                 run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
                     PAYLOAD / name, top / "@root" / name)
-            return finish(view, top, Path(work), efi, uuid, kernel, arch, progress)
+            return finish(view, top, Path(work), efi, uuid, kernel, arch, progress,
+                          windows_fat=windows.fat if windows else None)

@@ -10,6 +10,13 @@ root=${2:?destination missing}
 mkdir -p "$root"/install/{usr/lib/blasto-live,usr/lib/blasto,usr/bin,etc/sudoers.d}
 install -m644 installer/{guest_report,owner,binding,target,install,client,rollback,products,delivery,engine_setup,home_setup,home_choice,efi,efi_file}.py apps/{stack,product_feed,stack_gate}.py recovery/{checkpoints,bootmenu}.py "$root/install/usr/lib/blasto-live/"
 install -m755 installer/action "$root/install/usr/lib/blasto-live/"
+mode=${4:-blank}
+[[ $mode == blank || $mode == windows ]]
+printf '%s\n' "$mode" > "$root/install/usr/lib/blasto-live/target-kind"
+if [[ $mode == windows ]]; then
+    install -m644 installer/windows_{disk,uefi,install}.py "$root/install/usr/lib/blasto-live/"
+    install -m755 "out/windows-action-$arch" "$root/install/usr/lib/blasto/windows-action"
+fi
 install -m755 installer/blasto-install installer/blasto-guest "$root/install/usr/bin/"
 installed="$root/install/usr/lib/blasto-live/installed"
 mkdir "$installed"
@@ -19,7 +26,9 @@ if [[ $3 == desktop ]]; then
     install -m755 installer/blasto-products "$root/install/usr/lib/blasto-live/"
     install -m644 installer/layout.py "$root/install/usr/lib/blasto-live/"
     install -m755 installer/blasto-installer "$root/install/usr/bin/"
-    install -D -m644 installer/blasto-installer.desktop "$root/install/usr/local/share/applications/blasto-installer.desktop"
+    shortcut=installer/blasto-installer.desktop
+    if [[ $mode == windows ]]; then shortcut=installer/blasto-windows.desktop; fi
+    install -D -m644 "$shortcut" "$root/install/usr/local/share/applications/blasto-installer.desktop"
 fi
 for name in snapshot install-action guest-check storage-action home-action account-action efi-action kernel-action app-choice stack-action engine-choice; do
     install -m755 "out/$name-$arch" "$root/install/usr/lib/blasto/$name"

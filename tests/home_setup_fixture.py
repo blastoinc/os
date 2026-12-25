@@ -121,22 +121,29 @@ def dispatch(case):
         del request["account"]
         if case == 41:
             del request["unlock"]
+    if case == 44:
+        request["action"] = "preview"
+        request["confirmation"] = ""
+        del request["account"], request["unlock"]
     calls = []
 
-    def accepted(confirmation, progress, apps, trial, account, engine, protected):
+    def accepted(confirmation, progress, apps, trial, account, engine, *, secure, development):
+        assert not development
         assert confirmation == disk.confirmation and not apps and not trial and not engine
-        assert protected.password == unlock and account.password == login
-        calls.append(protected.system_mib)
+        assert secure.password == unlock and account.password == login
+        calls.append(secure.system_mib)
         return "fixture"
 
     stream = StringIO()
     with patch.dict(service.__globals__, {"install": accepted}), redirect_stdout(stream):
         try:
-            service(request, disk)
+            service(request, disk, windows=case in (44, 45))
         except (Refused, ValueError) as exc:
             assert not calls and unlock not in str(exc) and login not in str(exc)
+            if case in (44, 45):
+                assert "blank virtual disk" in str(exc)
             return 0
-    assert json.loads(stream.getvalue()) == {"installed": "vda", "checkpoint": "fixture"}
+    assert json.loads(stream.getvalue()) == {"installed": "vda", "checkpoint": "fixture", "windows": False}
     assert calls == [8192]
     return 4
 
@@ -150,8 +157,23 @@ def exercise(arch, case):
         if case < 32:
             with TemporaryDirectory() as folder:
                 return packages(arch, case, Path(folder))
-        if case < 42:
+        if case < 42 or case in (44, 45):
             return dispatch(case)
+        if case == 46:
+            try:
+                install.populate(*([None] * 8), secure=object(), windows=object())
+            except Refused as exc:
+                assert "blank virtual disk" in str(exc)
+                return 0
+            raise AssertionError("Conflicting target modes accepted")
+        if case in (47, 48):
+            script, option = ("build-iso", "--windows-kit") if case == 47 else ("iso", "--windows")
+            result = subprocess.run([ROOT / "scripts" / script, arch, "desktop", option],
+                                    env={**os.environ, "BLASTO_INCLUDE_ENCRYPTION": "1"},
+                                    capture_output=True, text=True, timeout=10)
+            message = "Use standard media" if case == 47 else "blank virtual disk"
+            assert result.returncode == 2 and message in result.stderr
+            return 0
         secret = secrets.token_hex(20)
 
         def simulate(argv, **kwargs):

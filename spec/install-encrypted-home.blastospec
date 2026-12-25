@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.encrypted-home.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Require independent owner and LUKS2 credentials, a capacity-aware virtual disk plan and verified offline packages.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"home-case"}
+    "scenario": {"min":0,"max":48,"unit":"home-case"}
   },
   "output": {"min":0,"max":4,"unit":"home-result"},
   "examples": [
@@ -51,6 +51,11 @@
     {"id":"secret-preview","rule":"Reject unlock data in a preview.","inputs":{"scenario":40},"expected":0},
     {"id":"restore","rule":"Reject setup options in an offline restore.","inputs":{"scenario":41},"expected":0},
     {"id":"no-derived-data","rule":"Keep unlock text out of helper arguments and diagnostics.","inputs":{"scenario":42},"expected":4},
-    {"id":"helper-failure","rule":"Refuse a cryptsetup error without relaying sensitive output.","inputs":{"scenario":43},"expected":0}
+    {"id":"helper-failure","rule":"Refuse a cryptsetup error without relaying sensitive output.","inputs":{"scenario":43},"expected":0},
+    {"id":"dual-preview","rule":"Do not offer an encrypted home partition alongside Windows.","inputs":{"scenario":44},"expected":0},
+    {"id":"dual-install","rule":"Reject a separate home request on a Windows reservation before inspecting credentials.","inputs":{"scenario":45},"expected":0},
+    {"id":"dual-format","rule":"Refuse mixed target modes before touching filesystems.","inputs":{"scenario":46},"expected":0},
+    {"id":"dual-kit","rule":"Reject the encrypted home option on a paired Windows build before provisioning.","inputs":{"scenario":47},"expected":0},
+    {"id":"dual-iso","rule":"Reject the encrypted home option on dedicated Windows media even for a direct build.","inputs":{"scenario":48},"expected":0}
   ]
 }

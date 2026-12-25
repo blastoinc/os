@@ -30,6 +30,9 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] [Cut power during Btrfs restore](RESULTS.md#power-loss-during-restore) before and after the root exchange and after sync. Verify the active root, independent home data, sign-in and recovery retry on each CPU.
 - [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
 - [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
+- [x] Reserve two partitions in a [Windows VHDX test](WINDOWS.md#developer-checks). Check the Windows planner against Linux and [exercise both boot choices and rollback in Core and Desktop](RESULTS.md#windows-dual-boot-fixture) using a test EFI program on amd64 and arm64.
+- [x] Cut power during a Core installation on each CPU. Verify the original firmware choice, refuse a partial installation on retry and audit the write map. See the [fixture results](RESULTS.md#windows-dual-boot-fixture).
+- [x] Build and recheck [paired Windows kits](RESULTS.md#paired-windows-kits) for both profiles on both CPUs. Reject a changed ISO.
 - [ ] Verify [Windows dual boot](WINDOWS.md) in a disposable Windows VM. Reserve free space, install only in the new partitions, start each OS, interrupt setup and confirm Windows can still start. Qualify physical PCs separately.
 - [ ] Validate redistribution terms and release signing.
 
