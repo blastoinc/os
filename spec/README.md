@@ -10,6 +10,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
+| [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
@@ -115,3 +116,7 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 [os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU.
 
 [os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.
+
+## Optional VM hosting
+
+[os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.

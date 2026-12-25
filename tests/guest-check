@@ -32,7 +32,7 @@ if [ "$profile" = docker ]; then
         esac
     done
     # The login prompt can appear while the daemon is still starting.
-    for attempt in {1..120}; do
+    for _ in {1..120}; do
         if systemctl is-active --quiet docker; then break; fi
         if systemctl is-failed --quiet docker; then break; fi
         sleep 1
@@ -51,6 +51,10 @@ test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
 if command -v rustc || command -v blasto; then exit 1; fi
 blasto-hw | grep -F '[absent]'
+# Fresh test profiles intentionally omit a nested hypervisor.
+blasto-vm-host | grep -F '[emulator]'
+blasto-vm-host arm64 | grep -F '[emulator]'
+blasto-vm-host amd64 | grep -F '[emulator]'
 /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
@@ -72,7 +76,7 @@ if [ "$profile" = desktop ]; then
     grep -Fxq 'icon=/usr/share/pixmaps/blasto-os.png' "$HOME/.config/lxqt/panel.conf"
     grep -Fxq 'WallpaperMode=zoom' "$HOME/.config/pcmanfm-qt/lxqt/settings.conf"
     export DISPLAY=:0
-    for attempt in {1..120}; do
+    for _ in {1..120}; do
         if pgrep -x lxqt-panel >/dev/null && pgrep -x pcmanfm-qt >/dev/null && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
             break
         fi

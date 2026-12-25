@@ -74,7 +74,7 @@ python3 tests/boot.py arm64
 
 Logs are under `out/<arch>/`. Use `--offline-only` to repeat the second boot. The launcher refuses to replace a VM disk or start two sessions in the same directory. Move the output directory aside once the guest is off to provision another VM.
 
-Run `scripts/vm amd64 offline` for an interactive serial session. Try `blasto-hw`, `blasto-status`, `blasto-recovery` and `blasto-plan core vda`. Ctrl+C interrupts the guest command. Press Ctrl+A then C to enter QEMU's monitor, type `system_powerdown`, press Enter, then wait for QEMU to exit. The `isolated` mode adds a restricted virtual NIC with no forwarded host ports.
+Run `scripts/vm amd64 offline` for an interactive serial session. Try `blasto-hw`, `blasto-status`, `blasto-recovery`, `blasto-plan core vda` and [`blasto-vm-host`](VM-HOST.md). Ctrl+C interrupts the guest command. Press Ctrl+A then C to enter QEMU's monitor, type `system_powerdown`, press Enter, then wait for QEMU to exit. The `isolated` mode adds a restricted virtual NIC with no forwarded host ports.
 
 ### Optional profiles
 
