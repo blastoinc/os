@@ -283,7 +283,7 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Power loss during a restore
 
-[os.recovery.restore-interruption.v1](recovery-restore-interruption.blastospec) tests the [host controls](../tests/restore_interruption.py) and [guest inspection](../tests/restore_interruption_guest.py). The [fixture](../tests/restore_interruption_fixture.py) exercises observed interruption boundaries and emulator exits for cases 0–20. Cases 21–26 verify attachment of a separate test disk. Cases 27–38 exercise both root trees, home and boot markers in temporary directories with simulated Btrfs metadata. Results 1 and 2 indicate an original or restored root respectively. For attachment tests they indicate writable or read-only access. A 0 indicates refusal. Only the [separate VM exercise](../tests/interrupt-restore.py) stops a real guest and checks an installed filesystem.
+[os.recovery.restore-interruption.v1](recovery-restore-interruption.blastospec) tests the [host controls](../tests/restore_interruption.py) and [guest inspection](../tests/restore_interruption_guest.py). The [fixture](../tests/restore_interruption_fixture.py) exercises observed interruption boundaries and emulator exits for cases 0–20. Cases 21–26 verify attachment of a separate test disk. Cases 27–38 exercise both root trees, home and boot markers in temporary directories with simulated Btrfs metadata. Cases 39–41 check nested terminal line endings. Results 1 and 2 indicate an original or restored root respectively. For attachment tests they indicate writable or read-only access. A 0 indicates refusal. Only the [separate VM exercise](../tests/interrupt-restore.py) stops a real guest and checks an installed filesystem.
 
 ### Home storage packages
 

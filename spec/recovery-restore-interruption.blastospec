@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.restore-interruption.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Confirm both root trees, the read-only checkpoint and persistent home after abrupt stops at the Btrfs restore boundaries.",
   "inputs": {
-    "scenario": {"min":0,"max":38,"unit":"restore-cut-case"}
+    "scenario": {"min":0,"max":41,"unit":"restore-cut-case"}
   },
   "output": {"min":0,"max":2,"unit":"restore-cut-result"},
   "examples": [
@@ -46,6 +46,9 @@
     {"id":"clone-id","rule":"Validate the recorded clone name.","inputs":{"scenario":35},"expected":0},
     {"id":"snapshot","rule":"Reject a changed checkpoint marker.","inputs":{"scenario":36},"expected":0},
     {"id":"writable","rule":"Require a writable displaced tree.","inputs":{"scenario":37},"expected":0},
-    {"id":"subvolume","rule":"Require a Btrfs subvolume for each system tree.","inputs":{"scenario":38},"expected":0}
+    {"id":"subvolume","rule":"Require a Btrfs subvolume for each system tree.","inputs":{"scenario":38},"expected":0},
+    {"id":"nested-terminal","rule":"Recognize the extra carriage return from sudo on a serial terminal.","inputs":{"scenario":39},"expected":1},
+    {"id":"nested-inspection","rule":"Recognize the check result after the same terminal conversion.","inputs":{"scenario":40},"expected":1},
+    {"id":"invalid-ending","rule":"Reject additional bytes at the end of the marker.","inputs":{"scenario":41},"expected":0}
   ]
 }

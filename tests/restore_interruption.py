@@ -24,8 +24,9 @@ def validate(key, stage):
 
 def evidence(console, key, stage, *, inspect=False):
     validate(key, stage)
+    # sudo may allocate a nested terminal. Both terminals can add CR to LF.
     line = console.wait(rb"(?:^|[\r\n])BLASTO_RESTORE_(PAUSED|CHECKED) ([a-z]+) (" +
-                        KEY + rb") (original|restored)\r?\n")
+                        KEY + rb") (original|restored)\r{0,2}\n")
     action, actual, snapshot, state = line.groups()
     if (snapshot != key or actual != stage.encode() or
             action != (b"CHECKED" if inspect else b"PAUSED")):

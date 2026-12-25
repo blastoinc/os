@@ -16,7 +16,7 @@ KEY = b"20261225T123456Z-0123456789ab"
 def stop(case):
     stage = {0: "before", 1: "exchange", 2: "synced", 3: "before", 4: "exchange",
              5: "exchange", 6: "synced", 7: "before", 8: "synced", 9: "unknown"}.get(case, "before")
-    inspect = 3 <= case <= 8
+    inspect = 3 <= case <= 8 or case == 40
     label = b"CHECKED" if inspect else b"PAUSED"
     state = b"restored" if case in (1, 2, 5, 6, 7, 19) else b"original"
     line = b"BLASTO_RESTORE_" + label + b" " + stage.encode() + b" " + KEY + b" " + state + b"\r\n"
@@ -32,6 +32,8 @@ def stop(case):
         line = line.replace(b"original", b"original pending")
     elif case == 15:
         line = b""
+    if case in (39, 40, 41):
+        line = line.rstrip(b"\r\n") + b"\r" * (3 if case == 41 else 2) + b"\n"
     events = []
 
     class Guest:
@@ -145,7 +147,7 @@ def inspect(root, case, arch):
 
 
 def measure(arch, case):
-    if case < 21:
+    if case < 21 or case >= 39:
         return stop(case)
     with tempfile.TemporaryDirectory() as folder:
         if case < 27:
