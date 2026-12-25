@@ -5,6 +5,7 @@
 - Use Debian 13 (Trixie) on amd64 and arm64. Track updates for that codename and test a major upgrade separately.
 - Use the [MIT License](LICENSE) for original Blasto OS work, copyright 2026 Blasto Inc. Review [upstream licenses](LICENSING.md) before image distribution.
 - Require [Btrfs snapshots](RECOVERY.md) for system rollback with separate user and container data.
+- Use Blasto Core (`blastoinc/core`) for all [20 planned AI features](docs/ai/README.md#required-blasto-core-integration). Keep the complete non-AI milestone first.
 
 ## Open choices
 
