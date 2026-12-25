@@ -124,9 +124,23 @@ The last step runs after you sign in as the local owner. You can finish setup of
 
 Firefox ESR and QTerminal come with Desktop. Git, tmux and htop run in a terminal. On Core, the first interactive login gives a one-time hint. Run `blasto-apps` for w3m, Nano, Mutt, Git, tmux or htop. On either edition, `blasto-apps --list` shows local status and `blasto-apps --cli` starts the terminal guide. Press Enter at the activity question to skip. Press Enter at the final confirmation to cancel. The disposable preview account does not include this step.
 
+### How much space to allow
+
+These estimates are for a fresh installation, rounded to the nearest MiB. Each row includes the required dependencies of the selected apps. Shared libraries count only once in the combined rows.
+
+| Selection | x86-64 download | x86-64 installed | ARM64 download | ARM64 installed |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop · Firefox ESR | Already installed | Included | Already installed | Included |
+| Desktop · Chromium | 120 MiB | 389 MiB | 113 MiB | 386 MiB |
+| Desktop · GNOME Web | 73 MiB | 283 MiB | 67 MiB | 283 MiB |
+| Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
+| Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
+
+Allow extra space for package indexes, temporary downloads, application data and future updates. These are APT estimates from Debian 13.8. Your package versions and the security updates available at install time can change the totals.
+
 ### Downloads and recovery
 
-The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and trial links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and a temporary Btrfs subvolume for the APT cache. The checkpoint leaves out downloaded archives and indexes. An empty cache directory may remain after a restore. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg. Large apps can require considerable extra disk space.
+The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and trial links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and a temporary Btrfs subvolume for the APT cache. The checkpoint leaves out downloaded archives and indexes. An empty cache directory may remain after a restore. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg.
 
 If a download fails, check the connection and free space, then reopen Common Apps. If installation stopped partway through, run `dpkg --audit` and check the current list before trying again. The tool only adds shortcuts after it verifies that the requested apps are installed. Existing files are preserved. Shortcuts use your configured desktop folder and can survive a system restore because home is separate. Remove any unwanted shortcut there or reinstall its app.
 
