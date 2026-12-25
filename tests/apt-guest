@@ -113,6 +113,15 @@ SOURCES
     exec_in blasto-vm-host | grep -F '[emulator]'
     exec_in blasto-vm-host arm64 | grep -F '[emulator]'
     exec_in blasto-vm-host amd64 | grep -F '[emulator]'
+    # Exercise the installed collector on an isolated fixture inside the guest.
+    radio="$sys/run/test-radio/class/net"
+    mkdir -p "$radio/lo" "$radio/adapter/phy80211/rfkill0"
+    printf '0\n' >"$radio/adapter/phy80211/rfkill0/hard"
+    printf '1\n' >"$radio/adapter/phy80211/rfkill0/soft"
+    exec_in BLASTO_SYSFS=/run/test-radio blasto-hw | grep -F '[disabled]'
+    printf '1\n' >"$radio/adapter/phy80211/rfkill0/hard"
+    exec_in BLASTO_SYSFS=/run/test-radio blasto-hw | grep -F '[switch]'
+    echo BLASTO_APT_RADIO
     echo BLASTO_APT_CHANNEL
     baseline=3
 fi
