@@ -50,3 +50,9 @@ tests/apt-vm arm64 --channel
 ```
 
 The [local test](../tests/check-channel.py) creates a temporary signing identity, uses isolated APT directories and a local file source, and compares the downloaded packages byte for byte. It checks a damaged package, untrusted publisher, edited metadata, expired release, unexpected origin, changed build and repeat assembly. It installs no packages on the host. The [guest test](../tests/apt-guest) receives only the public test certificate and verified repository, installs the tool inside an isolated Btrfs system and verifies it again after a separate failed upgrade and restore. Keep test media private.
+
+## Verification on December 25, 2026
+
+On the Linux build host, isolated APT clients for amd64 and arm64 accepted the test certificate, fetched their matching guest packages byte for byte and rejected modified payloads. A client with only Debian's public keyring refused the test archive.
+
+In both disposable QEMU guests, APT installed the guest tool from the signed local source after a verified Btrfs checkpoint. The new VM hosting report ran in the chroot. A deliberately oversized package stopped before its install script. A subsequent failing package upgrade was rolled back offline. The package status checksum matched the pre-failure copy, the audit was clean, a home marker survived and the guest tool still ran. The test covers a local repository and an isolated filesystem. Production HTTPS delivery, rotation and upgrades between published tool versions are pending.
