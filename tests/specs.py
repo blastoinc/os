@@ -296,7 +296,7 @@ RUNNERS = {
         "scenario": span("mirror-case", 27),
     }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
-        "scenario": span("network-case", 28),
+        "scenario": span("network-case", 37),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),

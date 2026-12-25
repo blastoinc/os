@@ -185,6 +185,12 @@ Both modes require a fresh local owner install and keep the live installer and r
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. It makes no package upgrade and does not change trust settings. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
 
+### Run the internet test on GitHub
+
+Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
+
+This test runs only on manual request. Normal pushes and pull requests keep their existing checks. The runner uses no signing credentials and uploads no disk images, installer kits or guest logs. The job log records which network stages passed. This tests QEMU on a hosted Linux runner. It cannot qualify Wi-Fi, physical network adapters or a different hypervisor.
+
 ## Test a local Debian mirror
 
 This separate Core test checks Debian package delivery over a restricted virtual network. The builder needs current Debian inputs. The VM has no external route. Use the [host prerequisites](BUILD.md#host-prerequisites), a matching Core ISO and a fresh test directory.
