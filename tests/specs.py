@@ -20,6 +20,7 @@ import recovery_fixture
 from vm_fixture import connection
 import container_fixture
 import controller_fixture
+import ethernet_fixture
 import branding
 import exports
 import media_fixture
@@ -250,6 +251,9 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-ethernet": ("os.vm.ethernet.v1", {
+        "scenario": span("ethernet-case", 20),
+    }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
         "scenario": span("controller-case", 26),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
@@ -311,6 +315,8 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
+        if tool == "ethernet":
+            return ethernet_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
         if tool == "vm":
