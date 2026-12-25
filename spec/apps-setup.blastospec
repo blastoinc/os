@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.apps.setup.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Verify offline package resolution, service-controlled signup links, opt-out and independence of recovery.",
   "inputs": {
-    "scenario": {"min":0,"max":33,"unit":"setup-case"}
+    "scenario": {"min":0,"max":42,"unit":"setup-case"}
   },
-  "output": {"min":0,"max":9,"unit":"setup-result"},
+  "output": {"min":0,"max":10,"unit":"setup-result"},
   "examples": [
     {"id":"skip","rule":"Default Desktop installation needs no app files.","inputs":{"scenario":0},"expected":0},
     {"id":"links","rule":"Product information and service signup links remain distinct.","inputs":{"scenario":1},"expected":2},
@@ -41,6 +41,15 @@
     {"id":"incomplete-conf","rule":"Reject incomplete configuration.","inputs":{"scenario":30},"expected":1},
     {"id":"removal","rule":"Refuse package removal in the simulated plan.","inputs":{"scenario":31},"expected":1},
     {"id":"foreign-operation","rule":"Refuse package steps for another CPU.","inputs":{"scenario":32},"expected":1},
-    {"id":"unplanned-package","rule":"Never run dpkg for an unselected package.","inputs":{"scenario":33},"expected":1}
+    {"id":"unplanned-package","rule":"Never run dpkg for an unselected package.","inputs":{"scenario":33},"expected":1},
+    {"id":"per-product","rule":"Install Vibe and add only its own signup link.","inputs":{"scenario":34},"expected":10},
+    {"id":"multiple-plans","rule":"Install both selected apps and add both signup links and the separate general link.","inputs":{"scenario":35},"expected":10},
+    {"id":"unavailable-app","rule":"Refuse an unavailable app with a signup link.","inputs":{"scenario":36},"expected":1},
+    {"id":"information-only","rule":"Reject a combined request for a package without an individual trial page.","inputs":{"scenario":37},"expected":1},
+    {"id":"damaged-combined","rule":"A damaged bundle cannot turn an install into a signup link.","inputs":{"scenario":38},"expected":1},
+    {"id":"require-desktop","rule":"Core rejects the combined action.","inputs":{"scenario":39},"expected":1},
+    {"id":"combined-space","rule":"Enforce the disk space check for combined requests.","inputs":{"scenario":40},"expected":1},
+    {"id":"combined-cpu","rule":"A different CPU cannot satisfy the combined request.","inputs":{"scenario":41},"expected":1},
+    {"id":"mixed-plans","rule":"Keep install alone, combined, and link alone independent.","inputs":{"scenario":42},"expected":10}
   ]
 }

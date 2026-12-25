@@ -82,8 +82,8 @@ def measure(arch, case):
         if case >= 28:
             identity = ('ID=debian\nVERSION_CODENAME=trixie\nIMAGE_ID=blasto-os\n'
                         'PRETTY_NAME="Blasto OS (Debian 13, development)"\n')
-            profile = "desktop" if case in (29, 32, 43, 44) else "core"
-            if case in (29, 43, 44):
+            profile = "desktop" if case in (29, 32) or case >= 43 else "core"
+            if case == 29 or case >= 43:
                 identity += "LOGO=blasto-os\n"
             if case == 30:
                 identity = "ID=debian\nVERSION_CODENAME=trixie\n"
@@ -95,6 +95,13 @@ def measure(arch, case):
                     entries += f"python3-gi\t1\t{arch}\n"
                 if case != 44:
                     entries += f"gir1.2-gtk-3.0\t1\t{arch}\n"
+                for n, package in enumerate(("qtxdg-tools", "firefox-esr", "desktop-file-utils", "xdg-utils"), 45):
+                    if case == n:
+                        continue
+                    target = "all" if package == "xdg-utils" else arch
+                    if case == 49 and package == "qtxdg-tools":
+                        target = "arm64" if arch == "amd64" else "amd64"
+                    entries += f"{package}\t1\t{target}\n"
             try:
                 audit.verify_source(identity, profile, arch, entries, version)
             except ValueError:

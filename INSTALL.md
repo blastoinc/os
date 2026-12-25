@@ -28,9 +28,9 @@ blasto-install --preview
 blasto-install
 ```
 
-On Desktop, the next page lets you choose [optional Blasto products](APPS.md). The standard ISO offers links. A private ISO with verified packages also offers **Install app** for available products. Review the summary before confirming, or skip all products. The OS works offline without signup. The trial menu entry opens the service only when you click it after boot.
+On Desktop, the next page lets you choose [optional Blasto products](APPS.md). The standard ISO offers links. A private ISO with verified packages also offers **Install app** for available products. For Vibe, Bots and Pulse, **Install app + trial signup link** also adds the matching signup page to the app menu. Review the summary before confirming, or skip all products. The OS works offline without signup. The trial menu entry opens the service only when you click it after boot.
 
-To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. On a private bundle, use `--app ID` for an available app in place of its `--link ID`. Omit all options to skip.
+To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. On a private bundle, use `--app ID` for an available app in place of its `--link ID`. Use `--app-and-trial-link vibe` to install Vibe and add its own signup link. Omit all options to skip.
 
 ```sh
 blasto-install --preview --link vibe --link command-center --trial

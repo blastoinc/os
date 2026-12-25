@@ -37,7 +37,7 @@ def request(action, confirmation, progress, apps, trial, account=None):
                      "command-center": "Command Center", "core": "Core"}
         return {"warning": "", "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
-                  "version": "1" if key in ("vibe", "pulse") else None} for key, name in catalogue.items()},
+                  "version": "1" if key in ("vibe", "pulse", "node") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
                 "size": 8 * 1073741824, "confirmation": phrase}
     if (action, confirmation) != ("install", phrase):
@@ -112,6 +112,10 @@ def menus():
 fields = menus()
 assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.values())
 assert not fields["Command Center"].set_active_id("install")
+assert not fields["Command Center"].set_active_id("install-link")
+assert not fields["Bots"].set_active_id("install-link")
+assert fields["Node"].set_active_id("install")
+assert not fields["Node"].set_active_id("install-link")
 assert fields["Vibe"].set_active_id("install")
 skip.clicked()
 review = wait(window, "Review setup")
@@ -134,7 +138,7 @@ wait(window, "Review setup")
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 fields = menus()
-assert fields["Vibe"].set_active_id("install")
+assert fields["Vibe"].set_active_id("install-link")
 assert fields["Bots"].set_active_id("link")
 assert fields["Command Center"].set_active_id("link")
 signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
@@ -145,11 +149,11 @@ picture(window, "setup-chosen")
 wait(window, "Continue").clicked()
 wait(window, "Edit choices").clicked()
 wait(window, "Skip all")
-assert not window.busy and menus()["Vibe"].get_active_id() == "install"
+assert not window.busy and menus()["Vibe"].get_active_id() == "install-link"
 wait(window, "Continue").clicked()
 wait(window, "Back").clicked()
 wait(window, "Skip all")
-assert menus()["Vibe"].get_active_id() == "install"
+assert menus()["Vibe"].get_active_id() == "install-link"
 assert menus()["Bots"].get_active_id() == "link"
 assert window.trial
 wait(window, "Continue").clicked()
@@ -165,6 +169,7 @@ review.clicked()
 assert all(not field.get_text() for field in fields)
 confirm = wait(window, "Install Blasto OS")
 assert all(sample not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+assert any("Install and add trial links for Vibe" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 picture(window, "setup-confirm")
 entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()
@@ -175,7 +180,7 @@ assert confirm.get_sensitive()
 confirm.clicked()
 assert window.busy
 wait(window, "Close")
-expected = {"vibe": "install", "bots": "link", "command-center": "link"}
+expected = {"vibe": "install-link", "bots": "link", "command-center": "link"}
 assert not window.busy
 assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, True)] + [
     ("install", phrase, expected, True)]
