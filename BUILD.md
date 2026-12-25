@@ -1,6 +1,6 @@
 # Build the Blasto OS tools
 
-Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
+Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. The transfer checks use GNU cpio to inspect the owner files before export. Install cpio and e2fsprogs and put /usr/sbin on the build account’s PATH.
 
 The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages. For an unsigned Windows wizard and matching ISO in one ZIP, [build a Windows kit](WINDOWS.md#build-one-windows-kit). The [dual-boot VM exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) uses a separate ISO, GNU EFI test program, NTFS tools and disposable UEFI variables.
 

@@ -60,7 +60,7 @@ scripts/preview-kit arm64 desktop
 (cd out/previews/desktop-arm64 && sha256sum --check --quiet SHA256SUMS)
 ```
 
-If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache and tool packages in place. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
+If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache, installer sources and compiled tools in place. The transfer check compares each Common Apps file in the ISO with that build, including the native catalog for the chosen CPU. Rebuild from one revision if the files differ. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
 
 Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA-256 value printed on the build host for comparison. The folder contains the ISO, a plain-text setup guide, package list, [notice inventory](release/INVENTORY.md) and checksums. It excludes the source disk, seed, machine logs and optional product packages. Standard Desktop media can still offer [opt-in product and trial links](APPS.md). The service determines trial terms.
 
