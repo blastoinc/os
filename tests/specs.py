@@ -18,7 +18,9 @@ import upstream_fixture
 import channel_fixture
 import stack_fixture
 import setup_fixture
+import engine_setup_fixture
 import app_media_fixture
+import feed_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
@@ -205,9 +207,15 @@ RUNNERS = {
     "install-guest-check": ("os.install.guest-check.v1", {
         "scenario": span("vm-observation", 39),
     }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
+    "apps-feed": ("os.apps.feed.v1", {
+        "scenario": span("product-feed-case", 41),
+    }, span("product-feed-result", 1), lambda run, v: run("product-feed", v["scenario"])),
+    "apps-transfer": ("os.apps.transfer.v1", {
+        "scenario": span("product-transfer-case", 22),
+    }, span("product-transfer-result", 4), lambda run, v: run("product-feed", v["scenario"] + 42)),
     "apps-media": ("os.apps.media.v1", {
-        "scenario": span("app-media-case", 15),
-    }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+        "scenario": span("app-media-case", 29),
+    }, span("app-media-result", 1), lambda run, v: run("app-media", v["scenario"])),
     "apps-qualification": ("os.apps.qualification.v1", {
         "scenario": span("qualification-case", 28),
     }, span("qualification-result", 4), lambda run, v: run("qualification", v["scenario"])),
@@ -322,6 +330,9 @@ RUNNERS = {
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
+    "docker-setup": ("os.docker.setup.v1", {
+        "scenario": span("engine-setup-case", 41),
+    }, span("engine-setup-state", 3), lambda run, v: run("engine-setup", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
@@ -370,11 +381,15 @@ def measure(path, target):
             return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "engine-setup":
+            return engine_setup_fixture.exercise(target, *args)
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
         if tool == "guest-check-fixture":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure(target, policy, *args)
+        if tool == "product-feed":
+            return feed_fixture.exercise(target, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "qualification":

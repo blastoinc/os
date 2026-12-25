@@ -9,12 +9,15 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Local accounts](account-local.blastospec) | Select local administrator or locked preview | Native decision and observed account state in a fixture |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
-| [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
+| [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
+| [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
 | [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
+| [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -208,7 +211,11 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
-[os.apps.media.v1](apps-media.blastospec) tests explicit build opt-in, publisher verification, CPU, media paths, cache integrity and copy boundaries. Output 0 means no packages, 1 means a refusal and 2 means a verified bundle with both matching runtime files. The [fixture](../tests/app_media_fixture.py) supplies isolated library digests. Real builds verify the Debian index and files separately.
+[os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
+
+[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Cases 0–17 exercise transfers and cases 18–22 cover the handoff. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
+
+[os.apps.media.v1](apps-media.blastospec) revision 2 tests exclusion on both editions. The [runner](../tests/app_media_fixture.py) exercises staged products, legacy options, unexpected contents, Docker, wrong CPUs, changed paths and package records. Output 0 means an allowed product-free result and 1 means refusal. Previous private media inclusion is retired.
 
 [os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup. Revision 2 adds cases 25–33 for early configuration of app and runtime pre-dependencies and malformed APT sequences. The runner unpacks and configures generated packages without maintainer scripts into a temporary, unprivileged dpkg database. It checks file contents and final package status. Revision 3 adds cases 34–42 for linked installs, individual and general signup links, mixed selections, unsupported plans, unavailable packages and disk space.
 
@@ -235,6 +242,10 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Debian kernel menu
 
 [os.kernel.menu.v1](kernel-menu.blastospec) runs the [native policy](../src/kernel-action.blasto) and [menu writer](../recovery/bootmenu.py) against temporary Debian boot trees. The [fixture](../tests/kernel_fixture.py) substitutes an initramfs file list and uses the test user's ownership for its own files. Outputs mean refusal with an unchanged menu (0), only the older entry (1), both in newest-first order (2), only the newer entry (3), or a rejected or changed checkpoint manifest (4). Cases 0–9 exercise installation, updates and incomplete boot pairs. Cases 10–17 cover removal, CPU, version and hook validation. Cases 18–22 check atomic replacement, snapshot integrity and interrupted removals. Use the [installed-system exercise](../RECOVERY.md#installed-kernel-fallback) for real kernel packages, boot order and Btrfs recovery.
+
+### Docker in setup
+
+[os.docker.setup.v1](docker-setup.blastospec) tests the [native decision](../src/engine-choice.blasto) and [live package selection](../installer/engine_setup.py). The [runner](../tests/engine_setup_fixture.py) checks native policy results, builds temporary Debian package fixtures and runs the offline APT simulation on a test database. Cases include a separate trial link, Vibe plus Docker, a missing dependency and damaged inputs. Revision 2 adds cases 37–40 to refuse competing VM exercises before any disk is created. Revision 3 adds case 41 for independent commercial app startup tests. Output codes are skipped (0), offered for review (1), accepted (2) and refused (3). Run the [guest test](../CONTAINERS.md#choose-docker-in-setup) separately for installation and daemon access.
 
 ## Installed VM network tests
 

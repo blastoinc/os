@@ -1,0 +1,44 @@
+#!/usr/bin/python3 -I
+"""Add authenticated Docker packages to opt-in developer media only."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+from docker_bundle import stage
+from pins import ARCHES, require
+
+
+def main():
+    setting = os.environ.get("BLASTO_INCLUDE_DOCKER")
+    if setting is None:
+        return
+    arch, work = sys.argv[1:]
+    require(setting == "1" and os.geteuid() != 0 and arch in ARCHES, "Use BLASTO_INCLUDE_DOCKER=1")
+    require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", work), "Unexpected ISO workspace")
+    archive = Path(work) / "iso/blasto"
+    service = Path(work) / "early/install/usr/lib/blasto-live"
+    for directory in (archive, service):
+        require(directory.is_dir() and directory.resolve() == ROOT / directory, "Unexpected ISO location")
+    packages = archive / "docker-packages"
+    stage(arch, ROOT / "out/cache" / ("docker-" + arch), packages)
+    # The service reads this independent inventory from the live initramfs.
+    for source, name in [(packages / "SHA256SUMS", "docker.SHA256SUMS"),
+                         (ROOT / "scripts/blasto-docker", "blasto-docker"),
+                         (ROOT / "out" / ("engine-" + arch), "engine")]:
+        require(source.is_file() and not source.is_symlink(), "Missing Docker media input")
+        with (service / name).open("xb") as dest, source.open("rb") as src:
+            shutil.copyfileobj(src, dest)
+        (service / name).chmod(0o644)
+    print("Docker Engine packages available for optional offline installation")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Docker media preparation stopped. {error}")

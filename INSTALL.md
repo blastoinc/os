@@ -52,14 +52,27 @@ blasto-install --preview
 blasto-install
 ```
 
-On Desktop, the next page lets you choose [optional Blasto products](APPS.md). The standard ISO offers links. A private ISO with verified packages also offers **Install app** for available products. For Vibe, Bots and Pulse, **Install app + trial signup link** also adds the matching signup page to the app menu. Review the summary before confirming, or skip all products. The OS works offline without signup. The trial menu entry opens the service only when you click it after boot.
+On Desktop, the next page offers [optional Blasto links](APPS.md). Review the summary before confirming, or skip all products. The OS works offline without signup. A trial menu entry opens the service only when you click it after boot. No edition carries product installers. Blasto Core will be required for product downloads.
 
-To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. On a private bundle, use `--app ID` for an available app in place of its `--link ID`. Use `--app-and-trial-link vibe` to install Vibe and add its own signup link. Omit all options to skip.
+To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. Omit all options to skip.
 
 ```sh
 blasto-install --preview --link vibe --link command-center --trial
 blasto-install --link vibe --link command-center --trial
 ```
+
+### Optional Docker Engine
+
+![Docker starts unchecked in the graphical installer test on developer media](evidence/amd64/optional-docker.png)
+
+On [developer media](CONTAINERS.md#choose-docker-in-setup) the first page offers **Install Docker Engine, Compose and Buildx**. Leave it unchecked to keep the system small. This choice is independent of Blasto apps, signup links and subscriptions. If you skip the Blasto apps step, the installer still reviews your Docker choice. Go back to the virtual disk page to change it.
+
+```sh
+blasto-install --preview --docker
+blasto-install --docker
+```
+
+Docker needs a local owner password. Setup verifies the packages, dependencies and storage before writing. The system service starts at boot. Use `blasto-docker` for a local status report and `sudo docker version` to check the daemon. The owner stays out of the privileged docker group.
 
 ### Local sign-in
 

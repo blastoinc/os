@@ -261,6 +261,8 @@ These runs used unsigned development media and the current generated kernel menu
 
 ## Optional products
 
+**Historical packaging results.** The installation tests using product packages on media below predate the [on-demand delivery decision](APPS.md#delivery-requirements). They do not qualify a download or a Core deployment. The current ISO contains no Blasto product packages.
+
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
 
 In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
@@ -336,7 +338,19 @@ On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) pas
 | Docker starts after reboot without a network interface from the host | Passed | Passed |
 | The ordinary preview account cannot write to the system daemon socket | Passed | Passed |
 
-The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
+The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. See [installed Docker checks](#docker-selected-during-setup). Rootless Docker, registry publication and the Mac and Windows VM products still need separate tests.
+
+## Docker selected during setup
+
+On December 25, 2026 UTC the [terminal installer](INSTALL.md#optional-docker-engine) installed the seven optional Debian packages from developer media in fresh offline Core VMs on [amd64](https://github.com/blastoinc/os/commit/9451a1fa0dd9fdace2a21968ca5342f1bee7157a) and [arm64](https://github.com/blastoinc/os/commit/25c109a8f368b93b4432789202d8df41a8232936). Both guests used a password-protected owner. The first installed boot and the boot after a confirmed Btrfs restore passed the package audit, local sign-in, administrator and Docker checks. Both disk image checks passed.
+
+The Docker service was enabled. The local user had no write access to the daemon socket and no Docker group membership. `blasto-docker` reported restricted access, `sudo docker version` reached the daemon and the Compose and Buildx plugins reported their versions. These tests used no registry. The [separate rollback exercise](#docker-data-after-an-installed-rollback) checks a real container, image and volume.
+
+### Docker and optional products together
+
+This earlier fixture run predates on-demand distribution. The graphical installer on an 8 GiB QEMU disk kept Docker separate from the product list. Both architectures installed Docker Engine, Compose, Buildx and a signed data-only Vibe package in the same offline transaction. The ARM64 selection also installed a Pulse test package. Both tests added Vibe and Bots trial links, Command Center information and the general signup page. No account was registered or trial started.
+
+The guests signed in with a local password, reached LXQt, passed the package and link checks and verified restricted access to Docker. They repeated those checks after restoring the initial Btrfs checkpoint. These are setup tests with [test packages](APPS.md#tests). The [private application startup checks](#private-amd64-application-startup) use actual desktop applications separately.
 
 ## Docker data after an installed rollback
 

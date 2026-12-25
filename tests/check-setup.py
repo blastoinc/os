@@ -20,7 +20,8 @@ def cli(argv, reply=""):
     view = {"disk": "vda", "size": 8 * 1024**3, "model": "test", "profile": "desktop",
             "products": products.choices("desktop", inventory), "warning": "", "confirmation": phrase}
 
-    def call(action, confirmation="", *, apps, trial, account=None):
+    def call(action, confirmation="", *, apps, trial, account=None, docker=False):
+        assert docker == ("--docker" in argv)
         calls.append((action, apps, trial))
         if action == "preview":
             return view
@@ -64,6 +65,12 @@ for args in (["--app-and-trial-link", "vibe", "--app", "vibe"],
              ["--checkpoints", "--trial"], ["--restore", "any", "--app", "vibe"],
              ["--trial-days", "14"], ["--trial", "14"]):
     assert cli(args) == ([], "rejected")
+calls, output = cli(["--preview", "--docker"])
+assert calls == [("preview", {}, False)] and "Install Docker Engine" in output
+calls, output = cli(["--docker", "--trial", "--app", "vibe"])
+assert calls == [("preview", {"vibe": "install"}, True)] and "Cancelled" in output
+for invalid in (["--docker", "--preview-account"], ["--docker", "--checkpoints"]):
+    assert cli(invalid) == ([], "rejected")
 print("CLI skip, preview, cancellation, mixed selection, consent and invalid input passed")
 
 with TemporaryDirectory() as tmp:

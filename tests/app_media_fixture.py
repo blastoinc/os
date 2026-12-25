@@ -1,90 +1,103 @@
-"""Exercise the packager using test signatures and an isolated runtime cache."""
-from contextlib import chdir, redirect_stdout
-from io import StringIO
+"""Exercise the product exclusion guard on the real ISO paths in a temporary workspace."""
+from contextlib import chdir
 import os
 from pathlib import Path
 import runpy
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from setup_fixture import products
 from stack_fixture import fixture, FIXTURES, ROOT, stack
 
-sys.path.insert(0, str(ROOT / "vm"))
-import optional
+sys.path.insert(0, str(ROOT / "live"))
+import audit
 
 
 def exercise(arch, scenario):
-    cpu = ("arm64" if arch == "amd64" else "amd64") if scenario == 4 else arch
+    cpu = "i386" if scenario == 4 else arch
     profile = "core" if scenario in (1, 3) else "desktop"
+    if scenario == 5:
+        profile = "unknown"
     main = runpy.run_path(str(ROOT / "scripts/media-apps"))["main"]
     with TemporaryDirectory() as temp, chdir(temp):
         root = Path(temp).resolve()
-        directory = Path("out/live.sample/iso/blasto")
-        directory.mkdir(parents=True)
-        source = root / "out" / ("apps-" + arch)
-        publisher = FIXTURES / "publisher.asc"
-        raw = root / "incoming"
-        fixture(raw, cpu)
-        stack.stage(raw, cpu, publisher, source)
-        key = publisher
-        if scenario == 5:
-            key = FIXTURES / "detached.asc"
-        if scenario == 6:
-            key = source / "signer.pgp"
-        if scenario == 7:
-            key = Path("incoming/key")
-            key.write_bytes(publisher.read_bytes())
-        if scenario == 10:
-            directory = root / directory
-        if scenario == 11:
-            directory.rename(directory.parent / "other")
-            directory.symlink_to("other", target_is_directory=True)
-        if scenario == 12:
-            (directory / "apps").write_bytes(b"keep")
-        if scenario == 13:
-            (source / f"pulse-desktop_{arch}.deb").write_bytes(b"changed")
-        if scenario == 14:
-            (source / "unlisted.txt").write_text("must stay off media")
-        # The trusted Debian metadata lookup runs during the real media build.
-        # Use independent fixture digests to test the exact cache copy here.
-        cache = root / "cache"
-        libs = cache / ("app-runtime-" + arch)
-        libs.mkdir(parents=True)
-        records = []
-        for package in sorted(optional.APP_LIBS):
-            file = libs / f"{package}_1_{arch}.deb"
-            file.write_bytes(package.encode())
-            records.append((optional.digest(file), file.name, "fixture"))
+        work = Path("out/live.sample")
+        media = work / "iso/blasto"
+        early = work / "early/install/usr/lib/blasto-live"
+        early.mkdir(parents=True)
+        media.mkdir(parents=True)
+        (media / "vmlinuz").write_bytes(b"kernel")
+        env = {}
+        if scenario in (0, 1, 2, 3, 25):
+            source = root / "out" / ("apps-" + arch) if scenario != 25 else media / "apps"
+            raw = root / "incoming"
+            fixture(raw, arch)
+            stack.stage(raw, arch, FIXTURES / "publisher.asc", source)
+            if scenario == 25:
+                with patch.object(products, "LIVE", work):
+                    assert products.catalogue("desktop", arch) == ({}, "")
+                return 0
+        if scenario in (2, 3):
+            env["BLASTO_APP_KEYRING"] = str(FIXTURES / "publisher.asc") if scenario == 2 else ""
+        if scenario in (6, 7):
+            (media / ("apps" if scenario == 6 else "app-runtime")).mkdir()
         if scenario == 8:
-            file.unlink()
+            (media / "blasto-core.deb").touch()
         if scenario == 9:
-            file.write_bytes(b"corrupt")
-        if scenario == 15:
-            file.rename(libs / "other")
-            file.symlink_to("other")
-        env = {} if scenario in (0, 1) else {"BLASTO_APP_KEYRING": str(key)}
-        argv = ["media-apps", arch, profile, str(directory)]
+            (media.parent / "Stack.AppImage").touch()
+        if scenario == 10:
+            work = root / work
+        if scenario in (11, 28):
+            path = media if scenario == 11 else media.parent
+            path.rename(path.with_name("other"))
+            path.symlink_to("other", target_is_directory=True)
+        if scenario in (12, 13, 14):
+            (early / {12: "extra.deb", 13: "blasto-stack", 14: "Extra.AppImage"}[scenario]).touch()
+        if 15 <= scenario <= 19 or scenario == 27:
+            if scenario != 27:
+                env["BLASTO_INCLUDE_DOCKER"] = "1"
+            folder = media / "docker-packages"
+            folder.mkdir()
+            (folder / "SHA256SUMS").touch()
+            for name in sorted(main.__globals__["DOCKER"]):
+                file = folder / f"{name}_1_{arch}.deb"
+                file.touch()
+            if scenario == 16:
+                (folder / f"vibe-desktop_1_{arch}.deb").touch()
+            if scenario == 17:
+                file.unlink()
+            if scenario == 18:
+                file.unlink()
+                file.symlink_to("SHA256SUMS")
+            if scenario == 19:
+                file.rename(folder / f"{name}_1_i386.deb")
+        if scenario == 26:
+            (media / "vmlinuz").rename(root / "old")
+            (media / "vmlinuz").symlink_to(root / "old")
+        argv = ["media-apps", cpu, profile, str(work)]
         with patch.dict(main.__globals__, {"ROOT": root}), patch.object(sys, "argv", argv), \
-                patch.dict(os.environ, dict(env, PATH=os.environ["PATH"]), clear=True), \
-                patch.object(optional, "CACHE", cache), patch.object(optional, "approved", return_value=records), \
-                redirect_stdout(StringIO()):
+                patch.dict(os.environ, dict(env, PATH=os.environ["PATH"]), clear=True):
             try:
+                if scenario in (20, 21, 23, 29):
+                    names = {20: ["blasto-core"], 21: ["blasto-stack"], 29: ["stack-installer"],
+                             23: ["blasto-hw", "coreutils", "libpulse0", "pipewire-pulse", "nodejs"]}
+                    audit.check_products(names[scenario])
+                if scenario == 22:
+                    for product in stack.PRODUCTS:
+                        try:
+                            audit.check_products([f"{product}-desktop:{arch}"])
+                        except ValueError:
+                            continue
+                        raise AssertionError(product)
+                    return 1
+                if scenario == 24:
+                    status = b"Package: pulse-desktop\nStatus: deinstall ok config-files\n"
+                    with patch.object(audit, "read", return_value=status):
+                        audit.audit("before", Path("image"), root / "state", "core", arch, root / "listing")
                 main()
-            except (ValueError, OSError, subprocess.SubprocessError):
-                if scenario == 12:
-                    assert (directory / "apps").read_bytes() == b"keep"
-                else:
-                    assert not list(directory.iterdir())
+            except ValueError:
                 return 1
-        if not list(directory.iterdir()):
-            return 0
-        assert {p.name for p in directory.iterdir()} == {"apps", "app-runtime"}
-        apps = directory / "apps"
-        assert set(stack.packages(apps, arch)) == {"vibe", "pulse"}
-        assert not (apps / "unlisted.txt").exists()
-        runtime = directory / "app-runtime"
-        assert (runtime / "SHA256SUMS").read_text() == "".join(f"{sha}  {name}\n" for sha, name, _ in records)
-        assert all(optional.digest(runtime / name) == sha for sha, name, _ in records)
-        return 2
+        if scenario in (0, 1):
+            assert list(media.iterdir()) == [media / "vmlinuz"] and not list(early.iterdir())
+        return 0

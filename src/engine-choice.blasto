@@ -1,0 +1,34 @@
+// Docker is an independent developer option. It never follows an app or trial.
+function choice(action: string, login: string, packages: u64): string {
+    if (action === "skip") {
+        return "skip";
+    }
+    if (action !== "install") {
+        return "unknown-action";
+    }
+    if (login !== "review" && login !== "owner") {
+        return "owner-required";
+    }
+    if (packages !== 7) {
+        return "missing-packages";
+    }
+    if (login === "review") {
+        return "review-offline";
+    }
+    return "install-offline";
+}
+
+function main(action: string, login: string, packages: u64): void {
+    console.log(choice(action, login, packages));
+}
+
+test(choice("skip", "owner", 7) === "skip");
+test(choice("skip", "preview", 0) === "skip");
+test(choice("install", "review", 7) === "review-offline");
+test(choice("install", "owner", 7) === "install-offline");
+test(choice("install", "preview", 7) === "owner-required");
+test(choice("install", "other", 7) === "owner-required");
+test(choice("install", "review", 0) === "missing-packages");
+test(choice("install", "owner", 6) === "missing-packages");
+test(choice("install", "owner", 8) === "missing-packages");
+test(choice("trial", "owner", 7) === "unknown-action");
