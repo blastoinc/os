@@ -204,7 +204,16 @@ def product_checks(arch, apps, link=None):
     return (" && ".join(command) + " && ").encode()
 
 
-def desktop_login(console, parent, password, failure, capture, link, arch, products, launch_product):
+def keyboard_reply(execute, reply):
+    # Test credentials are random lowercase hex. Never log the key sequence.
+    for code in [*reply, "ret"]:
+        key = {"type": "qcode", "data": code}
+        events = [{"type": "key", "data": {"down": down, "key": key}}
+                  for down in (True, False)]
+        execute({"execute": "input-send-event", "arguments": {"events": events}})
+
+
+def type_owner(console, execute, password, failure):
     # The serial console is a separate session. Type on the VM keyboard
     # only when tty1 is actually waiting for each response.
     def wait_for(prompt):
@@ -213,23 +222,22 @@ def desktop_login(console, parent, password, failure, capture, link, arch, produ
                      b"' /dev/vcs1 && printf 'BLASTO_%s_READY\\n' TTY" + failure)
         console.wait(b"BLASTO_TTY_READY")
 
-    with monitor(parent) as execute:
-        for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
-            wait_for(prompt)
-            for code in [*reply, "ret"]:
-                key = {"type": "qcode", "data": code}
-                events = [{"type": "key", "data": {"down": down, "key": key}}
-                          for down in (True, False)]
-                execute({"execute": "input-send-event", "arguments": {"events": events}})
-        desktop_ready(console, failure)
-        try:
-            if products:
-                qualify_products.check(console, arch, products, launch_product, failure)
-            if link:
-                trial_browser.check(console, link, failure, execute)
-        finally:
-            if not launch_product:
-                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+    for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
+        wait_for(prompt)
+        keyboard_reply(execute, reply)
+
+
+def desktop_login(console, execute, password, failure, capture, link, arch, products, launch_product):
+    type_owner(console, execute, password, failure)
+    desktop_ready(console, failure)
+    try:
+        if products:
+            qualify_products.check(console, arch, products, launch_product, failure)
+        if link:
+            trial_browser.check(console, link, failure, execute)
+    finally:
+        if not launch_product:
+            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
@@ -322,7 +330,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     path = folder / (phase + ".log")
     print(f"{phase} on {arch}, see {path}", flush=True)
     parent, channel = socket.socketpair()
-    with parent, channel, path.open("wb") as log:
+    with parent, channel, path.open("wb") as log, ExitStack() as controls:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
                                         fresh=fresh, transaction=apt or kernel or docker or engine)
         if network == "mirror" and phase == "installed":
@@ -344,8 +352,17 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 proc.stdin.write(b"\x1b[B\r")
                 proc.stdin.flush()
             if not live and password:
+                keyboard = None
+                if profile == "desktop":
+                    execute = controls.enter_context(monitor(parent))
+
+                    def keyboard(secret):
+                        # Capture the prompt before any key reaches the guest.
+                        capture = path.with_name(phase + "-unlock.ppm")
+                        execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+                        keyboard_reply(execute, secret.decode("ascii"))
                 if unlock:
-                    encrypted_home.unlock(console, unlock)
+                    encrypted_home.unlock(console, unlock, keyboard)
                 sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
             console.send(b"stty -echo; export TERM=dumb")
@@ -480,7 +497,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
-                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link,
+                desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
                               arch, products, launch_product)
             elif profile == "desktop":
                 desktop_ready(console, failure)
