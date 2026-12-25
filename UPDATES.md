@@ -19,6 +19,14 @@ Review the proposed package list before accepting it. Reboot after kernel update
 
 Debian does not update our custom package, themes, firmware loader or recovery policy. A signed Blasto package repository, a key rotation process and published support dates are release requirements. Until then, test those changes in a rebuilt VM. Never disable APT signature checking to install a development build.
 
+## Debian kernel updates
+
+New Btrfs installations use the standard Debian kernel packages. Keep the architecture's `linux-image-amd64` or `linux-image-arm64` metapackage installed. Before updating, check `uname -r`, `df -h /`, `sudo dpkg --audit` and the most recent verified checkpoint. Keep a matching Core ISO nearby. Wait for APT, dpkg and initramfs generation to finish. Investigate any error before shutting down.
+
+The installed [Debian hooks](recovery/kernel-hook) check the matching kernel, module index and initramfs with the correct Btrfs driver. The [menu writer](recovery/bootmenu.py) orders the available versions with Debian's package version comparison. It requires a complete running kernel, refuses its removal and replaces `/boot/blasto.cfg` atomically. The EFI loader reads that menu from the active root each boot. This update path applies to new installations using the hooks. Earlier fixed-kernel previews need a fresh test install.
+
+After an update compare the menu with `uname -r` on the next boot. Confirm the new kernel and desktop are healthy before removing an old kernel. Keep at least one working fallback. A failed hook can leave a partially configured package or a changed initramfs even if the menu stays unchanged. Follow the [fallback and recovery steps](RECOVERY.md#installed-kernel-fallback) if boot fails.
+
 ## Refreshing build inputs
 
 Our [cloud image manifest](vm/images.sha512) selects one dated revision for both CPUs. The [package manifest](vm/sources.sha256) selects the signed Debian release, both architecture indexes and the exact packages used in the small offline mirror. Seed creation copies only these files, even if the cache contains older versions. Optional profiles resolve additional packages against signed Trixie, updates and security indexes at build time. Their inventories can change between builds.
