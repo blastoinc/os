@@ -4,7 +4,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [VM downloads](DOWNLOADS.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 ## Compatibility
 

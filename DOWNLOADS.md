@@ -1,0 +1,69 @@
+# VM downloads and release checklist
+
+**Development builds only.** The [project page](https://blasto.dev/os/) and [GitHub Releases](https://github.com/blastoinc/os/releases) are the intended starting points. The table describes filenames for a future release. A project milestone, a successful file conversion or a passing QEMU test does not qualify a download for a different hypervisor.
+
+## Choose the guest CPU first
+
+Use **arm64** on Apple silicon and **amd64** on an Intel Mac or an Intel or AMD Windows PC. Check **Apple menu → About This Mac** for the chip. On Windows use **Settings → System → About → System type**. Windows on ARM and physical Apple silicon are separate targets.
+
+| Host and VM | Planned Desktop file | How to use it |
+| --- | --- | --- |
+| Apple silicon Mac, Parallels Desktop | `blasto-desktop-arm64.iso` | Create an ARM64 Linux VM and attach the installer ISO |
+| Intel Mac, compatible Parallels Desktop | `blasto-desktop-amd64.iso` | Create an x86-64 Linux VM and attach the installer ISO |
+| Apple silicon Mac, VMware Fusion | `blasto-desktop-arm64.iso` | Create an ARM64 Linux VM with the ISO |
+| Intel Mac, VMware Fusion | `blasto-desktop-amd64.vmdk` | Attach the existing disk to a new UEFI VM |
+| Windows x86-64, VMware Workstation | `blasto-desktop-amd64.vmdk` | Create a UEFI VM with the existing disk |
+| Windows x86-64, Hyper-V | `blasto-desktop-amd64.vhdx` | Create a Generation 2 Linux VM and attach the disk |
+| Windows or Linux x86-64, VirtualBox | `blasto-desktop-amd64.vdi` | Create a 64-bit Debian VM, enable EFI and use the existing disk |
+| Linux, QEMU or KVM | `blasto-desktop-amd64.qcow2` or `blasto-desktop-arm64.qcow2` | Match the CPU, firmware and storage controller |
+| Mac, UTM | `blasto-desktop-arm64.qcow2` or `blasto-desktop-amd64.qcow2` | Choose the matching CPU and import the disk |
+
+Use `core` in place of `desktop` for the console edition. Also offer both ISO architectures as the common installation and recovery path. An ISO boots a live environment. A virtual disk contains an installed machine. A native Parallels bundle requires an actual Parallels export and a second-Mac import test. Never change a filename extension to mimic another product's disk format.
+
+For Docker, see [CLI containers](CONTAINERS.md). A release should include the two Docker saves, a multi-platform OCI archive, an immutable Docker Hub tag and the published digest. A container uses the host kernel.
+
+## Parallels setup to qualify
+
+These steps are for a test release after the ISO and installer have been validated on the intended Mac.
+
+1. Install [Parallels Desktop](https://www.parallels.com/products/desktop/) from the vendor. Download the Desktop ISO for the chip in your Mac. Verify the publisher's signature on the checksum file and check the ISO with `shasum -a 256` on macOS.
+2. Create a new VM from the ISO. If detection fails, select Linux and the matching Debian architecture. Use UEFI and a new empty virtual disk. Start testing with 2 virtual CPUs, 4 GiB RAM and a 24 GiB dynamically allocated virtual disk. Leave physical disks and shared folders disconnected.
+3. Boot the ISO and try the desktop, terminal, network controls and display resizing. Stop if the installer cannot identify the new virtual disk or the CPU is wrong.
+4. Check the proposed layout and confirmation phrase. After installation, shut down, disconnect the ISO, and boot from the virtual disk. Confirm a local sign-in and successful network connection. Keep the ISO available for recovery.
+5. Verify a checkpoint, update, rollback and a later boot with new files preserved in the home directory. Record the Mac model, host OS version, Parallels version and image checksum.
+
+Treat an unrecognized virtual device as a compatibility issue. Record it and use a qualified host. Avoid enabling disk passthrough or disabling security settings on the physical computer.
+
+## Build and check local disk formats
+
+Use a trusted, powered-off, standalone QCOW2 created by the project. Never export personal files or a disk containing credentials. The exporter accepts only an ordinary QCOW2 under the checkout's `out/` directory. It obtains the VM lock, checks the source and writes private files to `out/exports/`. Existing exports stay in place.
+
+On the [Linux build host](BUILD.md), install `qemu-utils`, then run the following checks.
+
+```sh
+scripts/check
+out/download-amd64 parallels arm64 desktop
+out/download-amd64 hyper-v amd64 desktop
+python3 tests/exports.py
+```
+
+The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. Its executable suffix identifies the computer running the tool. The argument selects the guest CPU. For example, the first command prints `blasto-desktop-arm64.iso` on an x86-64 build host.
+
+For a local amd64 Desktop disk, use the following examples. Replace the source path with the actual shut-down disk. A label supplied to the tool does not prove which software or CPU is inside the file. Check the guest inventory and architecture first.
+
+```sh
+scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop vmdk
+scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop vhdx
+scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop vdi
+scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
+(cd out/exports && sha256sum -c blasto-desktop-amd64.vhdx.sha256)
+```
+
+The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. These guests contain per-VM state and must stay private.
+
+## Release gate
+
+- Build new, sanitized images. Verify architecture, profile, bootloader and package inventory against the [compatibility table](README.md#compatibility).
+- Require a full boot, installation or import, shutdown, second boot and [Btrfs rollback](RECOVERY.md) on the named product. Repeat from the downloaded bytes on a clean second VM. Check disk and video drivers, networking, time, clipboard opt-in, power controls, display scaling and recovery media.
+- Publish the validated downloads together with the tested host and VM versions, exact sizes, signed checksums, source and notices, a package inventory, known issues, support dates and a security contact. Complete the [license review](LICENSING.md) first.
+- Include a versioned download index and immutable container references. Leave unqualified combinations marked pending. Retest before adding native VM bundles or promoting any preview.

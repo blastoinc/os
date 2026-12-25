@@ -10,6 +10,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
 
 The version 2 format uses unsigned integers. In each row below, read values from left to right starting at zero. Memory and disk values use KiB for resource samples and MiB for installation capacity.
@@ -27,6 +28,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Disk state | unverified, readonly, busy, partitioned, unknown |
 | Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
 | Live status | temporary, invalid sample |
+| Product | Parallels, installer, UTM, QEMU, Fusion, Workstation, Hyper-V, VirtualBox, Docker, unknown |
+| CPU | amd64, arm64, unknown |
+| Edition | Core, Desktop, CLI, unknown |
+| Artifact | ISO, QCOW2, VMDK, VHDX, VDI, Docker tar, CLI only, unplanned platform, unknown CPU, unknown product, unknown edition |
 | Budget status | within target, memory above target, disk above target, memory and disk above target, invalid sample |
 
 ## How the check works

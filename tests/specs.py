@@ -72,6 +72,18 @@ def target_plan(run, values):
     raise ValueError(message)
 
 
+def download(run, values):
+    product = ("parallels", "installer", "utm", "qemu", "fusion", "workstation",
+               "hyper-v", "virtualbox", "docker", "unknown")[values["product"]]
+    cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
+    edition = ("core", "desktop", "cli", "unknown")[values["edition"]]
+    name = run("download", product, cpu, edition)
+    choices = [f"blasto-{edition}-{cpu}.{extension}" for extension in ("iso", "qcow2", "vmdk", "vhdx", "vdi")]
+    choices.extend((f"blasto-cli-{cpu}.docker.tar", "cli-only", "unplanned-platform",
+                    "unknown-architecture", "unknown-product", "unknown-edition"))
+    return choices.index(name)
+
+
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
@@ -88,6 +100,9 @@ RUNNERS = {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
+    "release-download": ("os.release.download.v1", {
+        "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
+    }, span("artifact", 10), download),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-for tool in adviser budget recovery install plan-fixture; do
+for tool in adviser budget recovery install plan-fixture download; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
     blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
@@ -19,8 +19,11 @@ for arch in amd64 arm64; do
     if [[ "$arch" == arm64 && -n ${ARM_SYSROOT:-} ]]; then
         flags+=(-C "link-arg=--sysroot=$ARM_SYSROOT")
     fi
-    rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
-        "${flags[@]}" out/plan-fixture.rs -o "out/plan-fixture-$arch"
+    # Build host-only commands and test fixtures separately from the guest package.
+    for tool in plan-fixture download; do
+        rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
+            "${flags[@]}" "out/$tool.rs" -o "out/$tool-$arch"
+    done
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
     chmod 755 "$stage"
