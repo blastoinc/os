@@ -31,7 +31,9 @@ def check(console, mode, phase, failure):
     payload = base64.encodebytes(gzip.compress(body, mtime=0))
     console.send(b"set -o pipefail; base64 -d <<'BLASTONET' | gzip -d | bash -s -- " +
                  mode.encode() + b" " + phase.encode() + failure + b"\n" + payload + b"BLASTONET")
+    console.wait(b"BLASTO_NET_ADAPTER")
     console.wait(b"BLASTO_NET_DHCP")
+    console.wait(b"BLASTO_NET_GATEWAY" if mode == "internet" else rb"BLASTO_NET_(?:GATEWAY|NO_DEFAULT)")
     if mode == "internet":
         for result in (b"DNS", b"HTTPS", b"SOURCES", b"SIMULATION"):
             console.wait(b"BLASTO_NET_" + result)
