@@ -104,14 +104,14 @@ def desktop_ready(console, failure):
     console.wait(b"BLASTO_PANEL_OK")
 
 
-def graphical_install(console, parent, folder, failure):
+def graphical_install(console, parent, folder, failure, apps):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     # Keep the failure handler on the command line. A command queued after
     # the terminator would be consumed as the first /dev/tty reply by GTK.
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
-                 failure + b"\n" + payload + b"BLASTOGUI")
+                 (b" --fixture-apps" if apps else b"") + failure + b"\n" + payload + b"BLASTOGUI")
     parent.settimeout(30)
     with parent.makefile("rb") as stream:
         def execute(command):
@@ -126,7 +126,7 @@ def graphical_install(console, parent, folder, failure):
         if "QMP" not in json.loads(stream.readline()):
             raise RuntimeError("QMP handshake failed")
         execute({"execute": "qmp_capabilities"})
-        for stage in ("review", "confirm", "complete"):
+        for stage in ("review", "products", "confirm", "complete"):
             console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
             capture = folder / f"gui-{stage}.ppm"
             execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
@@ -137,7 +137,23 @@ def graphical_install(console, parent, folder, failure):
     (folder / "checkpoint").write_bytes(key)
 
 
-def run(arch, profile, folder, phase, timeout, gui=False):
+def product_checks(arch, apps):
+    directory = "/usr/local/share/applications/"
+    command = []
+    for name in ("vibe", "pulse", "bots", "command-center", "node"):
+        present = apps and (name == "vibe" or (name == "pulse" and arch == "arm64"))
+        command.append(f'test {"-s" if present else "! -e"} /usr/share/doc/{name}-desktop/fixture')
+        if present:
+            command.append(f'dpkg-query -W {name}-desktop | grep -qw 1')
+    if apps:
+        for name, path in (("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
+                           ("trial", "trial/")):
+            command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
+    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {3 if apps else 0}')
+    return (" && ".join(command) + " && ").encode()
+
+
+def run(arch, profile, folder, phase, timeout, gui=False, apps=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -171,9 +187,14 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure)
+                graphical_install(console, parent, folder, failure, apps)
             elif phase == "install":
-                command = b"blasto-install" + failure
+                options = b""
+                if apps:
+                    options = b" --app vibe --link bots --link command-center --trial"
+                    if arch == "arm64":
+                        options += b" --app pulse"
+                command = b"blasto-install" + options + failure
                 challenge = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
                 console.send(command)
                 console.wait(challenge)
@@ -206,7 +227,7 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                     b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
                     b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
                     b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
-                    b"printf 'BLASTO_%s_OK\\n' INSTALLED"
+                    product_checks(arch, apps) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
@@ -240,7 +261,11 @@ def main():
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
+    parser.add_argument("--fixture-apps", action="store_true",
+                        help="Exercise the data-only app test ISO and verify installed choices")
     args = parser.parse_args()
+    if args.fixture_apps and args.profile != "desktop":
+        parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
         parser.error("--gui needs a new Desktop disk")
     folder = ROOT / "out" / f"installed-{args.profile}-{args.arch}"
@@ -255,11 +280,11 @@ def main():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
             size = "4G" if args.profile == "core" else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
-            run(args.arch, args.profile, folder, "install", args.timeout, args.gui)
-        run(args.arch, args.profile, folder, "installed", args.timeout)
+            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps)
+        run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps)
         if args.recover:
             run(args.arch, args.profile, folder, "recover", args.timeout)
-            run(args.arch, args.profile, folder, "restored", args.timeout)
+            run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps)
         subprocess.run(["qemu-img", "check", disk], check=True)
 
 

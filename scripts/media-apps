@@ -1,0 +1,35 @@
+#!/usr/bin/python3 -I
+"""Explicit opt-in for a trusted packager to add private apps to a Desktop ISO."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps"))
+from stack import ARCHES, require, stage
+
+
+def main():
+    arch, profile, directory = sys.argv[1:]
+    key = os.environ.get("BLASTO_APP_KEYRING")
+    if key is None:
+        return
+    require(os.geteuid() != 0 and arch in ARCHES and profile == "desktop",
+            "Optional apps require a private Desktop build by an unprivileged packager")
+    target = Path(directory)
+    require(target.match("out/live.*/iso/blasto") and target.is_dir() and
+            target.resolve() == ROOT / target and target.resolve().is_relative_to(ROOT / "out"),
+            "Unexpected app destination")
+    require(Path(key).is_absolute(), "Use an absolute path to the trusted publisher certificate")
+    # Do not trust a key carried over from a staged download. Verify against the
+    # independently supplied key and copy only the authenticated files.
+    names = stage(ROOT / "out" / ("apps-" + arch), arch, Path(key), target / "apps")
+    print("Private Desktop image with verified packages for", ", ".join(names))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Cannot add private packages. {error}")

@@ -11,7 +11,8 @@ os.environ.clear()
 os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
 sys.path.insert(0, "/usr/lib/blasto-live")
 
-from checkpoints import Refused, require
+from checkpoints import Refused, require, run
+from products import catalogue, choices, prepare
 from install import install
 from target import detect
 from rollback import inventory, restore
@@ -26,8 +27,12 @@ def main():
     raw = sys.stdin.buffer.readline(1025)
     require(0 < len(raw) <= 1024, "Invalid request length.")
     request = json.loads(raw)
-    require(type(request) is dict and set(request) == {"action", "confirmation"} and
-            all(type(v) is str for v in request.values()), "Invalid request.")
+    require(type(request) is dict and set(request) == {"action", "confirmation", "apps", "trial"} and
+            type(request["action"]) is str and type(request["confirmation"]) is str and
+            type(request["apps"]) is dict and type(request["trial"]) is bool, "Invalid request.")
+    apps, trial = request["apps"], request["trial"]
+    require(request["action"] in ("preview", "install") or not (apps or trial),
+            "Product choices apply only to installation.")
     with open("/run/blasto-installer.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         disk = detect()
@@ -35,15 +40,18 @@ def main():
         if op == "preview":
             plan = disk.decision("")
             require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
+            arch = run("dpkg", "--print-architecture")
+            inventory, warning = catalogue(disk.profile, arch)
+            prepare(apps, trial, disk, arch, inventory)
             emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
-                 confirmation=disk.confirmation)
+                 confirmation=disk.confirmation, products=choices(disk.profile, inventory), warning=warning)
         elif op == "checkpoints":
             emit(**inventory(disk))
         elif op == "restore":
             emit(previous=restore(disk, request["confirmation"]))
         elif op == "install":
             require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
-            key = install(request["confirmation"], lambda message: emit(progress=message))
+            key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial)
             emit(installed=disk.name, checkpoint=key)
         else:
             raise Refused("Unknown action.")
@@ -51,6 +59,6 @@ def main():
 
 try:
     main()
-except (Refused, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+except (Refused, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
     emit(error=str(error))
     sys.exit(1)
