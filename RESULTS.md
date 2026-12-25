@@ -26,6 +26,19 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
 
+## Developer VM
+
+On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Build from scratch using local files and the default Buildx builder | Passed | Passed |
+| Compose runs the native Blasto adviser as UID 65534 with a read-only root and networking disabled | Passed | Passed |
+| Docker starts after reboot without a network interface from the host | Passed | Passed |
+| The ordinary preview account cannot write to the system daemon socket | Passed | Passed |
+
+The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.

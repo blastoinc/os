@@ -50,7 +50,7 @@ Use Debian's signed Trixie repositories for the kernel, drivers and applications
 | Core | Console, networking, APT, diagnostics and recovery | ≤ 256 MiB | ≤ 3 GiB |
 | Desktop | Core, LXQt, graphical setup and a closed browser | ≤ 768 MiB | ≤ 6 GiB |
 
-These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Test Docker Engine, Compose and Buildx as an optional developer profile.
+These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Use the optional [developer VM](BUILD.md#docker-engine-guest) for Docker Engine, Compose and Buildx. Both CPU builds passed an [offline container test](RESULTS.md#developer-vm).
 
 The [Btrfs checkpoint tests](RECOVERY.md) restore the system separately from home, logs and container data. Keep independent backups for a lost or damaged disk.
 
