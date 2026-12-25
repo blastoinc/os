@@ -15,6 +15,36 @@ if ($LASTEXITCODE) { throw 'Windows setup compilation failed' }
 & $compiler @flags "/out:$test" windows\Reservation.cs windows\WindowsStorage.cs tests\windows\VirtualDisk.cs
 if ($LASTEXITCODE) { throw 'VHD test compilation failed' }
 
+function Test-BlastoPair {
+    # Compile a dummy pairing under the Microsoft toolchain. Never launch the wizard.
+    $reader = Join-Path $folder 'VerifyPair.exe'
+    $iso = Join-Path $folder 'blasto-core-amd64.iso'
+    $record = Join-Path $folder 'record.txt'
+    try {
+        & $compiler @flags "/out:$reader" windows\Media.cs windows\Reservation.cs tests\windows\VerifyPair.cs
+        if ($LASTEXITCODE) { throw 'Resource verifier compilation failed' }
+        [IO.File]::WriteAllText($iso, 'fixture', [Text.Encoding]::ASCII)
+        $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $iso).Hash.ToLowerInvariant()
+        $line = "blasto-dual-v1 amd64 core $digest"
+        [IO.File]::WriteAllText($record, $line + [char]10, [Text.Encoding]::ASCII)
+        & $compiler @flags /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll '/resource:branding/blasto-mark-solid-512.png,blasto.mark' "/resource:$record,blasto.media" "/out:$exe" windows\*.cs
+        if ($LASTEXITCODE) { throw 'Paired wizard compilation failed' }
+        $verified = & $reader $exe
+        if ($LASTEXITCODE -or $verified -ne $line) { throw 'Wrong embedded pairing' }
+        [IO.File]::WriteAllText($iso, 'different', [Text.Encoding]::ASCII)
+        $process = Start-Process -FilePath $reader -ArgumentList ('"' + $exe + '"') -Wait -PassThru -NoNewWindow
+        if ($process.ExitCode -ne 1) { throw 'Changed media accepted' }
+        Write-Output 'Checked an intact pair and refused a changed image without opening Windows storage.'
+    }
+    finally {
+        foreach ($item in @($exe, $reader, $iso, $record)) {
+            if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item }
+        }
+    }
+}
+
+Test-BlastoPair
+
 function Get-TestDisk {
     $file = Get-DiskImage -ImagePath $image
     $disk = @($file | Get-Disk)

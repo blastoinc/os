@@ -194,7 +194,22 @@ The first amd64 trial caught Debian’s cloud-image initramfs growing the root p
 
 The [Desktop review](evidence/windows/dual-review.png) and [confirmation](evidence/windows/dual-confirm.png) were captured from the live amd64 VM. Eight GTK layout checks covered normal and larger text at 640×448, 800×568, 814×648 and 1280×800.
 
+Both Core interruption tests seeded old data in one reservation and confirmed that setup stopped before writing to the disk. On a fresh fixture the harness cut power during Debian file copying, verified the original firmware boot choice, tried the partial disk again and checked that no further sectors were written. The original choice booted again on each CPU.
+
 The sample at the Windows Boot Manager path is an independent Debian GNU EFI program. No Windows system booted in these tests. Windows 10/11, real C: shrinking, BitLocker configurations, vendor hypervisors and physical hardware remain unqualified.
+
+### Paired Windows kits
+
+For each private [Windows kit](WINDOWS.md#build-one-windows-kit), the builder inspected the ISO, matched it to its guest, compiled the wizard and checked its embedded digest. A separate extraction verified the ZIP, the inventory checksums and the compiled Windows resource using Mono. The same media check accepted each original ISO and refused a copy with one bit changed. These sizes identify local test builds. Future builds can differ.
+
+| Edition | Windows guest CPU | ZIP bytes | Files verified against the manifest |
+| --- | --- | ---: | ---: |
+| Desktop | x86-64 | 796,388,238 | 472 |
+| Desktop | ARM64 | 802,476,926 | 472 |
+| Core | x86-64 | 390,232,719 | 233 |
+| Core | ARM64 | 409,913,988 | 233 |
+
+The EXE is unsigned. Checking the ISO digest detects a mismatched disc but does not authenticate the EXE or the ZIP. The Windows wizard was never run against a personal system disk.
 
 ## Installed guest networking
 
