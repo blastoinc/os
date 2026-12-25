@@ -117,4 +117,16 @@ Each package selection includes **all** inventoried versions of that source name
 
 Collection checks the length and SHA-256 of every object, writes the exact selected records in `source-files.tsv` and saves a sorted `SHA256SUMS` with relative archive paths. Only a complete checked tree appears at the requested location. Use a new destination for each collection. A failed download may leave verified cache objects that the next attempt rechecks. The output and cache share files through hard links. Keep them read-only and make an independent verified copy for retention. Run `--verify` offline against the original inputs and flags to check the entire file set, including both manifests. The standalone checksum command checks only the listed files.
 
-On December 25, 2026 UTC, the eight named packages above yielded 26 files totaling 172,146,510 bytes. Online collection, an offline cache rebuild, an independent checksum pass and offline replay agreed. A second run covered the complete indexed Debian set from both Core and both CLI inventories. All 909 files totaling 886,873,339 bytes passed collection, offline verification and a separate checksum pass. Those inventories omit Desktop-only sources. Keep local source, modifications, build tools, notices and other required materials alongside the review evidence. Do not distribute an archive until its provenance, license terms and completeness have been reviewed.
+### Local Debian archive checks
+
+On December 25, 2026 UTC, all three local sets passed online collection, offline verification from the signed indexes and a separate checksum pass. Rebuilding the eight-package set entirely from cache also produced an identical directory.
+
+| Inventory scope | Distinct Debian files | Total bytes |
+| --- | ---: | ---: |
+| Eight named packages above | 26 | 172,146,510 |
+| Core and CLI on both CPUs | 909 | 886,873,339 |
+| Core, Desktop and CLI on both CPUs | 1,800 | 2,551,734,616 |
+
+For the six-inventory set, all 533 indexed source versions had files on disk. The file table was byte-identical to the [online report](#six-local-inventories). The SHA-256 of the resulting `SHA256SUMS` was `4d27d0de672f4846bfb1523c16b30333cc33a21723971ca26fbab2c4c7d177da`.
+
+The files remain private. This set covers the indexed Debian inputs of these builds. Keep local source, modifications, build tools, notices and other required materials alongside the review evidence. Rebuild the inventory for a changed image or optional package set. Do not distribute an archive until its provenance, license terms and completeness have been reviewed.
