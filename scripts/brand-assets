@@ -1,0 +1,34 @@
+#!/bin/bash
+# Stage the official artwork from this checkout. No downloads at build time.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dest=${1:?usage: scripts/brand-assets --verify|empty-staging-directory}
+files=(branding/blasto-lockup-dark.svg branding/blasto-lockup-light.svg branding/blasto-mark-solid-512.png)
+mapfile -t records < branding/SHA256SUMS
+if (( ${#records[@]} != ${#files[@]} )); then
+    echo "Incomplete brand inventory." >&2
+    exit 1
+fi
+for idx in "${!files[@]}"; do
+    item=${files[$idx]}
+    if [[ ! -f $item || -L $item || ${records[$idx]:64} != "  $item" ]]; then
+        echo "Invalid brand file or inventory entry." >&2
+        exit 1
+    fi
+done
+sha256sum --check --strict --quiet branding/SHA256SUMS
+if [[ $dest == --verify ]]; then exit 0; fi
+[[ -d $dest && ! -L $dest && -z $(ls -A -- "$dest") ]] || {
+    echo "Use a new, empty staging directory." >&2
+    exit 1
+}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+inkscape desktop/screen.svg --export-filename="$work/screen.png"
+inkscape desktop/horizon.svg --export-filename="$work/horizon.png"
+inkscape branding/blasto-lockup-dark.svg --export-width=636 --export-filename="$work/lockup.png"
+for image in screen horizon lockup; do
+    install -m644 "$work/$image.png" "$dest/$image.png"
+done
+install -m644 branding/blasto-mark-solid-512.png "$dest/blasto-os.png"

@@ -69,5 +69,15 @@ if [ "$(id -un)" = blasto ] && [ -t 0 ]; then
     esac
 fi
 PROFILE
+# Keep Debian's ID, version, support and security metadata. Replace only the
+# local os-release entry. Never follow the vendor symlink when writing it.
+release=$(mktemp /etc/.blasto-release.XXXXXX)
+awk '!/^(PRETTY_NAME|IMAGE_ID|LOGO|HOME_URL)=/' /usr/lib/os-release >"$release"
+printf '%s\n' 'PRETTY_NAME="Blasto OS (Debian 13, development)"' 'IMAGE_ID=blasto-os' \
+    'HOME_URL="https://blasto.dev/os/"' >>"$release"
+if [[ -f /usr/share/pixmaps/blasto-os.png ]]; then echo LOGO=blasto-os >>"$release"; fi
+chmod 644 "$release"
+mv -T "$release" /etc/os-release
+printf '%s\n' 'Blasto OS  |  Debian 13  |  Development VM' '' >/etc/issue
 # Once configured, never consume another metadata drive on subsequent boots.
 touch /etc/cloud/cloud-init.disabled

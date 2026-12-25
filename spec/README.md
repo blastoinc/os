@@ -65,6 +65,10 @@ blasto spec check spec/resources-budget.blastospec --against "$base"
 
 Exit code 3 means a decision needs review. Explain the difference in the PR, update the revision, run the new examples and obtain Codex review. Keep open questions in [QUESTIONS.md](../QUESTIONS.md). Never substitute a successful syntax check for measured results. Run system tests separately for actual boots, installations and snapshots.
 
+### Desktop artwork
+
+`os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.
+
 ### Offline recovery
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
