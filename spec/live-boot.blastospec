@@ -1,15 +1,15 @@
 {
   "version": 2,
   "operation": "os.live.boot.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Boot a local development ISO alone, with no network or writable system disk, and protect previous products.",
   "inputs": {
     "scenario": {"min":0,"max":8,"unit":"live-case"}
   },
   "output": {"min":0,"max":4,"unit":"live-result"},
   "examples": [
-    {"id":"core","rule":"Core attaches a read-only optical image and fresh firmware variables.","inputs":{"scenario":0},"expected":0},
-    {"id":"desktop","rule":"Desktop attaches a read-only optical image and fresh firmware variables.","inputs":{"scenario":1},"expected":0},
+    {"id":"core","rule":"Core boots with two virtual CPUs on one TCG thread, read-only optical media and fresh firmware variables.","inputs":{"scenario":0},"expected":0},
+    {"id":"desktop","rule":"Desktop boots with two virtual CPUs on one TCG thread, read-only optical media and fresh firmware variables.","inputs":{"scenario":1},"expected":0},
     {"id":"missing","rule":"Fail before starting when no media exists.","inputs":{"scenario":2},"expected":1},
     {"id":"empty","rule":"Fail before starting on an empty media file.","inputs":{"scenario":3},"expected":1},
     {"id":"link","rule":"Never accept a symbolic link instead of media.","inputs":{"scenario":4},"expected":1},
