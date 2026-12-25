@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
+import recovery_fixture
 from vm_fixture import connection
 import container_fixture
 import exports
@@ -74,6 +75,15 @@ def target_plan(run, values):
     raise ValueError(message)
 
 
+def checkpoint(run, values):
+    layout = ("btrfs-root-v1", "unknown")[values["layout"]]
+    packages = ("consistent", "busy", "incomplete")[values["packages"]]
+    args = (str(values[key]) for key in ("data", "metadata", "estimate"))
+    result = run("snapshot", layout, packages, *args)
+    return ("unsupported-layout", "check-packages", "unknown-estimate",
+            "low-data", "low-metadata", "create-checkpoint").index(result)
+
+
 def download(run, values):
     product = ("parallels", "installer", "utm", "qemu", "fusion", "workstation",
                "hyper-v", "virtualbox", "docker", "unknown")[values["product"]]
@@ -87,8 +97,12 @@ def download(run, values):
 
 
 # Keep executable selection and the accepted ranges independent of the spec data.
+MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "recovery-restore": ("os.recovery.restore.v1", {
+        "scenario": span("recovery-case", 10),
+    }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
@@ -101,6 +115,10 @@ RUNNERS = {
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
+    "recovery-checkpoint": ("os.recovery.checkpoint.v1", {
+        "layout": span("layout", 1), "packages": span("packages", 2),
+        "data": MIB, "metadata": MIB, "estimate": MIB,
+    }, span("checkpoint", 5), checkpoint),
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
@@ -126,6 +144,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "restore":
+            return recovery_fixture.restore(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
         if tool == "vm":
