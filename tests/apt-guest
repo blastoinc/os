@@ -54,12 +54,14 @@ done
 tar -C "$sys" -xzf /mnt/seed/hook.tar.gz
 # Recovery code belongs to the test medium, independent of the disrupted root.
 tar -C / -xzf /mnt/seed/hook.tar.gz ./usr/lib/blasto
+mkdir -p "$sys/run/empty-sources"
+touch "$sys/run/offline.list"
 echo BLASTO_APT_STAGED
 exec_in() { chroot "$sys" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 checkpoint() { exec_in blasto-checkpoint --estimate-mib "$1"; }
 apt_install() {
-    exec_in apt-get -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/dev/null \
-        -o Dir::Etc::sourceparts=- --no-install-recommends -y install "/var/tmp/$1.deb"
+    exec_in apt-get -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/run/offline.list \
+        -o Dir::Etc::sourceparts=/run/empty-sources --no-install-recommends -y install "/var/tmp/$1.deb"
 }
 count() { find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d | wc -l; }
 if checkpoint 0; then exit 1; fi
