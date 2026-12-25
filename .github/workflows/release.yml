@@ -1,0 +1,111 @@
+name: Sign Blasto OS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Workflow run ID that uploaded the unsigned release files
+        type: string
+        required: true
+      source_artifact:
+        description: Artifact name that holds the unsigned ISO and VM images
+        type: string
+        required: true
+        default: unsigned-linux-release
+      artifacts:
+        description: Directory that receives the downloaded ISO and VM images
+        type: string
+        required: true
+        default: out/release
+      apt_release:
+        description: Optional APT Release file to sign after download
+        type: string
+        required: false
+        default: ""
+      apt_artifact:
+        description: Optional separate artifact that holds the APT Release file
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    environment: blasto-linux-signing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install GnuPG
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gnupg
+      - name: Require every Linux signing setting
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+        run: bash packaging/signing/check.sh
+      - name: Download the unsigned ISO and VM images
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.source_artifact }}
+          path: ${{ inputs.artifacts }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.source_run_id }}
+      - name: Download the unsigned APT metadata
+        if: inputs.apt_release != '' && inputs.apt_artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apt_artifact }}
+          path: ${{ inputs.artifacts }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.source_run_id }}
+      - name: Require the downloaded release files
+        env:
+          ARTIFACTS: ${{ inputs.artifacts }}
+          APT_RELEASE: ${{ inputs.apt_release }}
+        run: |
+          test -d "$ARTIFACTS"
+          if [ -n "$APT_RELEASE" ]; then
+            test -f "$APT_RELEASE"
+          fi
+      - name: Sign ISO and VM images
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+          ARTIFACTS: ${{ inputs.artifacts }}
+        run: |
+          scripts/sign-linux check
+          scripts/sign-linux artifacts "$ARTIFACTS"
+          scripts/sign-linux verify "$ARTIFACTS"
+      - name: Sign APT metadata
+        if: inputs.apt_release != ''
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+          APT_RELEASE: ${{ inputs.apt_release }}
+        run: |
+          scripts/sign-linux apt "$APT_RELEASE"
+          scripts/sign-linux verify-apt "$APT_RELEASE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-linux-release
+          path: ${{ inputs.artifacts }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.apt_release != ''
+        with:
+          name: signed-linux-apt
+          path: |
+            ${{ inputs.apt_release }}
+            ${{ inputs.apt_release }}/../InRelease
+            ${{ inputs.apt_release }}/../Release.gpg
+            ${{ inputs.apt_release }}/../blasto-release-key.asc
+          if-no-files-found: error
