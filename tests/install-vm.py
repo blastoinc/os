@@ -175,7 +175,7 @@ def monitor(parent):
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      windows_code=None):
+                      windows_code=None, outage=None):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -185,23 +185,29 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  (b" --install-docker" if engine else b"") +
                  (b" --development" if development else b"") +
                  (b" --windows" if windows_code else b"") +
+                 (b" --fixture-outage" if outage else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
-        warning = ("warning",) if development else ()
-        for stage in ("review", "products", *warning, "login", "confirm", "complete"):
-            console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
-            capture = folder / f"gui-{stage}.ppm"
-            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
-            if len(set(capture.read_bytes()[64:])) < 32:
-                raise RuntimeError("Installer display is blank")
-            console.send(stage.encode())
-            if stage == "login" and password:
-                console.wait(b"BLASTO_GUI_SECRET ")
-                console.send(password)
-            if stage == "confirm" and windows_code:
-                console.wait(b"BLASTO_GUI_CODE ")
-                console.send(windows_code.encode("ascii"))
+        exercise = ("missing", "changed", "complete") if outage else ("complete",)
+        for result in exercise:
+            warning = ("warning",) if development and (apps or result != "complete") else ()
+            for stage in ("review", "products", *warning, "login", "confirm", result):
+                console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
+                name = stage if result == "complete" or stage == result else f"{result}-{stage}"
+                capture = folder / f"gui-{name}.ppm"
+                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+                if len(set(capture.read_bytes()[64:])) < 32:
+                    raise RuntimeError("Installer display is blank")
+                if stage in ("missing", "changed"):
+                    outage.refused(stage)
+                console.send(stage.encode())
+                if stage == "login" and password:
+                    console.wait(b"BLASTO_GUI_SECRET ")
+                    console.send(password)
+                if stage == "confirm" and windows_code:
+                    console.wait(b"BLASTO_GUI_CODE ")
+                    console.send(windows_code.encode("ascii"))
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
@@ -400,7 +406,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
                 graphical_install(console, parent, folder, failure, apps, password, engine,
-                                  bool(apps and download_test and download_test.catalog.development))
+                                  bool(download_test and download_test.catalog.development),
+                                  outage=download_test if not apps else None)
             elif phase == "install":
                 options = b""
                 if link:
@@ -641,7 +648,8 @@ def main():
             if args.fixture_apps or args.fixture_outage:
                 import guest_products
                 service = resources.enter_context(guest_products.service(args.arch))
-                extra["download_test"] = guest_products.Outage(service, password) if args.fixture_outage else service
+                extra["download_test"] = (guest_products.Outage(service, password, args.gui)
+                                          if args.fixture_outage else service)
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))

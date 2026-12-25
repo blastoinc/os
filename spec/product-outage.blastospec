@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "operation": "os.vm.product-outage.v1",
+  "revision": 1,
+  "purpose": "Verify an optional product failure on one fresh, isolated Desktop VM, then start and restore the offline system.",
+  "inputs": {
+    "scenario": {"min":0,"max":17,"unit":"outage-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"outage-result"},
+  "examples": [
+    {"id":"terminal","rule":"Use the terminal to retry, skip and verify offline recovery.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Use GTK for both retry attempts and the offline install.","inputs":{"scenario":1},"expected":2},
+    {"id":"core","rule":"Require a Desktop profile with a product chooser.","inputs":{"scenario":2},"expected":0},
+    {"id":"positive","rule":"Keep successful and failed product exercises separate.","inputs":{"scenario":3},"expected":0},
+    {"id":"link","rule":"Do not mix commercial signup links into a failure drill.","inputs":{"scenario":4},"expected":0},
+    {"id":"previous","rule":"Never retry this installation on an existing disk.","inputs":{"scenario":5},"expected":0},
+    {"id":"internet","rule":"Do not give the fixture internet access.","inputs":{"scenario":6},"expected":0},
+    {"id":"engine","rule":"Test offline fallback without an optional container engine.","inputs":{"scenario":7},"expected":0},
+    {"id":"kernel","rule":"Keep kernel replacement on its own test VM.","inputs":{"scenario":8},"expected":0},
+    {"id":"private","rule":"Do not accept retired private product media.","inputs":{"scenario":9},"expected":0},
+    {"id":"mirror","rule":"Do not attach a local Debian mirror to this fixture.","inputs":{"scenario":10},"expected":0},
+    {"id":"isolated","rule":"Refuse a second test adapter.","inputs":{"scenario":11},"expected":0},
+    {"id":"efi","rule":"Keep firmware repair separate from product setup.","inputs":{"scenario":12},"expected":0},
+    {"id":"controller","rule":"Keep the storage exercise separate from failed product setup.","inputs":{"scenario":13},"expected":0},
+    {"id":"apt","rule":"Do not combine package transactions with a product outage test.","inputs":{"scenario":14},"expected":0},
+    {"id":"container","rule":"Refuse Docker rollback during this exercise.","inputs":{"scenario":15},"expected":0},
+    {"id":"occupied","rule":"Refuse an existing test image before starting a fixture.","inputs":{"scenario":16},"expected":0},
+    {"id":"link-disk","rule":"Never follow a link to a test image.","inputs":{"scenario":17},"expected":0}
+  ]
+}

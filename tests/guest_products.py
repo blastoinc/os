@@ -143,7 +143,9 @@ class Fixture:
 class Outage:
     """Fail two real preflights, then install just the OS on the same virtual disk."""
 
-    def __init__(self, fixture, password):
+    def __init__(self, fixture, password, gui):
+        self.catalog = fixture.catalog
+        self.gui = gui
         self.fixture = fixture
         self.reader = fixture.reader
         self.password = password
@@ -153,15 +155,24 @@ class Outage:
         fixture.before(console, failure)
         pin = fixture.catalog.entries["core"]
         # Only modify disposable copies inside the isolated fixture service.
-        installer = fixture.root / "downloads" / (pin.digest + ".deb")
-        installer.rename(fixture.root / "held-back")
-        self.reject(console, failure, b"Download failed")
-        fixture.check(fixture.initial)
-        installer.write_bytes(b"x" * pin.size)
-        self.reject(console, failure, b"Product checksum mismatch")
-        fixture.check(fixture.initial * 2)
-        self.reader = None  # All subsequent boots must have no network device.
-        print("Unavailable and changed Stack Installer both stopped before writing the target", flush=True)
+        self.installer = fixture.root / "downloads" / (pin.digest + ".deb")
+        self.installer.rename(fixture.root / "held-back")
+        if not self.gui:
+            self.reject(console, failure, b"Download failed")
+            self.refused("missing")
+            self.reject(console, failure, b"Product checksum mismatch")
+            self.refused("changed")
+
+    def refused(self, reason):
+        if reason == "missing":
+            self.fixture.check(self.fixture.initial)
+            self.installer.write_bytes(b"x" * self.catalog.entries["core"].size)
+            print("Missing Stack Installer refused. Retrying with an altered test copy.", flush=True)
+        else:
+            assert reason == "changed"
+            self.fixture.check(self.fixture.initial * 2)
+            self.reader = None  # All subsequent boots must have no network device.
+            print("Altered Stack Installer refused. Continuing with the offline base.", flush=True)
 
     def reject(self, console, failure, message):
         console.send(b"! blasto-install --app vibe && printf 'BLASTO_%s_OK\\n' REFUSED" + failure)

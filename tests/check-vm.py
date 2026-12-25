@@ -94,33 +94,6 @@ exec "$TEST_QEMU" -machine none -S -nodefaults -display none "${opts[@]}"
     print("Ctrl+C preserves QEMU and the lifetime disk lock")
 
 
-def reject_mixed_outage_runs():
-    import contextlib
-    import io
-    import runpy
-    from unittest.mock import patch
-    import sys
-    main = runpy.run_path("tests/install-vm.py")["main"]
-    desktop = ["--profile", "desktop"]
-    cases = [[], [*desktop, "--fixture-apps"], [*desktop, "--test-trial-link", "vibe"],
-             [*desktop, "--boot-only"], [*desktop, "--network-test", "internet"],
-             [*desktop, "--install-docker"], [*desktop, "--kernel-recover"]]
-    for arch in ("amd64", "arm64"):
-        for options in cases:
-            argv = ["install-vm.py", arch, "--fixture-outage", *options]
-            with patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()) as err, \
-                    patch.object(Path, "mkdir", side_effect=AssertionError("Created test output")), \
-                    patch.object(subprocess, "Popen", side_effect=AssertionError("Started a guest")):
-                try:
-                    main()
-                except SystemExit as exc:
-                    assert exc.code == 2 and "error:" in err.getvalue()
-                else:
-                    raise AssertionError("Allowed incompatible outage exercise")
-    print("Isolated outage test requires a new Desktop VM without external networking")
-
-
-reject_mixed_outage_runs()
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     (root / "scripts").mkdir()
