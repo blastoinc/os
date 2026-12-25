@@ -29,6 +29,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
+| [Power interruption during APT](recovery-update-interruption.blastospec) | Confirm a durable package write and interrupt a test VM | Separate verification of displaced and restored versions |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -222,3 +223,7 @@ Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU
 unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
 copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
+
+### Abrupt package update interruption
+
+[os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) exercises the [power test controls](../tests/power_update.py). Cases 0–12 feed temporary console records and process states to the host logic. Cases 13–18 check the evidence after a restore. Outputs 0–2 mean refusal, confirmed abrupt VM termination and evidence for both package versions. The examples are host checks. Use the [separate VM test](../tests/interrupt-update.py) on each CPU for Btrfs, APT and real boot coverage.

@@ -14,10 +14,27 @@ if [[ ${1:?} == restored ]]; then
     sha256sum --check --strict "$HOME/status.before"
     [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
     [[ -z $(dpkg --audit) && ! -e /var/tmp/blasto-after-snapshot ]]
+    if [[ -f $HOME/check-displaced ]]; then
+        # Inspect only the retained root on this disposable disk. Never
+        # start a program from the interrupted system.
+        [[ $(findmnt -nro SOURCE -M /) == "/dev/vda2[/@root]" ]]
+        sudo -n unshare --mount --propagation private bash -se <<'INSPECT'
+set -euo pipefail
+top=$(mktemp -d /run/blasto-verify-XXXXXX)
+mount -t btrfs -o ro,subvolid=5,nodev,nosuid,noexec /dev/vda2 "$top"
+trap 'umount "$top" && rmdir "$top"' EXIT
+roots=("$top"/@failed-*)
+[[ ${#roots[@]} == 1 && -d ${roots[0]} && ! -L ${roots[0]} ]]
+[[ $(cat "${roots[0]}/usr/share/blasto-recovery-test/version") == 2 ]]
+[[ $(cat "${roots[0]}/var/tmp/blasto-after-snapshot") == interrupted ]]
+INSPECT
+        echo BLASTO_DISPLACED_OK
+    fi
     echo BLASTO_APT_RESTORED
     exit
 fi
-[[ $1 == installed && ! -e $state ]]
+[[ ( $1 == installed || $1 == power-loss ) && ! -e $state ]]
+mode=$1
 fixture() {
     local dir="$work/package-$1"
     mkdir -p "$dir/DEBIAN" "$dir/usr/share/blasto-recovery-test"
@@ -31,7 +48,22 @@ Description: Disposable guest test only
 CTRL
     echo "$1" > "$dir$state"
     if [[ $1 == 2 ]]; then
-        printf '%s\n' '#!/bin/sh' 'touch /var/tmp/blasto-after-snapshot' 'exit 1' >"$dir/DEBIAN/postinst"
+        if [[ $mode == power-loss ]]; then
+            # Pause configuration after the real payload reaches Btrfs. The
+            # host must cut VM power here, before dpkg finishes the upgrade.
+            cat > "$dir/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -eu
+test "$(cat /usr/share/blasto-recovery-test/version)" = 2
+printf interrupted > /var/tmp/blasto-after-snapshot
+sync -f /var/tmp/blasto-after-snapshot
+echo BLASTO_UPDATE_WRITTEN
+sleep 300
+exit 1
+POSTINST
+        else
+            printf '%s\n' '#!/bin/sh' 'touch /var/tmp/blasto-after-snapshot' 'exit 1' >"$dir/DEBIAN/postinst"
+        fi
         chmod 755 "$dir/DEBIAN/postinst"
     fi
     dpkg-deb --root-owner-group --build "$dir" "$work/v$1.deb"
@@ -52,6 +84,14 @@ apt_install 1 >"$work/first.log" 2>&1 || { cat "$work/first.log"; exit 1; }
 grep -F 'Blasto checkpoint ' "$work/first.log"
 [[ $(cat "$state") == 1 && -z $(dpkg --audit) ]]
 sha256sum /var/lib/dpkg/status > "$HOME/status.before"
+if [[ $mode == power-loss ]]; then
+    printf survived > "$HOME/after-snapshot"
+    touch "$HOME/check-displaced"
+    sync -f "$HOME"
+    echo BLASTO_UPDATE_START
+    apt_install 2 2>&1
+    exit 1
+fi
 if apt_install 2 >"$work/second.log" 2>&1; then exit 1; fi
 cat "$work/second.log"
 [[ $(cat "$state") == 2 && -f /var/tmp/blasto-after-snapshot ]]

@@ -19,6 +19,7 @@ import setup_fixture
 import app_media_fixture
 import docker_bundle_fixture
 import recovery_fixture
+import power_update_fixture
 from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
@@ -189,6 +190,9 @@ RUNNERS = {
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 33),
     }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
+    "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
+        "scenario": span("power-case", 18),
+    }, span("power-result", 2), lambda run, v: power_update_fixture.exercise(v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
