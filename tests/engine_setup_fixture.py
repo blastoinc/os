@@ -1,4 +1,6 @@
 """Check optional Docker setup in a temporary tree, with no host package changes."""
+from contextlib import redirect_stderr
+from io import StringIO
 import os
 from pathlib import Path
 import runpy
@@ -72,6 +74,21 @@ def data(arch, base, case):
 
 
 def exercise(arch, case):
+    if 37 <= case <= 40:
+        options = {37: ["--storage", "nvme"], 38: ["--kernel-recover"],
+                   39: ["--profile", "desktop", "--test-trial-link", "vibe"],
+                   40: ["--network-test", "isolated"]}
+        main = runpy.run_path(str(ROOT / "tests/install-vm.py"))["main"]
+        argv = ["install-vm.py", arch, "--install-docker", *options[case]]
+        with patch.object(sys, "argv", argv), redirect_stderr(StringIO()) as err, \
+                patch.object(Path, "mkdir", side_effect=AssertionError("Created a test folder")), \
+                patch.object(subprocess, "Popen", side_effect=AssertionError("Started a VM")):
+            try:
+                main()
+            except SystemExit as result:
+                assert result.code == 2 and "error:" in err.getvalue()
+                return 3
+        raise AssertionError("Allowed an incompatible Docker setup test")
     assert docker_bundle.NAMES == engine.NAMES
     prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
     tools = ROOT / "out"

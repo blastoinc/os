@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.docker.setup.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Offer Docker separately from Blasto products, require a local owner and prepare only verified offline packages.",
   "inputs": {
-    "scenario": {"min":0,"max":36,"unit":"engine-setup-case"}
+    "scenario": {"min":0,"max":40,"unit":"engine-setup-case"}
   },
   "output": {"min":0,"max":3,"unit":"engine-setup-state"},
   "examples": [
@@ -44,6 +44,10 @@
     {"id":"all-skipped","rule":"A skipped installation needs no bundle.","inputs":{"scenario":33},"expected":0},
     {"id":"mixed","rule":"Simulate Vibe and Docker together while preserving the chosen link.","inputs":{"scenario":34},"expected":2},
     {"id":"oversize","rule":"Bound inventory size before parsing.","inputs":{"scenario":35},"expected":3},
-    {"id":"swapped-cpu","rule":"Refuse Debian metadata for a different CPU even when the filename appears correct.","inputs":{"scenario":36},"expected":3}
+    {"id":"swapped-cpu","rule":"Refuse Debian metadata for a different CPU even when the filename appears correct.","inputs":{"scenario":36},"expected":3},
+    {"id":"storage-test","rule":"Keep the Docker setup test separate from the storage probe.","inputs":{"scenario":37},"expected":3},
+    {"id":"kernel-test","rule":"Test kernel fallback on a different disk.","inputs":{"scenario":38},"expected":3},
+    {"id":"browser-test","rule":"Test browser launches in their own offline guest.","inputs":{"scenario":39},"expected":3},
+    {"id":"network-test","rule":"Keep networking off in Docker setup checks.","inputs":{"scenario":40},"expected":3}
   ]
 }
