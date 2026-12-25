@@ -2,7 +2,7 @@
 
 A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
 
-**In development.** The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
+**Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
 [Build](BUILD.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
