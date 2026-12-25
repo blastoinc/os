@@ -1,0 +1,72 @@
+name: Sign Blasto OS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifacts:
+        description: Directory of ISO and VM images to sign
+        type: string
+        required: true
+        default: out/release
+      apt_release:
+        description: Optional APT Release file to sign
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    environment: blasto-linux-signing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install GnuPG
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gnupg
+      - name: Require every Linux signing setting
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+        run: bash packaging/signing/check.sh
+      - name: Sign ISO and VM images
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+          ARTIFACTS: ${{ inputs.artifacts }}
+        run: |
+          scripts/sign-linux check
+          scripts/sign-linux artifacts "$ARTIFACTS"
+          scripts/sign-linux verify "$ARTIFACTS"
+      - name: Sign APT metadata
+        if: inputs.apt_release != ''
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+          APT_RELEASE: ${{ inputs.apt_release }}
+        run: |
+          scripts/sign-linux apt "$APT_RELEASE"
+          scripts/sign-linux verify-apt "$APT_RELEASE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-linux-release
+          path: ${{ inputs.artifacts }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.apt_release != ''
+        with:
+          name: signed-linux-apt
+          path: |
+            ${{ inputs.apt_release }}
+            ${{ inputs.apt_release }}/../InRelease
+            ${{ inputs.apt_release }}/../Release.gpg
+            ${{ inputs.apt_release }}/../blasto-release-key.asc
+          if-no-files-found: error

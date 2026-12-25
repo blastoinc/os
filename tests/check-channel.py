@@ -86,20 +86,24 @@ def exercise(directory, guest_input=None):
         def cli(*args, error=False):
             return command("scripts/apt-channel", *args, cwd=directory, env=env, expect_error=error)
 
-        def sign(content, filename):
+        def sign(content, filename, detached="Release.gpg"):
             clear = directory / "Release"
             clear.write_bytes(content)
             dest = directory / filename
+            signature = directory / detached
             gpg("--digest-algo", "SHA256", "--output", dest, "--clearsign", clear)
-            return dest
+            gpg("--digest-algo", "SHA256", "--armor", "--output", signature, "--detach-sign", clear)
+            return dest, signature
 
-        def assemble(signed, key=ring, error=False):
-            return cli("assemble", "--inrelease", signed, "--keyring", key, error=error)
+        def assemble(signed, key=ring, error=False, detached=None):
+            signature = detached if detached is not None else directory / "Release.gpg"
+            return cli("assemble", "--inrelease", signed, "--release-gpg", signature,
+                       "--keyring", key, error=error)
 
         repo = out / "apt-channel"
         files = channel.archive(out)
         prepared = cli("prepare")
-        signed = sign(prepared, "InRelease")
+        signed, detached = sign(prepared, "InRelease")
         release = directory / "proposal"
         release.write_bytes(prepared)
         assert b"matches these guest packages" in cli("check", release)
@@ -107,32 +111,39 @@ def exercise(directory, guest_input=None):
         cli("check", release, error=True)
         release.write_bytes(prepared)
         # Deliberately use another public keyring without the disposable signer.
-        other = Path("/usr/share/keyrings/debian-archive-keyring.pgp")
-        assert other.is_file()
+        other = next(path for path in (
+            Path("/usr/share/keyrings/debian-archive-keyring.pgp"),
+            Path("/usr/share/keyrings/debian-archive-keyring.gpg")) if path.is_file())
         assemble(signed, other, error=True)
         assert not repo.exists()
         changed = directory / "modified"
         changed.write_bytes(signed.read_bytes().replace(b"Label: Blasto OS", b"Label: Other OS"))
         assemble(changed, error=True)
         assert not repo.exists()
-        now = datetime.now(timezone.utc)
-        expired = sign(channel.metadata(files, now - timedelta(days=8)), "stale")
-        assemble(expired, error=True)
+        damaged = directory / "damaged.gpg"
+        damaged.write_bytes(detached.read_bytes().replace(b"BEGIN PGP SIGNATURE", b"BEGIN PGP MESSAGE"))
+        assemble(signed, detached=damaged, error=True)
         assert not repo.exists()
-        wrong = sign(prepared.replace(b"Origin: Blasto", b"Origin: Other"), "wrong")
-        assemble(wrong, error=True)
+        now = datetime.now(timezone.utc)
+        expired, expired_gpg = sign(channel.metadata(files, now - timedelta(days=8)), "stale", "stale.gpg")
+        assemble(expired, detached=expired_gpg, error=True)
+        assert not repo.exists()
+        wrong, wrong_gpg = sign(prepared.replace(b"Origin: Blasto", b"Origin: Other"), "wrong", "wrong.gpg")
+        assemble(wrong, detached=wrong_gpg, error=True)
         assert not repo.exists()
         # A rebuilt package with a valid control record must invalidate the original signature.
         package = out / "blasto-hw-arm64.deb"
         original = package.read_bytes()
         package.write_bytes(original + b"\n")
         cli("check", release, error=True)
-        assemble(signed, error=True)
+        assemble(signed, detached=detached, error=True)
         assert not repo.exists()
         package.write_bytes(original)
-        assemble(signed)
-        assemble(signed, error=True)
+        assemble(signed, detached=detached)
+        assemble(signed, detached=detached, error=True)
         assert (repo / channel.DIST / "InRelease").read_bytes() == signed.read_bytes()
+        assert (repo / channel.DIST / "Release.gpg").read_bytes() == detached.read_bytes()
+        assert (repo / channel.DIST / "Release").read_bytes().rstrip(b"\n") == prepared.rstrip(b"\n")
         assert all((repo / name).read_bytes() == data for name, data in files.items())
         print("Rejected wrong publisher, changed metadata, expiry, unauthorized fields, package drift and reuse")
         for arch in channel.ARCHES:
