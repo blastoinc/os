@@ -1,0 +1,17 @@
+#!/bin/bash
+# Manual path for an ephemeral Linux runner. Local tests use tests/install-vm.py directly.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+[[ ${GITHUB_EVENT_NAME:-} == workflow_dispatch && ${GITHUB_REF:-} == refs/heads/main ]] || {
+    echo 'Run the connected check manually on main.' >&2
+    exit 2
+}
+[[ $# == 1 && ( $1 == amd64 || $1 == arm64 ) ]] || { echo 'Select one guest CPU.' >&2; exit 2; }
+arch=$1
+for path in "out/$arch" "out/installed-core-$arch"; do
+    [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }
+done
+scripts/build-iso "$arch" core
+python3 tests/install-vm.py "$arch" --profile core --network-test internet --recover --timeout 4800
+echo "$arch Core passed guest DNS, HTTPS, signed APT refresh and simulated upgrade before and after restore."
