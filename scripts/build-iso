@@ -36,6 +36,10 @@ flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
 scripts/check
 scripts/fetch
 scripts/cache-boot
+if [[ -v BLASTO_PRODUCT_URL || -v BLASTO_PRODUCT_TRUST || -v BLASTO_PRODUCT_TEST_CA ]]; then
+    [[ $profile == desktop && -n ${BLASTO_PRODUCT_URL:-} && -n ${BLASTO_PRODUCT_TRUST:-} ]] || usage
+    scripts/cache-app-runtime "$arch"
+fi
 if [[ -v BLASTO_INCLUDE_DOCKER ]]; then
     [[ $BLASTO_INCLUDE_DOCKER == 1 ]] || usage
     scripts/cache-profile "$arch" docker

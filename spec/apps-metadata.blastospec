@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.apps.metadata.v1",
+  "revision": 1,
+  "purpose": "Keep product payloads outside the image and restrict the isolated HTTPS delivery test.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"product-metadata-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"product-metadata-result"},
+  "examples": [
+    {"id":"default","rule":"A normal build carries no product metadata or package.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Store signed version and digest metadata alone.","inputs":{"scenario":1},"expected":2},
+    {"id":"url-only","rule":"Require an independently trusted signing key.","inputs":{"scenario":2},"expected":0},
+    {"id":"key-only","rule":"Require the approved HTTPS directory.","inputs":{"scenario":3},"expected":0},
+    {"id":"core","rule":"Do not enable optional products for a console image.","inputs":{"scenario":4},"expected":0},
+    {"id":"arch","rule":"Require a supported CPU.","inputs":{"scenario":5},"expected":0},
+    {"id":"relative","rule":"Use the protected live build directory.","inputs":{"scenario":6},"expected":0},
+    {"id":"symlink","rule":"Refuse a redirected metadata directory.","inputs":{"scenario":7},"expected":0},
+    {"id":"wrong-trust","rule":"Reject a different publisher.","inputs":{"scenario":8},"expected":0},
+    {"id":"missing-stack","rule":"Reject a feed without Stack Installer.","inputs":{"scenario":9},"expected":0},
+    {"id":"http","rule":"Require secure transport.","inputs":{"scenario":10},"expected":0},
+    {"id":"test-local","rule":"Allow a public test certificate only for the isolated guest.","inputs":{"scenario":11},"expected":3},
+    {"id":"test-ca","rule":"Do not attach test trust to a production origin.","inputs":{"scenario":12},"expected":0},
+    {"id":"non-cert","rule":"No private or non-certificate material may enter test media.","inputs":{"scenario":13},"expected":0},
+    {"id":"too-large","rule":"Bound the test certificate size.","inputs":{"scenario":14},"expected":0},
+    {"id":"existing","rule":"Never replace existing pins.","inputs":{"scenario":15},"expected":0},
+    {"id":"root","rule":"Require an unprivileged build account.","inputs":{"scenario":16},"expected":0},
+    {"id":"implicit-test","rule":"Require an isolated test certificate for the reserved test origin.","inputs":{"scenario":17},"expected":0},
+    {"id":"absent","rule":"Require the installer staging folder.","inputs":{"scenario":18},"expected":0},
+    {"id":"empty","rule":"Reject a blank download URL.","inputs":{"scenario":19},"expected":0},
+    {"id":"adapter","rule":"The simulator uses restricted QEMU networking and one private endpoint.","inputs":{"scenario":20},"expected":4},
+    {"id":"host-path","rule":"Refuse a server script outside the temporary fixture.","inputs":{"scenario":21},"expected":0},
+    {"id":"unsafe-path","rule":"Refuse a path containing QEMU options.","inputs":{"scenario":22},"expected":0},
+    {"id":"legacy","rule":"The retired media test cannot deploy real services.","inputs":{"scenario":23},"expected":5},
+    {"id":"fixture-core","rule":"Reject a product download exercise on a base system.","inputs":{"scenario":24},"expected":5},
+    {"id":"fixture-network","rule":"Never combine the isolated simulator with the public internet.","inputs":{"scenario":25},"expected":5},
+    {"id":"fixture-login","rule":"Use a fresh VM for product-download tests.","inputs":{"scenario":26},"expected":5},
+    {"id":"fixture-link","rule":"Keep the independent browser test separate.","inputs":{"scenario":27},"expected":5},
+    {"id":"fixture-options","rule":"Disallow extra commands in a simulator path.","inputs":{"scenario":28},"expected":0},
+    {"id":"ca-only","rule":"Do not accept a test certificate on its own.","inputs":{"scenario":29},"expected":0}
+  ]
+}
