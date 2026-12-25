@@ -12,7 +12,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import BeforeWrite, download_review, request
+from client import BeforeWrite, download_review, edit_products, request
 from product_feed import UNSIGNED, WARNING
 import owner
 from layout import layout
@@ -200,7 +200,7 @@ class Installer(Gtk.Window):
     def products(self, plan):
         # Returning from sign-in invalidates approval and the previous selection's review.
         self.development = False
-        plan = dict(plan, downloads=None)
+        plan = edit_products(plan)
         any_package = any(p["version"] for p in plan["products"].values())
         message = ("Apps require internet and Core. Review services separately after reboot."
                    if any_package else "Downloads are unavailable. Add links or skip this step.")

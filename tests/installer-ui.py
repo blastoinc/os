@@ -305,6 +305,37 @@ assert docker_calls[-3:] == [False, True, True]
 assert calls[-1] == ("install", phrase, {}, False)
 print("Independent GTK Docker opt-in, local owner, selection review and confirmation passed")
 
+# Revisiting the product screen must invalidate the previous download plan
+# even when Skip all or an empty selection takes the no-request shortcut.
+engine = False
+for skip_all in (True, False):
+    window.start_preview()
+    wait(window, "Continue").clicked()
+    wait(window, "Skip all")
+    assert menus()["Vibe"].set_active_id("install")
+    wait(window, "Continue").clicked()
+    wait(window, "Review setup")
+    assert not next(w for w in widgets(window) if isinstance(w, Gtk.CheckButton)).get_sensitive()
+    wait(window, "Back").clicked()
+    skip = wait(window, "Skip all")
+    assert menus()["Vibe"].get_active_id() == "install"
+    if skip_all:
+        skip.clicked()
+    else:
+        assert menus()["Vibe"].set_active_id("skip")
+        wait(window, "Continue").clicked()
+    review = wait(window, "Review setup")
+    preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+    assert preview.get_sensitive() and not window.apps
+    assert all("Blasto products require" not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+    preview.set_active(True)
+    review.clicked()
+    wait(window, "Install Blasto OS")
+    labels = [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
+    assert any("Skip all optional products" in line for line in labels)
+    assert all("Stack Installer" not in line and SERVICES not in line for line in labels)
+print("Back then skip or deselect clears the password requirement and product download review")
+
 assert not any(development_calls)
 engine, unsigned = False, True
 window.start_preview()

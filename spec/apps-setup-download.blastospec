@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.setup-download.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify a product choice without networking and acquire only the required Stack Installer before disk changes.",
   "inputs": {
-    "scenario": {"min":0,"max":37,"unit":"setup-download-case"}
+    "scenario": {"min":0,"max":39,"unit":"setup-download-case"}
   },
   "output": {"min":0,"max":9,"unit":"setup-download-result"},
   "examples": [
@@ -45,6 +45,8 @@
     {"id":"after-write","rule":"Keep later install failures distinct from preflight refusals.","inputs":{"scenario":34},"expected":9},
     {"id":"test-ca","rule":"Keep the isolated test certificate scoped to the follow-up downloader.","inputs":{"scenario":35},"expected":7},
     {"id":"replace","rule":"Reject installation metadata for a symlinked helper.","inputs":{"scenario":36},"expected":0},
-    {"id":"empty","rule":"A live link-only request never performs service setup.","inputs":{"scenario":37},"expected":2}
+    {"id":"empty","rule":"A live link-only request never performs service setup.","inputs":{"scenario":37},"expected":2},
+    {"id":"clear-client","rule":"Editing a Vibe selection clears the prior download plan before skipping.","inputs":{"scenario":38},"expected":1},
+    {"id":"clear-core","rule":"Editing a Core-only selection clears the old review without changing the disk or inventory.","inputs":{"scenario":39},"expected":1}
   ]
 }
