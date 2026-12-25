@@ -45,9 +45,9 @@ def offer(arch):
         return None
 
 
-def packages(arch, mode, *, policy=POLICY):
+def packages(arch, mode):
     entries = records(arch)
-    decision = subprocess.check_output([*policy, "install", mode, str(len(entries))],
+    decision = subprocess.check_output([*POLICY, "install", mode, str(len(entries))],
                                        text=True, timeout=15, stdin=subprocess.DEVNULL).strip()
     require(mode in ("owner", "review") and decision == (
         "install-offline" if mode == "owner" else "review-offline"),

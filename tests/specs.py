@@ -12,6 +12,7 @@ import upstream_fixture
 import channel_fixture
 import stack_fixture
 import setup_fixture
+import engine_setup_fixture
 import app_media_fixture
 import docker_bundle_fixture
 import recovery_fixture
@@ -244,6 +245,9 @@ RUNNERS = {
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
+    "docker-setup": ("os.docker.setup.v1", {
+        "scenario": span("engine-setup-case", 36),
+    }, span("engine-setup-state", 3), lambda run, v: run("engine-setup", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
@@ -269,6 +273,8 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "engine-setup":
+            return engine_setup_fixture.exercise(target, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "setup":

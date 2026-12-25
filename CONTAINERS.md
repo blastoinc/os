@@ -44,6 +44,30 @@ sha256sum -c SHA256SUMS
 docker image load --input blasto-cli-amd64.docker.tar
 ```
 
+## Choose Docker in setup
+
+Use this option to run containers **inside a Core or Desktop VM**. The standard ISO leaves Docker off. A developer build adds an unchecked option to [graphical and terminal setup](INSTALL.md#optional-docker-engine). The local owner can manage the daemon through sudo. No Docker Hub login, Blasto plan or trial is required. The system service starts on boot only if selected.
+
+Build on the [Linux host](BUILD.md#host-prerequisites) in a fresh checkout. The following example creates a Core ISO, runs a fresh installation on a disposable disk, cancels a recovery and then restores the first checkpoint.
+
+```sh
+BLASTO_INCLUDE_DOCKER=1 scripts/build-iso amd64 core
+python3 tests/install-vm.py amd64 --install-docker --recover
+```
+
+Repeat with `arm64`. To exercise the graphical path, build the matching Core ISO for recovery, then run the following on a separate fresh Desktop target.
+
+```sh
+BLASTO_INCLUDE_DOCKER=1 scripts/build-iso arm64 desktop
+python3 tests/install-vm.py arm64 --profile desktop --gui --install-docker --recover
+```
+
+A build with both Docker and private Blasto products needs the [authorized app keyring and bundle](APPS.md#prepare-a-trusted-private-package-bundle) as well. The choice of Docker never selects a product, and the trial checkbox never selects Docker. Inspect the final summary before confirming.
+
+The build rechecks the signed Debian archives and embeds a package list in the live initramfs. Setup verifies package files against that list, simulates the combined selection without network access and installs the packages before the initial checkpoint. Verify the ISO itself from a trusted source. An inventory on untrusted media cannot establish authenticity.
+
+The seven package files checked on December 25, 2026 total 88.6 MiB for amd64 and 63.4 MiB for arm64. Debian's Installed-Size fields add up to about 374 MiB and 307 MiB respectively. Allow extra space for images, volumes, caches and snapshots. Container data has [separate Btrfs subvolumes](RECOVERY.md#disk-layout) and needs separate backups.
+
 ## Offline Docker packages
 
 An image builder can prepare Docker Engine, its CLI, Compose, Buildx, containerd, runc and tini for offline use in a Blasto guest. Use a trusted [Linux build host](BUILD.md#host-prerequisites) with Debian's archive keyring, APT, sqv and e2fsprogs. This step leaves the host's packages and services untouched.
