@@ -24,6 +24,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
@@ -98,7 +99,9 @@ For `os.install.action.v1`, platform is a verified live VM or a physical machine
 | 5–7 | Contains data, unverified, needs exact confirmation |
 | 8–9 | Read every block, initialize Btrfs |
 
-`os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
+`os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Revision 3 adds cases 23–43 for explicitly tagged QEMU disks. The native storage decision checks the guest type, CPU, first disk name, exact model, vendor, serial and transport reported by a mock sysfs tree. Revision 4 restricts tagged SATA to amd64, rejects PVSCSI on both CPUs and adds cases 44–55. These cover ARM64 SATA and offline recovery while partition metadata is settling. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
+
+`os.vm.install-storage.v1` revision 2 exercises QEMU controller selection. Cases 0–5 check the target buses and refuse PVSCSI. Cases 6–16 and 18–19 reject unsupported combinations or competing tests. Case 17 boots the target without an ISO. Result 0 means refusal and 1–4 identify VirtIO block, NVMe, AHCI SATA and VirtIO SCSI in order. The runner inspects QEMU arguments before launch. Verify [firmware discovery](../tests/firmware-storage.py) and installation separately before recording a boot result.
 
 The privileged live service collects the disk observations itself. See the [installer test guide](../INSTALL.md) for the separate full-system tests.
 

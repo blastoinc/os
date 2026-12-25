@@ -1,0 +1,36 @@
+// Only additional QEMU controller fixtures. No permission to write a disk.
+// The live backend checks disk identity, layout, exclusive access and consent.
+function recognize(machine: string, cpu: string, disk: string, model: string, vendor: string, serial: string, driver: string): string {
+    if (machine !== "qemu" || (cpu !== "amd64" && cpu !== "arm64")) {
+        return "unsupported";
+    }
+    if (serial === "BST-TARGET-NVME" && disk === "nvme0n1" && model === "QEMU NVMe Ctrl" &&
+        vendor === "" && driver === "nvme") {
+        return "fixture";
+    }
+    if (disk !== "sda" || model !== "QEMU HARDDISK") {
+        return "unrecognized";
+    }
+    // Our AAVMF did not boot AHCI. OVMF did not boot PVSCSI. The kernel
+    // detecting either device is not proof the firmware can boot the disk.
+    if (cpu === "amd64" && serial === "BST-TARGET-SATA" && vendor === "ATA" && driver === "ahci") {
+        return "fixture";
+    }
+    if (serial === "BST-TARGET-SCSI" && vendor === "QEMU" && driver === "virtio_scsi") {
+        return "fixture";
+    }
+    return "unrecognized";
+}
+
+function main(machine: string, cpu: string, disk: string, model: string, vendor: string, serial: string, driver: string): void {
+    console.log(recognize(machine, cpu, disk, model, vendor, serial, driver));
+}
+
+test(recognize("qemu", "arm64", "nvme0n1", "QEMU NVMe Ctrl", "", "BST-TARGET-NVME", "nvme") === "fixture");
+test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "ATA", "BST-TARGET-SATA", "ahci") === "fixture");
+test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-SCSI", "virtio_scsi") === "fixture");
+test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-PVSCSI", "vmw_pvscsi") === "unrecognized");
+test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "QEMU", "BST-TARGET-PVSCSI", "vmw_pvscsi") === "unrecognized");
+test(recognize("qemu", "amd64", "sda", "QEMU HARDDISK", "ATA", "unlabeled", "ahci") === "unrecognized");
+test(recognize("none", "amd64", "nvme0n1", "QEMU NVMe Ctrl", "", "BST-TARGET-NVME", "nvme") === "unsupported");
+test(recognize("qemu", "arm64", "sda", "QEMU HARDDISK", "ATA", "BST-TARGET-SATA", "ahci") === "unrecognized");
