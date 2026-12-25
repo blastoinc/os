@@ -266,7 +266,7 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 
 ### Home storage packages
 
-[os.install.home-packages.v1](install-home-packages.blastospec) tests the [build host selector](../vm/home_bundle.py) with signed-index decisions supplied by a [fixture](../tests/home_bundle_fixture.py). Cases 0–22 use real data-only Debian archives and exercise CPU, Debian epochs, complete payloads, copies, index errors and destination handling. Output 1 requires all three archives, their expected control versions and a matching inventory. Output 0 means the bundle was refused. Verify the real signed Debian index with [the separate build commands](../BUILD.md#encrypted-storage-packages).
+[os.install.home-packages.v1](install-home-packages.blastospec) tests the [build host selector](../vm/home_bundle.py) with signed-index decisions supplied by a [fixture](../tests/home_bundle_fixture.py). Cases 0–24 use real data-only Debian archives and exercise CPU, Debian epochs, complete payloads, copies, index errors, destination handling and repeat cache verification. Output 1 requires all three archives, their expected control versions and a matching inventory. Output 0 means the bundle was refused. Verify the real signed Debian index with [the separate build commands](../BUILD.md#encrypted-storage-packages).
 
 ### Encrypted home setup
 

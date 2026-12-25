@@ -33,7 +33,7 @@ if [[ -v BLASTO_APP_KEYRING ]]; then
 fi
 if [[ -v BLASTO_INCLUDE_ENCRYPTION ]]; then
     [[ $BLASTO_INCLUDE_ENCRYPTION == 1 ]] || usage
-    scripts/home-packages "$arch" --fetch
+    scripts/home-packages "$arch" --fetch --cache-only
 fi
 if [[ -v BLASTO_INCLUDE_DOCKER ]]; then
     [[ $BLASTO_INCLUDE_DOCKER == 1 ]] || usage

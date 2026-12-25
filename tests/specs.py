@@ -311,7 +311,7 @@ RUNNERS = {
         "scenario": span("home-case", 43),
     }, span("home-result", 4), lambda run, v: run("encrypted-home", v["scenario"])),
     "install-home-packages": ("os.install.home-packages.v1", {
-        "scenario": span("home-package-case", 22),
+        "scenario": span("home-package-case", 24),
     }, span("home-package-result", 1), lambda run, v: run("home-packages", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),

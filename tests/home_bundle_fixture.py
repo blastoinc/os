@@ -100,6 +100,11 @@ def exercise(arch, case):
         with patch.object(bundle.optional, "approved", side_effect=approved), \
                 patch.object(bundle.shutil, "copyfile", side_effect=copied):
             try:
+                if case >= 23:
+                    assert bundle.verify_cache(arch, source) == versions and not target.exists()
+                    if case == 24:
+                        file.write_bytes(file.read_bytes() + b"changed")
+                    assert bundle.verify_cache(arch, source) == versions and not target.exists()
                 result = bundle.stage(arch, source, target)
             except (OSError, ValueError, subprocess.CalledProcessError):
                 if case == 16:
