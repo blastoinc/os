@@ -11,6 +11,7 @@ OUT = ROOT / "out"
 # Only direct Blasto decisions and the unprivileged guest-report collector.
 # Keep test and executable selection independent of both spec inputs and the workflow.
 POLICIES = {
+    "apps-common-catalog": "common-app",
     "apps-selection": "app-choice",
     "apps-stack-action": "stack-action",
     "docker-preview": "engine",
