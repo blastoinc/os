@@ -18,14 +18,14 @@ scripts/check
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
-Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads sysfs, including per-radio hard blocks when available. It never initiates a scan, guesses at missing firmware or changes the system.
+Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads Linux RF-kill state from sysfs for each Wi-Fi interface. `[switch]` points to a physical switch or airplane mode key. `[disabled]` means software has turned Wi-Fi off. Check the Wi-Fi and airplane mode controls in network settings. If both blocks are present, check the physical switch first and run the command again. Missing or malformed flags cannot establish a block. This check never initiates a scan, guesses at missing firmware or changes the system.
 
 The binary takes four observations for **one** adapter in this order.
 
 | Field | Valid inputs |
 | --- | --- |
 | Interface | present, absent, unknown |
-| Radio switch | open, blocked, unknown |
+| Radio switch | open, blocked (hardware), unknown, disabled (software) |
 | Scan | passed, failed, untested |
 | Required firmware | unknown, missing, verified-usb |
 
@@ -183,7 +183,7 @@ scripts/iso amd64 desktop
 python3 tests/boot.py amd64 --live --profile desktop
 ```
 
-The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. The x86-64 live test schedules both vCPUs on one TCG thread after a repeated timer stall under host load. Legacy BIOS, Secure Boot and physical USB boot are unverified.
+The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. Both architectures use two virtual CPUs on one QEMU TCG thread to avoid stalls seen during concurrent software emulation. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. The x86-64 live test schedules both vCPUs on one TCG thread after a repeated timer stall under host load. Legacy BIOS, Secure Boot and physical USB boot are unverified.
 
 The builder checks the shutdown disk against its local manifest, the Blasto OS identity and the version of the locally built tool package. Rebuild the VM if it predates these inputs. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a temporary sparse partition copy and the new filesystem. See the [installer and recovery guide](INSTALL.md) to test a blank virtual disk. A live boot never starts the installer automatically.
 
