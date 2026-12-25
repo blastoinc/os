@@ -1,0 +1,38 @@
+#!/usr/bin/python3 -I
+"""Prepare only verified packages. Never install or start Docker on the build host."""
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+from docker_bundle import stage
+from pins import ARCHES
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=ARCHES)
+    args = parser.parse_args()
+    if not os.geteuid():
+        parser.error("Use an unprivileged build account")
+    os.umask(0o077)
+    out = ROOT / "out"
+    if not (out / "cache").is_dir():
+        parser.error("Run scripts/fetch first")
+    cache = out / "cache" / ("docker-" + args.arch)
+    target = out / ("docker-packages-" + args.arch)
+    with (out / ("docker-packages-" + args.arch + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        stage(args.arch, cache, target)
+        print("Verified Debian Docker packages in", target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"Docker package preparation stopped. {error}")

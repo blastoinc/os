@@ -13,6 +13,8 @@ Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use 
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU the installer also requires the VirtIO disk serial `BLASTO-TARGET`. The [test runner](tests/install-vm.py) sets this automatically.
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
 
+For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS.md#guest-storage-controllers) lacks the VMware PVSCSI driver.
+
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
 ## Use graphical or terminal setup
@@ -56,6 +58,8 @@ Setup keeps the verified disk open exclusively through unmount and flush. Partit
 **After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), installs a UEFI loader and creates a verified read-only checkpoint. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
+
+If the newest kernel fails, use the arrow keys during the four-second GRUB menu to [boot a previous kernel](RECOVERY.md#installed-kernel-fallback) when one is available. That choice lasts for one boot. Use the recovery ISO to restore the rest of the system.
 
 ## Restore a checkpoint
 

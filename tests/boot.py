@@ -14,8 +14,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample, kernel, mode):
-    source = (ROOT / "tests/guest-check").read_bytes()
+def checks(arch, profile, sample, kernel, mode, controllers=False):
+    source = (ROOT / "tests" / ("guest-controllers" if controllers else "guest-check")).read_bytes()
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
     # Use short lines to stay below the serial line discipline's input limit.
     payload = base64.encodebytes(gzip.compress(source, mtime=0)).decode()
@@ -50,11 +50,15 @@ def poweroff(sock, screenshot=None, desktop_console=None):
         desktop_console.flush()
 
 
-def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False):
+def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False, probe=None):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
     name = f"sample-{sample}" if sample else mode
+    if probe is not None:
+        if (mode, profile, sample, kernel, repeat) != ("live", "core", 0, "none", False):
+            raise ValueError("Storage checks require a Core ISO test")
+        name = "controllers"
     if repeat:
         name += "-repeat"
     if kernel != "none":
@@ -67,7 +71,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     with path.open("wb") as log, qmp, child:
         started = time.monotonic()
         proc = subprocess.Popen(
-            ["scripts/vm", arch, mode], cwd=ROOT, stdin=subprocess.PIPE,
+            probe(child.fileno()) if probe else ["scripts/vm", arch, mode],
+            cwd=ROOT, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno()),
                      BLASTO_PROFILE=profile, BLASTO_DISPLAY="none"),
@@ -97,7 +102,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         raise RuntimeError(f"Boot failed before userspace, see {path}")
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample, kernel, mode))
+                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
