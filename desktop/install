@@ -55,7 +55,7 @@ chmod 755 /usr/local/bin/blasto-report
 home=/home/blasto
 mkdir -p "$home"/.config/{pcmanfm-qt/lxqt,lxqt}
 # Leave out the empty placeholder until the user pins their first launcher.
-sed -e 's/,quicklaunch,/,/' -e '/^\[fancymenu\]$/a icon=/usr/share/pixmaps/blasto-os.png' \
+sed -e 's/,quicklaunch,/,/' -e '/^\[fancymenu\]$/a ownIcon=true\nicon=/usr/share/pixmaps/blasto-os.png' \
     /usr/share/lxqt/panel.conf >"$home/.config/lxqt/panel.conf"
 cat >"$home/.config/lxqt/session.conf" <<'SESSION'
 [General]

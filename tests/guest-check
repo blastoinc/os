@@ -39,6 +39,8 @@ if [ "$profile" = desktop ]; then
         test -s "$path"
     done
     grep -Fxq 'Icon=blasto-os' /usr/local/share/applications/blasto.desktop
+    grep -Fxq 'ownIcon=true' "$HOME/.config/lxqt/panel.conf"
+    grep -Fxq 'icon=/usr/share/pixmaps/blasto-os.png' "$HOME/.config/lxqt/panel.conf"
     grep -Fxq 'WallpaperMode=zoom' "$HOME/.config/pcmanfm-qt/lxqt/settings.conf"
     export DISPLAY=:0
     for attempt in {1..120}; do
