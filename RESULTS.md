@@ -287,6 +287,29 @@ These runs used unsigned development media and the current generated kernel menu
 
 ## Optional products
 
+### On-demand setup and separate consent
+
+On December 25, 2026 UTC, [isolated Desktop installations](APPS.md#exercise-the-whole-flow-in-an-isolated-vm) in QEMU exercised the product chooser with a password-protected local owner. Only a temporary HTTPS server was reachable. The test ISO held metadata derived from signed packages. The server supplied data-only clients and a simulator for the interactive Stack Installer command. No account, service, cloud resources or trial were created.
+
+| Installer | Client selections | HTTPS requests through recovery | SHA-256 of the private test ISO |
+| --- | --- | ---: | --- |
+| [amd64 CLI](https://github.com/blastoinc/os/commit/38af5769e45d5604597e20266f0bc19e35bc5cf7) | Vibe | 6 | `e33c4818bccd5236fdf070f2b7a7d3d720fbf8f9f7489e497f3cabf48c1e8024` |
+| [amd64 GUI with Docker](https://github.com/blastoinc/os/commit/80d81453b6584286d11bad4226a0e165fa5a344b) | Vibe | 6 | `86a9886dff82c2efeae0ac2a3af7ac2c29c175a79889b8d7cb392d74ddb35898` |
+| [arm64 GUI with Docker](https://github.com/blastoinc/os/commit/38af5769e45d5604597e20266f0bc19e35bc5cf7) | Vibe, Pulse | 8 | `db242dd096621845566e72114dfcc24cc447a220c608618522d213a26b23f176` |
+
+1. Previewing Vibe and its signup link made no requests. After disk confirmation, setup fetched two Debian libraries and the Stack Installer fixture. The first installed session had no desktop clients.
+2. The owner reviewed the full service list and declined. No services started. Cancelling inside the simulated installer also prevented client downloads.
+3. After a successful simulated install, the first Vibe request failed because the server deliberately withheld the file. The owner chose **INSTALL APPS** to retry. APT created a verified Btrfs checkpoint and installed just the selected clients.
+4. Restoring the initial system removed those clients. The completed setup record in the separate home volume survived. The owner confirmed the client downloads again without repeating service setup. Both installed sessions checked the selected links, signed in to LXQt and shut down. The final disk check passed.
+5. The two graphical runs checked the Docker daemon, Compose, Buildx and the restricted socket after setup and after rollback.
+
+An earlier amd64 run found that APT refused to acquire the local client archive with `--no-download`. The successful runs supplied only verified local files with empty APT sources and ran the transaction in an isolated network namespace.
+
+These tests verify the installer workflow. Real Stack Installer deployments, commercial binaries on each CPU and [trial eligibility and expiry](PLAN.md#before-item-1--optional-product-setup) still require approved releases and a service test account. The standard preview ZIPs offer links only.
+
+### Earlier offline packaging tests
+
+
 **Historical packaging results.** The installation tests using product packages on media below predate the [on-demand delivery decision](APPS.md#delivery-requirements). They do not qualify a download or a Core deployment. The current ISO contains no Blasto product packages.
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.

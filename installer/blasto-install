@@ -6,7 +6,7 @@ import warnings
 import sys
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import request
+from client import download_review, request
 import owner
 
 
@@ -42,9 +42,9 @@ def main():
     mode.add_argument("--repair-efi", action="store_true", help="Confirm adding one missing fallback loader.")
     mode.add_argument("--preview", action="store_true", help="Inspect the virtual disk without writing.")
     args.add_argument("--app", metavar="ID", action="append", default=[],
-                      help="Install this verified Desktop package. Repeat for more apps.")
+                      help="Select a desktop app. Requires Core setup after reboot. Repeat for more apps.")
     args.add_argument("--app-and-trial-link", metavar="ID", action="append", default=[],
-                      help="Install one verified app and add its trial signup link. Signup remains separate.")
+                      help="Select one app and add its trial signup link. Signup remains separate.")
     args.add_argument("--link", metavar="ID", action="append", default=[],
                       help="Add the product or trial page to the app menu. Repeat for more links.")
     args.add_argument("--trial", action="store_true",
@@ -56,6 +56,8 @@ def main():
     options = args.parse_args()
     if options.docker and options.preview_account:
         args.error("--docker requires a password-protected owner")
+    if options.preview_account and (options.app or options.app_and_trial_link):
+        args.error("Product downloads require a password-protected owner.")
     selected = options.app + options.link + options.app_and_trial_link
     if len(set(selected)) != len(selected):
         args.error("Choose only one action for each product.")
@@ -122,7 +124,7 @@ def main():
     elif plan.get("docker"):
         print("Skip Docker Engine. Use --docker to install it with Compose and Buildx.")
     if plan["products"]:
-        print("Optional products on this Desktop ISO")
+        print("Optional Blasto products")
         if plan["warning"]:
             print(plan["warning"])
         for name, product in plan["products"].items():
@@ -131,13 +133,17 @@ def main():
                       "install-link": "install app and add trial signup link"}
             available = "link only"
             if product["version"]:
-                available = "app " + product["version"] + " or link"
+                available = ("Stack " if name == "core" else "download ") + product["version"] + " or link"
                 if product["trial"]:
                     available += " or both"
             elif product["trial"]:
                 available += " (trial signup)"
             choice = action.get(apps.get(name), "skip")
+            if name == "core" and plan.get("downloads"):
+                choice = "required for product setup" + (" + information link" if apps.get(name) == "link" else "")
             print(f"  {name:<16} {available:<24} {choice}")
+        if plan.get("downloads"):
+            print(download_review(plan))
         if options.trial:
             print("Also add Blasto trial signup to the app menu.")
         print("Use --app ID, --link ID or --trial.")
@@ -166,6 +172,8 @@ def main():
     result = request("install", answer, apps=apps, trial=options.trial, account=account, docker=options.docker)
     print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
     print("Shut down, eject the ISO and start the VM from its virtual disk.")
+    if plan.get("downloads"):
+        print("After login, run blasto-products to review the full service stack and finish setup.")
 
 
 if __name__ == "__main__":

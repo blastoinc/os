@@ -134,7 +134,7 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
-All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. [Product verification](APPS.md#check-private-product-installers) works in a separate host folder. No app folder is an ISO input.
+All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. The optional [product feed](APPS.md#prepare-a-download-feed) uses a separate host folder to check signatures and generate download metadata. Only the HTTPS location and verified package descriptions enter the live installer. A standard build omits that metadata. Leave `BLASTO_PRODUCT_URL`, `BLASTO_PRODUCT_TRUST` and `BLASTO_PRODUCT_TEST_CA` unset for standard images.
 
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 

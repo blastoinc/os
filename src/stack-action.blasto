@@ -1,0 +1,54 @@
+// The product chooser cannot authorize service deployment or start a trial.
+function route(step: string, count: u64, core: string, login: string, consent: string): string {
+    if (count > 6) {
+        return "invalid-selection";
+    }
+    if (step === "setup" && count === 0) {
+        return "offline";
+    }
+    if (count === 0 || core !== "verified") {
+        return "core-required";
+    }
+    if (step === "setup" && login === "review") {
+        return "review-stack";
+    }
+    if (login !== "owner") {
+        return "owner-required";
+    }
+    if (step === "setup") {
+        return "download-stack";
+    }
+    if (step === "services") {
+        if (consent === "full-stack") {
+            return "run-installer";
+        }
+        return "keep-pending";
+    }
+    if (step === "clients") {
+        if (consent === "completed") {
+            return "download-clients";
+        }
+        return "keep-pending";
+    }
+    return "unknown-action";
+}
+
+function main(step: string, count: u64, core: string, login: string, consent: string): void {
+    console.log(route(step, count, core, login, consent));
+}
+
+test(route("setup", 0, "absent", "preview", "none") === "offline");
+test(route("setup", 0, "verified", "owner", "none") === "offline");
+test(route("setup", 1, "absent", "owner", "none") === "core-required");
+test(route("setup", 2, "wrong-cpu", "owner", "none") === "core-required");
+test(route("setup", 1, "verified", "review", "none") === "review-stack");
+test(route("setup", 6, "verified", "owner", "none") === "download-stack");
+test(route("setup", 2, "verified", "preview", "none") === "owner-required");
+test(route("setup", 7, "verified", "owner", "none") === "invalid-selection");
+test(route("services", 1, "verified", "owner", "none") === "keep-pending");
+test(route("services", 1, "verified", "owner", "full-stack") === "run-installer");
+test(route("clients", 2, "verified", "owner", "full-stack") === "keep-pending");
+test(route("clients", 2, "verified", "owner", "completed") === "download-clients");
+test(route("clients", 1, "absent", "owner", "completed") === "core-required");
+test(route("services", 1, "verified", "preview", "full-stack") === "owner-required");
+test(route("trial", 1, "verified", "owner", "none") === "unknown-action");
