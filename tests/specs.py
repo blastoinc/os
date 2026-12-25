@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import container_fixture
+import exports
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -87,6 +88,9 @@ def download(run, values):
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "release-export": ("os.release.export.v1", {
+        "scenario": span("export-case", 8),
+    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
@@ -118,6 +122,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "export":
+            return exports.exercise(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)

@@ -41,6 +41,8 @@ def export(args):
     if name != f"blasto-{args.profile}-{args.arch}.{args.format}":
         raise SystemExit(f"Format not planned for this target ({name}).")
     destination = OUT / "exports"
+    if destination.is_symlink():
+        raise SystemExit("Use a local export directory, not a symbolic link.")
     destination.mkdir(mode=0o700, exist_ok=True)
     target = destination / name
     checksum = destination / (name + ".sha256")
@@ -62,8 +64,11 @@ def export(args):
                 raise SystemExit("Virtual size changed.")
             if list(Path(temp).iterdir()) != [candidate]:
                 raise SystemExit("Unexpected multi-file disk.")
-            subprocess.run(["qemu-img", "compare", "-f", "qcow2", "-F", args.format,
-                            source, candidate], check=True)
+            comparison = subprocess.run(["qemu-img", "compare", "-f", "qcow2", "-F", args.format,
+                                         source, candidate])
+            if comparison.returncode == 1:
+                raise SystemExit("Guest sectors differ. No disk was published.")
+            comparison.check_returncode()
             with candidate.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
             candidate.chmod(0o600)
