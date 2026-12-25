@@ -19,6 +19,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Stack decisions](apps-stack-action.blastospec) | Separate preview, service consent and completion | Native Blasto action |
 | [Product metadata](apps-metadata.blastospec) | Keep payloads out of the image and isolate the test VM | Generated files and rejection paths |
 | [Download setup](apps-setup-download.blastospec) | Require Core for every app and delay the clients | Review, APT simulation and installed menu |
+| [Product outage](product-outage.blastospec) | Keep failed download tests isolated on a fresh Desktop disk | CLI and GTK retry, offline setup and restore |
 | [Service setup](apps-services.blastospec) | Ask the owner before starting the full stack | Service completion, cancellation and selective retries |
 | [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
@@ -251,6 +252,8 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 [os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients, an unsupported trial operation and unsigned development. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed, unknown and explicit development approval. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action. Result 10 allows unsigned development downloads only.
 
 [os.apps.metadata.v1](apps-metadata.blastospec) tests the [media builder and isolated QEMU options](../tests/metadata_fixture.py). Outputs 0–5 mean refusal, no metadata, verified pins, test pins with public test certificate, isolated adapter and refused VM command respectively.
+
+[os.vm.product-outage.v1](product-outage.blastospec) runs the [VM argument parser](../tests/outage_fixture.py) with stand-ins for QEMU and the service. Output 0 refuses the combination, 1 selects terminal setup and 2 selects GTK. Both accepted paths require a new isolated Desktop disk, an owner, installation, first boot, offline recovery and restored boot. The [guest test](../APPS.md#test-an-unavailable-installer) separately checks the real requests, disk write and discard counters, retries and installed files.
 
 [os.apps.setup-download.v1](apps-setup-download.blastospec) exercises the [live planner](../tests/delivery_fixture.py) with the native decision tools, temporary files, signed test packages and an empty APT database. Outputs 0–9 are refusal, skip, link, review, resolved Stack package set, catalog warning, no catalog, staged launcher, safe preflight error and later write error.
 

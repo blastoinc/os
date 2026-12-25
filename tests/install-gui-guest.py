@@ -37,7 +37,7 @@ def show(button, stage):
         while Gtk.events_pending():
             Gtk.main_iteration_do(False)
         now = labels()
-        if "SETUP STOPPED" in now:
+        if "SETUP STOPPED" in now or ("SETUP PAUSED" in now and stage not in ("missing", "changed")):
             raise RuntimeError(now)
         if window.busy and now[-1] != previous:
             previous = now[-1]
@@ -56,76 +56,98 @@ def show(button, stage):
     raise RuntimeError("No install button", button, labels())
 
 
-first = show("Continue", "review")
-assert any("/dev/vda" in label and f"{size >> 30} GiB" in label for label in labels())
-if windows:
-    assert "UNSIGNED DEVELOPMENT BUILD" in labels() and "Install alongside Windows" in labels()
-    assert any("Format only /dev/vda5" in label and "/dev/vda6" in label for label in labels())
-engine = "--install-docker" in sys.argv
-if engine:
-    option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-    assert not option.get_active() and "Docker Engine" in option.get_label()
-    option.set_active(True)
-first.clicked()
-skip = show("Skip Blasto apps" if engine else "Skip all", "products")
-fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
-signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
-assert len(fields) == 6 and not signup.get_active()
-assert all(field.get_active_id() == "skip" for field in fields.values())
-if "--fixture-apps" in sys.argv:
-    assert fields["Vibe"].set_active_id("install-link")
-    if os.uname().machine == "aarch64":
-        assert fields["Pulse"].set_active_id("install")
-    assert fields["Bots"].set_active_id("link")
-    assert fields["Command Center"].set_active_id("link")
-    assert fields["Node"].set_active_id("install")
-    assert fields["Node"].set_active_id("skip")
-    assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
-if "--fixture-apps" in sys.argv:
-    signup.set_active(True)
-    button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
-    button.clicked()
-else:
-    skip.clicked()
-if "--development" in sys.argv:
-    proceed = show("Allow unsigned build", "warning")
-    assert "UNSIGNED DEVELOPMENT BUILD" in labels() and any("publisher signature" in line for line in labels())
-    risk, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-    assert not risk.get_active() and not proceed.get_sensitive()
-    risk.set_active(True)
-    assert proceed.get_sensitive()
-    proceed.clicked()
-login = show("Review setup", "login")
-preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert not preview.get_active() and preview.get_sensitive() != (windows or engine or "--fixture-apps" in sys.argv)
-hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
-assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
-if "--owner" in sys.argv:
-    password = getpass.getpass("BLASTO_GUI_SECRET ")
-    for field in hidden:
-        field.set_text(password)
-    del password
-else:
-    preview.set_active(True)
-login.clicked()
-confirm = show("Install Blasto OS", "confirm")
-assert ("UNSIGNED DEVELOPMENT BUILD" in labels()) == (windows or "--development" in sys.argv)
-if "--fixture-apps" in sys.argv:
-    assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
-assert any("Start Docker at boot" in label for label in labels()) == engine
-entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
-phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))
-assert not confirm.get_sensitive()
-entry.set_text("INSTALL vda WRONG")
-assert not confirm.get_sensitive()
-entry.set_text(phrase)
-if windows:
+def submit(attempt):
+    selecting = bool(attempt or "--fixture-apps" in sys.argv)
+    development = selecting and "--development" in sys.argv
+    first = show("Continue", "review")
+    assert any("/dev/vda" in label and f"{size >> 30} GiB" in label for label in labels())
+    if windows:
+        assert "UNSIGNED DEVELOPMENT BUILD" in labels() and "Install alongside Windows" in labels()
+        assert any("Format only /dev/vda5" in label and "/dev/vda6" in label for label in labels())
+    engine = "--install-docker" in sys.argv
+    if engine:
+        option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+        assert not option.get_active() and "Docker Engine" in option.get_label()
+        option.set_active(True)
+    first.clicked()
+    skip = show("Skip Blasto apps" if engine else "Skip all", "products")
+    fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
+    signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+    assert len(fields) == 6 and not signup.get_active()
+    assert all(field.get_active_id() == "skip" for field in fields.values())
+    if selecting:
+        assert fields["Vibe"].set_active_id("install-link")
+    if "--fixture-apps" in sys.argv:
+        if os.uname().machine == "aarch64":
+            assert fields["Pulse"].set_active_id("install")
+        assert fields["Bots"].set_active_id("link")
+        assert fields["Command Center"].set_active_id("link")
+        assert fields["Node"].set_active_id("install")
+        assert fields["Node"].set_active_id("skip")
+    if selecting:
+        assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
+        if not attempt:
+            signup.set_active(True)
+        button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
+        button.clicked()
+    else:
+        skip.clicked()
+    if development:
+        proceed = show("Allow unsigned build", "warning")
+        assert "UNSIGNED DEVELOPMENT BUILD" in labels() and any("publisher signature" in line for line in labels())
+        risk, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+        assert not risk.get_active() and not proceed.get_sensitive()
+        risk.set_active(True)
+        assert proceed.get_sensitive()
+        proceed.clicked()
+    login = show("Review setup", "login")
+    preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+    assert not preview.get_active() and preview.get_sensitive() != (windows or engine or selecting)
+    hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+    assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
+    if "--owner" in sys.argv:
+        password = getpass.getpass("BLASTO_GUI_SECRET ")
+        for field in hidden:
+            field.set_text(password)
+        del password
+    else:
+        preview.set_active(True)
+    login.clicked()
+    confirm = show("Install Blasto OS", "confirm")
+    assert ("UNSIGNED DEVELOPMENT BUILD" in labels()) == (windows or development)
+    if selecting:
+        assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
+    assert any("Start Docker at boot" in label for label in labels()) == engine
+    entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
+    phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))
     assert not confirm.get_sensitive()
-    code = getpass.getpass("BLASTO_GUI_CODE ")
-    entry.set_text(phrase + " " + code)
-assert confirm.get_sensitive()
-confirm.clicked()
-assert window.busy
+    entry.set_text("INSTALL vda WRONG")
+    assert not confirm.get_sensitive()
+    entry.set_text(phrase)
+    if windows:
+        assert not confirm.get_sensitive()
+        code = getpass.getpass("BLASTO_GUI_CODE ")
+        entry.set_text(phrase + " " + code)
+    assert confirm.get_sensitive()
+    confirm.clicked()
+    assert window.busy
+
+
+if "--fixture-outage" in sys.argv:
+    assert not windows and "--fixture-apps" not in sys.argv and "--install-docker" not in sys.argv
+    for attempt, message in (("missing", "Download failed"), ("changed", "Product checksum mismatch")):
+        submit(attempt)
+        again = show("Review setup again", attempt)
+        assert not window.busy and "SETUP PAUSED" in labels() and "Product setup unavailable" in labels()
+        assert any(message in line and "Disk unchanged." in line for line in labels())
+        with open("/sys/block/vda/stat") as counters:
+            stats = list(map(int, counters.read().split()))
+        assert len(stats) >= 14 and not any(stats[index] for index in (4, 6, 11, 13))
+        assert not os.path.exists("/dev/vda1")
+        again.clicked()
+        assert not window.development and not window.apps and not window.trial
+
+submit(None)
 finish = show("Close", "complete")
 assert not window.busy
 key, = (value for value in labels() if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", value))

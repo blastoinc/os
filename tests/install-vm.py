@@ -183,7 +183,7 @@ def monitor(parent):
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      windows_code=None):
+                      windows_code=None, outage=None):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -193,23 +193,29 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  (b" --install-docker" if engine else b"") +
                  (b" --development" if development else b"") +
                  (b" --windows" if windows_code else b"") +
+                 (b" --fixture-outage" if outage else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
-        warning = ("warning",) if development else ()
-        for stage in ("review", "products", *warning, "login", "confirm", "complete"):
-            console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
-            capture = folder / f"gui-{stage}.ppm"
-            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
-            if len(set(capture.read_bytes()[64:])) < 32:
-                raise RuntimeError("Installer display is blank")
-            console.send(stage.encode())
-            if stage == "login" and password:
-                console.wait(b"BLASTO_GUI_SECRET ")
-                console.send(password)
-            if stage == "confirm" and windows_code:
-                console.wait(b"BLASTO_GUI_CODE ")
-                console.send(windows_code.encode("ascii"))
+        exercise = ("missing", "changed", "complete") if outage else ("complete",)
+        for result in exercise:
+            warning = ("warning",) if development and (apps or result != "complete") else ()
+            for stage in ("review", "products", *warning, "login", "confirm", result):
+                console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
+                name = stage if result == "complete" or stage == result else f"{result}-{stage}"
+                capture = folder / f"gui-{name}.ppm"
+                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+                if len(set(capture.read_bytes()[64:])) < 32:
+                    raise RuntimeError("Installer display is blank")
+                if stage in ("missing", "changed"):
+                    outage.refused(stage)
+                console.send(stage.encode())
+                if stage == "login" and password:
+                    console.wait(b"BLASTO_GUI_SECRET ")
+                    console.send(password)
+                if stage == "confirm" and windows_code:
+                    console.wait(b"BLASTO_GUI_CODE ")
+                    console.send(windows_code.encode("ascii"))
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
@@ -377,7 +383,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if not live and password:
                 sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
-            console.send(b"stty -echo; export TERM=dumb")
+            console.send(b"stty -echo && export TERM=dumb && printf 'BLASTO_%s_READY\\n' PRIVATE")
+            console.wait(b"BLASTO_PRIVATE_READY")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
             console.send(b"printf 'BLASTO_%s_READY\\n' SILENT")
             console.wait(b"BLASTO_SILENT_READY")
@@ -412,7 +419,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
                 graphical_install(console, parent, folder, failure, apps, password, engine,
-                                  bool(apps and download_test and download_test.catalog.development))
+                                  bool(download_test and download_test.catalog.development),
+                                  outage=download_test if not apps else None)
             elif phase == "install":
                 options = b""
                 if link:
@@ -552,8 +560,11 @@ def main():
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
-    parser.add_argument("--fixture-apps", action="store_true",
-                        help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--fixture-apps", action="store_true",
+                         help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture.add_argument("--fixture-outage", action="store_true",
+                         help="Reject a missing or damaged Stack Installer and finish offline on the same disk")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
     parser.add_argument("--install-docker", action="store_true",
@@ -580,7 +591,11 @@ def main():
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
-    if args.fixture_apps:
+    if args.fixture_apps or args.fixture_outage:
+        if args.usb_media:
+            parser.error("Run the offline USB test separately from product downloads.")
+        if args.fixture_outage and args.install_docker:
+            parser.error("Test fallback with the base OS only.")
         if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
         args.owner = args.recover = True
@@ -664,9 +679,11 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            if args.fixture_apps:
+            if args.fixture_apps or args.fixture_outage:
                 import guest_products
-                extra["download_test"] = resources.enter_context(guest_products.service(args.arch))
+                service = resources.enter_context(guest_products.service(args.arch))
+                extra["download_test"] = (guest_products.Outage(service, password, args.gui)
+                                          if args.fixture_outage else service)
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
