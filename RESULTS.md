@@ -385,11 +385,30 @@ The preview inspection matched all 30 copies of the app guide files in those ISO
 
 For each CPU we also checked the 15 graphical launcher names from the native catalog against Debian 13.8’s signed `Contents` index. We verified package checksums, extracted each launcher and applied the guide’s file and entry checks in a temporary directory, using the extracting user as the test owner. All 30 files contained an `Exec` entry. The two bundled applications came from the Desktop build inputs. The others came from Debian main.
 
+### Install Chromium and open the shortcut
+
+On December 25, 2026 UTC, we started a disposable copy of each restored Desktop guest and used [Common Apps](INSTALL.md#choose-common-apps) to select **Browse the web**, **Chromium** and **Add to desktop**. The tests drove the GTK controls and approved the package prompt through the LXQt authorization agent. Debian's signed packages came from the read-only test disk. Both VMs remained offline.
+
+We checked `chromium` 156.0.8078.79-1~deb13u1 with `dpkg --verify`, checked package consistency and verified the user's executable shortcut matched Debian's launcher byte for byte. The temporary package cache contained no files. We removed the test source, used `gio launch` on the shortcut and verified the Chromium window title on a local HTML page. Both disposable disks passed `qemu-img check`. This tests the installed launcher and browser. It does not measure internet performance.
+
+An earlier ARM64 run reached the authorization prompt but timed out before confirming the installation. We repeated the graphical step from a clean copy of the previously restored system with more time for keyboard input and installation.
+
+### Install htop from Debian online
+
+On December 25, 2026 UTC, we ran [the connected test](INSTALL.md#run-the-internet-test-on-github) with `package_check=apps` at [fb8df88](https://github.com/blastoinc/os/commit/fb8df882ac06a220bf3fbc9e0e23963ca841191f). Each Core VM used the owner CLI, cancelled the first installation, installed htop from Debian on the next attempt and checked the APT checkpoint. After a Btrfs restore and reboot, each VM had the original packages and retained the owner's home files. Both guests verified public DNS, HTTPS, signed package indexes and an upgrade simulation before and after recovery.
+
+| Core guest and job log | Installation ISO SHA-256 |
+| --- | --- |
+| [x86-64](https://github.com/blastoinc/os/actions/runs/51848623224/job/160295961380) | `a18b8113d5bff61da8e46780b8ca03a1b6be787fb0701431c2bda52b721b208d` |
+| [ARM64](https://github.com/blastoinc/os/actions/runs/51848633447/job/160295993518) | `7804749967290ae59200725b88434798491f85d2527770f7d5c36c33cf55c136` |
+
 ### Package estimates
 
 We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
 
-These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+We repeated the Desktop calculation with the [SVG loader](vm/desktop.packages) for the six activity icons. The 16 optional choices together required 359 new packages on x86-64 and 357 on ARM64. Debian reported 537.4 MiB to download and 2,071.1 MiB to install on x86-64, and 498.7 MiB and 2,056.2 MiB respectively on ARM64.
+
+The package estimates alone cannot establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
 
 ## Encrypted storage package checks
 

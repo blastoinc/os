@@ -15,6 +15,7 @@ import arm_host_fixture
 import common_catalog_fixture
 import outage_fixture
 import common_fixture
+import common_guest_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -388,6 +389,9 @@ RUNNERS = {
     "apps-common-shortcuts": ("os.apps.common-shortcuts.v1", {
         "scenario": span("app-shortcuts-case", 28),
     }, span("app-shortcuts-result", 1), lambda run, v: run("common", "shortcuts", v["scenario"])),
+    "apps-common-vm": ("os.apps.common-vm.v1", {
+        "scenario": span("common-vm-case", 44),
+    }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
     "apps-common-catalog": ("os.apps.common-catalog.v1", {
         "edition": span("common-edition", 2), "app": span("common-id", 26),
     }, span("common-offer", 21), common_catalog_fixture.measure),
@@ -482,7 +486,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 34),
+        "scenario": span("guest-source-case", 48),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -569,6 +573,8 @@ def measure(path, target):
         if tool == "common":
             policy = [*TARGETS[target], OUT / f"common-app-{target}"]
             return common_fixture.measure(target, policy, *args)
+        if tool == "common-vm":
+            return common_guest_fixture.measure(target, *args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":

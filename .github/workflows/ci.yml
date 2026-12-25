@@ -9,11 +9,11 @@ on:
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Select a connected Debian test (simulate or upgrade) or offline boots (tcg or kvm).
+        description: Select a connected Debian test (simulate, upgrade or apps) or offline boots (tcg or kvm).
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, tcg, kvm]
+        options: [simulate, upgrade, apps, tcg, kvm]
   pull_request:
   push:
     branches: [main]
