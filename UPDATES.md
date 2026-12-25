@@ -50,4 +50,6 @@ scripts/refresh-inputs --online --cloud 20261217-2695 --check
 
 On December 25, 2026, the offline reconstruction and online refresh both reproduced the ten architecture-specific index and package records plus InRelease. The cloud refresh matched both reviewed image digests. We built fresh setup media for both CPU targets and checked the selected files. These results establish the input selection and metadata checks for this revision. A future revision still needs its own boot and upgrade evidence.
 
+Both installed Core guests passed the [public Debian checks](RESULTS.md#public-debian-updates) before and after recovery. For a separate test that applies a real change, [upgrade one utility and restore its previous version](INSTALL.md#upgrade-one-debian-package-and-roll-back) in a disposable VM.
+
 The [installed guest test](INSTALL.md#test-a-local-debian-mirror) refreshes the three Debian suites over a restricted virtual network and installs a real Debian package. It checks the guest keyring, native package selection and Btrfs hook independently of public mirror connectivity. See [results for both CPUs](RESULTS.md#signed-debian-packages-on-an-isolated-network). Keep production sources on HTTPS.

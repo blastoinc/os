@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = runpy.run_path(str(ROOT / "tests/install-vm.py"))["launch"]
 
 
-def connected(arch, scenario):
+def connected(arch, scenario, *choice):
     """Run the hosted check with harmless build and guest stand-ins. No network access."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -36,10 +36,15 @@ def connected(arch, scenario):
                 (root / "out" / f"installed-core-{arch}").mkdir()
             else:
                 (root / "out" / arch).symlink_to("missing")
-        run = subprocess.run([entry, "unsupported" if scenario == 33 else arch], env=env, cwd=root,
+        run = subprocess.run([entry, "unsupported" if scenario == 33 else arch, *choice], env=env, cwd=root,
                              text=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
         steps = [f"build {arch} core",
                  f"guest {arch} --profile core --network-test internet --recover --timeout 4800"]
+        if choice == ("upgrade",):
+            steps[1] += " --test-debian-upgrade"
+        elif choice not in ((), ("simulate",)):
+            assert run.returncode == 2 and not run.stdout
+            return 3
         if scenario == 29:
             assert run.returncode == 0 and run.stdout.splitlines()[:2] == steps
             assert len(run.stdout.splitlines()) == 3 and "before and after restore" in run.stdout
