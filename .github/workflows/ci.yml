@@ -91,6 +91,17 @@ jobs:
         run: |
           export PATH="/usr/sbin:$PATH"
           scripts/check
+      - name: Check the installer and Common Apps on virtual displays
+        timeout-minutes: 5
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            desktop-file-utils python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape
+          desktop-file-validate installer/blasto-installer.desktop installer/blasto-apps.desktop \
+            installer/blasto-welcome.desktop
+          xvfb-run -a -s '-screen 0 800x568x24 -nolisten tcp' /usr/bin/python3 tests/installer-ui.py
+          xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
+          BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' \
+            /usr/bin/python3 tests/common-ui.py
       - name: Test download and APT signature verification
         run: |
           python3 tests/check-download-index.py

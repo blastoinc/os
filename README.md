@@ -74,7 +74,7 @@ The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `b
 
 ### Choose everyday apps
 
-At the first Desktop sign-in, [Common Apps](INSTALL.md#choose-common-apps) asks what you want to do first. Pick browsers, office apps, media tools or developer tools and decide which apps get a desktop shortcut. Everything is optional. Reopen it from the menu or run `blasto-apps` on Desktop or Core. Browsing the catalog and adding shortcuts for installed apps work offline.
+At the local owner’s first Desktop sign-in, [Common Apps](INSTALL.md#choose-common-apps) asks what you want to do first. Pick browsers, office apps, media tools or developer tools and decide which apps get a desktop shortcut. Everything is optional. Reopen it from the menu or run `blasto-apps` on Desktop or Core. Disposable preview accounts skip this step. Browsing the catalog and adding shortcuts for installed apps work offline.
 
 ### Optional Blasto products
 

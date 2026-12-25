@@ -147,18 +147,19 @@ Install `python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape desktop-file-utils` for t
 
 ```sh
 scripts/check
-desktop-file-validate installer/blasto-installer.desktop
+desktop-file-validate installer/blasto-installer.desktop installer/blasto-apps.desktop installer/blasto-welcome.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 xvfb-run -a -s '-screen 0 800x568x24' /usr/bin/python3 tests/installer-ui.py
 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24' /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
 python3 tests/check-owner.py
-xvfb-run -a -s "-screen 0 800x568x24 -nolisten tcp" /usr/bin/python3 tests/common-ui.py
+xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
+BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
 
 Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
