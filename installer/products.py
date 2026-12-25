@@ -10,8 +10,9 @@ import tempfile
 from checkpoints import require
 import engine_setup
 import home_setup
+from product_feed import checked_steps
 from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
-                   decide, packages, regular, write_links)
+                   decide, package_name, packages, regular, write_links)
 from target import LIVE, MIB
 
 BASE = LIVE / "base"
@@ -28,6 +29,7 @@ class Plan:
     files: dict = field(default_factory=dict)
     steps: tuple = ()
     docker: bool = False
+    followup: object = None
     system_mib: int = 0
 
 
@@ -117,25 +119,7 @@ def simulate(files, arch, base):
 
 
 def operations(output, wanted, arch):
-    """Keep APT's early configuration steps, including Pre-Depends barriers."""
-    unpacked, configured, steps = set(), set(), []
-    for line in output.splitlines():
-        row = line.split()
-        if not row or row[0] not in ("Inst", "Conf", "Remv", "Purg"):
-            continue
-        require(row[0] in ("Inst", "Conf") and len(row) >= 2,
-                "Unexpected package operation.")
-        name, sep, cpu = row[1].partition(":")
-        require(name in wanted and (not sep or cpu == arch), "Unexpected package in the offline plan.")
-        if row[0] == "Inst":
-            require(name not in unpacked, "Duplicate package unpack.")
-            unpacked.add(name)
-        else:
-            require(name in unpacked and name not in configured, "Unexpected package configuration.")
-            configured.add(name)
-        steps.append((row[0], name))
-    require(wanted and unpacked == configured == wanted, "Incomplete offline package plan.")
-    return tuple(steps)
+    return checked_steps(output, wanted, arch, require)
 
 
 def batches(plan):
@@ -157,7 +141,7 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
     if not plan.apps and not docker and not encrypted:
         return plan
     files = dependencies(plan.apps, arch, BASE, runtime)
-    files.update({name + "-desktop": item for name, item in plan.apps.items()})
+    files.update({package_name(name): item for name, item in plan.apps.items()})
     if docker:
         files.update(engine_setup.packages(arch, login))
     system_mib = 0
@@ -165,24 +149,31 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
         storage = home_setup.packages(arch)
         system_mib = home_setup.select(disk.size, len(storage)).system_mib
         files.update(storage)
+    space(disk, files, estimator, system_mib=system_mib)
+    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker,
+                system_mib=system_mib)
+
+
+def space(disk, files, estimator=(ESTIMATOR,), *, system_mib=0):
+    """Allow for the full selection even when clients are installed after login."""
     stats = os.statvfs(BASE)
     used = (stats.f_blocks - stats.f_bfree) * stats.f_frsize
     installed = sum(p.kib for p in files.values())
-    archives = sum((p.file.stat().st_size + 1023) // 1024 for p in files.values())
+    sizes = [p.file.stat().st_size if isinstance(p, Package) else p.size for p in files.values()]
+    archives = sum((size + 1023) // 1024 for size in sizes)
     estimate = int(subprocess.check_output([*estimator, str(len(files)), str(installed), str(archives)],
                                             timeout=15))
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
-    usable = system_mib * MIB if encrypted else disk.size - 128 * MIB
+    usable = system_mib * MIB if system_mib else disk.size - 128 * MIB
     require(estimate > 0 and used + (estimate + 1024) * MIB <= usable,
             "Use a larger disk or select fewer packages.")
-    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker, system_mib)
 
 
 def apply(root, plan, progress):
     """Install authenticated packages into the new root before the first checkpoint."""
     if plan.apps or plan.docker or plan.system_mib:
-        expected = {name + "-desktop" for name in plan.apps}
-        labels = [PRODUCTS[name] for name in plan.apps]
+        expected = {package_name(name) for name in plan.apps}
+        labels = ["Blasto Stack Installer" if name == "core" else PRODUCTS[name] for name in plan.apps]
         if plan.docker:
             expected.update(engine_setup.NAMES)
             labels.append("Docker Engine, Compose and Buildx")

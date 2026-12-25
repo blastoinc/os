@@ -61,6 +61,7 @@ scripts/media-home "$arch" "$work"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"
+scripts/media-products "$arch" "$profile" "$work"
 scripts/media-apps "$arch" "$profile" "$work"
 (cd "$work/early"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../iso/blasto/initrd)
 # Replace the working byte copy. Never put the original partition or its free

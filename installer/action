@@ -15,7 +15,8 @@ if __name__ == "__main__":
     sys.path.insert(0, "/usr/lib/blasto-live")
 
 from checkpoints import Refused, require, run
-from products import catalogue, choices, prepare
+from products import choices
+import delivery
 from install import install
 from target import detect
 import rollback
@@ -68,11 +69,13 @@ def dispatch(request, disk):
         plan = disk.decision("")
         require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
         arch = run("dpkg", "--print-architecture")
-        available, warning = catalogue(disk.profile, arch)
-        prepare(apps, trial, disk, arch, available, docker=docker, encrypted=encrypted)
+        catalog, warning = delivery.catalogue(disk.profile, arch)
+        available = catalog.entries if catalog else {}
+        order = delivery.review(apps, trial, disk, arch, catalog, docker, encrypted=encrypted)
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
              confirmation=disk.confirmation, products=choices(disk.profile, available), warning=warning,
-             docker=engine_setup.offer(arch), home_system_mib=home_setup.offer(arch, disk.size))
+             docker=engine_setup.offer(arch), downloads=order.summary(),
+             home_system_mib=home_setup.offer(arch, disk.size))
     elif op == "check-efi":
         require(not request["confirmation"], "Unexpected EFI confirmation.")
         emit(**efi.inspect(disk))
@@ -101,6 +104,9 @@ def dispatch(request, disk):
 if __name__ == "__main__":
     try:
         main()
+    except delivery.BeforeWrite as error:
+        emit(error=str(error), before_write=True)
+        sys.exit(1)
     except (Refused, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         emit(error=str(error))
         sys.exit(1)

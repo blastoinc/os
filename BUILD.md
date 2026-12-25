@@ -147,13 +147,13 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
-All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. [Product verification](APPS.md#check-private-product-installers) works in a separate host folder. No app folder is an ISO input.
+All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. The optional [product feed](APPS.md#prepare-a-download-feed) uses a separate host folder to check signatures and generate download metadata. Only the HTTPS location and verified package descriptions enter the live installer. A standard build omits that metadata. Leave `BLASTO_PRODUCT_URL`, `BLASTO_PRODUCT_TRUST` and `BLASTO_PRODUCT_TEST_CA` unset for standard images.
 
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 
 This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
 
-To try the standard ISO on another computer, run `scripts/preview-kit arm64 desktop` with the matching CPU and edition. Keep the original build inputs until it finishes. Copy the [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) and compare the ISO digest with the build host.
+To move a standard build to another computer, append `--preview-zip` to the build command. For an existing verified build, run `scripts/preview-kit arm64 desktop --zip` with its CPU and edition. Keep the powered-off build disk and inputs in place until the archive check finishes. Follow the [transfer instructions](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) to compare the ZIP and ISO digests. Omit `--zip` for a [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder).
 
 ### How the live filesystem is built
 

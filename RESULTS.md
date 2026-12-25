@@ -83,6 +83,19 @@ On December 25, the [transfer tool](DOWNLOADS.md#make-a-private-vm-test-folder) 
 
 These are local transfer checks. Copying to a Mac or Windows machine, starting the images on vendor hypervisors, publisher signatures and final licensing review remain pending.
 
+### Private VM ZIP checks
+
+On December 25, 2026 UTC the [ZIP builder](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) inspected four standard ISOs and their source guests. The inputs came from the [Core](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974) and [Desktop](https://github.com/blastoinc/os/commit/cffe52f458b0091a0a5b5bd881440fe607c10663) builds. The archive [implementation](https://github.com/blastoinc/os/commit/a52c73784ca0ea195b3bb9873428edf3516b97c4) was the same in all four runs.
+
+| Edition | CPU | ZIP bytes | Checksums inside |
+| --- | --- | ---: | ---: |
+| Desktop | arm64 | 801,832,633 | 471 |
+| Desktop | amd64 | 795,535,042 | 471 |
+| Core | arm64 | 409,544,157 | 232 |
+| Core | amd64 | 389,619,157 | 232 |
+
+On Linux, the writer reopened every archive and verified all member digests. An independent `unzip -tq` and extraction followed. Each ZIP matched its outer SHA-256 digest. Every file listed in `SHA256SUMS` passed `shasum -a 256 -c`. The four extracted ISOs passed the original checksums and byte-for-byte comparisons with the build originals. These are private developer previews. Mac and Windows extraction, vendor hypervisors and public distribution remain unverified.
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.

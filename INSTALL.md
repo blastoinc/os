@@ -52,7 +52,9 @@ blasto-install --preview
 blasto-install
 ```
 
-On Desktop, the next page offers [optional Blasto links](APPS.md). Review the summary before confirming, or skip all products. The OS works offline without signup. A trial menu entry opens the service only when you click it after boot. No edition carries product installers. Blasto Core will be required for product downloads.
+On Desktop, the next page offers [optional Blasto products](APPS.md). Every item starts on **Skip**. The base OS and menu links work without a product download or signup. A trial shortcut opens the service only when you choose it after login. No edition carries product installers.
+
+On a [build with approved downloads](APPS.md#choose-products-in-setup), choose desktop apps individually. Selecting an app requires **Blasto Core** and a password-protected local owner. Review the service list before confirming the disk. After reboot, open **Finish Blasto setup** or run `blasto-products`. Approving the full service stack is a separate choice. Press Enter at that prompt to stop. No desktop app installs until service setup succeeds.
 
 To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. Omit all options to skip.
 

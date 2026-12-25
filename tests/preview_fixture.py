@@ -55,12 +55,16 @@ def installer(case):
     paths = ["init", "bin/busybox", "install/usr/bin/blasto-install"]
     if case in (15, 16):
         paths.append("install/usr/bin/blasto-installer")
+    if case == 38:
+        paths.append("install/usr/lib/blasto-live/product-test-ca.pem")
+    if case == 39:
+        paths.append("install/usr/lib/blasto-live/products.json")
     if case == 18:
         paths.append("init")
     if case == 19:
         paths.pop()
-    desktop = case in (15, 17, 35, 36)
-    if case in (35, 36):
+    desktop = case in (15, 17, 35, 36, 39)
+    if case in (35, 36, 39):
         paths.append("install/usr/bin/blasto-installer")
     for index, path in enumerate(("install/usr/bin/blasto-guest", "install/usr/lib/blasto-live/guest_report.py",
                                   "install/usr/lib/blasto/guest-check")):

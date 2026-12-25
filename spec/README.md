@@ -11,6 +11,10 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Stack decisions](apps-stack-action.blastospec) | Separate preview, service consent and completion | Native Blasto action |
+| [Product metadata](apps-metadata.blastospec) | Keep payloads out of the image and isolate the test VM | Generated files and rejection paths |
+| [Download setup](apps-setup-download.blastospec) | Require Core for every app and delay the clients | Review, APT simulation and installed menu |
+| [Service setup](apps-services.blastospec) | Ask the owner before starting the full stack | Service completion, cancellation and selective retries |
 | [Product media](apps-media.blastospec) | Keep products off all installation media | ISO staging, initramfs and package audits |
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
@@ -48,6 +52,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
+| [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
@@ -172,7 +177,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Distribution inventory
 
-[os.release.preview.v1](preview-kit.blastospec) revision 2 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image.
+[os.release.preview.v1](preview-kit.blastospec) revision 3 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image. Case 38 rejects the isolated download test certificate on exported media.
+
+[os.release.portable.v1](release-portable.blastospec) revision 1 checks the [portable ZIP](../release/portable.py) with the native ISO selector, actual compression, file digests and temporary inputs. The [fixture](../tests/portable_fixture.py) replaces disk inspection with a test inventory, then exercises the real manifest writer, ZIP reader and destination checks. Cases include altered files, missing notices, duplicate names, wrong metadata, archive damage and conflicting build options. Output 0 means refusal, 1 a verified ZIP, 2 a normal folder, 3 a repeatable ZIP and 4 invalid options rejected before a build starts.
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
 
@@ -204,7 +211,7 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 
 ### Optional app setup
 
-[os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Revision 2 adds choice 4 to install an app with its own trial signup link. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU. Output 9 is the exact package name and plan URL. Output 10 means the product has no confirmed individual trial page.
+[os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Revision 2 adds choice 4 to install an app with its own trial signup link. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU. Output 9 is the exact package name and plan URL. Output 10 means the product has no confirmed individual trial page. Revision 3 maps a direct Core request to output 11, the `stack-installer` Debian package.
 
 Revision 2 includes two signed lists that match deliberately incomplete archives with readable control fields. The runner verifies the signatures and digests separately before checking refusal.
 
@@ -212,9 +219,18 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
+[os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients and an unsupported trial operation. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed and unknown. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action.
+
+[os.apps.metadata.v1](apps-metadata.blastospec) tests the [media builder and isolated QEMU options](../tests/metadata_fixture.py). Outputs 0–5 mean refusal, no metadata, verified pins, test pins with public test certificate, isolated adapter and refused VM command respectively.
+
+[os.apps.setup-download.v1](apps-setup-download.blastospec) exercises the [live planner](../tests/delivery_fixture.py) with the native decision tools, temporary files, signed test packages and an empty APT database. Outputs 0–9 are refusal, skip, link, review, resolved Stack package set, catalog warning, no catalog, staged launcher, safe preflight error and later write error.
+
+[os.apps.services.v1](apps-services.blastospec) tests the [owner handoff](../tests/service_fixture.py). It replaces external service execution and package changes with recorded calls. Outputs 0–10 mean refusal, cancellation, service failure, initial success, resume, user command, installed, absent, selective download, no client needed and restricted APT plan. Results 11 and 12 use real APT and dpkg in a temporary unprivileged database for one or two local archives. A successful run with a fixture cannot qualify a commercial service.
+
+
 [os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
 
-[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Cases 0–17 exercise transfers and cases 18–22 cover the handoff. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
+[os.apps.transfer.v1](apps-transfer.blastospec) measures requests, response handling, bytes checked before parsing and the selected subset. Revision 2 covers transfers in cases 0–17, the handoff in 18–22 and a missing, redirected, inert or writable CLI in 23–26. Results are 0 for refusal, 2 for the Stack and library set, 3 for two selected clients and 4 for a subset containing Core. Run [the loopback HTTPS check](../tests/check-product-feed.py) separately to verify curl, TLS and both architectures’ real test archives.
 
 [os.apps.media.v1](apps-media.blastospec) revision 3 tests exclusion on both editions. The [runner](../tests/app_media_fixture.py) exercises staged products, legacy options, unexpected contents, Docker, encrypted home, wrong CPUs, changed paths and package records. Output 0 means an allowed product-free result and 1 means refusal. Previous private media inclusion is retired.
 
