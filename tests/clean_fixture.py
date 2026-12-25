@@ -58,18 +58,45 @@ def accounts(folder, case):
 def measure(arch, case):
     profile = "desktop" if case == 1 else "bad" if case == 22 else "core"
     with TemporaryDirectory() as work:
+        if 34 <= case <= 42:
+            required = "python3-gi\ngir1.2-gtk-3.0\n"
+            def entry(name, target=arch):
+                return f"{'a' * 64}  ./{name}_1.0_{target}.deb\n"
+            other = "amd64" if arch == "arm64" else "arm64"
+            inputs = {
+                34: entry("python3-gi") + entry("gir1.2-gtk-3.0"),
+                35: entry("python3-gi"),
+                36: entry("gir1.2-gtk-3.0"),
+                37: entry("python3-gi", other) + entry("gir1.2-gtk-3.0"),
+                38: entry("python3-gi") * 2 + entry("gir1.2-gtk-3.0"),
+                39: entry("python3-gi") + entry("gir1.2-gtk-3.0") + entry("data", "all"),
+                40: "",
+                41: entry("python3-gi") + entry("gir1.2-gtk-3.0") + "broken\n",
+                42: entry("python3-gi") + entry("gir1.2-gtk-3.0") + entry("data", other),
+            }
+            try:
+                audit.verify_desktop_cache(arch, required, inputs[case])
+            except ValueError:
+                return 1
+            return 0
         if case >= 28:
             identity = ('ID=debian\nVERSION_CODENAME=trixie\nIMAGE_ID=blasto-os\n'
                         'PRETTY_NAME="Blasto OS (Debian 13, development)"\n')
-            profile = "desktop" if case in (29, 32) else "core"
-            if case == 29:
+            profile = "desktop" if case in (29, 32, 43, 44) else "core"
+            if case in (29, 43, 44):
                 identity += "LOGO=blasto-os\n"
             if case == 30:
                 identity = "ID=debian\nVERSION_CODENAME=trixie\n"
             cpu = "all" if case == 33 else arch
             version = "2" if case == 31 else "1"
+            entries = f"blasto-hw\t1\t{cpu}\n"
+            if profile == "desktop":
+                if case != 43:
+                    entries += f"python3-gi\t1\t{arch}\n"
+                if case != 44:
+                    entries += f"gir1.2-gtk-3.0\t1\t{arch}\n"
             try:
-                audit.verify_source(identity, profile, arch, f"blasto-hw\t1\t{cpu}\n", version)
+                audit.verify_source(identity, profile, arch, entries, version)
             except ValueError:
                 return 1
             return 0

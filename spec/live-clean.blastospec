@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.clean.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
   "inputs": {
-    "scenario": {"min":0,"max":33,"unit":"clean-case"}
+    "scenario": {"min":0,"max":44,"unit":"clean-case"}
   },
   "output": {"min":0,"max":1,"unit":"clean-result"},
   "examples": [
@@ -41,6 +41,17 @@
     {"id":"old-guest","rule":"Refuse a stale, unbranded Debian build.","inputs":{"scenario":30},"expected":1},
     {"id":"tool-version","rule":"Refuse a base containing an earlier tool revision.","inputs":{"scenario":31},"expected":1},
     {"id":"desktop-logo","rule":"Reject a Desktop guest without the branded icon setting.","inputs":{"scenario":32},"expected":1},
-    {"id":"tool-target","rule":"Require the tool for the requested architecture.","inputs":{"scenario":33},"expected":1}
+    {"id":"tool-target","rule":"Require the tool for the requested architecture.","inputs":{"scenario":33},"expected":1},
+    {"id":"desktop-cache","rule":"Accept a complete Desktop package cache for the selected CPU.","inputs":{"scenario":34},"expected":0},
+    {"id":"cache-no-gtk","rule":"Require GTK introspection data before building a Desktop guest.","inputs":{"scenario":35},"expected":1},
+    {"id":"cache-no-python","rule":"Require the Python GTK bindings before building a Desktop guest.","inputs":{"scenario":36},"expected":1},
+    {"id":"cache-other-cpu","rule":"Reject executable packages for another CPU.","inputs":{"scenario":37},"expected":1},
+    {"id":"cache-duplicate","rule":"Reject ambiguous cached packages.","inputs":{"scenario":38},"expected":1},
+    {"id":"cache-all","rule":"Accept architecture-independent packages alongside native programs.","inputs":{"scenario":39},"expected":0},
+    {"id":"cache-empty","rule":"Reject an empty Desktop cache.","inputs":{"scenario":40},"expected":1},
+    {"id":"cache-damaged","rule":"Reject malformed package records.","inputs":{"scenario":41},"expected":1},
+    {"id":"cache-mixed","rule":"Reject a mixed CPU cache even if required packages match.","inputs":{"scenario":42},"expected":1},
+    {"id":"desktop-python","rule":"Reject Desktop images with missing Python bindings.","inputs":{"scenario":43},"expected":1},
+    {"id":"desktop-gtk","rule":"Reject Desktop images with missing GTK data.","inputs":{"scenario":44},"expected":1}
   ]
 }

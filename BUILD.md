@@ -87,6 +87,8 @@ scripts/cache-profile amd64 desktop
 python3 tests/boot.py amd64 --profile desktop --timeout 4800
 ```
 
+The seed check stops before creating a VM disk if the cached profile lacks a requested package, has duplicates or contains another CPU's binaries. Rebuild the profile cache if prompted. The live builder also checks the installed GTK dependencies.
+
 Desktop adds Xorg, LXQt, Openbox, PCManFM-Qt, QTerminal, Firefox ESR, NetworkManager and PipeWire. The graphical session starts on tty1. The smoke test checks the window manager, panel, file manager, desktop resolution and network service. It asks Firefox to render a local page offline and captures the guest screen as `out/desktop-amd64/offline.ppm`. Try `BLASTO_PROFILE=desktop scripts/vm amd64 offline` on a local Linux desktop. **Blasto System Report** is in the application menu.
 
 ```sh

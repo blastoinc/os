@@ -21,6 +21,7 @@ if [[ $profile != core ]]; then
     extras=("$stage"/{packages.sha256,install-packages})
 fi
 if [[ $profile == desktop ]]; then
+    python3 -I live/audit.py desktop-cache "$arch" "$stage/packages.sha256"
     cp desktop/{install,defaults} "$stage/"
     mkdir "$stage/artwork"
     scripts/brand-assets "$stage/artwork"
