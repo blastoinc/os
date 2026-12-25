@@ -129,9 +129,27 @@ with TemporaryDirectory() as tmp:
         title = apps.GOALS[key][0]
         click(title)
         show("All apps" if key == "all" else title, "apps-" + key)
+        if key != "all":
+            nav = control("All apps")
+            assert nav.is_ancestor(window.body if window.compact else window.bar)
         empty()
         keyboard()
         click("Back")
+    # Two digits make the action wider than a fresh category. Check every
+    # activity again with all 16 optional apps selected, without installing.
+    click("See all apps")
+    for app in catalog:
+        if app.package not in present:
+            click("Install · " + app.title)
+    show("All apps")
+    assert control("Continue (16)").is_sensitive()
+    click("Back")
+    click("Work and study")
+    show("Work and study")
+    keyboard()
+    click("All apps")
+    show("All apps")
+    assert control("Continue (16)").is_sensitive() and not window.pins
     assert not calls
     click("Skip for now")
     assert not window.get_visible() and not calls

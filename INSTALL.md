@@ -19,6 +19,10 @@ For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS
 
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
+### Power settings during sign-in
+
+On a recognized VM without a battery, power supply or lid, Desktop uses [session defaults](desktop/vm-power.conf) to keep LXQt power notices from covering the installer or app guide. Idle monitoring stays on. The [login check](desktop/vm-power) runs on the current machine, so a laptop or a VM with a power device keeps normal detection. Your own LXQt settings have priority. These defaults do not change the host or turn off other notifications.
+
 ### Inspect a VM before setup
 
 In the live session, open **Blasto VM Check** in LXQt or run the following command in a terminal. It needs no administrator access.
@@ -155,7 +159,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
-Allow extra space for package indexes, temporary downloads, application data and future updates. These are APT estimates from Debian 13.8. Your package versions and the security updates available at install time can change the totals.
+Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
 
 ### Downloads and recovery
 
@@ -192,7 +196,7 @@ BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -no
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. It also selects all 16 optional apps and checks that the buttons fit with a two-digit count. On narrow displays **All apps** moves to the top of the list. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
 
 Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
