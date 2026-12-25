@@ -177,3 +177,14 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Installed VM network tests
 
 [os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
+
+### EFI recovery
+
+`os.recovery.efi.v1` revision 1 covers the native decision, menu, root and FAT
+pairing, fallback directory contents and publication without replacement.
+Scenarios 0–8 exercise the policy, 9–15 and 28–29 use unexpected EFI layouts,
+16–24 and 30–31 change system metadata, and 25–27 exercise file publication.
+Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU,
+unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
+copy, existing file preserved and failed copy cleaned up. Run the separate
+`--efi-repair` drill before claiming firmware boot coverage.
