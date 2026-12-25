@@ -28,6 +28,24 @@ The [download index](release/DOWNLOADS.md) supports a separate publisher signatu
 
 There is no official signed release yet. The local [private VM test folder](#make-a-private-vm-test-folder) below is unsigned. A local hash alone cannot establish who built the image.
 
+## Move one file to a Mac or Windows PC
+
+Use this for a **private, unsigned VM test**. Build on a [prepared Linux host](BUILD.md#host-prerequisites). Pick one row. A fresh build checks the native tools, assembles standard media, boots the ISO twice in QEMU and verifies the archive.
+
+| Target computer | Fresh build command | File in `out/previews/` |
+| --- | --- | --- |
+| Apple silicon Mac | `scripts/build-iso arm64 desktop --preview-zip` | `blasto-desktop-arm64-preview.zip` |
+| Intel Mac or x86-64 Windows PC | `scripts/build-iso amd64 desktop --preview-zip` | `blasto-desktop-amd64-preview.zip` |
+
+Already built the ISO? Run `scripts/preview-kit arm64 desktop --zip` or `scripts/preview-kit amd64 desktop --zip` in the original checkout. For the console edition, substitute `core` for `desktop`. Keep all build inputs in place and reserve space for two additional ISO copies plus temporary filesystem inspection. Use standard images without additional packages or a product feed. The [archive writer](release/portable.py) checks each file again after compression and refuses to replace an existing ZIP.
+
+1. Save both SHA-256 values printed by the Linux build host. Keep them separate from the transferred file. Copy only the ZIP to a private folder on your other computer.
+2. Check the archive **before opening it**. On an Apple silicon Mac, open Terminal in that folder and run `shasum -a 256 blasto-desktop-arm64-preview.zip`. Use `amd64` on an Intel Mac. On x86-64 Windows, use PowerShell and run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64-preview.zip`. Stop if the value differs from the Linux ZIP digest.
+3. Double-click the ZIP in Finder or choose **Extract All** in Windows Explorer. Open the folder containing `README.txt`. Check the ISO using the command printed in that guide and compare it with the Linux ISO digest. A local checksum cannot verify the publisher.
+4. Create a new UEFI Linux VM with [one empty virtual disk](INSTALL.md#prepare-a-virtual-machine). Choose the extracted `.iso` as the virtual DVD. Start with networking and shared folders disabled. Try the live desktop, then use **Install Blasto OS** if the guest recognizes the correct blank drive. Shut down and eject the ISO before booting from disk.
+
+The same ISO can be kept for recovery. These are manual test steps. [Parallels Desktop](#parallels-setup-to-qualify), VMware and Hyper-V require direct testing before support can be claimed. Keep the preview private.
+
 ## Make a private VM test folder
 
 Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.
