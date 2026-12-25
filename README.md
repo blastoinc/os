@@ -48,6 +48,8 @@ Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `
 
 These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Test Docker Engine, Compose and Buildx as an optional developer profile.
 
+The [Btrfs checkpoint tests](RECOVERY.md) restore the system separately from home, logs and container data. Keep independent backups for a lost or damaged disk.
+
 Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native adviser with Docker. A local build can also export offline Docker archives and a combined OCI image.
 
 ## What we write in Blasto

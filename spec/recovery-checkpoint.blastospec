@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "operation": "os.recovery.checkpoint.v1",
+  "revision": 1,
+  "purpose": "Decide whether the Btrfs updater can attempt a read-only system checkpoint before a package transaction.",
+  "inputs": {
+    "layout": {"min":0,"max":1,"unit":"layout"},
+    "packages": {"min":0,"max":2,"unit":"packages"},
+    "data": {"min":0,"max":4294967295,"unit":"mib"},
+    "metadata": {"min":0,"max":4294967295,"unit":"mib"},
+    "estimate": {"min":0,"max":4294967295,"unit":"mib"}
+  },
+  "output": {"min":0,"max":5,"unit":"checkpoint"},
+  "examples": [
+    {"id":"ordinary","rule":"A consistent single disk with sufficient free data and metadata can attempt a checkpoint.","inputs":{"layout":0,"packages":0,"data":4096,"metadata":240,"estimate":128},"expected":5},
+    {"id":"minimum","rule":"Preserve at least 512 MiB for recovery and 64 MiB of metadata.","inputs":{"layout":0,"packages":0,"data":640,"metadata":64,"estimate":128},"expected":5},
+    {"id":"metadata","rule":"Reject one MiB below the metadata minimum.","inputs":{"layout":0,"packages":0,"data":640,"metadata":63,"estimate":128},"expected":4},
+    {"id":"headroom","rule":"Reject one MiB below the remaining data minimum.","inputs":{"layout":0,"packages":0,"data":639,"metadata":64,"estimate":128},"expected":3},
+    {"id":"full","rule":"Never wrap the data reserve on a full filesystem.","inputs":{"layout":0,"packages":0,"data":0,"metadata":64,"estimate":128},"expected":3},
+    {"id":"large","rule":"Compare very large estimates without overflow.","inputs":{"layout":0,"packages":0,"data":4294967295,"metadata":64,"estimate":4294967295},"expected":3},
+    {"id":"unknown","rule":"Missing update estimates must stop the update.","inputs":{"layout":0,"packages":0,"data":4096,"metadata":128,"estimate":0},"expected":2},
+    {"id":"busy","rule":"Prevent a checkpoint if the package database is locked by a different transaction.","inputs":{"layout":0,"packages":1,"data":4096,"metadata":128,"estimate":100},"expected":1},
+    {"id":"incomplete","rule":"Prevent a checkpoint of a partially configured package set.","inputs":{"layout":0,"packages":2,"data":4096,"metadata":128,"estimate":100},"expected":1},
+    {"id":"other","rule":"Refuse a foreign or unknown layout.","inputs":{"layout":1,"packages":0,"data":4096,"metadata":128,"estimate":128},"expected":0}
+  ]
+}

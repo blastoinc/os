@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "operation": "os.recovery.restore.v1",
+  "revision": 1,
+  "purpose": "Restore an offline root only after confirmation and clone checks. Preserve the checkpoint and the previous system.",
+  "inputs": {
+    "scenario": {"min":0,"max":10,"unit":"recovery-case"}
+  },
+  "output": {"min":0,"max":6,"unit":"recovery-outcome"},
+  "examples": [
+    {"id":"normal","rule":"Activate a verified clone in one exchange and keep the displaced root.","inputs":{"scenario":0},"expected":0},
+    {"id":"cancel","rule":"An empty answer leaves the old root alone.","inputs":{"scenario":1},"expected":1},
+    {"id":"other-disk","rule":"A phrase naming another filesystem cannot approve this disk.","inputs":{"scenario":2},"expected":1},
+    {"id":"other-record","rule":"A phrase naming a different checkpoint cannot approve this checkpoint.","inputs":{"scenario":3},"expected":1},
+    {"id":"mounted","rule":"Reject a system mounted elsewhere before preparing a clone.","inputs":{"scenario":4},"expected":2},
+    {"id":"remounted","rule":"Check again for other mounts just before committing the exchange.","inputs":{"scenario":5},"expected":2},
+    {"id":"invalid","rule":"A checkpoint that fails verification must not be activated.","inputs":{"scenario":6},"expected":3},
+    {"id":"read-only","rule":"Refuse a read-only replacement root.","inputs":{"scenario":7},"expected":4},
+    {"id":"changed","rule":"Reject a clone whose verified boot file differs.","inputs":{"scenario":8},"expected":4},
+    {"id":"interrupted","rule":"An error on the first filesystem sync leaves the original root active.","inputs":{"scenario":9},"expected":5},
+    {"id":"busy","rule":"Concurrent recovery must not replace the current root.","inputs":{"scenario":10},"expected":6}
+  ]
+}

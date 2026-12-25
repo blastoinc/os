@@ -1,0 +1,26 @@
+#!/bin/bash
+# Use the regular launcher and a temporary copy of the seed generator.
+# Only a brand-new guest image and a sparse file inside it are writable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?usage: tests/snapshot-vm amd64|arm64}
+[[ $arch == amd64 || $arch == arm64 ]]
+test -x "out/snapshot-$arch"
+work=$(mktemp -d out/snapshot-test.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work"/{scripts,vm,out}
+cp scripts/{vm,seed} "$work/scripts/"
+cp vm/{images.sha512,sources.sha256,user-data} "$work/vm/"
+cp "out/blasto-hw-$arch.deb" "$work/out/"
+ln -s "$PWD/out/cache" "$work/out/cache"
+cp tests/snapshot-guest "$work/vm/provision"
+cp recovery/checkpoints.py tests/check-snapshots.py "$work/vm/"
+cp "out/snapshot-$arch" "$work/vm/policy"
+# Attach test-only files after the regular seed is assembled.
+cat >>"$work/scripts/seed" <<'SEED'
+mcopy -i "$dir/seed.img" vm/{checkpoints.py,check-snapshots.py,policy} ::
+SEED
+log="out/snapshot-$arch.log"
+BLASTO_PROFILE=core timeout 1600 "$work/scripts/vm" "$arch" provision </dev/null >"$log" 2>&1
+grep -a '^BLASTO_BTRFS_' "$log"
+grep -aq '^BLASTO_BTRFS_PASSED' "$log" && grep -aq '^BLASTO_PROVISIONED' "$log"
