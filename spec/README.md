@@ -17,6 +17,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
+| [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
@@ -198,7 +199,12 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ## Installed VM network tests
 
-[os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
+[os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
+
+
+### Isolated Debian archive
+
+[os.vm.debian-mirror.v1](debian-mirror.blastospec) tests [archive preparation](../tests/guest_mirror.py) and the [reader](../tests/mirror_http.py). The [fixture](../tests/mirror_fixture.py) substitutes the signature verifier on generated documents. Cases 0–17 cover admission of the three suites and one package. Cases 18–27 cover the exact file list and responses. Outputs 0–4 mean rejected preparation, ready, rejected request, delivered package and delivered metadata. Test the real signatures with the [installed guest procedure](../INSTALL.md#test-a-local-debian-mirror).
 
 ### EFI recovery
 
