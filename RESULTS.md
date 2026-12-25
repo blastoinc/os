@@ -112,6 +112,21 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
 
+## Missing EFI boot file
+
+On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missing-efi-loader) passed on two fresh offline QEMU Core VMs at [83933fd](https://github.com/blastoinc/os/commit/83933fd950c063739ed53d01074a0f0eb41cd2ef). Each installer created a 4 GiB virtual system disk with a local owner. The guest saved a copy of the fallback loader and removed it from the 128 MiB FAT partition.
+
+| Check | amd64 with OVMF | arm64 with AAVMF |
+| --- | --- | --- |
+| Missing file recognized, first repair cancelled | Passed | Passed |
+| Confirmed repair added one fallback file | `BOOTX64.EFI` | `BOOTAA64.EFI` |
+| Another repair left the file in place | Passed | Passed |
+| Boot from disk, sign in and use sudo | Passed | Passed |
+| Boot menu, fstab and package database hashes unchanged | Passed | Passed |
+| Home and root markers preserved, disk image check clean | Passed | Passed |
+
+These runs used unsigned development media and the current generated kernel menu. They cover a missing file in an intact directory on a healthy filesystem. They do not address file corruption, damaged FAT, Secure Boot or a physical firmware failure.
+
 ## Optional products
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.

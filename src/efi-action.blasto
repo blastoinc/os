@@ -1,0 +1,43 @@
+// Recovery can add one missing fallback loader on an identified Blasto VM.
+// Existing entries and other layouts are never replacement candidates.
+function decide(arch: string, menu: string, layout: string, status: string, consent: string): string {
+    if (consent === "cancel") {
+        return "cancelled";
+    }
+    if (arch !== "amd64" && arch !== "arm64") {
+        return "wrong-cpu";
+    }
+    if (menu !== arch) {
+        return "wrong-menu";
+    }
+    if (layout !== "paired-offline") {
+        return "wrong-disk";
+    }
+    if (status === "present") {
+        return "keep-existing";
+    }
+    if (status !== "missing") {
+        return "unexpected-files";
+    }
+    if (consent === "inspect") {
+        return "confirm-efi";
+    }
+    if (consent !== "matched") {
+        return "refused";
+    }
+    return "add-loader";
+}
+
+function main(arch: string, menu: string, layout: string, status: string, consent: string): void {
+    console.log(decide(arch, menu, layout, status, consent));
+}
+
+test(decide("amd64", "amd64", "paired-offline", "missing", "inspect") === "confirm-efi");
+test(decide("arm64", "arm64", "paired-offline", "missing", "matched") === "add-loader");
+test(decide("amd64", "amd64", "paired-offline", "present", "matched") === "keep-existing");
+test(decide("arm64", "arm64", "paired-offline", "other", "matched") === "unexpected-files");
+test(decide("amd64", "amd64", "unknown", "missing", "matched") === "wrong-disk");
+test(decide("arm64", "amd64", "paired-offline", "missing", "matched") === "wrong-menu");
+test(decide("other", "other", "paired-offline", "missing", "matched") === "wrong-cpu");
+test(decide("arm64", "arm64", "paired-offline", "missing", "cancel") === "cancelled");
+test(decide("arm64", "arm64", "paired-offline", "missing", "other") === "refused");
