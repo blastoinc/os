@@ -58,6 +58,8 @@ assert "--app-and-trial-link ID" in output
 for args in (["--app-and-trial-link", "vibe", "--app", "vibe"],
              ["--app-and-trial-link", "vibe", "--link", "vibe"],
              ["--checkpoints", "--app-and-trial-link", "vibe"],
+             ["--check-efi", "--app-and-trial-link", "vibe"],
+             ["--repair-efi", "--app-and-trial-link", "bots"],
              ["--link", "vibe", "--app", "vibe"], ["--app", "node", "--app", "node"],
              ["--checkpoints", "--trial"], ["--restore", "any", "--app", "vibe"],
              ["--trial-days", "14"], ["--trial", "14"]):

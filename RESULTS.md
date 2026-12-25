@@ -135,6 +135,12 @@ In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/product
 
 The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
 
+### Installing an app with a trial link
+
+On December 25, the [graphical setup test](https://github.com/blastoinc/os/commit/75ae95ae17f3b93e0cdbbb9dbdb7b8f4e9e97ed2) installed the signed Vibe fixture on amd64 and added its individual trial signup link in one selection. It skipped the Pulse package and added the Bots trial page, Command Center information page and general signup page. Both the first boot and the boot after Btrfs recovery verified the chosen package, the four links, owner sign-in, administrator access and the LXQt panel. The final disk check found no errors. This run used the earlier live filesystem build.
+
+Both adding a link and installing a fixture are offline actions. This test cannot establish that a commercial account can activate a trial.
+
 ### Private amd64 application startup
 
 On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
