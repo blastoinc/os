@@ -107,7 +107,7 @@ scripts/guest-sources prepare
 scripts/guest-sources verify
 ```
 
-Both commands rebuild the guest tools in a new private directory using the committed Blasto files, packaging scripts and notices. The [source checker](guest_sources.py) compares the generated Rust and the amd64 and arm64 packages byte for byte with the original build. It also reads the control fields and checks both package versions and CPU labels.
+Both commands rebuild the guest tools in a new private directory using the committed Blasto files, packaging scripts and notices. The [source checker](guest_sources.py) compares each generated Rust file, both Debian packages and every native executable for amd64 and arm64 byte for byte with the original build. This includes the Common Apps and installer policies that ship outside the guest package. It also reads the control fields and checks both package versions and CPU labels.
 
 - `prepare` creates `out/blasto-hw-sources.tar` without replacing existing files. Save the reported SHA-256 and Git revision with the package inventory.
 - `verify` reconstructs the expected archive from the same trusted revision and compares every byte. It runs the build scripts from that checkout. It never runs files from the supplied archive.
@@ -115,7 +115,7 @@ Both commands rebuild the guest tools in a new private directory using the commi
 
 A mismatch can indicate different compilers, linkers or host libraries. Record the build environment and investigate the first difference. Do not replace the expected hashes to make a comparison pass.
 
-The archive includes no binary packages, compiler, guest image, user files or installation kits. Its scope is the first-party guest package. Preserve the other OS sources, modifications, toolchain materials and license notices separately. A matching build cannot establish publisher identity or permission to distribute an image.
+The archive contains committed build inputs and hashes. It excludes compiled programs, binary packages, compilers, guest images, user files and installation kits. The checker starts from the committed Blasto files. Each program needs a Rust file and an executable for each CPU in `REBUILD.sha256`. The imported `src/plan.blasto` library contributes to its caller. List any new library modules in `LIBRARIES` in [the checker](guest_sources.py). Keep separate archives for different revisions. Preserve the other OS sources, modifications, toolchain materials and license notices separately. A matching build cannot establish publisher identity or permission to distribute an image.
 
 ## Preserve Debian source files
 

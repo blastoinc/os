@@ -15,6 +15,8 @@ from channel import ARCHES, control, digest, read, require
 
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")
 SCRIPTS = ("scripts/build-tools", "scripts/blasto-hw", "scripts/blasto-status", "scripts/blasto-vm-host")
+# The disk planner is an imported module. Every other Blasto input builds a program.
+LIBRARIES = {"src/plan.blasto"}
 PACKAGES = tuple(f"out/blasto-hw-{arch}.deb" for arch in ARCHES)
 ARCHIVE = "blasto-hw-sources.tar"
 LIMIT = 1024 * 1024
@@ -37,7 +39,7 @@ def selection(tree):
         require(kind == "blob" and mode == ("100755" if name in SCRIPTS else "100644")
                 and re.fullmatch("[0-9a-f]{40}", oid) and name not in names, "Unexpected source entry")
         names[name] = oid
-    require(set(NOTICES + SCRIPTS + ("src/adviser.blasto", "src/plan.blasto")) <= names.keys(),
+    require(set(NOTICES + SCRIPTS + ("src/adviser.blasto", "src/plan.blasto", "src/common-app.blasto")) <= names.keys(),
             "Missing guest source or notice")
     return names
 
@@ -57,7 +59,7 @@ def sources():
     return commit, inputs
 
 
-def confirm(root, build):
+def confirm(root, build, inputs):
     versions = set()
     outputs = {}
     for name, arch in zip(PACKAGES, ARCHES):
@@ -66,12 +68,20 @@ def confirm(root, build):
         versions.add(control(original, arch)[1])
         outputs[name] = original
     require(len(versions) == 1, "Both guest packages must have the same version")
-    for rust in (build / "out").glob("*.rs"):
-        require(re.fullmatch("[a-z][a-z0-9-]*[.]rs", rust.name), "Unexpected Rust output")
-        name = "out/" + rust.name
-        outputs[name] = read(rust, LIMIT)
-        require(read(root / name, LIMIT) == outputs[name], f"Generated Rust changed for {rust.name}")
-    require("out/adviser.rs" in outputs, "Missing generated Rust")
+    # scripts/build-tools also produces programs used outside the Debian packages.
+    # Start with the committed inputs so a missing compilation cannot go unnoticed
+    # when the original and clean builds both omit the same program.
+    programs = {Path(name).stem for name in inputs if name.startswith("src/") and name not in LIBRARIES}
+    for program in sorted(programs):
+        name = f"out/{program}.rs"
+        outputs[name] = read(build / name, LIMIT)
+        require(read(root / name, LIMIT) == outputs[name], f"Generated Rust changed for {program}")
+        for arch in ARCHES:
+            binary = f"out/{program}-{arch}"
+            outputs[binary] = read(build / binary)
+            require(read(root / binary) == outputs[binary], f"Native program changed for {binary}")
+    require({f"out/{p.name}" for p in (build / "out").iterdir()} == outputs.keys(),
+            "Unexpected file in clean build output")
     return versions.pop(), outputs
 
 
@@ -83,7 +93,8 @@ def bundle(commit, inputs, version, outputs):
     note = f"""Blasto OS guest tool sources for blasto-hw {version}
 https://github.com/blastoinc/os/commit/{commit}
 
-These sources rebuild the amd64 and arm64 guest tool packages only.
+These sources rebuild the guest packages and the native Blasto programs
+for amd64 and arm64, including the installer and Common Apps policies.
 Review the scripts on a trusted Linux build host. Use the toolchain and
 host prerequisites from BUILD.md at the revision above. Then run
 
@@ -91,7 +102,8 @@ host prerequisites from BUILD.md at the revision above. Then run
     scripts/build-tools
     sha256sum -c REBUILD.sha256
 
-REBUILD.sha256 covers both Debian packages and the generated Rust.
+REBUILD.sha256 covers both Debian packages, generated Rust and each native
+program for both CPUs. The archive contains source and checksums only.
 Compiler, linker and dependency versions can affect the resulting bytes.
 Check the archive's provenance separately before running any script.
 The included checksums cannot identify its publisher. This archive omits
@@ -116,7 +128,7 @@ def rebuild(root, work, inputs):
         path.write_bytes(data)
         path.chmod(0o755 if name in SCRIPTS else 0o644)
     subprocess.run(["scripts/build-tools"], cwd=work, stdin=subprocess.DEVNULL, check=True)
-    return confirm(root, work)
+    return confirm(root, work, inputs)
 
 
 def finish(mode, work, path, expected):
@@ -150,7 +162,9 @@ def main():
         require(sources() == (commit, inputs), "Source revision changed during build")
         expected = bundle(commit, inputs, version, outputs)
         result = finish(args.mode, work, path, expected)
-    print(f"Matched both blasto-hw {version} packages and {len(outputs) - len(PACKAGES)} Rust files")
+    generated = sum(name.endswith(".rs") for name in outputs)
+    native = len(outputs) - len(PACKAGES) - generated
+    print(f"Matched both blasto-hw {version} packages, {generated} Rust files and {native} native programs")
     print(f"{result}  out/{ARCHIVE}")
 
 

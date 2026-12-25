@@ -1,7 +1,8 @@
 #!/bin/bash
 # Run the actual CLI payload without a network or writable root.
 set -euo pipefail
-opts=(--rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges)
+cd "$(dirname "$0")/.."
+opts=(--rm --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges)
 for arch in amd64 arm64; do
     tag="blasto-os:local-$arch"
     [[ $(docker image inspect -f '{{.Architecture}} {{.Config.User}}' "$tag") == "$arch 65534:65534" ]]
@@ -11,7 +12,12 @@ for arch in amd64 arm64; do
         emulator+=(--mount "type=bind,src=$(command -v qemu-aarch64),dst=/qemu-arm64,readonly" --entrypoint /qemu-arm64)
     fi
     run=(docker run --platform "linux/$arch" "${opts[@]}" "${emulator[@]}" "$tag")
+    "${run[@]}" /usr/bin/cat /usr/lib/blasto/adviser | cmp - "out/adviser-$arch"
+    "${run[@]}" /usr/bin/cat /usr/bin/blasto-hw | cmp - scripts/blasto-hw
+    "${run[@]}" /usr/bin/cat /usr/bin/blasto-status | cmp - container/status
     "${run[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
+    "${run[@]}" /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
+    "${run[@]}" /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
     "${run[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
     "${run[@]}" /bin/sh -ec 'test -r /usr/share/doc/blasto-hw/copyright && test -r /usr/share/doc/blasto-hw/NOTICE && test ! -e /usr/bin/blasto-recovery && test ! -e /usr/bin/blasto-plan'
     echo "$arch container passed"
