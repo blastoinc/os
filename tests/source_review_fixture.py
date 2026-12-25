@@ -1,5 +1,5 @@
 """Exercise local source reports without accessing the network or loading a guest."""
-from contextlib import nullcontext, redirect_stdout
+from contextlib import redirect_stdout
 from io import StringIO
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import inventory as inv
 import source_review as review
+import refresh
 
 
 def inventory(root, arch, case):
@@ -127,6 +128,25 @@ def index(folder, suite, case):
         file.symlink_to(file.rename(root / "alternate"))
 
 
+def unsigned(image, tables, dest):
+    # A missing or broken verifier is a failed test, never the expected refusal.
+    fixtures = Path(__file__).resolve().parent / "fixtures/inputs"
+    if not Path(refresh.KEYRING).read_bytes():
+        raise RuntimeError("Missing Debian archive keyring")
+    with patch.object(refresh, "KEYRING", fixtures / "fixture.asc"):
+        control = review.verify(fixtures / "InRelease", dest.parent / "control")
+    if "Label: Blasto Offline Fixture" not in control.splitlines():
+        raise RuntimeError("Signed control did not verify")
+    try:
+        review.build([image], tables, dest)
+    except subprocess.CalledProcessError as error:
+        if (error.returncode != 1 or error.cmd[:4] != ["sqv", "--keyring", refresh.KEYRING, "--cleartext"]
+                or Path(error.cmd[-1]).name != "InRelease" or dest.exists()):
+            raise
+        return 0
+    raise AssertionError("Unsigned release was accepted")
+
+
 def measure(arch, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -139,13 +159,15 @@ def measure(arch, case):
             (dest / "old").write_text("existing")
         # Synthetic data stands in for the decoded release fields. Case 32
         # deliberately passes unsigned text to the real Debian verifier.
-        verify = nullcontext() if case == 32 else patch.object(
-            review, "verify", side_effect=lambda release, out: release.read_text())
-        with verify, redirect_stdout(StringIO()), \
+        if case == 32:
+            with patch.object(review, "download", side_effect=AssertionError("Unexpected network")):
+                return unsigned(image, tables, dest)
+        with patch.object(review, "verify", side_effect=lambda release, out: release.read_text()), \
+                redirect_stdout(StringIO()), \
                 patch.object(review, "download", side_effect=AssertionError("Unexpected network")):
             try:
                 result = review.build([image, image] if case == 30 else [image], tables, dest)
-            except (ValueError, OSError, subprocess.CalledProcessError):
+            except ValueError:
                 if case == 31:
                     assert (dest / "old").read_text() == "existing"
                 else:

@@ -40,7 +40,7 @@
     {"id":"symbolic","rule":"Reject a symlinked inventory list.","inputs":{"scenario":29},"expected":0},
     {"id":"duplicate","rule":"Disallow repeated image identities for a profile and CPU.","inputs":{"scenario":30},"expected":0},
     {"id":"prior","rule":"Leave an existing review intact.","inputs":{"scenario":31},"expected":0},
-    {"id":"unsigned","rule":"Reject an unsigned source release in the real verifier.","inputs":{"scenario":32},"expected":0},
+    {"id":"unsigned","rule":"Verify a signed control and reject an unsigned release with the real verifier.","inputs":{"scenario":32},"expected":0},
     {"id":"archive-only","rule":"Require the source description in addition to the archive.","inputs":{"scenario":33},"expected":0},
     {"id":"description-only","rule":"Require source files in addition to the description.","inputs":{"scenario":34},"expected":0},
     {"id":"wrong-link","rule":"Require a binary reference for every linked source.","inputs":{"scenario":35},"expected":0},
