@@ -1,25 +1,35 @@
 #!/bin/bash
+# Get pinned Debian images and the signed metadata for the offline APT check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p out/cache/{amd64,arm64}
 cd out/cache
-while read -r hash path; do
-    case "$path" in
-        ubuntu-*) url="https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261211/$path" ;;
-        InRelease) url=https://archive.ubuntu.com/ubuntu/dists/noble/InRelease ;;
-        */*)
-            arch=${path%/*}
-            mirror=https://archive.ubuntu.com/ubuntu
-            if [[ $arch == arm64 ]]; then mirror=https://ports.ubuntu.com/ubuntu-ports; fi
-            case "$path" in
-                */Packages.xz) url="$mirror/dists/noble/main/binary-$arch/Packages.xz" ;;
-                */hello*) url="$mirror/pool/main/h/hello/${path#*/}" ;;
-            esac ;;
-    esac
+exec 9>fetch.lock
+flock -n 9 || { echo 'A download is already running.' >&2; exit 1; }
+get() {
+    local url=$1 path=$2 hash=$3 check=$4
     if [[ ! -f $path ]]; then
         curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$url" -o "$path.part"
-        echo "$hash  $path.part" | sha256sum -c -
+        echo "$hash  $path.part" | "$check" -c -
         mv "$path.part" "$path"
     fi
+    echo "$hash  $path" | "$check" -c -
+}
+while read -r hash path; do
+    get "https://cloud.debian.org/images/cloud/trixie/20261217-2695/$path" "$path" "$hash" sha512sum
+done < ../../vm/images.sha512
+while read -r hash path; do
+    case "$path" in
+        InRelease) remote=dists/trixie/InRelease ;;
+        */Packages.xz) remote="dists/trixie/main/binary-${path%/*}/Packages.xz" ;;
+        */btrfs-progs_*.deb) remote="pool/main/b/btrfs-progs/${path##*/}" ;;
+        */liblzo2-2_*.deb) remote="pool/main/l/lzo2/${path##*/}" ;;
+        */libreiserfscore0t64_*.deb) remote="pool/main/r/reiserfsprogs/${path##*/}" ;;
+        */hello*.deb) remote="pool/main/h/hello/${path##*/}" ;;
+        *) exit 2 ;;
+    esac
+    get "https://deb.debian.org/debian/$remote" "$path" "$hash" sha256sum
 done < ../../vm/sources.sha256
-sha256sum -c ../../vm/sources.sha256
+verification=$(mktemp -d)
+trap 'rm -rf "$verification"' EXIT
+sqv --keyring /usr/share/keyrings/debian-archive-keyring.pgp --cleartext --output "$verification/Release" InRelease

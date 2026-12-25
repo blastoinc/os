@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from vm_fixture import connection
 import container_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,9 @@ def target_plan(run, values):
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "vm-connection": ("os.vm.connection.v1", {
+        "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
+    }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
@@ -103,6 +107,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "vm":
+            return connection(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
