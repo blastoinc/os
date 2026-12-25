@@ -182,7 +182,22 @@ The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB
 
 ## Windows dual-boot fixture
 
-The [Windows reservation test](tests/windows/test.ps1) used Microsoft’s Storage provider and a temporary VHDX on Windows Server 2022. A separate [offline QEMU exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) consumed the C# planner's test geometry and code. Each synthetic 256 GiB GPT disk had a Windows-style EFI partition, Microsoft Reserved space, a test NTFS volume, a recovery marker, a 16 GiB reservation and additional unallocated space.
+### Windows partition reservation
+
+The [Windows Server 2022 job](https://github.com/blastoinc/os/actions/runs/51810576911/job/160174412719) ran the [Storage provider test](tests/windows/test.ps1) on a new 96 GiB VHDX. It refused the initial request for 32 GiB and left the original partitions intact. The test harness then shrank the temporary NTFS volume from 91 GiB to 57 GiB. The wizard reserved 32 GiB beginning at 58 GiB. The marker file, NTFS health, existing partition records and recovery partition at 92 GiB passed their checks. The wizard leaves resizing to the owner in Windows Disk Management.
+
+Windows wrote `0xffffffff` for the length of the protective MBR partition. The first Linux inspection rejected this disk. The [corrected parser](https://github.com/blastoinc/os/pull/72) recognizes that Windows value and the exact protective span. It still validates both GPT copies. The [detached disk check](tests/windows/InspectVhdx.py) read the Windows-generated metadata and reproduced the wizard’s installation code.
+
+| New partition on this VHDX | Explicit zero blocks | Unallocated space | Mapped payload |
+| --- | ---: | ---: | ---: |
+| Boot | 32 MiB | 96 MiB | 0 bytes |
+| System | 32 MiB | 32,608 MiB | 0 bytes |
+
+These counts describe the virtual disk file. Another volume may retain data in freed space. The live installer still reads every byte of both reservations and refuses nonzero data.
+
+### Offline boot and recovery
+
+A separate [QEMU exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) used the C# planner’s test geometry and code. Each synthetic 256 GiB GPT disk had a Windows-style EFI partition, Microsoft Reserved space, a test NTFS volume, a recovery marker, a 16 GiB reservation and additional unallocated space.
 
 | Core and Desktop guests | amd64 | arm64 |
 | --- | --- | --- |
@@ -202,14 +217,16 @@ The sample at the Windows Boot Manager path is an independent Debian GNU EFI pro
 
 ### Paired Windows kits
 
-For each private [Windows kit](WINDOWS.md#build-one-windows-kit), the builder inspected the ISO, matched it to its guest, compiled the wizard and checked its embedded digest. A separate extraction verified the ZIP, the inventory checksums and the compiled Windows resource using Mono. The same media check accepted each original ISO and refused a copy with one bit changed. These sizes identify local test builds. Future builds can differ.
+All four private [Windows kits](WINDOWS.md#build-one-windows-kit) were rebuilt from [the corrected Windows MBR parser revision](https://github.com/blastoinc/os/commit/9786946ecbb4503d4d078e9516cfec3a6059c04c). For each kit the builder inspected the ISO, matched it to its guest, compiled the wizard and checked its embedded digest. A separate extraction verified the ZIP, the inventory checksums and the compiled Windows resource using Mono. The same media check accepted each original ISO and refused a copy with one bit changed. These sizes identify local test builds. Future builds can differ.
 
 | Edition | Windows guest CPU | ZIP bytes | Files verified against the manifest |
 | --- | --- | ---: | ---: |
-| Desktop | x86-64 | 796,388,238 | 472 |
-| Desktop | ARM64 | 802,476,926 | 472 |
-| Core | x86-64 | 390,232,719 | 233 |
-| Core | ARM64 | 409,913,988 | 233 |
+| Desktop | x86-64 | 795,970,444 | 472 |
+| Desktop | ARM64 | 802,304,886 | 472 |
+| Core | x86-64 | 389,876,371 | 233 |
+| Core | ARM64 | 409,787,018 | 233 |
+
+All four rebuilt ISOs passed the six boot and recovery phases above. Each Core ISO also passed five interruption and refusal checks. That gives 34 QEMU phases across the four kits. A final read of the retained ZIPs verified their SHA-256 checksums and both embedded files against the build records. The four inventories covered 1,410 files in total.
 
 The EXE is unsigned. Checking the ISO digest detects a mismatched disc but does not authenticate the EXE or the ZIP. The Windows wizard was never run against a personal system disk.
 
