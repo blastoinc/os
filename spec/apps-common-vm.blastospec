@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.common-vm.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Exercise the selected common app in a fresh owner VM and restore its pre-install checkpoint.",
   "inputs": {
-    "scenario": {"min":0,"max":37,"unit":"common-vm-case"}
+    "scenario": {"min":0,"max":44,"unit":"common-vm-case"}
   },
   "output": {"min":0,"max":23,"unit":"common-vm-result"},
   "examples": [
@@ -45,6 +45,13 @@
     {"id":"restored-cache-stub","rule":"Tolerate an empty Btrfs stub after a restore.","inputs":{"scenario":34},"expected":1},
     {"id":"restored-cache-files","rule":"Reject any package or index data under a restored cache.","inputs":{"scenario":35},"expected":0},
     {"id":"restored-cache-clear","rule":"An absent temporary cache also passes after recovery.","inputs":{"scenario":36},"expected":1},
-    {"id":"cache-wrong-phase","rule":"Never issue a cache check for the live installer.","inputs":{"scenario":37},"expected":0}
+    {"id":"cache-wrong-phase","rule":"Never issue a cache check for the live installer.","inputs":{"scenario":37},"expected":0},
+    {"id":"restored-zero-byte","rule":"An empty regular file is not a Btrfs subvolume stub.","inputs":{"scenario":38},"expected":0},
+    {"id":"restored-cache-archive","rule":"Reject a misplaced cache archive in the cache root.","inputs":{"scenario":39},"expected":0},
+    {"id":"restored-cache-link","rule":"A link to an empty directory is not a stub.","inputs":{"scenario":40},"expected":0},
+    {"id":"restored-subfolder","rule":"An empty directory inside the stub still counts as retained content.","inputs":{"scenario":41},"expected":0},
+    {"id":"restored-several","rule":"Allow several empty directory stubs after repeated restores.","inputs":{"scenario":42},"expected":1},
+    {"id":"restored-hidden-index","rule":"Reject a hidden index under any restored stub.","inputs":{"scenario":43},"expected":0},
+    {"id":"installed-link","rule":"A link at the temporary cache path is not a completed cleanup.","inputs":{"scenario":44},"expected":0}
   ]
 }
