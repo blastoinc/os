@@ -1,0 +1,5 @@
+#!/bin/bash
+# Prepare or check a versioned, local download list without publishing anything.
+set -euo pipefail
+umask 077
+exec python3 -I "$(dirname "$0")/../release/downloads.py" "$@"

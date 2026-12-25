@@ -34,6 +34,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
@@ -142,6 +143,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Disk exports
 
 `os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
+
+### Download list
+
+[os.release.index.v1](release-index.blastospec) revision 1 uses the [native selector](../src/download.blasto) on both CPUs and the [candidate and content checks](../release/downloads.py). The [fixtures](../tests/download_fixture.py) cover installer and VM formats, both container formats, input files, versions, subset checks, changed data and the exact checksum text. Results 0, 1 and 2 mean refusal, a complete match and a selected subset. A separate [signature test](../tests/check-download-index.py) runs the actual verification command with temporary OpenPGP certificates. A content match alone is insufficient.
 
 ### Distribution inventory
 

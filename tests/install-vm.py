@@ -209,9 +209,11 @@ def desktop_login(console, parent, password, failure, capture, link=None):
                           for down in (True, False)]
                 execute({"execute": "input-send-event", "arguments": {"events": events}})
         desktop_ready(console, failure)
-        if link:
-            trial_browser.check(console, link, failure)
-        execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+        try:
+            if link:
+                trial_browser.check(console, link, failure, execute)
+        finally:
+            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 

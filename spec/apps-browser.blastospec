@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.browser.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Exercise one selected signup launcher in a fresh desktop test with no network access.",
   "inputs": {
-    "scenario": {"min":0,"max":23,"unit":"browser-case"}
+    "scenario": {"min":0,"max":29,"unit":"browser-case"}
   },
   "output": {"min":0,"max":3,"unit":"browser-check"},
   "examples": [
@@ -31,6 +31,12 @@
     {"id":"vibe-install","rule":"Check Vibe installation together with its selected URL.","inputs":{"scenario":20},"expected":3},
     {"id":"pulse-install","rule":"Check Pulse installation together with its selected URL.","inputs":{"scenario":21},"expected":3},
     {"id":"no-bundle-plan","rule":"Do not imply an installable package for a general trial.","inputs":{"scenario":22},"expected":0},
-    {"id":"mirror","rule":"Keep the browser exercise off the package mirror network.","inputs":{"scenario":23},"expected":0}
+    {"id":"mirror","rule":"Keep the browser exercise off the package mirror network.","inputs":{"scenario":23},"expected":0},
+    {"id":"new-tab","rule":"Do not count an empty address bar as signup.","inputs":{"scenario":24},"expected":0},
+    {"id":"other-plan-in-bar","rule":"The displayed page must be for the intended product.","inputs":{"scenario":25},"expected":0},
+    {"id":"added-duration","rule":"Reject an added trial length in the address bar.","inputs":{"scenario":26},"expected":0},
+    {"id":"wrong-protocol","rule":"The displayed address must use HTTPS.","inputs":{"scenario":27},"expected":0},
+    {"id":"focus","rule":"Do not accept an address copied from another window.","inputs":{"scenario":28},"expected":0},
+    {"id":"no-address","rule":"Require a readable foreground address.","inputs":{"scenario":29},"expected":0}
   ]
 }
