@@ -73,3 +73,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 ### Disk exports
 
 `os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
+
+### Debian input signatures
+
+The final three [upstream input cases](upstream-inputs.blastospec) run the refresh program with real `sqv` checks and miniature [synthetic package indexes](../tests/fixtures/inputs/). The fixture uses a disposable signing key. Only its public certificate and signed test files are included. A clean release under that test key must produce an exact candidate. A changed label or use of the Debian production keyring must leave no candidate. The normal command always uses Debian's keyring.

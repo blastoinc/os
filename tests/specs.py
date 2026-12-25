@@ -108,7 +108,7 @@ RUNNERS = {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
     "upstream-inputs": ("os.upstream.inputs.v1", {
-        "scenario": span("input-case", 13),
+        "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),

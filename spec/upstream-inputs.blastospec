@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Only build a Debian 13 seed from one complete set of reviewed cloud and package inputs.",
   "inputs": {
-    "scenario": {"min":0,"max":13,"unit":"input-case"}
+    "scenario": {"min":0,"max":16,"unit":"input-case"}
   },
   "output": {"min":0,"max":1,"unit":"input-result"},
   "examples": [
@@ -21,6 +21,9 @@
     {"id":"future","rule":"Reject a release date too far in the future.","inputs":{"scenario":10},"expected":1},
     {"id":"hash","rule":"Verify the package index before parsing.","inputs":{"scenario":11},"expected":1},
     {"id":"arch","rule":"Reject a package for another CPU.","inputs":{"scenario":12},"expected":1},
-    {"id":"index","rule":"Require both signed archive index entries.","inputs":{"scenario":13},"expected":1}
+    {"id":"index","rule":"Require both signed archive index entries.","inputs":{"scenario":13},"expected":1},
+    {"id":"signed","rule":"Accept a signed test release only with its matching test key and verify the resulting package list.","inputs":{"scenario":14},"expected":0},
+    {"id":"tampered","rule":"Reject modified signed text with the same keyring before publishing any candidate.","inputs":{"scenario":15},"expected":1},
+    {"id":"other-key","rule":"The unmodified test signature cannot validate under the Debian keyring. Publish no candidate.","inputs":{"scenario":16},"expected":1}
   ]
 }

@@ -14,6 +14,8 @@ import refresh
 
 def inputs(arch, scenario):
     with tempfile.TemporaryDirectory() as work:
+        if scenario >= 14:
+            return signed_inputs(Path(work), arch, scenario)
         try:
             exercise(Path(work), arch, scenario)
         except ValueError:
@@ -85,3 +87,49 @@ def exercise(work, arch, scenario):
     actual = sorted(x.name for x in repo.rglob("*.deb"))
     if actual != sorted(f"{p}_{version}_{arch}.deb" for p in pins.POOLS):
         raise AssertionError("Unexpected seed contents")
+
+
+def signed_inputs(work, arch, scenario):
+    """Run refresh.main in isolation. Only the positive test keyring is substituted."""
+    import shutil
+    import subprocess
+
+    fixtures = ROOT / "tests/fixtures/inputs"
+    cache = work / "out/cache"
+    shutil.copytree(fixtures, cache)
+    (work / "vm").mkdir()
+    shutil.copy2(ROOT / "vm/sources.sha256", work / "vm")
+    if scenario == 15:
+        signed = cache / "InRelease"
+        before = signed.read_bytes()
+        changed = before.replace(b"Blasto Offline Fixture", b"Changed Offline Fixture")
+        if changed == before:
+            raise AssertionError("Missing test label")
+        signed.write_bytes(changed)
+    # The fixture key must never be trusted by the production command.
+    if scenario == 16:
+        cmd = [sys.executable, ROOT / "vm/refresh.py", "--offline"]
+    else:
+        code = """import sys
+sys.path.insert(0, sys.argv[1])
+import refresh
+refresh.KEYRING = sys.argv[2]
+sys.argv = ["refresh", "--offline"]
+try:
+    refresh.main()
+except refresh.subprocess.CalledProcessError as error:
+    sys.exit(f"failed command: {error.cmd[0]}")
+"""
+        cmd = [sys.executable, "-c", code, ROOT / "vm", fixtures / "fixture.asc"]
+    result = subprocess.run(cmd, cwd=work, text=True, capture_output=True, timeout=20)
+    candidates = list((work / "out").glob("refresh-*"))
+    if result.returncode:
+        if candidates or "sqv" not in result.stderr or "No such file" in result.stderr:
+            raise RuntimeError(result.stderr)
+        return 1
+    candidate, = candidates
+    pins_found = pins.packages((candidate / "vm/sources.sha256").read_text())
+    names = {name for _, name, _ in pins_found if name.startswith(arch + "/")}
+    if names != {f"{arch}/Packages.xz"} | {f"{arch}/{p}_1.0_{arch}.deb" for p in pins.POOLS}:
+        raise AssertionError("Incomplete signed seed proposal")
+    return 0

@@ -1,0 +1,18 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Debian
+Label: Blasto Offline Fixture
+Codename: trixie
+Version: 13.1
+Date: Mon, 01 Sep 2025 12:00:00 UTC
+SHA256:
+ 28944b9dd532e7d1e21a2af6cbca0975fc7131edb3d2b34dfb6fe8d683f45f8f 280 main/binary-amd64/Packages.xz
+ 46a3b9b5d69d16a91aeef3b254f95f682b1ac8787e2dcab7b3c6aea2235f9d93 280 main/binary-arm64/Packages.xz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQT6V0LulTAH4BNNqUF4EEt5Sw0jIAUCaLWK/AAKCRB4EEt5Sw0j
+ICYRAP4//NltMrg7CVgY2ZwITeIxmM/brHTpu1fWqHR5mWC41QD9EGoHtbkQ+n3C
+ea69rXXizE1kT1TOcOgTtj+39I7UEg0=
+=28w/
+-----END PGP SIGNATURE-----

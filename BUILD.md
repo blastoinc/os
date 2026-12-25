@@ -4,6 +4,8 @@ Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/
 
 ## Native tools
 
+The offline signature tests in `scripts/check` require `sqv` and `debian-archive-keyring`.
+
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
 
 ```sh
