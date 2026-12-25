@@ -108,14 +108,14 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 ### Before item 1 — optional product setup
 
 - [x] **Keep installation media free of Blasto products.** Retire private bundles. Support a local offline base and optional menu links.
-- [ ] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Any product requires Blasto Core. Use [Stack Installer](https://github.com/blastoinc/stack-installer) on demand for Core and AI service components. Verify the signed download for each CPU, consent, failure, cancellation, retry and offline fallback. Install only the desktop clients the user selects.
+- [ ] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Every product requires Blasto Core. Let people choose desktop apps individually. Show the full stack and get separate consent before [Stack Installer](https://github.com/blastoinc/stack-installer) sets up Core and AI service components. Check failure, cancellation, retry, recovery and offline fallback using isolated HTTPS fixtures on both CPUs.
 - [x] **Offer a trial through the service.** Allow individual signup links for Vibe, Bots and Pulse. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen signup links on both boots and launch each product after rollback.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
 - [x] **Check compact setup.** Verify [keyboard navigation and large text](RESULTS.md#setup-on-small-displays) with all six products on small virtual displays.
 - [x] **Check the browser.** Open the selected trial shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
 - [x] **Check the public pages.** Compare the installer links with the [public catalog and signup forms](RESULTS.md#public-signup-pages). Record whether the service is using fallback data.
-- [ ] **Verify the products and trial service.** Record supported commercial builds on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
+- [ ] **Verify the products and trial service.** Verify the authorized signature and live download of each supported commercial build and Stack Installer on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)
 
