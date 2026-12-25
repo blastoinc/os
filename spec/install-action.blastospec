@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "operation": "os.install.action.v1",
+  "revision": 1,
+  "purpose": "Allow the live installer to initialize only a confirmed empty virtual disk within the supported size range.",
+  "inputs": {
+    "platform": {"min":0,"max":1,"unit":"platform"},
+    "profile": {"min":0,"max":2,"unit":"profile"},
+    "size": {"min":0,"max":4294967295,"unit":"mib"},
+    "state": {"min":0,"max":3,"unit":"disk-state"},
+    "reply": {"min":0,"max":2,"unit":"reply"}
+  },
+  "output": {"min":0,"max":9,"unit":"disk-decision"},
+  "examples": [
+    {"id":"cancel","rule":"Cancellation takes priority over all other inputs.","inputs":{"platform":1,"profile":2,"size":0,"state":3,"reply":2},"expected":0},
+    {"id":"physical","rule":"No writes on bare metal.","inputs":{"platform":1,"profile":0,"size":4096,"state":1,"reply":1},"expected":1},
+    {"id":"edition","rule":"Only the two built profiles are eligible.","inputs":{"platform":0,"profile":2,"size":8192,"state":1,"reply":1},"expected":2},
+    {"id":"empty","rule":"A zero size is too small.","inputs":{"platform":0,"profile":0,"size":0,"state":1,"reply":1},"expected":3},
+    {"id":"core-small","rule":"Require four GiB for Core.","inputs":{"platform":0,"profile":0,"size":4095,"state":1,"reply":1},"expected":3},
+    {"id":"desktop-small","rule":"Require eight GiB for Desktop.","inputs":{"platform":0,"profile":1,"size":8191,"state":1,"reply":1},"expected":3},
+    {"id":"too-large","rule":"Do not scan or initialize disks over 128 GiB.","inputs":{"platform":0,"profile":0,"size":131073,"state":0,"reply":1},"expected":4},
+    {"id":"partition","rule":"Never erase an occupied disk.","inputs":{"platform":0,"profile":1,"size":16384,"state":2,"reply":1},"expected":5},
+    {"id":"failed-read","rule":"Refuse incomplete or failed reads.","inputs":{"platform":0,"profile":0,"size":32768,"state":3,"reply":1},"expected":6},
+    {"id":"inspect","rule":"The initial review asks for confirmation.","inputs":{"platform":0,"profile":1,"size":8192,"state":0,"reply":0},"expected":7},
+    {"id":"no-consent","rule":"A blank disk alone does not authorize a write.","inputs":{"platform":0,"profile":0,"size":4096,"state":1,"reply":0},"expected":7},
+    {"id":"read","rule":"Read the entire candidate before writing.","inputs":{"platform":0,"profile":1,"size":8192,"state":0,"reply":1},"expected":8},
+    {"id":"core","rule":"Accept a confirmed and zeroed Core disk at the minimum.","inputs":{"platform":0,"profile":0,"size":4096,"state":1,"reply":1},"expected":9},
+    {"id":"desktop","rule":"Accept a confirmed and zeroed Desktop disk at the minimum.","inputs":{"platform":0,"profile":1,"size":8192,"state":1,"reply":1},"expected":9},
+    {"id":"limit","rule":"Include the upper boundary.","inputs":{"platform":0,"profile":0,"size":131072,"state":1,"reply":1},"expected":9},
+    {"id":"cancel-blank","rule":"Cancel even an already verified disk.","inputs":{"platform":0,"profile":1,"size":8192,"state":1,"reply":2},"expected":0}
+  ]
+}

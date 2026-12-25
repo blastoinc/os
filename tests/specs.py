@@ -83,6 +83,16 @@ def transaction(run, values):
     return int(run("transaction", *args))
 
 
+def installer(run, values):
+    platform = ("live-virtual-disk", "physical")[values["platform"]]
+    profile = ("core", "desktop", "unknown")[values["profile"]]
+    state = ("candidate", "zeroed", "occupied", "unknown")[values["state"]]
+    reply = ("pending", "matched", "cancel")[values["reply"]]
+    result = run("install-action", platform, profile, str(values["size"]), state, reply)
+    return ("cancelled", "unsupported-machine", "unknown-profile", "too-small", "too-large",
+            "contains-data", "unverified", "confirm-disk", "check-entire-disk", "install-btrfs").index(result)
+
+
 def checkpoint(run, values):
     layout = ("btrfs-root-v1", "unknown")[values["layout"]]
     packages = ("consistent", "busy", "incomplete")[values["packages"]]
@@ -123,6 +133,10 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-action": ("os.install.action.v1", {
+        "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
+        "state": span("disk-state", 3), "reply": span("reply", 2),
+    }, span("disk-decision", 9), installer),
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
