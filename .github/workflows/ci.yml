@@ -1,0 +1,48 @@
+name: Test Blasto OS
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the Linux build tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
+            python3 curl xz-utils qemu-user qemu-utils debian-archive-keyring \
+            gnupg e2fsprogs
+          curl -fsSL -o /tmp/sqv.deb \
+            https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb
+          echo "97760aa17acceee0cace13d9edbed781d891b43e0dec0d6ddc4bd5e4c3ac65aa  /tmp/sqv.deb" \
+            | sha256sum -c
+          sudo apt-get install -y /tmp/sqv.deb
+          sudo ln -sfn debian-archive-keyring.gpg /usr/share/keyrings/debian-archive-keyring.pgp
+      - name: Install Rust and Blasto
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu
+          echo "RUSTUP_TOOLCHAIN=1.90.0" >> "$GITHUB_ENV"
+          curl -fsSL -o /tmp/blasto-0.8.0-linux-x64.tar.gz \
+            https://github.com/blastoinc/blasto/releases/download/v0.8.0/blasto-0.8.0-linux-x64.tar.gz
+          echo "9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a  /tmp/blasto-0.8.0-linux-x64.tar.gz" \
+            | sha256sum -c
+          tar -xzf /tmp/blasto-0.8.0-linux-x64.tar.gz -C /tmp
+          sudo install -m755 /tmp/blasto /usr/local/bin/blasto
+      - name: Run native checks and BlastoSpec
+        run: |
+          export PATH="/usr/sbin:$PATH"
+          scripts/check
+      - name: Test download and APT signature verification
+        run: |
+          python3 tests/check-download-index.py
+          python3 tests/check-channel.py

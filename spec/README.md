@@ -45,6 +45,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
+| [Linux release signing](release-signing.blastospec) | Sign ISO, VM image and APT metadata with the pinned GPG key | Signed and verified files or refusal |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
@@ -168,6 +169,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Download list
 
 [os.release.index.v1](release-index.blastospec) revision 1 uses the [native selector](../src/download.blasto) on both CPUs and the [candidate and content checks](../release/downloads.py). The [fixtures](../tests/download_fixture.py) cover installer and VM formats, both container formats, input files, versions, subset checks, changed data and the exact checksum text. Results 0, 1 and 2 mean refusal, a complete match and a selected subset. A separate [signature test](../tests/check-download-index.py) runs the actual verification command with temporary OpenPGP certificates. A content match alone is insufficient.
+
+[os.release.signing.v1](release-signing.blastospec) revision 2 exercises the [Linux signing tool](../release/signing.py). The [cases](../tests/signing_fixture.py) cover ISO and VM signatures, missing credentials, a fingerprint mismatch, a changed checksum list, APT `InRelease` and `Release.gpg`, unsigned files, a different signer and reviewed container checksums. Output 1 means the files were signed and verified against the pinned fingerprint. Output 0 means refusal. Run the [independent signing test](../tests/check-linux-signing.py) with a throwaway key.
 
 ### Distribution inventory
 
