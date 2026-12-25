@@ -9,6 +9,7 @@ from unittest.mock import patch
 from feed_fixture import CLIENTS, ROOT, feed, inputs
 from setup_fixture import products, Refused
 import delivery
+from client import download_review, edit_products
 from stack_gate import SERVICES
 
 
@@ -37,15 +38,15 @@ def storage_review(arch, root, disk, catalog, gate, case, transfers):
     for name in ("cryptsetup", "libcryptsetup.so.12"):
         (live / name).touch()
     rows, _ = home_bundle_fixture.example(root, storage, arch, 0)
-    if case == 44:
+    if case == 46:
         rows.pop()
     (live / "home.SHA256SUMS").write_text("".join(f"{digest}  {name}\n" for digest, name, _ in rows))
-    actions = {} if case in (38, 40, 41, 42, 43) else {"vibe": "install"}
-    docker_enabled = case in (39, 40, 45)
-    disk.size = (8 if case == 42 else 12) * 1024**3
-    if case == 40:
+    actions = {} if case in (40, 42, 43, 44, 45) else {"vibe": "install"}
+    docker_enabled = case in (41, 42, 47)
+    disk.size = (8 if case == 44 else 12) * 1024**3
+    if case == 42:
         disk.profile, catalog = "core", None
-    if case == 43:
+    if case == 45:
         # Enough for an ordinary disk, insufficient once a third is reserved for home.
         products.os.statvfs.return_value.f_blocks = 20 + 1792 * 1024
     with patch.object(home_choice, "POLICY", native(arch, "home-action")), \
@@ -56,14 +57,14 @@ def storage_review(arch, root, disk, catalog, gate, case, transfers):
             engine_setup_fixture.data(arch, root, 0)
         try:
             order = delivery.review(actions, False, disk, arch, catalog, docker_enabled,
-                                    "preview" if case == 41 else "review" if case == 45 else "owner",
-                                    encrypted=1 if case == 46 else True, gate=gate,
+                                    "preview" if case == 43 else "review" if case == 47 else "owner",
+                                    encrypted=1 if case == 48 else True, gate=gate,
                                     policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
         finally:
             assert not transfers
         assert order.system_mib == 8192 and order.storage.keys() == home.NAMES
         assert order.engine.keys() == (engine.NAMES if docker_enabled else set())
-        if case == 45:
+        if case == 47:
             assert order.decision == "review-stack" and order.summary()["clients"] == ["vibe"]
             return 3
         plan = delivery.resolve(order, arch, root, lambda msg: None)
@@ -125,7 +126,7 @@ def live(root, arch, case):
             patch.object(products.os, "statvfs", return_value=SimpleNamespace(
                 f_blocks=100, f_bavail=10**7, f_bfree=80, f_frsize=4096)):
         available, warning = delivery.catalogue(disk.profile, arch)
-        if case >= 38:
+        if case >= 40:
             return storage_review(arch, root, disk, available, gate, case, transfers)
         if case in (21, 22, 23, 24):
             assert available is None
@@ -137,8 +138,8 @@ def live(root, arch, case):
                    15: {"vibe": "install-link", "bots": "link"}, 16: {"core": "install"},
                    27: {"core": "link"}, 29: {"/tmp/other.deb": "install"},
                    32: {"vibe": "install", "core": "install"}, 37: {"bots": "link"}}
-        actions = choices.get(case, {"vibe": "install"})
-        login = "review" if case in (4, 5, 6, 17) else ("preview" if case == 11 else "owner")
+        actions = choices.get(case, {"core" if case == 39 else "vibe": "install"})
+        login = "review" if case in (4, 5, 6, 17, 38, 39) else ("preview" if case == 11 else "owner")
         review = delivery.review(actions, 14 if case == 30 else case == 15, disk, arch, available,
                                  1 if case == 31 else False, login, gate=gate,
                                  policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
@@ -150,6 +151,13 @@ def live(root, arch, case):
             summary = review.summary()
             assert summary["services"] == SERVICES and set(summary["clients"]) == selected - {"core"}
             assert summary["bytes"] == sum(p.size for p in catalog.subset(["core"]).entries.values())
+            if case in (38, 39):
+                original = {"downloads": summary, "disk": "vda", "products": available.entries}
+                fresh = edit_products(original)
+                assert download_review(original) and fresh["disk"] == original["disk"]
+                assert fresh["products"] == original["products"]
+                if not download_review(fresh) and fresh["downloads"] is None:
+                    return 1
             return 3
         if case in (33, 34):
             return boundary(root, arch, disk, review, case)

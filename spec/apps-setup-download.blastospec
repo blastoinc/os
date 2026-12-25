@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.setup-download.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Verify a product choice without networking and acquire only the required Stack Installer before disk changes.",
   "inputs": {
-    "scenario": {"min":0,"max":46,"unit":"setup-download-case"}
+    "scenario": {"min":0,"max":48,"unit":"setup-download-case"}
   },
   "output": {"min":0,"max":9,"unit":"setup-download-result"},
   "examples": [
@@ -46,14 +46,16 @@
     {"id":"test-ca","rule":"Keep the isolated test certificate scoped to the follow-up downloader.","inputs":{"scenario":35},"expected":7},
     {"id":"replace","rule":"Reject installation metadata for a symlinked helper.","inputs":{"scenario":36},"expected":0},
     {"id":"empty","rule":"A live link-only request never performs service setup.","inputs":{"scenario":37},"expected":2},
-    {"id":"home-offline","rule":"Plan only the three storage packages on an offline Desktop.","inputs":{"scenario":38},"expected":1},
-    {"id":"home-and-docker-and-vibe","rule":"Plan Docker and encrypted home locally and fetch only Stack and its libraries for Vibe.","inputs":{"scenario":39},"expected":4},
-    {"id":"home-and-docker-core","rule":"Install Docker with encrypted home on Core without contacting product services.","inputs":{"scenario":40},"expected":1},
-    {"id":"home-preview","rule":"Decline encrypted home with automatic login even without any apps.","inputs":{"scenario":41},"expected":0},
-    {"id":"home-small","rule":"Decline an 8 GiB disk for encrypted home.","inputs":{"scenario":42},"expected":0},
-    {"id":"home-space","rule":"Reject a plan when the system would need space reserved for encrypted home.","inputs":{"scenario":43},"expected":0},
-    {"id":"home-incomplete","rule":"Refuse incomplete storage packages before downloading Stack.","inputs":{"scenario":44},"expected":0},
-    {"id":"home-review","rule":"Review Docker, storage, Vibe and shared services without network access.","inputs":{"scenario":45},"expected":3},
-    {"id":"home-type","rule":"Require a boolean for the encryption choice before any transfer.","inputs":{"scenario":46},"expected":0}
+    {"id":"clear-client","rule":"Editing a Vibe selection clears the prior download plan before skipping.","inputs":{"scenario":38},"expected":1},
+    {"id":"clear-core","rule":"Editing a Core-only selection clears the old review without changing the disk or inventory.","inputs":{"scenario":39},"expected":1},
+    {"id":"home-offline","rule":"Plan only the three storage packages on an offline Desktop.","inputs":{"scenario":40},"expected":1},
+    {"id":"home-and-docker-and-vibe","rule":"Plan Docker and encrypted home locally and fetch only Stack and its libraries for Vibe.","inputs":{"scenario":41},"expected":4},
+    {"id":"home-and-docker-core","rule":"Install Docker with encrypted home on Core without contacting product services.","inputs":{"scenario":42},"expected":1},
+    {"id":"home-preview","rule":"Decline encrypted home with automatic login even without any apps.","inputs":{"scenario":43},"expected":0},
+    {"id":"home-small","rule":"Decline an 8 GiB disk for encrypted home.","inputs":{"scenario":44},"expected":0},
+    {"id":"home-space","rule":"Reject a plan when the system would need space reserved for encrypted home.","inputs":{"scenario":45},"expected":0},
+    {"id":"home-incomplete","rule":"Refuse incomplete storage packages before downloading Stack.","inputs":{"scenario":46},"expected":0},
+    {"id":"home-review","rule":"Review Docker, storage, Vibe and shared services without network access.","inputs":{"scenario":47},"expected":3},
+    {"id":"home-type","rule":"Require a boolean for the encryption choice before any transfer.","inputs":{"scenario":48},"expected":0}
   ]
 }
