@@ -40,8 +40,14 @@ cat >/etc/systemd/system/getty@tty1.service.d/preview.conf <<'UNIT'
 ExecStart=
 ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux
 UNIT
+install -D -m755 /mnt/seed/vm-power /usr/lib/blasto/vm-power
+install -D -m644 /mnt/seed/vm-power.conf /usr/share/blasto/vm-defaults/lxqt/lxqt-powermanagement.conf
 cat >/etc/profile.d/blasto-desktop.sh <<'PROFILE'
 if [ "$(id -un)" = blasto ] && [ "$(tty)" = /dev/tty1 ] && [ -z "${DISPLAY:-}" ]; then
+    if blasto_vm=$(systemd-detect-virt --vm 2>/dev/null) &&
+       blasto_dirs=$(/usr/lib/blasto/vm-power "$blasto_vm" /sys /proc); then
+        export XDG_CONFIG_DIRS="$blasto_dirs"
+    fi
     exec startx /usr/bin/startlxqt -- :0 vt1 -keeptty -nolisten tcp >>"$HOME/desktop.log" 2>&1
 fi
 PROFILE

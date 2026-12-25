@@ -41,6 +41,7 @@ from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
 import controller_fixture
+import vm_power_fixture
 import ethernet_fixture
 import branding
 import exports
@@ -349,6 +350,9 @@ RUNNERS = {
     "live-clean": ("os.live.clean.v1", {
         "scenario": span("clean-case", 57),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
+    "desktop-vm-power": ("os.desktop.vm-power.v1", {
+        "scenario": span("vm-power-case", 25),
+    }, span("vm-power-defaults", 1), lambda run, v: run("vm-power", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
     }, span("source-result", 1), lambda run, v: run("source", v["scenario"])),
@@ -578,6 +582,8 @@ def measure(path, target):
             return controller_fixture.measure(target, *args)
         if tool == "manifest":
             return manifest_fixture.measure(target, *args)
+        if tool == "vm-power":
+            return vm_power_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "clean":

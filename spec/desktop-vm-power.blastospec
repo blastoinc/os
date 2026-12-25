@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.desktop.vm-power.v1",
+  "revision": 1,
+  "purpose": "Offer LXQt fallback defaults only in a known VM session with no power supply or lid. Preserve user settings.",
+  "inputs": {
+    "scenario": {"min":0,"max":25,"unit":"vm-power-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"vm-power-defaults"},
+  "examples": [
+    {"id":"qemu","rule":"Select the session defaults on qemu without a power supply or lid.","inputs":{"scenario":0},"expected":1},
+    {"id":"kvm","rule":"Select the session defaults on kvm without a power supply or lid.","inputs":{"scenario":1},"expected":1},
+    {"id":"vmware","rule":"Select the session defaults on vmware without a power supply or lid.","inputs":{"scenario":2},"expected":1},
+    {"id":"parallels","rule":"Select the session defaults on parallels without a power supply or lid.","inputs":{"scenario":3},"expected":1},
+    {"id":"microsoft","rule":"Select the session defaults on microsoft without a power supply or lid.","inputs":{"scenario":4},"expected":1},
+    {"id":"oracle","rule":"Select the session defaults on oracle without a power supply or lid.","inputs":{"scenario":5},"expected":1},
+    {"id":"physical","rule":"Keep automatic detection on physical desktops and laptops.","inputs":{"scenario":6},"expected":0},
+    {"id":"unknown-vm","rule":"Unrecognized virtualization uses LXQt detection.","inputs":{"scenario":7},"expected":0},
+    {"id":"empty","rule":"Missing VM identification leaves the session alone.","inputs":{"scenario":8},"expected":0},
+    {"id":"battery","rule":"A VM with a battery retains automatic monitoring.","inputs":{"scenario":9},"expected":0},
+    {"id":"lid","rule":"Retain LXQt lid detection when a lid device is present.","inputs":{"scenario":10},"expected":0},
+    {"id":"ac-power","rule":"Keep normal detection with any power supply, even an AC adapter.","inputs":{"scenario":11},"expected":0},
+    {"id":"no-sys","rule":"Skip extra settings without the system device tree.","inputs":{"scenario":12},"expected":0},
+    {"id":"no-proc","rule":"Skip extra settings without the process filesystem.","inputs":{"scenario":13},"expected":0},
+    {"id":"bad-directory","rule":"Ignore unexpected device layouts.","inputs":{"scenario":14},"expected":0},
+    {"id":"unresolved-device","rule":"A dangling power device link cannot justify overriding detection.","inputs":{"scenario":15},"expected":0},
+    {"id":"link","rule":"A guest battery reported through a normal sysfs link still counts.","inputs":{"scenario":16},"expected":0},
+    {"id":"config","rule":"Add only fallback defaults and leave saved LXQt power preferences intact.","inputs":{"scenario":17},"expected":1},
+    {"id":"config-home","rule":"Keep a customized user preference directory intact.","inputs":{"scenario":18},"expected":1},
+    {"id":"config-link","rule":"Do not open, replace or create a linked preferences file.","inputs":{"scenario":19},"expected":1},
+    {"id":"search-order","rule":"Append the VM directory after explicit XDG search paths.","inputs":{"scenario":20},"expected":1},
+    {"id":"absent-classes","rule":"A known VM without battery and lid drivers gets the VM defaults.","inputs":{"scenario":21},"expected":1},
+    {"id":"no-machine","rule":"A failed virtualization probe cannot opt into VM settings.","inputs":{"scenario":22},"expected":0},
+    {"id":"hotplug","rule":"The next session detects a newly attached guest power device.","inputs":{"scenario":23},"expected":0},
+    {"id":"idleness","rule":"Keep the normal idle watcher enabled and make no other power or notification changes.","inputs":{"scenario":24},"expected":1},
+    {"id":"second-login","rule":"LXQt’s user file marker alone does not turn off the fallback on later logins.","inputs":{"scenario":25},"expected":1}
+  ]
+}
