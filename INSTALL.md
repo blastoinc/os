@@ -38,7 +38,7 @@ Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logi
 | No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
-For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
+For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
 
