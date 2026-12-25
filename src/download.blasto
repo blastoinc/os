@@ -1,0 +1,60 @@
+// Match an intended guest platform to the name of a local artifact.
+// These names do not say a release exists or a hypervisor has been qualified.
+function image(product: string, cpu: string, edition: string): string {
+    if (cpu !== "amd64" && cpu !== "arm64") {
+        return "unknown-architecture";
+    }
+    if (product === "docker") {
+        if (edition === "cli") {
+            return `blasto-cli-${cpu}.docker.tar`;
+        }
+        return "cli-only";
+    }
+    if (edition !== "core" && edition !== "desktop") {
+        return "unknown-edition";
+    }
+    const name = `blasto-${edition}-${cpu}`;
+    if (product === "parallels" || product === "installer") {
+        return `${name}.iso`;
+    }
+    if (product === "qemu" || product === "utm") {
+        return `${name}.qcow2`;
+    }
+    if (product === "fusion") {
+        if (cpu === "arm64") {
+            return `${name}.iso`;
+        }
+        return `${name}.vmdk`;
+    }
+    if (product === "workstation" || product === "hyper-v" || product === "virtualbox") {
+        if (cpu !== "amd64") {
+            return "unplanned-platform";
+        }
+        if (product === "workstation") {
+            return `${name}.vmdk`;
+        }
+        if (product === "virtualbox") {
+            return `${name}.vdi`;
+        }
+        return `${name}.vhdx`;
+    }
+    return "unknown-product";
+}
+
+function main(product: string, cpu: string, edition: string): void {
+    console.log(image(product, cpu, edition));
+}
+
+test(image("parallels", "arm64", "desktop") === "blasto-desktop-arm64.iso");
+test(image("parallels", "amd64", "desktop") === "blasto-desktop-amd64.iso");
+test(image("fusion", "amd64", "desktop") === "blasto-desktop-amd64.vmdk");
+test(image("fusion", "arm64", "core") === "blasto-core-arm64.iso");
+test(image("hyper-v", "amd64", "desktop") === "blasto-desktop-amd64.vhdx");
+test(image("workstation", "arm64", "desktop") === "unplanned-platform");
+test(image("qemu", "amd64", "core") === "blasto-core-amd64.qcow2");
+test(image("virtualbox", "amd64", "desktop") === "blasto-desktop-amd64.vdi");
+test(image("docker", "arm64", "cli") === "blasto-cli-arm64.docker.tar");
+test(image("docker", "arm64", "desktop") === "cli-only");
+test(image("other", "amd64", "core") === "unknown-product");
+test(image("installer", "sparc", "core") === "unknown-architecture");
+test(image("utm", "arm64", "cli") === "unknown-edition");
