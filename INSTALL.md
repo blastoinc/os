@@ -37,6 +37,8 @@ blasto-install --link vibe --link command-center --trial
 
 ### Local sign-in
 
+![Local sign-in in the amd64 QEMU graphical installer, before entering a password](evidence/amd64/local-login.png)
+
 The installed username is `blasto`. Choose a local password for sign-in and `sudo`. Use 15 to 128 printable characters within 255 UTF-8 bytes. Spaces are allowed. Choose a password you can enter with the guest's keyboard layout. No online account is involved.
 
 After ejecting the ISO and booting the installed disk, enter `blasto` at the text login prompt, then your password. The password stays hidden while you type. On Desktop, signing in at the VM display starts LXQt. A serial console opens a shell. Use `sudo` and your local password for system updates.

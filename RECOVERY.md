@@ -66,6 +66,8 @@ tests/apt-vm arm64
 
 **December 25, 2026.** Both disposable QEMU guests ran real APT and dpkg inside separate 4 GiB Btrfs filesystems. Both refused a zero estimate and busy package locks, installed Debian hello and refused an oversized local package before its script ran. Both upgraded a data-only fixture from version 1 to version 2 with an intentionally failing post-install script. After unmounting the test system, the recovery code restored version 1 and the exact earlier dpkg status file. The audit was clean, hello still ran and a newer home file survived. The running kernel stayed outside the chroot during this test.
 
+The separate [installed recovery drill](RESULTS.md#installed-upgrade-recovery) also passed on both CPUs. The live Core ISO restored the checkpoint from the failing APT transaction. The installed system rebooted from Btrfs, accepted its local password and matched the dpkg database hash from before the failure. See [how to reproduce the test](INSTALL.md#reproduce-the-checks).
+
 ## Installed kernel fallback
 
 On an installed guest with multiple kernels, press an arrow key during the four-second GRUB menu, select the previously working Linux version and press Enter. This affects one boot. Confirm the running version with `uname -r`. A kernel choice leaves the current userspace and package database in place. If the system is still broken, boot the matching Core ISO and follow [offline recovery](INSTALL.md#restore-a-checkpoint). Use media at least as new as the installed recovery tools.
