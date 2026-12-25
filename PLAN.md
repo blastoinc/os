@@ -83,6 +83,12 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
 
+### Before item 1 — optional product setup
+
+- [ ] **Offer Blasto products during CLI and graphical setup.** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
+- [ ] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
+
 ### [Everyday help](docs/ai/README.md#everyday-help)
 
 - [ ] 1. **Ask Blasto** explains a system message from the terminal or System Report.
