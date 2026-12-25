@@ -99,6 +99,8 @@ Before claiming Windows support, record an actual Windows installation, both boo
 
 ## Handoff format
 
+The protective MBR must have one inactive type `0xEE` entry starting at sector 1. Windows can write `0xFFFFFFFF` in the sector count even on small disks. The live installer accepts this value or the exact count after sector zero. It rejects other counts and extra entries. Both GPT copies must still agree and pass their checksums. Only the GPT records and measured device size define the partition boundaries.
+
 The type GUIDs are `d8225ec9-1512-4826-9104-05a9376faf34` for Blasto boot files and `622e59a7-8331-4eea-97a4-c3cdb76e9bf5` for the system. Both must be new, adjacent and aligned to 1 MiB. The code covers the disk and **every** partition, sorted by byte offset. Windows and Linux exchange no file on C:.
 
 Use `blasto-dual-v1|cpu|disk-guid|disk-bytes|type:guid:start:size|...` as ASCII without a final newline, lower-case hyphenated GUIDs and unsigned decimal byte counts. Format the first 16 hexadecimal digits of SHA-256 as four groups of four uppercase characters separated by hyphens. Validate all geometry and ownership independently of the code.

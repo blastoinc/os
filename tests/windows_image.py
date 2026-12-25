@@ -26,11 +26,11 @@ def fields(arch, probe, folder):
     return UUID(guid), int(size), [(UUID(t), UUID(g), int(o), int(n)) for t, g, o, n in parts], code
 
 
-def table(fd, guid, capacity, parts):
+def table(fd, guid, capacity, parts, *, windows_span=False):
     last = capacity // SECTOR - 1
     sector = bytearray(SECTOR)
     sector[450] = 0xee
-    struct.pack_into("<II", sector, 454, 1, last)
+    struct.pack_into("<II", sector, 454, 1, 0xffffffff if windows_span else min(last, 0xffffffff))
     sector[510:] = b"\x55\xaa"
     os.pwrite(fd, sector, 0)
     entries = bytearray(128 * 128)
@@ -151,7 +151,7 @@ def build(arch, folder, share):
         base = work / "disk.raw"
         with base.open("xb") as stream:
             stream.truncate(capacity)
-            table(stream.fileno(), guid, capacity, parts)
+            table(stream.fileno(), guid, capacity, parts, windows_span=True)
             copy(efi, stream.fileno(), parts[0][2])
             copy(ntfs, stream.fileno(), start)
             os.pwrite(stream.fileno(), b"RECOVERY_CANARY", parts[3][2])
