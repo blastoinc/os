@@ -48,4 +48,4 @@ Track Windows on ARM separately. Offer UEFI boot media that can be attached to a
 - Offer CLI and graphical installation with the same Blasto preflight checks, named target, summary, cancel path and explicit final choice. A VM preview must leave host devices alone.
 - Let users try the system from read-only media before installing. Keep accounts local and offer encrypted storage.
 - Offer Docker Engine, Compose and Buildx as optional developer packages. Verify a local container runs without a registry connection. Do not grant the preview user access to the privileged Docker socket.
-- Distinguish running Blasto OS as a guest from hosting other VMs. Evaluate QEMU, KVM, libvirt and a graphical manager separately, including the case where hardware virtualization is unavailable.
+- Distinguish running Blasto OS as a guest from [hosting other VMs](VM-HOST.md). Evaluate QEMU, KVM, libvirt and a graphical manager separately, including the case where hardware virtualization is unavailable.

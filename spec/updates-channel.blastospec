@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.updates.channel.v1",
+  "revision": 2,
+  "purpose": "Stage only the matching Blasto guest tools and accept release metadata bound to both current packages and a limited validity window.",
+  "inputs": {
+    "scenario": {"min":0,"max":23,"unit":"channel-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"channel-result"},
+  "examples": [
+    {"id":"pair","rule":"Index the matching first-party pair with SHA-256 and by-hash names.","inputs":{"scenario":0},"expected":1},
+    {"id":"missing","rule":"Require both binary architectures.","inputs":{"scenario":1},"expected":0},
+    {"id":"renamed","rule":"Reject the other CPU package under an expected filename.","inputs":{"scenario":2},"expected":0},
+    {"id":"wrong-version","rule":"Keep both guest package versions identical.","inputs":{"scenario":3},"expected":0},
+    {"id":"wrong-name","rule":"Deny an unrelated package in the guest tools channel.","inputs":{"scenario":4},"expected":0},
+    {"id":"field","rule":"Reject additional metadata until it is reviewed.","inputs":{"scenario":5},"expected":0},
+    {"id":"empty","rule":"Reject an empty package.","inputs":{"scenario":6},"expected":0},
+    {"id":"symlink","rule":"Require ordinary package files.","inputs":{"scenario":7},"expected":0},
+    {"id":"invalid-version","rule":"Do not use a version with a colon in the package path.","inputs":{"scenario":8},"expected":0},
+    {"id":"changed-build","rule":"Detect changed binary bytes after preparing metadata.","inputs":{"scenario":9},"expected":0},
+    {"id":"changed-index","rule":"Reject a different package index hash.","inputs":{"scenario":10},"expected":0},
+    {"id":"expired","rule":"Reject the exact expiration instant.","inputs":{"scenario":11},"expected":0},
+    {"id":"future","rule":"Reject a release from the future.","inputs":{"scenario":12},"expected":0},
+    {"id":"last-second","rule":"Allow the last second of the signed release window.","inputs":{"scenario":13},"expected":1},
+    {"id":"expiry-extension","rule":"Do not accept a longer validity window.","inputs":{"scenario":14},"expected":0},
+    {"id":"suite","rule":"Keep the supported suite fixed.","inputs":{"scenario":15},"expected":0},
+    {"id":"ambiguous","rule":"Reject repeated release dates.","inputs":{"scenario":16},"expected":0},
+    {"id":"extra","rule":"Exclude a stray Debian package from the candidate.","inputs":{"scenario":17},"expected":1},
+    {"id":"no-size","rule":"Require the installed size needed for checkpoint creation.","inputs":{"scenario":18},"expected":0},
+    {"id":"empty-size","rule":"Reject zero installed size.","inputs":{"scenario":19},"expected":0},
+    {"id":"units","rule":"Measure only decimal KiB.","inputs":{"scenario":20},"expected":0},
+    {"id":"overflow","rule":"Reject a size that exceeds the transaction estimate limit.","inputs":{"scenario":21},"expected":0},
+    {"id":"missing-data","rule":"Reject a readable control archive with no data member.","inputs":{"scenario":22},"expected":0},
+    {"id":"truncated-data","rule":"Reject an incomplete package payload even if its metadata is valid.","inputs":{"scenario":23},"expected":0}
+  ]
+}

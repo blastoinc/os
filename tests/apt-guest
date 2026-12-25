@@ -91,6 +91,31 @@ apt_install hello
 [[ $(count) == 2 ]]
 exec_in hello | grep -F 'Hello, world!'
 echo BLASTO_APT_PACKAGE_INSTALLED
+baseline=2
+if [[ -d "$sys/test-channel" ]]; then
+    cat >"$sys/run/guest.sources" <<'SOURCES'
+Types: deb
+URIs: file:/test-channel/repository
+Suites: trixie
+Components: main
+Signed-By: /test-channel/test.gpg
+SOURCES
+    signed_apt() {
+        exec_in apt-get -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/run/guest.sources \
+            -o Dir::Etc::sourceparts=/run/empty-sources -o Acquire::Languages=none \
+            -o APT::Update::Error-Mode=any "$@"
+    }
+    [[ ! -e $sys/usr/bin/blasto-vm-host ]]
+    signed_apt update
+    signed_apt --no-install-recommends --no-remove -y install blasto-hw
+    [[ $(count) == 3 ]]
+    [[ -z $(exec_in dpkg --audit) ]]
+    exec_in blasto-vm-host | grep -F '[emulator]'
+    exec_in blasto-vm-host arm64 | grep -F '[emulator]'
+    exec_in blasto-vm-host amd64 | grep -F '[emulator]'
+    echo BLASTO_APT_CHANNEL
+    baseline=3
+fi
 
 fixture() {
     local dir="$work/$1-$3"
@@ -115,16 +140,16 @@ fixture oversize 4194304 2
 if apt_install oversize >"$work/refusal" 2>&1; then exit 1; fi
 cat "$work/refusal"
 grep -q 'low-data' "$work/refusal"
-[[ $(count) == 2 && ! -e $sys/var/tmp/oversize.ran ]]
+[[ $(count) == "$baseline" && ! -e $sys/var/tmp/oversize.ran ]]
 echo BLASTO_APT_LOW_SPACE_REFUSED
 fixture interrupted 32 1
 apt_install interrupted
-[[ $(count) == 3 && $(cat "$sys/usr/share/blasto-fixtures/interrupted") == 1 ]]
+[[ $(count) == "$((baseline + 1))" && $(cat "$sys/usr/share/blasto-fixtures/interrupted") == 1 ]]
 fixture interrupted 32 2
 cp -a "$sys/var/lib/dpkg/status" "$work/before"
 find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' >"$work/previous"
 if apt_install interrupted; then exit 1; fi
-[[ $(count) == 4 && -f $sys/var/tmp/interrupted.ran ]]
+[[ $(count) == "$((baseline + 2))" && -f $sys/var/tmp/interrupted.ran ]]
 [[ $(cat "$sys/usr/share/blasto-fixtures/interrupted") == 2 ]]
 exec_in dpkg --audit | grep -F blasto-fixture-interrupted
 echo preserved >"$sys/home/after"
@@ -145,4 +170,7 @@ cmp "$work/before" "$top/@root/var/lib/dpkg/status"
 audit=$(dpkg --admindir="$top/@root/var/lib/dpkg" --audit)
 [[ -z $audit ]]
 chroot "$top/@root" /usr/bin/hello | grep -F 'Hello, world!'
+if [[ $baseline == 3 ]]; then
+    chroot "$top/@root" /usr/bin/blasto-vm-host | grep -F '[emulator]'
+fi
 echo BLASTO_APT_PASSED

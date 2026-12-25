@@ -1,0 +1,61 @@
+# Run a virtual machine inside Blasto OS
+
+To **install Blasto OS in Parallels, VMware or Hyper-V**, follow the [guest download guide](DOWNLOADS.md) and [installer steps](INSTALL.md). Your Mac or Windows PC supplies the hypervisor.
+
+To **run another OS inside Blasto OS**, start with the read-only checks below. Core and Desktop leave QEMU and the management services out of standard builds. Hosting is optional. A virtual machine running inside another virtual machine may need the outer host to enable nested virtualization.
+
+## Check the running system
+
+Use an ordinary account. Choose the CPU of the guest you want to create.
+
+```sh
+blasto-vm-host
+blasto-vm-host amd64
+blasto-vm-host arm64
+```
+
+The default is the running kernel's CPU family. The [collector](scripts/blasto-vm-host) checks Debian program locations, the type and access permissions of `/dev/kvm`, its identity in sysfs and the detected host environment. It reports local `virsh` and `virt-manager` clients independently. It does not connect to a daemon, fetch software, change permissions or start a VM.
+
+| Advice | How to interpret it |
+| --- | --- |
+| `[emulator]` | Install the system emulator for the guest CPU if you need local VMs. |
+| `[candidate]` | Device permissions look suitable for KVM. Confirm acceleration with a test boot and check the running VM. |
+| `[cross]` | For an ARM64 guest on an x86-64 host or the reverse, use QEMU's TCG software emulation. Expect longer boot and build times. |
+| `[restricted]` | Ask the administrator about authorized local access. Keep system permissions intact. |
+| `[nested]` | The outer VM does not expose a KVM device here. Check its CPU and hypervisor support. Running the guest directly on the outer host may be simpler. |
+| `[device]` | Check firmware virtualization settings and KVM kernel modules on the physical Linux host. |
+| `[unknown]` | Review the CPU, device, sysfs and virtualization information. Keep acceleration unverified. |
+
+## Optional Debian packages
+
+Use a networked installation with administrator access and [signed Debian sources](UPDATES.md). Review available disk space, the package list and the checkpoint before applying changes. Pick the row for the **guest** CPU.
+
+| Guest | System emulator and UEFI firmware | QEMU command |
+| --- | --- | --- |
+| amd64 | `qemu-system-x86 ovmf` | `qemu-system-x86_64` |
+| arm64 | `qemu-system-arm qemu-efi-aarch64` | `qemu-system-aarch64` |
+
+For example, to prepare for an ARM64 guest without a management daemon, run the following commands and review the simulation before installing.
+
+```sh
+sudo apt update
+sudo apt -s install --no-install-recommends qemu-system-arm qemu-efi-aarch64
+sudo apt install --no-install-recommends qemu-system-arm qemu-efi-aarch64
+blasto-vm-host arm64
+qemu-system-aarch64 -accel help
+```
+
+An accelerator in the help output means the emulator supports that option. Whether the current machine can use it is a separate check. A same-CPU test with `-accel kvm` must boot successfully before recording KVM support. An explicit `-accel tcg` boot tests software emulation.
+
+## Optional graphical management
+
+On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-driver-qemu libvirt-clients virt-manager` first. Installing these packages can enable local services and virtual networks. Use a trusted host, approve the packages explicitly and start with a per-user connection. Access to the system hypervisor can grant powerful control over the host.
+
+1. Run `virt-host-validate qemu` and review each result. Verify the local connection with `virsh -c qemu:///session list --all`. An empty list is normal for a new account.
+2. Open `virt-manager --connect qemu:///session`. Choose local installation media, the intended architecture and UEFI. Attach a **new disposable virtual disk**. Leave networking, shared folders and device passthrough disconnected for the first test.
+3. Boot a trusted guest ISO and check the console, keyboard, storage and clean shutdown. Inspect the running guest XML with `virsh -c qemu:///session dumpxml NAME`, replacing `NAME` with its actual name. Record whether the domain type is `kvm` or `qemu`.
+4. Reboot the guest from disk and confirm ordinary user login. Keep guest files in a backed-up directory. A Blasto system checkpoint excludes the owner's home directory. It cannot restore a damaged guest disk stored there.
+
+## Verification status
+
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. Native [BlastoSpec tests](spec/vm-host.blastospec) and synthetic collector tests cover the reports. The Linux build environment lacks `/dev/kvm`. The [QEMU results](RESULTS.md) cover Blasto OS as a guest under software emulation. Native KVM, nested acceleration, graphical VM management and the required Mac and Windows hypervisors still need direct tests.

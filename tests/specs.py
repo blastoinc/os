@@ -10,6 +10,7 @@ import network_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
+import channel_fixture
 import stack_fixture
 import setup_fixture
 import app_media_fixture
@@ -19,6 +20,7 @@ import container_fixture
 import branding
 import exports
 import media_fixture
+import inventory_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -49,6 +51,17 @@ def wifi(run, values):
     code = run("adviser", *args).split()[0]
     return ("[absent]", "[switch]", "[unavailable]", "[untested]", "[failed]",
             "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
+
+
+def vm_host(run, values):
+    cpus = ("amd64", "arm64", "unknown")
+    args = (cpus[values["host"]], cpus[values["guest"]],
+            ("missing", "present", "unknown")[values["emulator"]],
+            ("access", "restricted", "missing", "unknown")[values["device"]],
+            ("native", "vm", "unknown")[values["inside"]])
+    code = run("virtualization", *args).split()[0]
+    return ("[unknown]", "[candidate]", "[cross]", "[device]",
+            "[nested]", "[restricted]", "[emulator]").index(code)
 
 
 def engine(run, values):
@@ -168,6 +181,9 @@ RUNNERS = {
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "updates-channel": ("os.updates.channel.v1", {
+        "scenario": span("channel-case", 23),
+    }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
@@ -214,7 +230,7 @@ RUNNERS = {
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 8), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
-        "scenario": span("bundle-case", 12),
+        "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 3),
@@ -223,11 +239,19 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-host": ("os.vm.host.v1", {
+        "host": span("cpu", 2), "guest": span("cpu", 2),
+        "emulator": span("emulator", 2), "device": span("kvm-access", 3),
+        "inside": span("environment", 2),
+    }, span("host-advice", 6), vm_host),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "release-inventory": ("os.release.inventory.v1", {
+        "scenario": span("inventory-case", 24),
+    }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -257,6 +281,8 @@ def measure(path, target):
             return recovery_fixture.restore(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
+        if tool == "channel":
+            return channel_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
         if tool == "installed-network":
@@ -271,6 +297,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "inventory":
+            return inventory_fixture.measure(target, *args)
         if tool == "artwork":
             return branding.exercise(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)

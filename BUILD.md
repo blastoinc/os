@@ -31,6 +31,8 @@ Try the fixture `out/adviser-amd64 present open failed unknown`. The final field
 
 ## Resource report
 
+The guest tool package includes a measured `Installed-Size` for the [APT checkpoint hook](RECOVERY.md#apt-transaction-checkpoints). The package tests unpack both builds and compare payload size with the declared KiB value.
+
 Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.
 
 A live session labels overlay usage as temporary. It cannot establish installed disk usage. Failed or invalid storage readings return a nonzero status.
@@ -74,7 +76,7 @@ python3 tests/boot.py arm64
 
 Logs are under `out/<arch>/`. Use `--offline-only` to repeat the second boot. The launcher refuses to replace a VM disk or start two sessions in the same directory. Move the output directory aside once the guest is off to provision another VM.
 
-Run `scripts/vm amd64 offline` for an interactive serial session. Try `blasto-hw`, `blasto-status`, `blasto-recovery` and `blasto-plan core vda`. Ctrl+C interrupts the guest command. Press Ctrl+A then C to enter QEMU's monitor, type `system_powerdown`, press Enter, then wait for QEMU to exit. The `isolated` mode adds a restricted virtual NIC with no forwarded host ports.
+Run `scripts/vm amd64 offline` for an interactive serial session. Try `blasto-hw`, `blasto-status`, `blasto-recovery`, `blasto-plan core vda` and [`blasto-vm-host`](VM-HOST.md). Ctrl+C interrupts the guest command. Press Ctrl+A then C to enter QEMU's monitor, type `system_powerdown`, press Enter, then wait for QEMU to exit. The `isolated` mode adds a restricted virtual NIC with no forwarded host ports.
 
 ### Optional profiles
 
