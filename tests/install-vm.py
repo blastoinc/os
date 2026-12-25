@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
-def launch(arch, profile, folder, live, channel):
+def launch(arch, profile, folder, live, channel, *, swap=False):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -41,8 +41,13 @@ def launch(arch, profile, folder, live, channel):
                 "-mon", "chardev=control,mode=control",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={SHARE / code}",
                 "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
-                "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}",
-                "-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+                "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}"]
+    if swap:
+        command += ["-device", "pcie-root-port,addr=0x4,chassis=1,id=diskport",
+                    "-device", "virtio-blk-pci,drive=target,id=first,bus=diskport,serial=BLASTO-TARGET,bootindex=2",
+                    "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
+    else:
+        command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
     if profile == "desktop":
         command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                     "-device", "virtio-tablet-pci"]

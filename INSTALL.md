@@ -28,6 +28,8 @@ blasto-install
 
 The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes.
 
+Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
+
 **After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), installs a UEFI loader and creates a verified read-only checkpoint. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
@@ -52,7 +54,8 @@ scripts/check
 desktop-file-validate installer/blasto-installer.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
+python3 tests/replace-vm.py amd64
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-Repeat the commands with the other architecture. Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. Keep disk images, console logs and confirmation screens private.
+Repeat the commands with the other architecture. Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, the replacement at the same device name and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.

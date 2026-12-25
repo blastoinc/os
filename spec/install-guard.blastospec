@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guard.v1",
-  "revision": 1,
-  "purpose": "Check the fixed virtual device, full byte scan and identity before allowing partitioning.",
+  "revision": 2,
+  "purpose": "Check the fixed virtual device, full byte scan and identity through partitioning and formatting.",
   "inputs": {
-    "scenario": {"min":0,"max":14,"unit":"guard-case"}
+    "scenario": {"min":0,"max":22,"unit":"guard-case"}
   },
   "output": {"min":0,"max":1,"unit":"guard-result"},
   "examples": [
@@ -22,6 +22,14 @@
     {"id":"vendor","rule":"A mismatched Hyper-V vendor is ineligible.","inputs":{"scenario":11},"expected":1},
     {"id":"unsupported","rule":"Unknown controllers do not qualify.","inputs":{"scenario":12},"expected":1},
     {"id":"wrong-type","rule":"Reject a regular file at the expected device path.","inputs":{"scenario":13},"expected":1},
-    {"id":"locked","rule":"An exclusive-open failure must stop the process.","inputs":{"scenario":14},"expected":1}
+    {"id":"locked","rule":"An exclusive-open failure must stop the process.","inputs":{"scenario":14},"expected":1},
+    {"id":"disk-sequence","rule":"Reject a reused device number even when the old name matches.","inputs":{"scenario":15},"expected":1},
+    {"id":"capacity","rule":"Reject a size change on the open disk.","inputs":{"scenario":16},"expected":1},
+    {"id":"mapping-busy","rule":"Never fall back to a raw path if loop setup fails.","inputs":{"scenario":17},"expected":1},
+    {"id":"removed-before-gpt","rule":"If detached after the scan, do not write a partition table.","inputs":{"scenario":18},"expected":1},
+    {"id":"removed-after-gpt","rule":"Stop before formatting if the disk changes after partitioning.","inputs":{"scenario":19},"expected":1},
+    {"id":"removed-after-fat","rule":"Refuse Btrfs creation if the disk changes after FAT setup.","inputs":{"scenario":20},"expected":1},
+    {"id":"mapping-changed","rule":"Reject a replacement of the temporary mapping.","inputs":{"scenario":21},"expected":1},
+    {"id":"held-open","rule":"Use the scanned descriptor through both formats and flushes.","inputs":{"scenario":22},"expected":0}
   ]
 }

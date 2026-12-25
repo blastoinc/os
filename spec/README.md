@@ -80,7 +80,7 @@ For `os.install.action.v1`, platform is a verified live VM or a physical machine
 | 5–7 | Contains data, unverified, needs exact confirmation |
 | 8–9 | Read every block, initialize Btrfs |
 
-`os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
+`os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
 
 The privileged live service collects the disk observations itself. See the [installer test guide](../INSTALL.md) for the separate full-system tests.
 
