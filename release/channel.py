@@ -110,22 +110,46 @@ def compare_release(plaintext, files, now):
             "Signed archive fields or package digests differ from this build")
 
 
-def assemble(directory, files, signed_path, keyring, now):
+def assemble(directory, files, signed_path, detached_path, keyring, now):
     signed = read(signed_path, 65536)
+    detached = read(detached_path, 65536)
     certificate = read(keyring, 1024 * 1024)
     target = directory / "apt-channel"
     with (directory / "apt-channel.lock").open("a") as lock, TemporaryDirectory(dir=directory) as work:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         require(not target.exists() and not target.is_symlink(), "Move the existing local archive aside")
         temporary = Path(work)
-        ring, message, clear = (temporary / name for name in ("publisher.pgp", "InRelease", "Release"))
+        ring, message, signature, clear = (
+            temporary / name for name in ("publisher.pgp", "InRelease", "Release.gpg", "Release"))
         ring.write_bytes(certificate)
         message.write_bytes(signed)
+        signature.write_bytes(detached)
         subprocess.run(["sqv", "--keyring", ring, "--cleartext", "--output", clear, message],
                        check=True, timeout=30, stdin=subprocess.DEVNULL)
-        compare_release(read(clear, 65536), files, now)
+        recovered = read(clear, 65536)
+        # sqv drops a trailing newline from clearsigned text. Keep the bytes
+        # that the detached signature actually covers.
+        candidates = [recovered]
+        if recovered.endswith(b"\n"):
+            candidates.append(recovered[:-1])
+        else:
+            candidates.append(recovered + b"\n")
+        plaintext = None
+        for candidate in candidates:
+            clear.write_bytes(candidate)
+            checked = subprocess.run(
+                ["sqv", "--keyring", ring, "--signature-file", signature, clear],
+                timeout=30, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+            if checked.returncode == 0:
+                plaintext = candidate
+                break
+        require(plaintext is not None, "Release.gpg does not match the signed Release metadata")
+        compare_release(plaintext, files, now)
         candidate = temporary / "archive"
-        for name, content in {**files, f"{DIST}/InRelease": signed}.items():
+        published = {**files, f"{DIST}/Release": plaintext, f"{DIST}/InRelease": signed,
+                     f"{DIST}/Release.gpg": detached}
+        for name, content in published.items():
             dest = candidate / name
             dest.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
             dest.write_bytes(content)
@@ -142,6 +166,8 @@ def main():
     finalize = commands.add_parser("assemble", help="Verify the signed metadata and stage the archive locally")
     finalize.add_argument("--keyring", type=Path, required=True, help="Independently trusted publisher certificate")
     finalize.add_argument("--inrelease", type=Path, required=True, help="Clearsigned Release metadata")
+    finalize.add_argument("--release-gpg", type=Path, required=True,
+                          help="Detached signature of the Release metadata")
     args = parser.parse_args()
     directory = ROOT / "out"
     require(directory.resolve() == directory and directory.is_dir(), "Build the guest tools in out/ first")
@@ -154,7 +180,7 @@ def main():
         print("Release metadata matches these guest packages. Publisher signature still required.")
     else:
         os.umask(0o022)
-        print(assemble(directory, files, args.inrelease, args.keyring, now))
+        print(assemble(directory, files, args.inrelease, args.release_gpg, args.keyring, now))
 
 
 if __name__ == "__main__":

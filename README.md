@@ -13,6 +13,8 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
 
+**Try a private VM build.** On a [prepared Linux host](BUILD.md#host-prerequisites), run `scripts/build-iso arm64 desktop --preview-zip` for Apple silicon or `scripts/build-iso amd64 desktop --preview-zip` for Intel Macs and x86-64 Windows PCs. [Verify the ZIP and extract the ISO](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) before creating a disposable VM. These previews are unsigned.
+
 ## Compatibility
 
 | Host or hardware | Blasto OS guest or image | Required environment | Debian verification |
@@ -32,7 +34,7 @@ Debian uses APT, dpkg, systemd and the Linux kernel. Familiar commands such as `
 
 ### Updates
 
-Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. A separate signed Blasto package channel is still pending.
+Use Debian's signed Trixie repositories for the kernel, drivers and applications. The [update guide](UPDATES.md) explains how to check for upstream changes, review new build inputs and test upgrades on both architectures. The [Linux signing guide](docs/CODE_SIGNING.md) covers ISO, VM image and APT signatures. A public signed Blasto package channel is still pending.
 
 ## What we want to improve
 

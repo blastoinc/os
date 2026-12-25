@@ -42,7 +42,9 @@ import source_review_fixture
 import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
+import signing_fixture
 import preview_fixture
+import portable_fixture
 import removable_fixture
 import desktop_devices_fixture
 import browser_fixture
@@ -335,6 +337,9 @@ RUNNERS = {
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "release-portable": ("os.release.portable.v1", {
+        "scenario": span("portable-case", 39),
+    }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 37),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
@@ -350,6 +355,9 @@ RUNNERS = {
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
+    "release-signing": ("os.release.signing.v1", {
+        "scenario": span("signing-case", 12),
+    }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -450,10 +458,14 @@ def measure(path, target):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "portable":
+            return portable_fixture.exercise(target, run, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
             return download_fixture.measure(target, run, *args)
+        if tool == "linux-signing":
+            return signing_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
         if tool == "source-archive":

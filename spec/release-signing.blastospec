@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "operation": "os.release.signing.v1",
+  "revision": 2,
+  "purpose": "Sign ISO and VM images plus APT metadata with the pinned Linux GPG key, keep reviewed container checksums, and refuse a release when credentials or signatures are missing.",
+  "inputs": {
+    "scenario": {"min":0,"max":12,"unit":"signing-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"signing-result"},
+  "examples": [
+    {"id":"images","rule":"Sign every ISO and VM image, the checksum list and publish the public key.","inputs":{"scenario":0},"expected":1},
+    {"id":"missing-key","rule":"Refuse signing when the private key is missing.","inputs":{"scenario":1},"expected":0},
+    {"id":"missing-passphrase","rule":"Refuse signing when the passphrase is missing.","inputs":{"scenario":2},"expected":0},
+    {"id":"missing-fingerprint","rule":"Refuse signing when the fingerprint is missing.","inputs":{"scenario":3},"expected":0},
+    {"id":"wrong-fingerprint","rule":"Refuse a private key that does not match the pinned fingerprint.","inputs":{"scenario":4},"expected":0},
+    {"id":"short-fingerprint","rule":"Require the full 40-character fingerprint.","inputs":{"scenario":5},"expected":0},
+    {"id":"changed-sums","rule":"Refuse a checksum list that does not match the images.","inputs":{"scenario":6},"expected":0},
+    {"id":"apt","rule":"Sign APT Release metadata as InRelease and Release.gpg.","inputs":{"scenario":7},"expected":1},
+    {"id":"changed-release","rule":"Reject APT metadata changed after signing.","inputs":{"scenario":8},"expected":0},
+    {"id":"unsigned","rule":"Refuse unsigned ISO and VM images.","inputs":{"scenario":9},"expected":0},
+    {"id":"wrong-signer","rule":"Refuse signatures from a different key.","inputs":{"scenario":10},"expected":0},
+    {"id":"containers","rule":"Keep container checksums in a reviewed SHA256SUMS list.","inputs":{"scenario":11},"expected":1},
+    {"id":"changed-container","rule":"Refuse a container checksum that does not match the archive.","inputs":{"scenario":12},"expected":0}
+  ]
+}
