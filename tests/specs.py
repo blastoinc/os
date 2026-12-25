@@ -14,10 +14,12 @@ import channel_fixture
 import stack_fixture
 import setup_fixture
 import app_media_fixture
+import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
+import controller_fixture
 import branding
 import exports
 import media_fixture
@@ -240,6 +242,9 @@ RUNNERS = {
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
+    "vm-controllers": ("os.vm.controllers.v1", {
+        "scenario": span("controller-case", 26),
+    }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-host": ("os.vm.host.v1", {
         "host": span("cpu", 2), "guest": span("cpu", 2),
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
@@ -248,6 +253,9 @@ RUNNERS = {
     "docker-recovery": ("os.docker.recovery.v1", {
         "scenario": span("docker-recovery-case", 17),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
+    "docker-packages": ("os.docker.packages.v1", {
+        "scenario": span("docker-package-case", 23),
+    }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
@@ -271,6 +279,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "docker-packages":
+            return docker_bundle_fixture.exercise(target, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "setup":
@@ -293,6 +303,8 @@ def measure(path, target):
             return network_fixture.measure(target, *args)
         if tool == "docker-recovery":
             return docker_recovery_fixture.measure(target, *args)
+        if tool == "controllers":
+            return controller_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "source":

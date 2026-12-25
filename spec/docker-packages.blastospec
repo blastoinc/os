@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.docker.packages.v1",
+  "revision": 1,
+  "purpose": "Prepare an offline Docker set from verified stable, updates and security packages without installing on the build host.",
+  "inputs": {
+    "scenario": {"min":0,"max":23,"unit":"docker-package-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"docker-package-set"},
+  "examples": [
+    {"id":"base","rule":"Copy only the seven approved packages, even if the source contains unrelated archives.","inputs":{"scenario":0},"expected":1},
+    {"id":"security","rule":"Choose the security version by Debian ordering, including a two-digit revision.","inputs":{"scenario":1},"expected":2},
+    {"id":"security-outdated","rule":"A lower security version cannot replace a newer stable package.","inputs":{"scenario":2},"expected":1},
+    {"id":"updates","rule":"Use a newer stable update ahead of the base and security revisions.","inputs":{"scenario":3},"expected":3},
+    {"id":"expired","rule":"Reject expired InRelease data.","inputs":{"scenario":4},"expected":0},
+    {"id":"future","rule":"Reject future timestamps beyond clock skew.","inputs":{"scenario":5},"expected":0},
+    {"id":"wrong-suite","rule":"Require the exact trixie suite in each signed release.","inputs":{"scenario":6},"expected":0},
+    {"id":"wrong-origin","rule":"Require Debian as the origin.","inputs":{"scenario":7},"expected":0},
+    {"id":"changed-list","rule":"Refuse a changed Packages index.","inputs":{"scenario":8},"expected":0},
+    {"id":"missing-package","rule":"Require the complete seven-package set.","inputs":{"scenario":9},"expected":0},
+    {"id":"wrong-cpu","rule":"Reject a package from a different CPU.","inputs":{"scenario":10},"expected":0},
+    {"id":"conflict","rule":"Refuse conflicting hashes for the same package version.","inputs":{"scenario":11},"expected":0},
+    {"id":"duplicate","rule":"Reject ambiguous versions in the same index.","inputs":{"scenario":12},"expected":0},
+    {"id":"changed-file","rule":"Refuse damaged bytes even with a replaced local checksum list.","inputs":{"scenario":13},"expected":0},
+    {"id":"missing-file","rule":"Fail if debugfs cannot extract a selected package.","inputs":{"scenario":14},"expected":0},
+    {"id":"existing","rule":"Never overwrite an existing package directory.","inputs":{"scenario":15},"expected":0},
+    {"id":"linked-image","rule":"Refuse a symlink in place of the profile disk.","inputs":{"scenario":16},"expected":0},
+    {"id":"unknown-cpu","rule":"Reject unsupported architectures.","inputs":{"scenario":17},"expected":0},
+    {"id":"unsigned","rule":"A failed Debian signature check must stop the copy.","inputs":{"scenario":18},"expected":0},
+    {"id":"no-expiry","rule":"Require a validity period for security updates.","inputs":{"scenario":19},"expected":0},
+    {"id":"missing-list","rule":"Refuse missing suite metadata.","inputs":{"scenario":20},"expected":0},
+    {"id":"duplicate-list","rule":"Reject multiple encodings of the same index.","inputs":{"scenario":21},"expected":0},
+    {"id":"unsafe-name","rule":"Require the exact expected Debian filename.","inputs":{"scenario":22},"expected":0},
+    {"id":"linked-output","rule":"Do not replace a dangling output symlink.","inputs":{"scenario":23},"expected":0}
+  ]
+}

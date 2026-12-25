@@ -26,6 +26,20 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
 
+## Guest storage controllers
+
+The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
+
+| Emulated controller | amd64 | arm64 |
+| --- | --- | --- |
+| VirtIO block | Read | Read |
+| VirtIO SCSI | Read | Read |
+| NVMe | Read | Read |
+| AHCI SATA | Read | Read |
+| VMware PVSCSI | Read | **Unavailable** |
+
+The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
+
 ## Virtual disk installation
 
 Development tests on December 25, 2026 UTC installed LXQt from the read-only ISO into a new 8 GiB VirtIO disk and booted it offline with the ISO ejected. Both QEMU guests used two virtual CPUs and 2,560 MiB RAM. The amd64 run used the CLI and the arm64 run used the [graphical installer](evidence/arm64/installer.png). Both reached the desktop on the installed disk.
@@ -35,6 +49,19 @@ Both guests then booted the matching Core ISO, verified a checkpoint, cancelled 
 A second run installed Core from the terminal on new 4 GiB virtual disks for amd64 and arm64. Both passed confirmation cancellation, installation, an offline boot, recovery from Core media and a second offline boot. The tests checked Btrfs mounts, the EFI partition, the APT hook configuration, a clean package audit and removal of the live installer and its sudo rule. Both mounted a writable restored system and kept changes in home. These runs used the initial checkpoint.
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
+
+## Installed guest networking
+
+On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-network) used a new Core owner account and a restricted QEMU network on each architecture. The live install and recovery environments had no network device. The test changed the simulated Ethernet address between the installed boot and the restored boot.
+
+| Installed system check | amd64 | arm64 |
+| --- | --- | --- |
+| Detect the expected VirtIO adapter and obtain a dynamic IPv4 lease | Passed | Passed |
+| Cancel once, restore the Btrfs checkpoint and sign in again | Passed | Passed |
+| Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
+| Default route on the restricted network | Absent | Absent |
+
+A separate amd64 internet attempt with an earlier version of the check obtained DHCP, found its gateway and resolved the Debian mirror. The HTTPS request failed with a network-unreachable error. The guest did not complete an online index refresh or upgrade simulation. That run preceded the separate reporting of restricted leases without a default route. External access on both CPUs, Wi-Fi and real hypervisors remain open.
 
 ## Desktop owner sign-in
 

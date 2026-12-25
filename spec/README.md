@@ -17,6 +17,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
+| [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
@@ -112,6 +113,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
 
+### Controller tests
+
+[os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
+
 ### Optional VM hosting
 
 [os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
@@ -162,6 +167,12 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Local sign-in
 
 [os.account.local.v1](account-local.blastospec) measures the shared [Blasto decision](../src/account-action.blasto) with counts and a text classification. The native tool receives no passwords. The [runner](../tests/owner_fixture.py) tests off-disk account configuration with substitute commands in temporary directories. Output 0 means refused, 1 a locked preview and 2 a password-protected local administrator. Cases 0–15 cover normal use, length, Unicode, controls, missing values and preview opt-in. Cases 16–22 cover unexpected fields, account state, console settings and failed password or group changes. The [installed VM drill](../INSTALL.md#reproduce-the-checks) uses real Debian account tools.
+
+### Offline Docker package preparation
+
+[os.docker.packages.v1](docker-packages.blastospec) exercises the [package exporter](../vm/docker_bundle.py). Cases 0–23 build small ext4 images and use synthetic release text, package entries and a simulated signature verdict. The runner reads the real files back through debugfs and measures the selected data. Results are refusal (0), stable (1), a newer security version (2) and a newer stable update (3). It checks both CPU names and leaves host packages alone.
+
+[The integration test](../tests/check-docker-packages.py) separately checks the actual signed indexes, a changed InRelease, Debian control fields, full package archive readability and byte-for-byte agreement with the exported set. Follow the [build instructions](../CONTAINERS.md#offline-docker-packages).
 
 ## Debian kernel menu
 
