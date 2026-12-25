@@ -39,7 +39,33 @@ On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-
 
 UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
 
-This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+The temporary sessions above cover USB boot. The [installation tests](#installation-from-emulated-usb) below add a separate target disk.
+
+### Installation from emulated USB
+
+On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
+
+| Profile and setup | CPU | USB live boots | Install, first boot, restore, second boot | Optical boots |
+| --- | --- | ---: | --- | ---: |
+| Core CLI | amd64 | 2 | Passed | 2 |
+| Core CLI | arm64 | 2 | Passed | 2 after [firmware retest](#live-iso) |
+| Desktop GUI | amd64 | 2 | Passed | 2 |
+| Desktop GUI | arm64 | 2 | Passed | 2 |
+
+The [guest check](tests/install_usb.py) verified read-only USB media, one separate installation disk, a preview before setup and occupied storage during recovery. The installer checked the mounted source independently before excluding it from the target count. All four disk checks and media checksum comparisons passed. The optical retest used the identical Core arm64 ISO. The first optical attempt stalled before Linux started.
+
+The images used the [USB installer](https://github.com/blastoinc/os/commit/27a312f8d371662839afc8faf973e2c3076c0024) and `blasto-hw` 0.4.0-1. Each Desktop run used a separate Core recovery build. These are private test media.
+
+| ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `0e3858882fe42f1f28532a669611d86b2440c911dea16f3ee15975c7f46839f1` |
+| Core arm64 | `ef6fbc648097b935ce3232c0fbbaa9bd48ff1cc79cdc526b96170fc2bd4fdc08` |
+| Desktop amd64 | `bef68550f640ff5169db57bead099f1d45570ef05b7ca4b19276d3c8d00f10a8` |
+| Core for Desktop amd64 recovery | `8265a48d7305c638c3c927b4e0df57704de7b463991ffebf11d6b2025fa2662f` |
+| Desktop arm64 | `bf8f01ae9621d61471ffe0901bb61d4d0e80b3fdfc424151533c1640a350d51b` |
+| Core for Desktop arm64 recovery | `1cc2352997dd0ec033a09f6d48f035948bb9518abab2829342d2d5977b5f96db` |
+
+These tests cover only read-only emulated storage in QEMU. Writable flash drives, physical firmware, Secure Boot and other hypervisors need separate tests.
 
 ## Desktop input and sound
 
