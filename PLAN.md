@@ -81,6 +81,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 ## 6. Mac and Windows VM release gate
 
+- [x] Check [live VM advice](RESULTS.md#live-vm-advice) with no disk, a new disk and a disk containing an installed system on each CPU.
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
 - [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
 - [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture.
