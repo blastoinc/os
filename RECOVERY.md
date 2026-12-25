@@ -66,6 +66,8 @@ tests/apt-vm arm64
 
 **December 25, 2026.** Both disposable QEMU guests ran real APT and dpkg inside separate 4 GiB Btrfs filesystems. Both refused a zero estimate and busy package locks, installed Debian hello and refused an oversized local package before its script ran. Both upgraded a data-only fixture from version 1 to version 2 with an intentionally failing post-install script. After unmounting the test system, the recovery code restored version 1 and the exact earlier dpkg status file. The audit was clean, hello still ran and a newer home file survived. The running kernel stayed outside the chroot during this test.
 
+The separate [installed recovery drill](RESULTS.md#installed-upgrade-recovery) also passed on both CPUs. The live Core ISO restored the checkpoint from the failing APT transaction. The installed system rebooted from Btrfs, accepted its local password and matched the dpkg database hash from before the failure. See [how to reproduce the test](INSTALL.md#reproduce-the-checks).
+
 ## Release workflow
 
 1. Check that the root layout is supported, no package transaction is active, package state is consistent and both Btrfs data and metadata have enough space for the update and recovery. Explain any refusal. Keep the last known-good checkpoint.
