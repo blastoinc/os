@@ -19,6 +19,7 @@ import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
+import docker_recovery_fixture
 import controller_fixture
 import ethernet_fixture
 import branding
@@ -262,6 +263,9 @@ RUNNERS = {
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
         "inside": span("environment", 2),
     }, span("host-advice", 6), vm_host),
+    "docker-recovery": ("os.docker.recovery.v1", {
+        "scenario": span("docker-recovery-case", 18),
+    }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
@@ -317,6 +321,8 @@ def measure(path, target):
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
             return ethernet_fixture.measure(target, *args)
+        if tool == "docker-recovery":
+            return docker_recovery_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
         if tool == "vm":
