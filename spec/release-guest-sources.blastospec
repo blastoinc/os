@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.guest-sources.v1",
-  "revision": 1,
-  "purpose": "Verify reproducible first-party guest packages and preserve their committed build inputs.",
+  "revision": 2,
+  "purpose": "Rebuild the first-party guest packages and native programs for both CPUs and preserve their committed inputs.",
   "inputs": {
-    "scenario": {"min":0,"max":34,"unit":"guest-source-case"}
+    "scenario": {"min":0,"max":48,"unit":"guest-source-case"}
   },
   "output": {"min":0,"max":2,"unit":"guest-source-result"},
   "examples": [
@@ -42,6 +42,20 @@
     {"id":"no-generated","rule":"Require the generated adviser source.","inputs":{"scenario":31},"expected":0},
     {"id":"stale","rule":"Reject stale generated Rust.","inputs":{"scenario":32},"expected":0},
     {"id":"name","rule":"Reject unexpected generated names.","inputs":{"scenario":33},"expected":0},
-    {"id":"both","rule":"Compare the exact package bytes for both architectures and generated Rust.","inputs":{"scenario":34},"expected":2}
+    {"id":"both","rule":"Require identical packages, native programs for both CPUs and generated Rust.","inputs":{"scenario":34},"expected":2},
+    {"id":"catalog-source","rule":"Require the committed Blasto source for Common Apps.","inputs":{"scenario":35},"expected":0},
+    {"id":"catalog-output","rule":"Reject a build that omitted the entire Common Apps program.","inputs":{"scenario":36},"expected":0},
+    {"id":"missing-program","rule":"Require the original native catalog for each CPU.","inputs":{"scenario":37},"expected":0},
+    {"id":"missing-rebuild","rule":"Require the rebuilt native catalog for each CPU.","inputs":{"scenario":38},"expected":0},
+    {"id":"changed-catalog","rule":"Refuse a changed executable even if the Rust and both Debian packages match.","inputs":{"scenario":39},"expected":0},
+    {"id":"linked-original","rule":"Refuse a symlink in place of an original executable.","inputs":{"scenario":40},"expected":0},
+    {"id":"linked-rebuild","rule":"Refuse a symlink in place of a rebuilt executable.","inputs":{"scenario":41},"expected":0},
+    {"id":"wrong-catalog-cpu","rule":"Reject a catalog copied from the other CPU build.","inputs":{"scenario":42},"expected":0},
+    {"id":"orphan","rule":"Reject an extra file with no matching generated source in the clean build.","inputs":{"scenario":43},"expected":0},
+    {"id":"ignore-local-log","rule":"Keep unrelated files from the original output directory out of the source report.","inputs":{"scenario":44},"expected":2},
+    {"id":"empty-program","rule":"Reject a zero-length native program.","inputs":{"scenario":45},"expected":0},
+    {"id":"missing-both","rule":"Reject a committed program omitted by both builds.","inputs":{"scenario":46},"expected":0},
+    {"id":"unexpected-pair","rule":"Reject an additional output set with no source in the trusted input list.","inputs":{"scenario":47},"expected":0},
+    {"id":"next-catalog","rule":"Include new Blasto programs and require their native outputs on both CPUs.","inputs":{"scenario":48},"expected":2}
   ]
 }

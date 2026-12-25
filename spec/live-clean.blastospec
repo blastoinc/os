@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.clean.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
   "inputs": {
-    "scenario": {"min":0,"max":53,"unit":"clean-case"}
+    "scenario": {"min":0,"max":57,"unit":"clean-case"}
   },
   "output": {"min":0,"max":1,"unit":"clean-result"},
   "examples": [
@@ -61,6 +61,10 @@
     {"id":"without-authorization","rule":"Require the system authorization prompt for adding Desktop apps.","inputs":{"scenario":50},"expected":1},
     {"id":"no-user-dirs","rule":"Require XDG user directories for opt-in shortcuts.","inputs":{"scenario":51},"expected":1},
     {"id":"foreign-authorization","rule":"Reject a system prompt built for the other CPU.","inputs":{"scenario":52},"expected":1},
-    {"id":"foreign-user-dirs","rule":"Reject XDG user directories built for the other CPU.","inputs":{"scenario":53},"expected":1}
+    {"id":"foreign-user-dirs","rule":"Reject XDG user directories built for the other CPU.","inputs":{"scenario":53},"expected":1},
+    {"id":"missing-svg","rule":"Desktop needs the SVG loader for GTK activity icons.","inputs":{"scenario":54},"expected":1},
+    {"id":"wrong-svg-cpu","rule":"Refuse the other CPU\u2019s SVG loader.","inputs":{"scenario":55},"expected":1},
+    {"id":"missing-activity-theme","rule":"Require the Desktop theme with the six activity icons.","inputs":{"scenario":56},"expected":1},
+    {"id":"wrong-theme-arch","rule":"Require Debian\u2019s architecture-independent Adwaita icon theme.","inputs":{"scenario":57},"expected":1}
   ]
 }

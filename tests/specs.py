@@ -349,7 +349,7 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 53),
+        "scenario": span("clean-case", 57),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "desktop-vm-power": ("os.desktop.vm-power.v1", {
         "scenario": span("vm-power-case", 25),
@@ -483,7 +483,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 34),
+        "scenario": span("guest-source-case", 48),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),

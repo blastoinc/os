@@ -159,6 +159,33 @@ if [ "$profile" = desktop ]; then
         echo BLASTO_VM_POWER_DEFAULTS
     fi
     python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; assert Gtk.get_major_version() == 3'
+    # Check the same symbolic files that the owner guide requests. GTK falls
+    # back to one generic image if the small SVG loader is left out.
+    guide=/usr/lib/blasto-live/installed/usr/lib/blasto
+    if [ "$mode" = live ] && [ -f "$guide/common_gui.py" ]; then
+        python3 -I - "$guide" <<'PYICONS'
+import sys
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk
+sys.path.insert(0, sys.argv[1])
+from common_apps import GOALS
+theme = Gtk.IconTheme.get_default()
+icons = set()
+for _, name in GOALS.values():
+    info = theme.lookup_icon(name, 24, Gtk.IconLookupFlags.FORCE_SIZE)
+    if info is None or not info.is_symbolic():
+        raise SystemExit("Missing activity icon " + name)
+    image, symbolic = info.load_symbolic(Gdk.RGBA(0.39, 0.2, 0.76, 1.0), None, None, None)
+    if not symbolic or not image or not any(image.get_pixels()):
+        raise SystemExit("Cannot render activity icon " + name)
+    icons.add(bytes(image.get_pixels()))
+if len(icons) != len(GOALS) or len(icons) != 6:
+    raise SystemExit("Activity icons must be distinct")
+print("BLASTO_ACTIVITY_ICONS", len(icons))
+PYICONS
+    fi
     systemctl is-active NetworkManager
     nmcli -t general status
     systemctl --user is-active pipewire.socket
