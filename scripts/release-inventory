@@ -1,0 +1,5 @@
+#!/bin/bash
+# Inspect a verified, powered-down development disk. No guest code is run.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec python3 -I release/inventory.py "$@"
