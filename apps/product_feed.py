@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import textwrap
 from urllib.parse import urlsplit
 
 from stack import ARCHES, PRODUCTS, Package, checksum, control, package_name, regular, require
@@ -14,6 +15,16 @@ LIBRARIES = frozenset(("libnotify4", "libnss3"))
 MIB = 1024 * 1024
 MAX_ARCHIVE = 512 * MIB
 SCHEMA = 1
+DEVELOPMENT_SCHEMA = 2
+UNSIGNED = "UNSIGNED DEVELOPMENT BUILD"
+WARNING = ("These Blasto packages have no publisher signature and can change your system as administrator. "
+           "Checksums confirm the files match the builder's list. They cannot prove who published them. "
+           "Use only in a disposable VM without personal data or real credentials.")
+
+
+def development_banner():
+    border = "!" * 72
+    return f"{border}\n{UNSIGNED.center(72)}\n{border}\n{textwrap.fill(WARNING, 72)}\n{border}"
 
 
 def base_url(value):
@@ -55,7 +66,7 @@ class Pin:
 
 
 def inspect(file, name, arch, expected):
-    # Check the authenticated digest before asking dpkg to parse any data.
+    # Match the image builder’s digest before asking dpkg to parse any data.
     require(regular(file).stat().st_size <= MAX_ARCHIVE and checksum(file) == expected,
             "Product checksum mismatch. Retry or skip the products.")
     require(control(file, "Package") == package_id(name) and control(file, "Architecture") == arch,
@@ -82,7 +93,8 @@ def inspect(file, name, arch, expected):
                 if len(fields) == 6 and fields[-1].split(b" -> ", 1)[0].strip() in (
                         b"./usr/bin/blasto-stack", b"usr/bin/blasto-stack"):
                     commands.append(fields[:2])
-            require(commands == [[b"-rwxr-xr-x", b"root/root"]],
+            # Debian packages can record uid/gid 0 without textual owner names.
+            require(commands in ([[b"-rwxr-xr-x", b"root/root"]], [[b"-rwxr-xr-x", b"0/0"]]),
                     "Expected one root-owned executable at /usr/bin/blasto-stack.")
     return value
 
@@ -98,9 +110,11 @@ class Catalog:
     arch: str
     url: str
     entries: dict
+    development: bool = False
 
     def validate(self, arch):
         base_url(self.url)
+        require(type(self.development) is bool, "Invalid development setting.")
         require(self.arch == arch and arch in ARCHES and "core" in self.entries,
                 "A verified Stack Installer for this CPU is required for Blasto Core.")
         needed = set()
@@ -114,12 +128,20 @@ class Catalog:
         require("core" in chosen and chosen <= PRODUCTS.keys() and chosen <= self.entries.keys(),
                 "Product choice needs a supported Core installer.")
         needed = chosen | {lib for name in chosen for lib in self.entries[name].libraries}
-        return Catalog(self.arch, self.url, {name: self.entries[name] for name in sorted(needed)}).validate(self.arch)
+        entries = {name: self.entries[name] for name in sorted(needed)}
+        return Catalog(self.arch, self.url, entries, self.development).validate(self.arch)
 
     def save(self, file):
         self.validate(self.arch)
         with file.open("x", encoding="ascii") as target:
-            json.dump(dict(schema=SCHEMA, **asdict(self)), target, sort_keys=True, separators=(",", ":"))
+            data = asdict(self)
+            if self.development:
+                data["schema"] = DEVELOPMENT_SCHEMA
+            else:
+                # Keep signed catalogs readable by existing installers.
+                del data["development"]
+                data["schema"] = SCHEMA
+            json.dump(data, target, sort_keys=True, separators=(",", ":"))
             target.write("\n")
 
     @classmethod
@@ -127,15 +149,20 @@ class Catalog:
         require(regular(file).stat().st_size <= 16384, "Oversized product catalog.")
         try:
             data = json.loads(file.read_text(encoding="ascii"), object_pairs_hook=unique)
-            require(type(data) is dict and set(data) == {"schema", "arch", "url", "entries"}
-                    and type(data["schema"]) is int and data["schema"] == SCHEMA
-                    and type(data["entries"]) is dict, "Invalid product catalog.")
+            require(type(data) is dict and type(data.get("schema")) is int, "Invalid product catalog.")
+            schema = data.pop("schema")
+            require(schema in (SCHEMA, DEVELOPMENT_SCHEMA), "Unknown product catalog schema.")
+            development = schema == DEVELOPMENT_SCHEMA
+            if development:
+                require(data.pop("development", None) is True, "Missing unsigned development marker.")
+            require(set(data) == {"arch", "url", "entries"} and type(data["entries"]) is dict,
+                    "Invalid product catalog.")
             entries = {}
             for name, row in data["entries"].items():
                 require(type(row) is dict and type(row["libraries"]) is list, "Invalid package description.")
                 row["libraries"] = tuple(row["libraries"])
                 entries[name] = Pin(**row)
-            return cls(data["arch"], data["url"], entries).validate(arch)
+            return cls(data["arch"], data["url"], entries, development).validate(arch)
         except (KeyError, TypeError, RecursionError) as exc:
             raise ValueError("Malformed product catalog.") from exc
 

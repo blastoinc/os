@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
+sys.path.insert(0, str(ROOT / "apps"))
 import owner
 
 cli = runpy.run_path(str(ROOT / "installer/blasto-install"))

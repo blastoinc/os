@@ -13,5 +13,5 @@ def route(policy, step, count, verified, login, answer="none"):
     require(value != "core-required", "Blasto products require verified Stack Installer downloads for Core.")
     require(value != "owner-required", "Choose a password-protected local administrator for Blasto products.")
     require(value in ("offline", "review-stack", "download-stack", "run-installer", "keep-pending",
-                      "download-clients"), "Unexpected product setup decision.")
+                      "download-clients", "allow-development"), "Unexpected product setup decision.")
     return value

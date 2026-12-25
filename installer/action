@@ -49,6 +49,9 @@ def dispatch(request, disk):
         keys.add("docker")
     if request.get("action") == "install":
         keys.add("account")
+        if "development" in request:
+            require(request["development"] is True, "Invalid unsigned development approval.")
+            keys.add("development")
     require(set(request) == keys and
             type(request["action"]) is str and type(request["confirmation"]) is str and
             type(request["apps"]) is dict and type(request["trial"]) is bool, "Invalid request.")
@@ -79,7 +82,8 @@ def dispatch(request, disk):
     elif op == "install":
         require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
         account = owner.check(request["account"])
-        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account, docker)
+        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account,
+                      docker, development=request.get("development", False))
         emit(installed=disk.name, checkpoint=key)
     else:
         raise Refused("Unknown action.")
