@@ -19,7 +19,7 @@ if [[ $3 == desktop ]]; then
     install -m755 installer/blasto-installer "$root/install/usr/bin/"
     install -D -m644 installer/blasto-installer.desktop "$root/install/usr/local/share/applications/blasto-installer.desktop"
 fi
-for name in snapshot install-action account-action efi-action kernel-action app-choice engine-choice; do
+for name in snapshot install-action storage-action account-action efi-action kernel-action app-choice engine-choice; do
     install -m755 "out/$name-$arch" "$root/install/usr/lib/blasto/$name"
 done
 printf '%s\n' 'blasto ALL=(root) NOPASSWD: /usr/lib/blasto-live/action ""' > "$root/install/etc/sudoers.d/blasto-live"

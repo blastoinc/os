@@ -46,6 +46,12 @@ blasto-install --app-and-trial-link vibe --app bots --link command-center
 
 Choose just one action per product. If a selected package is unavailable, setup asks you to change the selection. It never silently substitutes a link. Use `--link ID` alone for a link without installing the app, or `--trial` for the general signup page.
 
+For example, on private media with Vibe, Bots and Command Center available, this preview requests all three packages. It adds individual signup links for Vibe and Bots and the general trial catalog. Check the service for Command Center coverage. Selecting a package does not establish eligibility.
+
+```sh
+blasto-install --preview --app-and-trial-link vibe --app-and-trial-link bots --app command-center --trial
+```
+
 The [native selection policy](src/app-choice.blasto) checks the action, product, edition and CPU. The [installer](installer/products.py) simulates an offline APT transaction against the immutable base and checks available space. If an app requires an unavailable dependency, change the selection or skip it. Setup follows APT’s unpack and configuration order. It configures required pre-dependencies before unpacking the apps that need them. It installs selected packages and necessary bundled libraries into the new root before taking the first Btrfs checkpoint. A package failure after partitioning stops setup. Use another fresh disk for a retry.
 
 After reboot, look for the selected entries in the app menu. The **Blasto trial signup** shortcut opens the service in the default browser. You need a network connection only to visit the service. The installer never opens it automatically.
@@ -107,4 +113,4 @@ python3 tests/install-vm.py amd64 --profile desktop --test-trial-link vibe --fix
 python3 tests/install-vm.py arm64 --profile desktop --test-trial-link bots
 ```
 
-The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.
+The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. Inside the disposable VM, it selects and copies the address from the foreground Firefox window and requires an exact match. The clipboard contents stay inside the VM. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.

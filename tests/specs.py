@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import storage_fixture
 import network_fixture
 import mirror_fixture
 import efi_fixture
@@ -220,8 +221,11 @@ RUNNERS = {
     "install-layout": ("os.install.layout.v1", {
         "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
     }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
+    "install-storage": ("os.vm.install-storage.v1", {
+        "scenario": span("storage-case", 19),
+    }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 22),
+        "scenario": span("guard-case", 55),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
@@ -334,7 +338,11 @@ def measure(path, target):
             return kernel_fixture.exercise(target, *args)
         if tool == "owner":
             return owner_fixture.exercise(target, *args)
+        if tool == "storage":
+            return storage_fixture.launch(target, *args)
         if tool == "guard":
+            if args[0] >= 23:
+                return storage_fixture.guard(target, *args)
             return installer_fixture.guard(target, *args)
         if tool == "restore":
             return recovery_fixture.restore(target, *args)

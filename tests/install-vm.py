@@ -20,6 +20,7 @@ import time
 from boot import poweroff
 import guest_network
 import trial_browser
+import storage
 import docker_recovery
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False):
+           docker_media=False, controller=None):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -54,7 +55,11 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         command += ["-nic", "none"]
     else:
         command += network
-    if swap:
+    if controller is not None:
+        if swap or kernel_media or docker_media or profile != "core" or network != ["-nic", "none"]:
+            raise ValueError("Controller tests need one offline Core disk.")
+        command += storage.device(arch, controller)
+    elif swap:
         command += ["-device", "pcie-root-port,addr=0x4,chassis=1,id=diskport",
                     "-device", "virtio-blk-pci,drive=target,id=first,bus=diskport,serial=BLASTO-TARGET,bootindex=2",
                     "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
@@ -76,7 +81,8 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         if arch == "amd64":
             command += ["-device", "ide-cd,drive=cd,bus=ide.0,bootindex=1"]
         else:
-            command += ["-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd,bootindex=1"]
+            command += ["-device", "virtio-scsi-pci,id=optical", "-device",
+                        "scsi-cd,bus=optical.0,drive=cd,bootindex=1"]
     return subprocess.Popen(command, stdout=subprocess.PIPE, stdin=subprocess.PIPE,
                             stderr=subprocess.STDOUT, pass_fds=(channel.fileno(),))
 
@@ -297,7 +303,7 @@ def repair_test(console, arch, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, docker=False, engine=False, mirror=None, efi=False, link=None):
+        network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -312,7 +318,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
         proc = launch(arch, profile, folder, live, channel,
-                      kernel_media=kernel and phase == "installed", network=options,
+                      kernel_media=kernel and phase == "installed", network=options, controller=controller,
                       docker_media=docker and phase == "installed")
         channel.close()
         try:
@@ -370,7 +376,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if not password:
                     options += b" --preview-account"
                 command = b"blasto-install" + options + failure
-                challenge = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
+                name = storage.identity(controller or "virtio")[0].encode()
+                challenge = rb"(?:^|[\r\n])(INSTALL " + name + rb" [0-9a-f]{8})\r?\n"
                 console.send(command)
                 if engine:
                     console.wait(b"Install Docker Engine, Compose and Buildx")
@@ -429,6 +436,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                                  b"sudo -n docker version && docker compose version && docker buildx version && "
                                  b"printf 'BLASTO_%s_OK\\n' ENGINE" + failure)
                     console.wait(b"BLASTO_ENGINE_OK")
+                if controller is not None:
+                    storage.check(console, controller, failure)
                 if efi:
                     efi_test(console, phase, failure)
                 if network != "offline":
@@ -490,6 +499,8 @@ def main():
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     recovery.add_argument("--docker-recover", action="store_true",
                           help="Restore the OS and verify a later Docker image and volume survive")
+    parser.add_argument("--storage", choices=storage.CONTROLLERS,
+                        help="Install Core and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror"), default="offline",
                         help="Test restricted DHCP, a local Debian mirror or external HTTPS on a new owner VM")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
@@ -508,9 +519,17 @@ def main():
         args.recover = True
     transaction = args.apt_recover or args.kernel_recover or args.docker_recover
     if args.install_docker:
-        if transaction or args.efi_repair or args.test_trial_link:
-            parser.error("Run the Docker setup test separately from recovery drills and browser checks")
+        if transaction or args.efi_repair or args.test_trial_link or args.storage:
+            parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
         args.owner = True
+    if args.storage:
+        try:
+            storage.validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only,
+                             gui=args.gui, apps=args.fixture_apps, transaction=transaction,
+                             network=args.network_test)
+        except ValueError as error:
+            parser.error(str(error))
+        args.owner = args.recover = True
     if args.efi_repair:
         if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
             parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
@@ -536,7 +555,8 @@ def main():
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
-                 fresh=not args.boot_only, engine=args.install_docker, efi=args.efi_repair,
+                 fresh=not args.boot_only, engine=args.install_docker, controller=args.storage,
+                 efi=args.efi_repair,
                  link=args.test_trial_link)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
