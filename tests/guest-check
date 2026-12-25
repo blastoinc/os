@@ -8,6 +8,16 @@ if [ "$mode" = live ]; then
     test "$(findmnt -n -o FSTYPE /)" = overlay
     test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
     test "$(cat /sys/block/loop1/ro)" = 1
+    if [ "${media:-default}" = usb ]; then
+        test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
+        test "$(cat /sys/block/sda/ro)" = 1
+        test "$(cat /sys/block/sda/removable)" = 1
+        readlink -f /sys/block/sda | grep -Eq '/usb[0-9]+/'
+        test "$(ls /sys/class/net)" = lo
+        test ! -e /dev/sr0
+        test ! -e /dev/vda
+        echo BLASTO_USB_READY
+    fi
     lower=/run/live/base
     test -f "$lower/etc/machine-id"
     test ! -s "$lower/etc/machine-id"
