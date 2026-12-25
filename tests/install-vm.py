@@ -353,7 +353,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if not live and password:
                 sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
-            console.send(b"stty -echo; export TERM=dumb")
+            console.send(b"stty -echo && export TERM=dumb && printf 'BLASTO_%s_READY\\n' PRIVATE")
+            console.wait(b"BLASTO_PRIVATE_READY")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
             console.send(b"printf 'BLASTO_%s_READY\\n' SILENT")
             console.wait(b"BLASTO_SILENT_READY")
