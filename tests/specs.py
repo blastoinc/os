@@ -165,7 +165,7 @@ RUNNERS = {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 14),
+        "scenario": span("guard-case", 22),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
