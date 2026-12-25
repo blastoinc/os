@@ -178,33 +178,43 @@ def partition(case):
             settled = True
             return ""
         second = args[-1] == disk.part(2)
-        assert second or args[-1] == disk.part(1)
+        protected = args[-1] == disk.part(3)
+        assert protected or second or args[-1] == disk.part(1)
         if args[:2] == ("lsblk", "-ndo"):
             if args[2] == "PKNAME":
-                return "sdb" if case == 47 and second else "sda"
+                return "sdb" if (case == 47 and second) or (case == 57 and protected) else "sda"
             if args[2] == "PARTLABEL":
+                if protected:
+                    return "DATA" if case == 53 else "BLASTO-HOME"
                 if second and (not settled or case == 55):
                     return ""
                 if second and case == 48:
                     return "OTHER"
                 return "BLASTO-SYSTEM" if second else "BLASTO-EFI"
             assert args[2] == "MOUNTPOINTS"
-            return "/home" if second and case == 50 else ""
+            return "/home" if (second and case == 50) or (protected and case == 59) else ""
         assert args[0] == "blkid" and args[1:3] == ("-p", "-s")
         if args[3] == "TYPE":
+            if protected:
+                return "btrfs" if case == 58 else "crypto_LUKS"
             return ("ext4" if case == 49 else "btrfs") if second else "vfat"
         assert second and args[3] == "UUID"
         return "invalid" if case == 52 else uuid
 
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        for name in ("sda1", "sda2", "sda3")[:3 if case == 53 else 2]:
+        parts = ["sda1", "sda2"]
+        if case == 53 or case >= 56:
+            parts.append("sda3")
+        if case == 61:
+            parts.append("sda4")
+        for name in parts:
             node = root / "sys/block/sda" / name
             node.mkdir(parents=True)
             (node / "partition").touch()
             holders = root / "sys/class/block" / name / "holders"
             holders.mkdir(parents=True)
-            if name == "sda2" and case == 51:
+            if (name == "sda2" and case == 51) or (name == "sda3" and case == 60):
                 (holders / "dm-0").touch()
         with patch.object(rollback, "Path", lambda p: root / p.lstrip("/")), patch.object(rollback, "run", read):
             try:
