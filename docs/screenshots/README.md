@@ -57,5 +57,5 @@ The PDF and ZIP contain the same 254 images in the same order. Each image retain
 
 ```text
 bab3d39be0ab34df80988d9d919a62ff51cdf47dddaacdbaa20e9ac2a56fbf02  Blasto-OS-Screenshots.pdf
-61e36d710bf58a78e296effc9bcea768f611e9b3a66bb49354d6b52d56eea28a  Blasto-OS-Screenshots.zip
+f81c95dacc2a5a947178cafe12fb19e27afe097b367b9d0f3d0e1e2591888473  Blasto-OS-Screenshots.zip
 ```
