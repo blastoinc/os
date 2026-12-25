@@ -39,7 +39,7 @@ A QEMU pass is an early check. Require direct tests of the following combination
 | Apple silicon Mac | arm64 | Parallels Desktop and VMware Fusion | Pending |
 | Intel Mac | amd64 | Compatible Parallels Desktop and VMware Fusion versions | Pending |
 | Windows x86-64 PC | amd64 | VMware Workstation and Hyper-V Generation 2 | Pending |
-| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | Pending |
+| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | [Core and LXQt booted](RESULTS.md) |
 
 Track Windows on ARM separately. Offer UEFI boot media that can be attached to a new VM. On each product record the exact product version, guest architecture, controller, firmware settings and whether setup, first boot, reboot, keyboard, pointer, graphics, networking, shutdown and recovery work. Keep architecture-specific guest tools optional. Do not assume x86-64 guests run natively on Apple silicon.
 

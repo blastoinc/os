@@ -1,36 +1,49 @@
 #!/bin/bash
 # This runs as root inside the disposable guest only.
 set -euo pipefail
-exec >/dev/console 2>&1
-echo BLASTO_INSTALLING
 arch=$(dpkg --print-architecture)
 case "$arch" in
     amd64) port=ttyS0 ;;
     arm64) port=ttyAMA0 ;;
     *) exit 1 ;;
 esac
+# A new agetty resets the terminal. Keep it off the provisioning console this boot.
+systemctl mask --runtime --now "serial-getty@$port.service"
+exec > >(tee /var/log/blasto-setup.log >"/dev/$port") 2>&1
+trap 'echo "BLASTO_PROVISION_ERROR at line $LINENO status $?"' ERR
+echo BLASTO_INSTALLING
+# shellcheck source=/dev/null
+. /etc/os-release
+[[ $ID == debian && $VERSION_CODENAME == trixie ]]
+echo "BLASTO_BASE $PRETTY_NAME"
 test "$(id -u blasto)" -ne 0
 dpkg -i /mnt/seed/tool.deb
 runuser -u blasto -- blasto-hw
-# This small file mirror contains Ubuntu's original signed release and index.
-echo 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] file:/mnt/seed/repo noble main' >/run/test.list
-opts=(-o Dir::Etc::sourcelist=/run/test.list -o Dir::Etc::sourceparts=- -o Acquire::Languages=none
+# This small file mirror contains Debian's original signed release and index.
+echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] file:/mnt/seed/repo trixie main' >/run/test.list
+opts=(-q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/run/test.list -o Dir::Etc::sourceparts=/run/no-sources -o Acquire::Languages=none
       -o Dir::State::lists=/run/test-lists -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false)
-mkdir -p /run/test-lists/partial
+mkdir -p /run/test-lists/partial /run/no-sources
 apt-get "${opts[@]}" update
-apt-get "${opts[@]}" -y --no-install-recommends install hello
+export DEBIAN_FRONTEND=noninteractive
+# Optional profiles already carry btrfs-progs on their package drive.
+# Install it just once to avoid building a second initramfs.
+base=(hello)
+if [[ ! -f /mnt/seed/packages.sha256 ]]; then base+=(btrfs-progs); fi
+apt-get "${opts[@]}" -y --no-install-recommends install "${base[@]}"
 hello
 ip -4 -o addr show scope global | grep ' dynamic '
 getent hosts _gateway
 echo BLASTO_DHCP
-# The minimal cloud metapackage pulls in services unnecessary in a local console VM.
-export DEBIAN_FRONTEND=noninteractive
-dpkg --purge ubuntu-cloud-minimal openssh-server openssh-sftp-server snapd
+# Preview machines use a local console only.
+dpkg --purge openssh-server openssh-sftp-server
 if [[ -f /mnt/seed/packages.sha256 ]]; then
     bash /mnt/seed/install-packages
     bash /mnt/seed/install
 fi
-dpkg --audit
+btrfs --version
+audit=$(dpkg --audit)
+if [[ -n $audit ]]; then echo "$audit" >&2; exit 1; fi
 runuser -u blasto -- blasto-status
 mkdir -p "/etc/systemd/system/serial-getty@$port.service.d"
 cat >"/etc/systemd/system/serial-getty@$port.service.d/preview.conf" <<UNIT
@@ -38,11 +51,22 @@ cat >"/etc/systemd/system/serial-getty@$port.service.d/preview.conf" <<UNIT
 ExecStart=
 ExecStart=-/sbin/agetty --autologin blasto --noclear %I 115200 vt100
 UNIT
+# Make a virtual console usable even on a VM without a serial port.
+if [[ ! -x /usr/bin/startlxqt ]]; then
+    install -d /etc/systemd/system/getty@tty1.service.d
+    cat >/etc/systemd/system/getty@tty1.service.d/preview.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux
+UNIT
+fi
 cat >/etc/profile.d/blasto.sh <<'PROFILE'
 if [ "$(id -un)" = blasto ] && [ -t 0 ]; then
     echo "Blasto OS  |  Development VM  |  $(uname -m)"
     blasto-hw
-    echo "BLASTO_CONSOLE_READY"
+    case "$(tty)" in
+        /dev/ttyS0|/dev/ttyAMA0) echo "BLASTO_CONSOLE_READY" ;;
+    esac
 fi
 PROFILE
 # Once configured, never consume another metadata drive on subsequent boots.

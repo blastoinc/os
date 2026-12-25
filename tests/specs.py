@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 
 import recovery_fixture
+from vm_fixture import connection
+import container_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -88,6 +90,12 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-connection": ("os.vm.connection.v1", {
+        "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
+    }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
+    "container-archive": ("os.container.archive.v1", {
+        "scenario": span("oci-scenario", 5),
+    }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
@@ -119,6 +127,10 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "vm":
+            return connection(target, *args)
+        if tool == "container":
+            return container_fixture.check(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
 
     results = []
