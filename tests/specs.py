@@ -24,6 +24,7 @@ import docker_bundle_fixture
 import home_bundle_fixture
 import recovery_fixture
 import power_update_fixture
+import restore_interruption_fixture
 from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
@@ -215,6 +216,9 @@ RUNNERS = {
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
+    "recovery-restore-interruption": ("os.recovery.restore-interruption.v1", {
+        "scenario": span("restore-cut-case", 38),
+    }, span("restore-cut-result", 2), lambda run, v: run("restore-interruption", v["scenario"])),
     "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
         "scenario": span("power-case", 30),
     }, span("power-result", 2), lambda run, v: power_update_fixture.exercise(v["scenario"])),
@@ -421,6 +425,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "restore-interruption":
+            return restore_interruption_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
