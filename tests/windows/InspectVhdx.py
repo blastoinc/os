@@ -81,6 +81,24 @@ class Detached:
         need(value & (MIB - 1) == 6, "Missing test metadata block")
         return self.read((value & -MIB) + offset, count)
 
+    def describe(self):
+        # This is a synthetic disk. Print geometry to distinguish a fixture
+        # adapter problem from a cross-platform layout mismatch. Do not log
+        # identifiers, installation codes, file contents or partition names.
+        mbr = self.pread(self, 512, 0)
+        slots = [struct.unpack_from("<B3xB3xII", mbr, 446 + 16 * i) for i in range(4)]
+        print("Protective MBR", mbr[510:].hex(), "boot/type/start/length", slots,
+              "other entries zero", not any(mbr[462:510]), flush=True)
+        for pos in [512, self.size - 512]:
+            fields = gpt.HEADER.unpack_from(self.pread(self, 512, pos))
+            print("GPT layout", fields[0] == b"EFI PART", *fields[1:3], *fields[5:9],
+                  *fields[10:13], flush=True)
+        entries = self.pread(self, 16384, 1024)
+        roles = {getattr(gpt, k).bytes_le: k for k in ("EFI", "MSR", "DATA", "BOOT", "ROOT", "RECOVERY")}
+        for kind, _, first, last, flags, _ in gpt.ENTRY.iter_unpack(entries):
+            if kind != bytes(16):
+                print("GPT member", roles.get(kind, "other"), first, last, hex(flags), flush=True)
+
     def inspect(self):
         with patch.object(gpt.os, "pread", self.pread, create=True):
             return gpt.inspect(self, self.size, "amd64")
@@ -93,6 +111,7 @@ def main(folder):
     with file.open("rb") as stream:
         disk = Detached(stream)
         need(disk.size == 96 * GIB, "Wrong VHDX size")
+        disk.describe()
         layout = disk.inspect()
     need(layout.code == (folder / "handoff.txt").read_text(encoding="ascii").strip(),
          "Windows setup and the live installer computed different codes")
