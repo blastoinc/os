@@ -4,6 +4,8 @@ Choose apps individually in the graphical or terminal installer on the Desktop I
 
 **Development preview.** Standard builds contain no commercial software. They offer optional menu links. An authorized packager can include signed apps on private media. [Verified results](RESULTS.md#optional-products) distinguish installation tests from product approval. No trial rights ship in this source tree.
 
+![Product choices at their defaults on the ARM64 QEMU test desktop](evidence/arm64/products.png)
+
 ## What a selection means
 
 | Choice | Result |

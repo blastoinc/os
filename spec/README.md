@@ -118,6 +118,8 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 
 ### Products during installation
 
+[os.apps.media.v1](apps-media.blastospec) tests explicit build opt-in, publisher verification, CPU, media paths, cache integrity and copy boundaries. Output 0 means no packages, 1 means a refusal and 2 means a verified bundle with both matching runtime files. The [fixture](../tests/app_media_fixture.py) supplies isolated library digests. Real builds verify the Debian index and files separately.
+
 [os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup.
 
 | Result | Meaning |
