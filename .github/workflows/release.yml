@@ -27,6 +27,8 @@ on:
         type: string
         required: false
         default: ""
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -34,12 +36,18 @@ permissions:
 
 jobs:
   sign:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    environment: blasto-linux-signing
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Linux release signing runs only from main."
+            exit 1
+          fi
       - name: Install GnuPG
         run: |
           sudo apt-get update
@@ -108,4 +116,66 @@ jobs:
             ${{ inputs.apt_release }}/../InRelease
             ${{ inputs.apt_release }}/../Release.gpg
             ${{ inputs.apt_release }}/../blasto-release-key.asc
+          if-no-files-found: error
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require a release ref
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::Windows release signing runs only from main or a v-prefixed tag."
+            exit 1
+          fi
+      - name: Require every Windows signing setting
+        shell: bash
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+        run: bash packaging/signing/check.sh windows
+      - name: Build BlastoSetup.exe
+        shell: powershell
+        run: .\scripts\windows-setup.ps1
+      - name: Log in to Azure with GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        env:
+          AZURE_CORE_OUTPUT: none
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign and timestamp BlastoSetup.exe
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          files: ${{ github.workspace }}\out\windows\BlastoSetup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+      - name: Verify trust, timestamp and publisher
+        shell: powershell
+        env:
+          AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
+        run: .\packaging\signing\verify-windows.ps1 -Path .\out\windows\BlastoSetup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-windows-setup
+          path: out/windows/BlastoSetup.exe
           if-no-files-found: error

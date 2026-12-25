@@ -26,7 +26,7 @@ For Docker, see [CLI containers](CONTAINERS.md). A release should include the tw
 
 ## Verify a signed download
 
-The [download index](release/DOWNLOADS.md) supports a separate publisher signature over the file checksums. Each ISO and VM image also carries a detached signature named `<file>.asc`. When a qualified version is available, obtain its version and trusted release keyring independently. Download `downloads.json`, `SHA256SUMS`, `SHA256SUMS.asc`, `blasto-release-key.asc` and the file you want. You can verify just one ISO without downloading the other VM or container images. See [Linux release signing](docs/CODE_SIGNING.md).
+The [download index](release/DOWNLOADS.md) supports a separate publisher signature over the file checksums. Each ISO and VM image also carries a detached signature named `<file>.asc`. When a qualified version is available, obtain its version and trusted release keyring independently. Download `downloads.json`, `SHA256SUMS`, `SHA256SUMS.asc`, `blasto-release-key.asc` and the file you want. You can verify just one ISO without downloading the other VM or container images. See [code signing](docs/CODE_SIGNING.md).
 
 There is no official signed release yet. The local [private VM test folder](#make-a-private-vm-test-folder) below is unsigned. A local hash alone cannot establish who built the image.
 
