@@ -24,7 +24,22 @@ On December 25, 2026 UTC, both Core and Desktop passed two successive UEFI boots
 
 The live test checks the optical filesystem, read-only lower device and writable overlay, then writes a marker in the user's home. The next boot must start without the marker. The status tool reports temporary storage separately from installed disk usage. Browser rendering is checked on the offline Desktop disk.
 
-The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
+The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
+
+## Rebuilt live filesystems
+
+On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.
+
+| Image | ISO bytes | Installed packages | Filesystem check |
+| --- | ---: | ---: | --- |
+| Core amd64 | 388,382,720 | 325 | Passed |
+| Core arm64 | 407,957,504 | 324 | Passed |
+| Desktop amd64 | 793,907,200 | 688 | Passed |
+| Desktop arm64 | 800,059,392 | 686 | Passed |
+
+For each completed ISO, a separate local check extracted SquashFS and the underlying ext4 file, ran a read-only `e2fsck`, compared the dpkg status bytes and package inventory with the source VM, then scanned the entire ext4 file for that build’s machine ID. All four matched their package data and had no copy of the original literal machine ID. The check also confirmed empty machine ID and mount table files and the absence of the build log, old home cache, previous cloud-init instance, random seed and SSH host key. This does not rule out every possible identifier.
+
+The first attempt used an old Desktop package cache without the required GTK bindings. The new cache check rejected both outdated sets. Both fresh Desktop VMs passed offline session and browser checks with complete inputs. These are build checks only. Public distribution still requires source and license review, signature verification and tests on each advertised host.
 
 ## Guest storage controllers
 

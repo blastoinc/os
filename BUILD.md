@@ -129,6 +129,8 @@ This command checks the native tools and specifications, verifies pinned Debian 
 
 ### How the live filesystem is built
 
+Before provisioning Desktop, the seed builder checks that the profile cache includes the requested packages and GTK bindings for this CPU. If the cache predates the current package list, rebuild it with `scripts/cache-profile amd64 desktop` or the ARM64 equivalent.
+
 The host uses the original partition briefly to obtain the kernel, module set and a baseline identity and package check. It then discards that partition copy. The [build guest](live/repack) boots the same kernel using a separate initramfs, with networking disabled. It reads the provisioned disk read-only and writes only to a fresh ext4 file. Its two virtual disks have distinct serials. The guest verifies their roles and the source offset before copying.
 
 The build requires locked accounts and an empty sudo group. It creates a new home using the Debian skeleton and [Desktop defaults](desktop/defaults), resets the machine ID and network configuration, and excludes build logs, cloud-init state, prior home data, SSH host keys, random seeds, APT authentication files, cached downloads and container storage. The unused space on the old disk is never copied into the ISO. The builder checks filesystem consistency and [compares the dpkg database and scans for the old ID](live/audit.py) before compression.
