@@ -6,6 +6,7 @@ import tempfile
 from unittest.mock import patch
 
 import guest_network
+import guest_mirror
 
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = runpy.run_path(str(ROOT / "tests/install-vm.py"))["launch"]
@@ -38,9 +39,17 @@ def measure(arch, scenario):
     elif scenario in (17, 18, 19):
         mode = "internet"
 
+    elif 20 <= scenario <= 28:
+        mode = "mirror"
+        if scenario <= 23:
+            phase = ("install", "installed", "recover", "restored")[scenario - 20]
+        owner, fresh, apps, transaction = scenario != 24, scenario != 25, scenario == 26, scenario == 27
     try:
         options = guest_network.devices(mode, phase, owner=owner, apps=apps, fresh=fresh,
                                         transaction=transaction)
+        if mode == "mirror" and phase == "installed":
+            reader = "/tmp/blasto-mirror-fixture/serve.py"
+            options = guest_mirror.attach(options, reader if scenario != 28 else "/tmp/unknown.py")
     except ValueError:
         return 3
     with tempfile.TemporaryDirectory() as tmp, patch("subprocess.Popen") as start, patch.dict(os.environ):
@@ -51,7 +60,13 @@ def measure(arch, scenario):
             LAUNCH(arch, "core", folder, phase in ("install", "recover") or scenario == 17,
                    control, swap=scenario == 18, kernel_media=scenario == 19, network=options)
         args = start.call_args.args[0]
-        assert not any("hostfwd" in arg or "guestfwd" in arg for arg in args)
+        assert not any("hostfwd" in arg for arg in args)
+        if scenario == 21:
+            forwards = [arg for arg in args if "guestfwd" in arg]
+            assert forwards == ["user,id=n1,ipv6=off,restrict=on,guestfwd=tcp:10.0.2.100:8080-"
+                                "cmd:/usr/bin/python3 -IS /tmp/blasto-mirror-fixture/serve.py"]
+            return 4
+        assert not any("guestfwd" in arg for arg in args)
         if "-nic" in args:
             assert args[args.index("-nic") + 1] == "none" and "-netdev" not in args
             assert not any("netdev=" in arg for arg in args)
