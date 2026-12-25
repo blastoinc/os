@@ -43,7 +43,7 @@ def input_check():
 
     def ready():
         surface = window.get_window()
-        screen = window.get_screen()
+        screen = window.get_screen().get_root_window()
         _, x, y = surface.get_origin()
         w, h = entry.get_allocated_width(), entry.get_allocated_height()
         dx, dy = entry.translate_coordinates(window, w // 2, h // 2)
@@ -67,7 +67,14 @@ def input_check():
     window.show_all()
     window.present()
     GLib.timeout_add(1800, ready)
-    GLib.timeout_add_seconds(120, Gtk.main_quit)
+    def timeout():
+        seat = window.get_display().get_default_seat()
+        _, px, py = seat.get_pointer().get_position()
+        print("Input timeout at", px, py, flush=True)
+        Gtk.main_quit()
+        return False
+
+    GLib.timeout_add_seconds(60, timeout)
     Gtk.main()
     window.destroy()
     if not entered:

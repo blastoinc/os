@@ -47,12 +47,19 @@ def exercise(console, execute, arch):
     def send(events):
         execute({"execute": "input-send-event", "arguments": {"events": events}})
 
+    def press(key):
+        # USB HID polls the device state. Preserve the down state across
+        # polls so an entire press cannot collapse into one empty report.
+        for event in devices.press(key):
+            send([event])
+            time.sleep(0.15)
+
     send(devices.pointer(width, height, x, y))
     time.sleep(0.5)
-    send(devices.press("left"))
+    press("left")
     console.wait(b"BLASTO_USB_CLICK")
     for key in (*"blasto", "ret"):
-        send(devices.press(key))
+        press(key)
     console.wait(b"BLASTO_INPUT_OK")
     print(f"USB click and typing passed at {width}x{height}", flush=True)
     console.wait(b"BLASTO_HDA_READY")
