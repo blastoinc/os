@@ -39,6 +39,20 @@ UEFI started GRUB from the same ISO format used for optical boot. Both the initi
 
 This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
 
+## Desktop input and sound
+
+On December 25, 2026 UTC, [live device tests](BUILD.md#test-desktop-input-and-sound) in QEMU exercised both Desktop architectures. The local ISOs carried signed data-only product fixtures. These tests used a temporary session and no installation disk.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| LXQt resolution | 1280 × 800 | 1280 × 800 |
+| USB tablet click in a GTK text field | Passed | Passed |
+| USB keyboard typed the test word and submitted it | Passed | Passed |
+| PipeWire routed playback through ALSA to emulated Intel HDA | Passed | Passed |
+| 440 Hz followed by 880 Hz on both recorded channels | Passed | Passed |
+
+The first amd64 test missed the click. Grouping button press and release in one emulated input report made the click unreliable. A second attempt detected a click but the typed text differed. The passing amd64 test held each button across separate polls and waited for each character to appear. The audio check reads an output-only WAV capture after shutdown. Physical input and sound, audio quality under load, guest tools and commercial hypervisors require separate tests.
+
 ## Rebuilt live filesystems
 
 On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.

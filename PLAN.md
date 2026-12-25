@@ -13,6 +13,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
 - [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
