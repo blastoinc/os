@@ -95,6 +95,10 @@ def measure(arch, case):
                     entries += f"python3-gi\t1\t{arch}\n"
                 if case != 44:
                     entries += f"gir1.2-gtk-3.0\t1\t{arch}\n"
+                for n, name in enumerate(("pkexec", "xdg-user-dirs"), 50):
+                    if case != n:
+                        target = ("arm64" if arch == "amd64" else "amd64") if case == n + 2 else arch
+                        entries += f"{name}\t1\t{target}\n"
                 for n, package in enumerate(("qtxdg-tools", "firefox-esr", "desktop-file-utils", "xdg-utils"), 45):
                     if case == n:
                         continue
