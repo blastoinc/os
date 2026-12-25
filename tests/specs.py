@@ -347,7 +347,7 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 53),
+        "scenario": span("clean-case", 57),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
