@@ -11,7 +11,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [ ] Exercise the common CLI and graphical installer and boot the installed disk.
-- [ ] Measure idle resources and publish physical device results.
+- [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
+- [ ] Measure Desktop, compare with stock Debian and publish physical device results.
 - [ ] Verify system rollback with [Btrfs snapshots](RECOVERY.md) on both architectures.
 - [ ] Validate redistribution terms and release signing.
 

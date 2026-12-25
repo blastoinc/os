@@ -11,6 +11,23 @@ Tested on **December 25, 2026 UTC** on a Linux x86-64 build host using QEMU 10.0
 | Core provisioning and offline reboot | Passed | Passed |
 | Desktop session and local browser rendering | [Passed](evidence/amd64/desktop.png) | [Passed](evidence/arm64/desktop.png) |
 | Previous kernel, one boot | 6.12.117+deb13-amd64 | 6.12.117+deb13-arm64 |
+| Current kernel on the following boot | 6.12.122+deb13-amd64 | 6.12.122+deb13-arm64 |
+
+## Core measurements
+
+Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.
+
+| Metric | amd64 | arm64 |
+| --- | ---: | ---: |
+| Memory used after 120 seconds, MiB | 211.11 (209.71–224.74) | 159.58 (155.67–163.20) |
+| Disk used, MiB | 798.29 (798.29–798.30) | 904.16 (904.15–904.16) |
+| Swap used, MiB | 0 | 0 |
+| Guest CPU busy, final 10 seconds | 1.10% (1.10–2.09%) | 0.99% (0.79–2.93%) |
+| Emulator launch to checked session, seconds | 128.90 (97.82–139.89) | 143.22 (97.32–165.51) |
+| Packages installed | [325](evidence/amd64/packages.tsv) | [324](evidence/arm64/packages.tsv) |
+| Local evidence | [Samples](evidence/amd64/measurements.json) · [Checksums](evidence/amd64/SHA256SUMS) | [Samples](evidence/arm64/measurements.json) · [Checksums](evidence/arm64/SHA256SUMS) |
+
+Memory is MemTotal minus MemAvailable. Disk usage includes root, boot and EFI. The checksums identify the local disks, setup media and exported inventories after the last boot. Only the package lists and measurement data are shared. A comparison with a stock Debian installation is pending.
 
 ## What the checks established
 
