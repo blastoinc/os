@@ -6,7 +6,7 @@ trap 'echo "Storage test stopped at line $LINENO"' ERR
 [[ $(ls /sys/class/net) == lo && -d /sys/firmware/efi ]]
 target=/dev/${1:?}
 [[ -b $target && $(lsblk -dno SERIAL "$target") == "${2:?}" ]]
-[[ $(lsblk -dno LOG-SEC "$target") == 512 ]]
+[[ $(lsblk -dnro LOG-SEC "$target") == 512 ]]
 prefix=$target
 if [[ $target == /dev/nvme0n1 ]];then prefix+=p;fi
 [[ $(findmnt -nro SOURCE -M /boot/efi) == "${prefix}1" ]]
