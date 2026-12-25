@@ -6,10 +6,11 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 
 - [x] Define architecture, budgets and release criteria.
 - [x] Build and test the native Blasto adviser on amd64 and arm64 ([test instructions](BUILD.md), ARM64 via QEMU user mode).
-- [ ] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
-- [ ] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot.
+- [x] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
+- [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
-- [ ] Exercise a desktop session and installer on disposable disks.
+- [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [ ] Exercise the common CLI and graphical installer and boot the installed disk.
 - [ ] Measure idle resources and publish physical device results.
 - [ ] Verify system rollback with [Btrfs snapshots](RECOVERY.md) on both architectures.
 - [ ] Validate redistribution terms and release signing.
