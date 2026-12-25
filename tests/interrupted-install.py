@@ -6,6 +6,7 @@ import hashlib
 import os
 from pathlib import Path
 import runpy
+import signal
 import socket
 import subprocess
 import tempfile
@@ -42,8 +43,11 @@ def interrupt(folder, arch, timeout):
             console.wait(b"Creating the first read-only checkpoint")
             # Freeze the guest before cutting power. Never ask the guest to sync.
             execute({"execute": "stop"})
+            if proc.poll() is not None:
+                raise RuntimeError("The guest shut down before the interruption")
             proc.kill()
-            proc.wait(timeout=30)
+            if proc.wait(timeout=30) != -signal.SIGKILL:
+                raise RuntimeError("Expected an abrupt VM stop")
         print(arch, "interrupted during initial checkpoint", flush=True)
 
 
