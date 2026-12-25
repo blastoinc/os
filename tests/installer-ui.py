@@ -21,10 +21,13 @@ ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_u
 ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
 sample = secrets.token_urlsafe(24)
 calls = []
+engine = False
+docker_calls = []
 phrase = "INSTALL vda c8454570"
 
 
-def request(action, confirmation, progress, apps, trial, account=None):
+def request(action, confirmation, progress, apps, trial, account=None, docker=False):
+    docker_calls.append(docker)
     if action == "preview":
         assert account is None
     if action == "install":
@@ -35,7 +38,7 @@ def request(action, confirmation, progress, apps, trial, account=None):
     if action == "preview":
         catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
                      "command-center": "Command Center", "core": "Core"}
-        return {"warning": "", "products": {
+        return {"warning": "", "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
                   "version": "1" if key in ("vibe", "pulse") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
@@ -181,3 +184,36 @@ assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, Tr
     ("install", phrase, expected, True)]
 picture(window, "setup-complete")
 print("GTK skip, edit, missing dependency, review, confirmation, progress and completion passed")
+
+assert not any(docker_calls)
+# Repeat with developer media and no Blasto products. A separate checkbox on
+# the first page must survive Back, default off and disable automatic login.
+engine = True
+window.start_preview()
+first = wait(window, "Continue")
+option = button(window, "Install Docker Engine, Compose and Buildx")
+assert option is not None and not option.get_active()
+option.set_active(True)
+picture(window, "setup-docker")
+first.clicked()
+wait(window, "Back").clicked()
+first = wait(window, "Continue")
+assert button(window, "Install Docker Engine, Compose and Buildx").get_active()
+first.clicked()
+wait(window, "Skip Blasto apps").clicked()
+review = wait(window, "Review setup")
+preview, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+assert not preview.get_active() and not preview.get_sensitive()
+for item in widgets(window):
+    if isinstance(item, Gtk.Entry):
+        item.set_text(sample)
+review.clicked()
+confirm = wait(window, "Install Blasto OS")
+assert any("Start Docker at boot" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+entry, = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+entry.set_text(phrase)
+confirm.clicked()
+wait(window, "Close")
+assert docker_calls[-3:] == [False, True, True]
+assert calls[-1] == ("install", phrase, {}, False)
+print("Independent GTK Docker opt-in, local owner, selection review and confirmation passed")

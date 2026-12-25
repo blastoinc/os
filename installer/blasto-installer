@@ -130,6 +130,7 @@ class Installer(Gtk.Window):
     def start_preview(self):
         self.apps = {}
         self.trial = False
+        self.docker = False
         self.checking = None
         self.page("VIRTUAL MACHINE", "Checking the target", "Looking for one new virtual disk.")
         self.show_all()
@@ -146,6 +147,13 @@ class Installer(Gtk.Window):
         card.pack_start(text("128 MiB EFI boot partition\nBtrfs system with read-only snapshots"), False, False, 0)
         self.body.pack_start(card, False, False, 0)
         self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
+        if plan.get("docker"):
+            docker = Gtk.CheckButton.new_with_label("Install Docker Engine, Compose and Buildx")
+            docker.set_active(self.docker)
+            docker.connect("toggled", lambda widget: setattr(self, "docker", widget.get_active()))
+            self.body.pack_start(docker, False, False, 0)
+            self.body.pack_start(text("Optional. Starts the Docker service at boot. Requires a local password and sudo."),
+                                 False, False, 0)
         self.actions("Continue", lambda: self.products(plan), "Cancel")
 
     def products(self, plan):
@@ -190,11 +198,11 @@ class Installer(Gtk.Window):
         def skip():
             self.apps = {}
             self.trial = False
-            self.login(plan)
+            self.check_products(plan)
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.body.pack_end(row, False, False, 0)
-        for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip all", skip),
+        for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip Blasto apps" if self.docker else "Skip all", skip),
                                 ("Continue", lambda: go(self.check_products))):
             button = Gtk.Button.new_with_label(label)
             button.connect("clicked", lambda _, callback=callback: callback())
@@ -206,7 +214,7 @@ class Installer(Gtk.Window):
         self.show_all()
 
     def check_products(self, plan):
-        if not self.apps and not self.trial:
+        if not self.apps and not self.trial and not self.docker:
             self.login(plan)
             return
         self.checking = plan
@@ -215,7 +223,8 @@ class Installer(Gtk.Window):
         self.show_all()
 
         def ready(updated):
-            if updated["confirmation"] != plan["confirmation"] or updated["products"] != plan["products"]:
+            if (updated["confirmation"] != plan["confirmation"] or updated["products"] != plan["products"]
+                    or updated.get("docker") != plan.get("docker")):
                 self.checking = None
                 self.failed("The disk or available products changed. Check the target again.")
                 return
@@ -243,9 +252,12 @@ class Installer(Gtk.Window):
         note = text("Your password is separate from any Blasto service.")
         self.body.pack_start(note, False, False, 0)
         preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
+        preview.set_sensitive(not self.docker)
         self.body.pack_start(preview, False, False, 0)
-        self.body.pack_start(text("Automatic login gives anyone at the console access to files. "
-                                  "It disables password sign-in and administrator access."), False, False, 0)
+        warning = ("Docker requires a password. Go back to the disk review to remove Docker."
+                   if self.docker else "Automatic login gives anyone at the console access to files. "
+                   "It disables password sign-in and administrator access.")
+        self.body.pack_start(text(warning), False, False, 0)
 
         def change(_):
             for entry in fields:
@@ -286,6 +298,8 @@ class Installer(Gtk.Window):
                 summary.append(label + ", ".join(names))
         if self.trial:
             summary.append("Add the Blasto trial signup link")
+        if self.docker:
+            summary.append("Install Docker Engine, Compose and Buildx. Start Docker at boot.")
         if not summary:
             summary.append("Skip all optional products.")
         summary.append("Local administrator with password" if account["mode"] == "owner" else
@@ -343,7 +357,7 @@ class Installer(Gtk.Window):
         def worker():
             try:
                 result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
-                                 apps=self.apps, trial=self.trial, account=account)
+                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker)
                 GLib.idle_add(complete, result)
             except (ValueError, OSError, RuntimeError) as error:
                 GLib.idle_add(self.failed, str(error))

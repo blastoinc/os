@@ -135,13 +135,14 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password):
+def graphical_install(console, parent, folder, failure, apps, password, engine):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     # Keep the failure handler on the command line. A command queued after
     # the terminator would be consumed as the first /dev/tty reply by GTK.
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
+                 (b" --install-docker" if engine else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
@@ -251,7 +252,7 @@ def kernel_test(console, arch, folder, phase, failure):
     console.wait(b"BLASTO_KERNEL_PASSED " + phase.encode())
 
 
-def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False):
+def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False, engine=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -300,18 +301,22 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure, apps, password)
+                graphical_install(console, parent, folder, failure, apps, password, engine)
             elif phase == "install":
                 options = b""
                 if apps:
                     options = b" --app vibe --link bots --link command-center --trial"
                     if arch == "arm64":
                         options += b" --app pulse"
+                if engine:
+                    options += b" --docker"
                 if not password:
                     options += b" --preview-account"
                 command = b"blasto-install" + options + failure
                 challenge = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
                 console.send(command)
+                if engine:
+                    console.wait(b"Install Docker Engine, Compose and Buildx")
                 console.wait(challenge)
                 console.send(b"")
                 console.wait(b"Cancelled. No changes made.")
@@ -355,6 +360,15 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
+                if engine:
+                    console.send(b"for i in {1..120}; do systemctl is-active --quiet docker.service "
+                                 b"&& test -S /run/docker.sock && break; sleep 1; done; "
+                                 b"test ! -w /run/docker.sock && ! id -nG | grep -qw docker && "
+                                 b"systemctl is-enabled --quiet docker.service && "
+                                 b"blasto-docker | grep -F '[restricted]' && "
+                                 b"sudo -n docker version && docker compose version && docker buildx version && "
+                                 b"printf 'BLASTO_%s_OK\\n' ENGINE" + failure)
+                    console.wait(b"BLASTO_ENGINE_OK")
                 if apt:
                     package_test(console, folder, phase, failure)
                 if kernel:
@@ -399,12 +413,18 @@ def main():
                         help="Exercise the data-only app test ISO and verify installed choices")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
+    parser.add_argument("--install-docker", action="store_true",
+                        help="Select Docker in setup, check the owner and test the restricted daemon")
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument("--apt-recover", action="store_true",
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     args = parser.parse_args()
+    if args.install_docker:
+        if args.apt_recover or args.kernel_recover:
+            parser.error("Run the Docker setup test separately from package recovery drills")
+        args.owner = True
     if args.apt_recover or args.kernel_recover:
         args.owner = args.recover = True
         if args.profile != "core":
@@ -415,7 +435,7 @@ def main():
         kernel_digest(args.arch)
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
-    extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover)
+    extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover, engine=args.install_docker)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -430,7 +450,7 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            size = "4G" if args.profile == "core" and not args.kernel_recover else "8G"
+            size = "4G" if args.profile == "core" and not (args.kernel_recover or args.install_docker) else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
