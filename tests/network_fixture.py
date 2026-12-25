@@ -42,6 +42,8 @@ def connected(arch, scenario, *choice):
                  f"guest {arch} --profile core --network-test internet --recover --timeout 4800"]
         if choice == ("upgrade",):
             steps[1] += " --test-debian-upgrade"
+        elif choice == ("apps",):
+            steps[1] += " --test-common-apps"
         elif choice == ("tcg",):
             steps = steps[:1]
         elif choice not in ((), ("simulate",)):
