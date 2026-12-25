@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import installed_metrics_fixture
+import comparison_fixture
 import guest_report_fixture
 import storage_fixture
 import network_fixture
@@ -410,6 +411,9 @@ RUNNERS = {
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
+    "resources-comparison": ("os.resources.comparison.v1", {
+        "scenario": span("comparison-case", 31),
+    }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -462,6 +466,8 @@ def measure(path, target):
             return kernel_fixture.exercise(target, *args)
         if tool == "owner":
             return owner_fixture.exercise(target, *args)
+        if tool == "compare-installed":
+            return comparison_fixture.exercise(run, *args)
         if tool == "installed-metrics":
             return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":

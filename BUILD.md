@@ -254,3 +254,32 @@ Repeat for the other profile on each CPU. The test checks the ISO checksum, inst
 Each sample waits 120 seconds after the ready signal and measures CPU activity over the last ten seconds. Memory is MemTotal minus MemAvailable. `blasto-status` counts the shared Btrfs filesystem once plus EFI. The first checkpoint, user data and logs contribute to the used blocks. This differs from the uninstalled ext4 development disks. Above-target readings stay in the report.
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
+
+#### Collect a Debian reference
+
+Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Use temporary credentials and discard the test disk afterwards.
+
+Match the profile, architecture, virtual disk size, QEMU machine type, two virtual CPUs, 2,560 MiB RAM and UEFI settings. Remove the installation media and network adapter for measurements. Verify the account once. For each of five subsequent cold boots, time QEMU launch through console sign-in and, for Desktop, a sign-in to LXQt. Pass the [sampling script](tests/installed-sample) to the serial session and invoke it there as the test account.
+
+```sh
+bash installed-sample amd64 core debian
+bash installed-sample arm64 desktop debian
+```
+
+Pick one command per VM and substitute the matching CPU and profile. Stop timing at `BLASTO_SAMPLE_READY` and collect the sample through `BLASTO_SAMPLE_DONE`. The same 120-second window and CPU counters apply to both distributions. The Debian mode reads kernel and filesystem statistics directly without installing Blasto tools. It requires ext4 and checks the Debian version. The [reader](tests/installed_metrics.py) accepts these records with `source="debian"`. Keep them separate from the Btrfs measurements and record the package selection, storage layout, shutdown method and any remaining differences.
+
+#### Rebuild the comparison tables
+
+After `scripts/build-tools` on the amd64 build host, run the [comparison tool](tests/compare_installed.py) on the exported readings.
+
+```sh
+python3 tests/compare_installed.py out/installed-boots.csv
+```
+
+Use these columns in this order.
+
+```text
+profile,architecture,system,boot,ready_seconds,memory_KiB,disk_KiB,swap_KiB,busy_percent
+```
+
+Record five rows numbered 1 to 5 for each combination of `core` or `desktop`, `amd64` or `arm64`, and `blasto` or `debian`. Keep only the numeric readings and those labels. Use whole KiB and up to two decimal places for seconds and CPU use. The tool checks the complete set of 40 readings and uses the native [budget program](src/budget.blasto) on each Blasto sample. Disk difference is the percentage change from the corresponding Debian median. RAM difference is Blasto minus Debian in MiB. Both compare the medians before rounding.
