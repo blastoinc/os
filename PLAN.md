@@ -8,7 +8,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Build and test the native Blasto adviser on amd64 and arm64 ([test instructions](BUILD.md), ARM64 via QEMU user mode).
 - [x] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
 - [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
-- [ ] Verify external DNS and internet access, wireless hardware and update recovery.
+- [x] Verify [DHCP after installation and rollback](RESULTS.md#installed-guest-networking) with a different emulated Ethernet address on both CPUs.
+- [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
