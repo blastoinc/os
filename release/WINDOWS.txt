@@ -1,0 +1,71 @@
+BLASTO OS    |    WINDOWS DUAL BOOT    |    {profile}    |    {arch}
+
+=======================================================================
+  UNSIGNED DEVELOPMENT BUILD                  DISPOSABLE TEST VMs ONLY
+  A partition or firmware change can lose data or prevent Windows boot.
+  Keep real disks and personal data detached. Never disable protections
+  on your PC for this experiment. This kit is for private testing only.
+=======================================================================
+
+Use a disposable Windows guest on {platform}. The VM's Windows CPU,
+the kit and its UEFI firmware must all use the same architecture.
+Actual Windows startup, vendor VMs and physical PCs are unqualified.
+
+This folder contains the wizard and its matching boot disc.
+  BlastoSetup.exe
+  {iso}
+  ISO SHA-256  {checksum}
+
+BEFORE OPENING SETUP
+1. Verify this ZIP against a digest received independently from the
+   builder. Extract all files into one new local folder. Keep the ISO
+   beside the EXE. Verify the ISO in PowerShell with this command.
+
+   Get-FileHash -Algorithm SHA256 .\{iso}
+
+   Compare with the digest above. Checksums catch corruption and mix-ups.
+   A checksum inside an unsigned ZIP cannot authenticate its publisher.
+2. Make a full backup of the VM and its firmware. Test restoring it.
+   Use a clean Windows 10 or 11 test guest with one GPT disk, UEFI,
+   512-byte logical sectors and a healthy unencrypted NTFS C: volume.
+   Fast Startup and Secure Boot must already be off in the test guest.
+   Stop if BitLocker or device encryption is present, even if suspended.
+
+IN WINDOWS
+3. Run BlastoSetup.exe as administrator inside the test VM. Choose a size
+   and Check disk. The wizard needs a contiguous unallocated area after
+   C:. Free space inside C: does not count. If necessary use Windows
+   Disk Management in the backed-up guest. Choose Shrink Volume on C:
+   only if Windows offers enough space. Leave it Unallocated and check
+   again. Never remove, format or resize an EFI or recovery partition.
+4. Check the disk, offset and sizes. The wizard creates a 128 MiB boot
+   partition and a Btrfs system reservation in the rest. It leaves both
+   unformatted. Confirm the backup and type the displayed RESERVE phrase
+   only if correct. Close before confirming to leave the disk unchanged.
+5. Save the four-part installation code. Shut down Windows completely.
+   Attach the ISO to this VM as a read-only optical disc. Boot it once
+   using the VM's UEFI menu. Do not attach the ordinary preview ISO.
+
+IN BLASTO OS
+6. On Desktop choose Install alongside Windows. In Core first run
+   blasto-install --preview and then blasto-install. Check the exact
+   reservation. Skip optional products to stay offline. Set the password
+   for your local administrator, blasto. The installation is unencrypted.
+7. Type the displayed INSTALL phrase, a space, then the Windows code.
+   Before any formatting the installer reads both partitions end to end.
+   Old bytes after a shrink will cause a refusal. Never force a retry or
+   clear the area. Restore the test VM backup if there is any doubt.
+8. Wait for a checkpoint and successful boot registration. Eject the ISO.
+   Restart. Windows Boot Manager is the default after ten seconds. Choose
+   Blasto OS for Linux. The original Windows firmware entry remains.
+
+RECOVERY
+If interrupted, keep the disk intact. Use the original Windows Boot
+Manager in the VM's firmware menu or restore the entire VM backup.
+To restore just the Blasto root, boot this same ISO again and use
+blasto-install --checkpoints, then blasto-install --restore ID.
+Review the UUID and checkpoint before confirming. A system snapshot
+does not undo partition, Windows, firmware or personal file changes.
+
+Read the accompanying LICENSE, NOTICE and inventory. See the project
+guide at https://github.com/blastoinc/os/blob/main/WINDOWS.md

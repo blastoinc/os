@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.preview.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check that a private VM transfer folder contains one reviewed standard build and its checksums.",
   "inputs": {
-    "scenario": {"min":0,"max":38,"unit":"preview-case"}
+    "scenario": {"min":0,"max":44,"unit":"preview-case"}
   },
   "output": {"min":0,"max":2,"unit":"preview-state"},
   "examples": [
@@ -46,6 +46,12 @@
     {"id":"guest-menu","rule":"Require the Desktop entry for the VM check.","inputs":{"scenario":35},"expected":0},
     {"id":"guest-duplicate","rule":"Reject duplicate menu files.","inputs":{"scenario":36},"expected":0},
     {"id":"guest-edition","rule":"Reject a graphical VM check entry on Core.","inputs":{"scenario":37},"expected":0},
-    {"id":"no-local-ca","rule":"Do not export a VM with the isolated product test certificate.","inputs":{"scenario":38},"expected":0}
+    {"id":"no-local-ca","rule":"Do not export a VM with the isolated product test certificate.","inputs":{"scenario":38},"expected":0},
+    {"id":"no-product-info","rule":"Reject product metadata in a standard export.","inputs":{"scenario":39},"expected":0},
+    {"id":"blank","rule":"Accept a dedicated blank-disk installer marker.","inputs":{"scenario":40},"expected":1},
+    {"id":"windows-mode","rule":"Refuse a Windows installer marker in a standard export.","inputs":{"scenario":41},"expected":0},
+    {"id":"windows-policy","rule":"Exclude the dual-boot write policy from ordinary previews.","inputs":{"scenario":42},"expected":0},
+    {"id":"efi-test","rule":"Keep EFI test programs out of the initramfs.","inputs":{"scenario":43},"expected":0},
+    {"id":"windows-exe","rule":"Keep Windows executables outside OS media.","inputs":{"scenario":44},"expected":0}
   ]
 }

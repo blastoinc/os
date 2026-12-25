@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "operation": "os.windows.kit.v1",
+  "revision": 1,
+  "purpose": "Pair each Windows wizard with one verified, dedicated ISO and read it back from its private ZIP.",
+  "inputs": {
+    "scenario": {"min":0,"max":30,"unit":"windows-kit-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"windows-kit-result"},
+  "examples": [
+    {"id":"core-kit","rule":"Build a Core ZIP with the real compiled wizard and check the media after extracting it.","inputs":{"scenario":0},"expected":3},
+    {"id":"desktop-kit","rule":"Package the corresponding Desktop kit and verify its Windows resource.","inputs":{"scenario":1},"expected":3},
+    {"id":"iso-checksum","rule":"Stop before compiling a wizard for an ISO with a stale checksum.","inputs":{"scenario":2},"expected":0},
+    {"id":"bad-inspection","rule":"Keep a failed installation image audit out of the ZIP.","inputs":{"scenario":3},"expected":0},
+    {"id":"output-exists","rule":"Preserve a previous Windows kit.","inputs":{"scenario":4},"expected":0},
+    {"id":"output-link","rule":"Never follow a symbolic link at the output path.","inputs":{"scenario":5},"expected":0},
+    {"id":"media-link","rule":"Refuse a symlink in place of dedicated installation media.","inputs":{"scenario":6},"expected":0},
+    {"id":"extra-file","rule":"Reject an adjacent unreviewed executable in the staging directory.","inputs":{"scenario":7},"expected":0},
+    {"id":"setup-changed","rule":"Stop if the setup file changes after resource verification.","inputs":{"scenario":8},"expected":0},
+    {"id":"missing-reservation","rule":"A Windows kit requires the native dual-boot program.","inputs":{"scenario":9},"expected":0},
+    {"id":"efi-layer","rule":"Require the Windows EFI option code.","inputs":{"scenario":10},"expected":0},
+    {"id":"gpt-layer","rule":"Require the independent GPT reader.","inputs":{"scenario":11},"expected":0},
+    {"id":"installer-layer","rule":"Require the restricted pair installation path.","inputs":{"scenario":12},"expected":0},
+    {"id":"no-marker","rule":"Require the build-time target record.","inputs":{"scenario":13},"expected":0},
+    {"id":"blank-marker","rule":"Refuse the whole-disk installation mode.","inputs":{"scenario":14},"expected":0},
+    {"id":"duplicate-marker","rule":"Reject duplicate installation target records.","inputs":{"scenario":15},"expected":0},
+    {"id":"duplicate-action","rule":"Reject a duplicate Windows policy program.","inputs":{"scenario":16},"expected":0},
+    {"id":"plain-windows","rule":"Accept a complete Core dual-boot installer.","inputs":{"scenario":17},"expected":1},
+    {"id":"metadata","rule":"Keep commercial product metadata out of a private kit.","inputs":{"scenario":18},"expected":0},
+    {"id":"payload","rule":"Keep binary product packages out of the live installer.","inputs":{"scenario":19},"expected":0},
+    {"id":"local-authority","rule":"Keep test-only trust data out of a Windows kit.","inputs":{"scenario":20},"expected":0},
+    {"id":"verified","rule":"Run the C# media check on an intact matched pair.","inputs":{"scenario":21},"expected":2},
+    {"id":"changed-disc","rule":"Reject a different adjacent ISO even if the filename is unchanged.","inputs":{"scenario":22},"expected":0},
+    {"id":"missing-disc","rule":"Reject a missing ISO when checking the compiled Windows resource.","inputs":{"scenario":23},"expected":0},
+    {"id":"unpaired","rule":"Standalone Windows setup has no write-enabling resource.","inputs":{"scenario":24},"expected":0},
+    {"id":"edition","rule":"Refuse a different edition in the compiled wizard.","inputs":{"scenario":25},"expected":0},
+    {"id":"architecture","rule":"Reject a mismatch between the kit architecture and wizard.","inputs":{"scenario":26},"expected":0},
+    {"id":"no-exe","rule":"Refuse to publish a Windows archive without its setup file.","inputs":{"scenario":27},"expected":0},
+    {"id":"bad-digest","rule":"Refuse a malformed digest before compilation.","inputs":{"scenario":28},"expected":0},
+    {"id":"offline","rule":"Reject a build that mixes the Windows kit and developer product options.","inputs":{"scenario":29},"expected":4},
+    {"id":"no-docker","rule":"Reject a Windows kit request with an embedded Docker bundle.","inputs":{"scenario":30},"expected":4}
+  ]
+}

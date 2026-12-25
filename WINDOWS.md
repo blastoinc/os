@@ -4,9 +4,30 @@
 
 The Windows wizard reserves space. A dedicated Blasto ISO installs into those two new partitions and adds a menu with Windows first. Keep the matching ISO for recovery. This is a **development path for disposable VMs**. A real Windows boot, hardware support and release signing remain open.
 
-The standalone wizard has no embedded ISO record and cannot create partitions. Building a paired kit is a separate step. The [ordinary VM installer](INSTALL.md) still requires a blank disk. Its preview ZIP cannot install alongside Windows.
+The [ordinary VM installer](INSTALL.md) works only with a blank disk. A dual-boot ZIP contains `BlastoSetup.exe`, the matching ISO, `README.txt`, checksums and package notices. Both the wizard and the ISO are unsigned. The standalone wizard built with `scripts/windows-setup` has no ISO record and cannot create partitions.
 
-![Space review using a simulated Windows disk under Mono](evidence/windows/reserve.png)
+## Build one Windows kit
+
+On a [Linux build host](BUILD.md#host-prerequisites), install the additional tools listed under [the offline VM exercise](#reproduce-the-offline-vm-exercise). Use one command from a clean build directory.
+
+```sh
+scripts/build-iso amd64 desktop --windows-kit
+```
+
+Choose `amd64` for Intel or AMD x86-64 Windows guests. Choose `arm64` for ARM64 Windows guests. Choose `desktop` for the graphical installer or `core` for the command line. The build boots a clean Debian guest, creates dedicated installation media, runs the synthetic dual-boot test and verifies the final ZIP.
+
+| Guest | Desktop | Core |
+| --- | --- | --- |
+| Intel or AMD | `blasto-desktop-amd64-windows.zip` | `blasto-core-amd64-windows.zip` |
+| ARM64 | `blasto-desktop-arm64-windows.zip` | `blasto-core-arm64-windows.zip` |
+
+Find the private ZIP under `out/windows-kits/`. Keep the printed ZIP hash separately. For a dedicated ISO already built and tested in this workspace, `scripts/windows-kit amd64 desktop` runs only the packaging checks. This command audits the guest, EFI architecture, live installer mode and kernel, embeds the exact ISO digest in the wizard and reads the Windows resource back before packaging. It reopens every archive entry and checks its hash. It does not start a VM, publish a release or contact a signing service.
+
+## Prepare the disposable Windows guest
+
+1. Verify the ZIP against the original build output before using it. In PowerShell, for example, run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64-windows.zip`. Stop on any difference. Only use a build you trust.
+2. Extract the ZIP. Keep one ISO copy accessible to the host for the VM's virtual optical drive. Copy the EXE and matching ISO together into a local folder in the test guest. Confirm the backup includes the VM disk **and** UEFI variables.
+3. Right-click `BlastoSetup.exe` in the Windows guest and select **Run as administrator**. Close before confirming if anything looks wrong. An unsupported system or security policy is a reason to stop. The wizard never changes Secure Boot or BitLocker.
 
 ## How the wizard works
 
@@ -17,6 +38,10 @@ The standalone wizard has no embedded ISO record and cannot create partitions. B
 5. Review the disk, starting location and sizes. Confirm the backup and the unsigned build. Type the exact `RESERVE` phrase displayed for this layout. **Reserve space** creates a 128 MiB boot partition and a system partition in the remainder. Neither receives a Windows drive letter. The wizard never shrinks C:, formats an existing partition, edits BCD, changes firmware or restarts Windows.
 6. Copy the installation code. Reopening the same kit against the same layout retrieves it without creating anything. The code identifies a specific reservation. It grants no access and is not a password. Shut Windows down fully. Attach the matching ISO as the VM's optical disc and select it once from the firmware boot menu.
 
+### What you should see
+
+The [space warning](evidence/windows/shrink.png), [reservation review](evidence/windows/reserve.png) and [installation code](evidence/windows/code.png) show the Windows wizard under Mono on simulated layouts. A 24 GiB gap cannot take a 32 GiB installation. Use the code from your own VM only.
+
 ## Install from the matching ISO
 
 Use one fixed GPT test disk. The supported layout needs an EFI system partition and Microsoft Reserved partition before C: and allows up to two recovery partitions. Extra data partitions, multiple Windows installations, 4K logical sectors and legacy BIOS need separate qualification.
@@ -24,7 +49,7 @@ Use one fixed GPT test disk. The supported layout needs an EFI system partition 
 1. In Desktop, open **Install alongside Windows**. In Core, run `blasto-install --preview` to inspect the plan and `blasto-install` to start. No network is required for base installation. Check the disk, start, size and partition names against the reservation. A Linux name such as `/dev/vda5` is an example.
 2. Skip the optional apps for offline setup. Set a password for the local administrator. Automatic login is unavailable in this mode.
 3. Enter the displayed `INSTALL` phrase, a space, then the four groups from the Windows wizard. Cancel before submitting to leave the disk and firmware unchanged. The installer checks both copies of GPT, the Windows EFI path, the boot order, the processor and the code again. It reads every byte of both new partitions before formatting either. This can take several minutes.
-4. Wait for a checkpoint ID and successful boot registration. Eject the ISO and restart. The menu starts **Windows Boot Manager** after ten seconds. Choose **Blasto OS** to sign in with the new password. The original Windows firmware option remains available.
+4. Wait for a [checkpoint ID and successful boot registration](evidence/windows/dual-complete.png). Eject the ISO and restart. The menu starts **Windows Boot Manager** after ten seconds. Choose **Blasto OS** to sign in with the new password. The original Windows firmware option remains available.
 
 ![Unsigned warning and partition review in the amd64 QEMU Desktop guest](evidence/windows/dual-review.png)
 

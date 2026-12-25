@@ -2,6 +2,8 @@
 
 **Development builds only.** The [project page](https://blasto.dev/os/) and [GitHub Releases](https://github.com/blastoinc/os/releases) are the intended starting points. The table describes filenames for a future release. A project milestone, a successful file conversion or a passing QEMU test does not qualify a download for a different hypervisor.
 
+**Installing alongside Windows in a disposable guest?** Use a [paired Windows kit](WINDOWS.md#build-one-windows-kit). It contains `BlastoSetup.exe` and the dedicated ISO. Ordinary preview ZIPs expect a blank VM disk and cannot use the Windows reservation. No Windows kit is approved for a personal PC or public release.
+
 ## Choose the guest CPU first
 
 Use **arm64** on Apple silicon and **amd64** on an Intel Mac or an Intel or AMD Windows PC. Check **Apple menu → About This Mac** for the chip. On Windows use **Settings → System → About → System type**. Windows on ARM and physical Apple silicon are separate targets.

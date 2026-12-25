@@ -74,8 +74,22 @@ def check_loader(data, arch):
             "Wrong CPU for the UEFI loader")
 
 
-def check_initrd(names, profile):
+TARGET = "install/usr/lib/blasto-live/target-kind"
+DUAL = {
+    "install/usr/lib/blasto/windows-action", "install/usr/lib/blasto-live/windows_disk.py",
+    "install/usr/lib/blasto-live/windows_install.py", "install/usr/lib/blasto-live/windows_uefi.py",
+}
+
+
+def check_initrd(names, profile, *, windows=False, kind=None):
     check_installer_paths(names)
+    require(all(names.count(name) == int(windows) for name in DUAL), "Wrong installer for this kit")
+    # Standard ISOs built before the Windows installer have no mode file.
+    if windows or TARGET in names or kind is not None:
+        require(names.count(TARGET) == 1 and kind == (b"windows\n" if windows else b"blank\n"),
+                "Unexpected installation target")
+    require(not any(n.lower().endswith((".efi", ".exe")) for n in names),
+            "Never put setup executables or EFI test programs in the initramfs")
     require(not any(n.endswith("/product-test-ca.pem") for n in names),
             "Do not export media prepared for the isolated product download test.")
     require("install/usr/lib/blasto-live/products.json" not in names,
@@ -89,8 +103,11 @@ def check_initrd(names, profile):
             "Unexpected VM check menu entry for this edition")
 
 
-def extract(iso, arch, profile, scratch):
-    command = ["xorriso", "-report_about", "SORRY", "-indev", iso]
+def extract(iso, arch, profile, scratch, *, windows=False):
+    require(iso.is_file() and not iso.is_symlink(), "Inspect a staged ISO file")
+    # A tempfile under /dev/shm is a regular file. Explicitly select file
+    # input so xorriso does not treat the path as an optical drive address.
+    command = ["xorriso", "-report_about", "SORRY", "-indev", "stdio:" + str(iso)]
     entries = capture(*command, "-find", "/", "-exec", "echo", "--").decode()
     regular = capture(*command, "-find", "/", "-type", "f", "-exec", "echo", "--").decode()
     metadata = capture(*command, "-pvd_info", "-report_el_torito", "plain").decode()
@@ -103,8 +120,11 @@ def extract(iso, arch, profile, scratch):
     media = scratch / "media"
     capture(*command, "-osirrox", "on", "-extract", "/blasto", media)
     with gzip.open(media / "initrd", "rb") as stream:
-        listing = capture("cpio", "-it", "--quiet", stdin=stream.read())
-    check_initrd(listing.decode().splitlines(), profile)
+        initrd = stream.read()
+    names = capture("cpio", "-it", "--quiet", stdin=initrd).decode().splitlines()
+    kind = capture("cpio", "-i", "--to-stdout", "--quiet", TARGET, stdin=initrd) if TARGET in names else None
+    check_initrd(names, profile, windows=windows, kind=kind)
+    del initrd
     root = scratch / "base"
     squash = media / "system.squashfs"
     capture("unsquashfs", "-no-progress", "-processors", "2", "-d", root, squash)
@@ -122,7 +142,7 @@ def check_fresh(records):
             "Unexpected initial guest state. Rebuild standard media from a dedicated clean guest")
 
 
-def inspect(folder, dest, iso, arch, profile, kernel, scratch):
+def inspect(folder, dest, iso, arch, profile, kernel, scratch, *, windows=False):
     disk = folder / f"{profile}.qcow2"
     listing = folder / "packages.tsv"
     state = scratch / "original"
@@ -132,7 +152,7 @@ def inspect(folder, dest, iso, arch, profile, kernel, scratch):
             str(disk).replace(",", ",,"), original)
     audit("before", original, state, profile, arch, listing)
     original.unlink()
-    image = extract(iso, arch, profile, scratch)
+    image = extract(iso, arch, profile, scratch, windows=windows)
     audit("after", image, state)
     check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
     require((scratch / "media/vmlinuz").read_bytes() == read(image, "/boot/vmlinuz-" + kernel),
@@ -148,8 +168,9 @@ def inspect(folder, dest, iso, arch, profile, kernel, scratch):
     (dest / "packages.tsv").write_bytes(listing.read_bytes())
 
 
-def finish(dest, iso, checksum, arch, profile):
-    guide = (ROOT / "release/PREVIEW.txt").read_text().format(
+def finish(dest, iso, checksum, arch, profile, *, windows=False):
+    template = "WINDOWS.txt" if windows else "PREVIEW.txt"
+    guide = (ROOT / "release" / template).read_text().format(
         arch=arch, profile=profile, iso=iso.name, checksum=checksum,
         platform=("Intel or AMD x86-64" if arch == "amd64" else "64-bit ARM, including Apple silicon VMs"))
     (dest / "README.txt").write_text(guide)
