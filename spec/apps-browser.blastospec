@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.apps.browser.v1",
+  "revision": 3,
+  "purpose": "Exercise one selected signup launcher in a fresh desktop test with no network access.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"browser-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"browser-check"},
+  "examples": [
+    {"id":"vibe","rule":"Check the native Vibe URL and launcher.","inputs":{"scenario":0},"expected":1},
+    {"id":"bots","rule":"Check the native Bots URL and launcher.","inputs":{"scenario":1},"expected":1},
+    {"id":"pulse","rule":"Check the native Pulse URL and launcher.","inputs":{"scenario":2},"expected":1},
+    {"id":"general","rule":"Use the standalone general signup page.","inputs":{"scenario":3},"expected":2},
+    {"id":"information","rule":"Do not infer a plan from a product page.","inputs":{"scenario":4},"expected":0},
+    {"id":"other","rule":"Reject an unrecognized plan.","inputs":{"scenario":5},"expected":0},
+    {"id":"core","rule":"Require the LXQt edition.","inputs":{"scenario":6},"expected":0},
+    {"id":"existing","rule":"Reject a previously installed VM.","inputs":{"scenario":7},"expected":0},
+    {"id":"gui","rule":"Keep this browser exercise separate from GTK setup.","inputs":{"scenario":8},"expected":0},
+    {"id":"fixture","rule":"Reject a combined test for the absent Bots package.","inputs":{"scenario":9},"expected":0},
+    {"id":"connected","rule":"Refuse an internet test.","inputs":{"scenario":10},"expected":0},
+    {"id":"restricted","rule":"Require an unplugged network even with a restricted gateway.","inputs":{"scenario":11},"expected":0},
+    {"id":"adapter","rule":"Stop if another interface appears in the guest.","inputs":{"scenario":12},"expected":0},
+    {"id":"no-loopback","rule":"Stop when the interface check returns no evidence.","inputs":{"scenario":13},"expected":0},
+    {"id":"extra-choice","rule":"Reject a second installed launcher.","inputs":{"scenario":14},"expected":0},
+    {"id":"absent-choice","rule":"Require the selected launcher.","inputs":{"scenario":15},"expected":0},
+    {"id":"duration","rule":"Do not pass a client trial duration.","inputs":{"scenario":16},"expected":0},
+    {"id":"wrong-page","rule":"Require the exact selected product URL.","inputs":{"scenario":17},"expected":0},
+    {"id":"opener","rule":"Require the desktop opener.","inputs":{"scenario":18},"expected":0},
+    {"id":"not-https","rule":"Reject an unencrypted link.","inputs":{"scenario":19},"expected":0},
+    {"id":"vibe-install","rule":"Check Vibe installation together with its selected URL.","inputs":{"scenario":20},"expected":3},
+    {"id":"pulse-install","rule":"Check Pulse installation together with its selected URL.","inputs":{"scenario":21},"expected":3},
+    {"id":"no-bundle-plan","rule":"Do not imply an installable package for a general trial.","inputs":{"scenario":22},"expected":0},
+    {"id":"mirror","rule":"Keep the browser exercise off the package mirror network.","inputs":{"scenario":23},"expected":0},
+    {"id":"new-tab","rule":"Do not count an empty address bar as signup.","inputs":{"scenario":24},"expected":0},
+    {"id":"other-plan-in-bar","rule":"The displayed page must be for the intended product.","inputs":{"scenario":25},"expected":0},
+    {"id":"added-duration","rule":"Reject an added trial length in the address bar.","inputs":{"scenario":26},"expected":0},
+    {"id":"wrong-protocol","rule":"The displayed address must use HTTPS.","inputs":{"scenario":27},"expected":0},
+    {"id":"focus","rule":"Do not accept an address copied from another window.","inputs":{"scenario":28},"expected":0},
+    {"id":"no-address","rule":"Require a readable foreground address.","inputs":{"scenario":29},"expected":0}
+  ]
+}
