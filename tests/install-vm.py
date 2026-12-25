@@ -19,6 +19,7 @@ import time
 
 from boot import poweroff
 import guest_network
+import online_upgrade
 import trial_browser
 import storage
 import docker_recovery
@@ -333,9 +334,10 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        download_test=None):
+        download_test=None, debian_upgrade=False):
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
+    update = apt or kernel or docker or debian_upgrade
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
         profile = "core"
@@ -383,7 +385,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
-                key = (folder / ("update-checkpoint" if apt or kernel or docker else "checkpoint")).read_bytes()
+                key = (folder / ("update-checkpoint" if update else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
                 console.send(b"blasto-install --checkpoints" + failure)
@@ -461,7 +463,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     state = (b'printf survived >"$HOME/after-snapshot" && '
                              b'printf changed >/var/tmp/blasto-after-snapshot && '
                              b'test -s /var/tmp/blasto-after-snapshot && ')
-                if (apt or kernel or docker) and phase == "installed":
+                if update and phase == "installed":
                     state = b'printf survived >"$HOME/after-snapshot" && '
                 if not password:
                     state += b'! id -nG | grep -qw sudo && ! sudo -n true 2>/dev/null && '
@@ -497,6 +499,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     efi_test(console, phase, failure)
                 if network != "offline":
                     guest_network.check(console, network, phase, failure)
+                if debian_upgrade:
+                    online_upgrade.check(console, phase, failure, folder)
                 if apt:
                     package_test(console, folder, phase, failure)
                 if docker:
@@ -558,6 +562,8 @@ def main():
                         help="Install Core and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
                         help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
+    parser.add_argument("--test-debian-upgrade", action="store_true",
+                        help="Install iotop-c, upgrade from backports and restore the pre-upgrade Core snapshot")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
                         help="Check a signup shortcut in Firefox after offline installation and rollback")
     parser.add_argument("--test-product", action="append", default=[],
@@ -597,6 +603,11 @@ def main():
         if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
             parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
         args.owner = True
+    if args.test_debian_upgrade:
+        try:
+            online_upgrade.validate(args.profile, args.network_test, args.recover)
+        except ValueError as error:
+            parser.error(str(error))
     if args.network_test != "offline":
         args.owner = True
         try:
@@ -620,7 +631,7 @@ def main():
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage, efi=args.efi_repair,
-                 link=args.test_trial_link)
+                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):

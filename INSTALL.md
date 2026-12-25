@@ -183,7 +183,19 @@ python3 tests/install-vm.py arm64 --network-test internet --recover
 
 Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
 
-**Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. It makes no package upgrade and does not change trust settings. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+**Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+
+### Upgrade one Debian package and roll back
+
+For a real transaction on a fresh, disposable Core VM, select the internet test and explicitly request the [upgrade check](tests/online_upgrade.py). Substitute `arm64` for `amd64` to run on the other CPU.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --network-test internet --recover --test-debian-upgrade
+```
+
+The guest installs Debian’s `iotop-c` from Trixie, then upgrades only that utility to a newer version from Trixie backports. The test checks both APT plans, pins each proposed version and requires the Btrfs hook to verify a distinct checkpoint for each transaction. It stops if either version is unavailable, if the plan includes another package or if the installed binary stays the same. This leaves the default APT release preference unchanged.
+
+The recovery ISO restores the checkpoint immediately before the upgrade. After reboot, the test checks the stable version, the executable and the entire dpkg status file against their previous hashes. It also checks the retained home marker and runs `dpkg --audit`. A successful run covers one utility. A complete distribution upgrade needs separate testing.
 
 ### Test simulated Wi-Fi
 
@@ -200,7 +212,7 @@ This tests the software path inside one disposable VM. It cannot establish physi
 
 ### Run the internet test on GitHub
 
-Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
+Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to include the real package change and recovery above. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
 
 This test runs only on manual request. Normal pushes and pull requests keep their existing checks. The runner uses no signing credentials and uploads no disk images, installer kits or guest logs. The job log records which network stages passed. This tests QEMU on a hosted Linux runner. It cannot qualify Wi-Fi, physical network adapters or a different hypervisor.
 
