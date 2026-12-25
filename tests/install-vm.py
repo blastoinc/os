@@ -360,7 +360,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     execute = controls.enter_context(monitor(parent))
 
                     def keyboard(secret):
-                        # Capture the prompt before any key reaches the guest.
+                        # Wait for both virtual drivers, then capture the screen
+                        # before sending anything to the graphical console.
+                        encrypted_home.wait_display(console)
                         capture = path.with_name(phase + "-unlock.ppm")
                         execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
                         keyboard_reply(execute, secret.decode("ascii"))

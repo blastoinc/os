@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 
 from bootmenu import HOOKS, publish
-from checkpoints import HOME_MOUNT, KERNEL, Store, SUBVOLUMES, UUID, boot_files, crypttab, require, run
+from checkpoints import (HOME_INPUT, HOME_MOUNT, HOME_UNIT, KERNEL, Store, SUBVOLUMES, UUID,
+                         boot_files, crypttab, require, run)
 from efi_file import publish as publish_loader
 import owner
 import home_setup
@@ -100,6 +101,10 @@ def layout(top, uuid, esp_uuid, protected=None):
         luks, home = protected
         require(UUID.fullmatch(home) and len({uuid, luks, home}) == 3, "Invalid home identifiers.")
         (root / "etc/crypttab").write_text(crypttab(luks))
+        unit = root / HOME_UNIT
+        unit.parent.mkdir(parents=True, exist_ok=True)
+        with unit.open("x") as stream:
+            stream.write(HOME_INPUT)
         for file in (top / ".blasto-home", root / "etc/blasto-home"):
             with file.open("x") as stream:
                 stream.write(f"{luks} {home}\n")

@@ -23,6 +23,12 @@ def unlock(console, secret, keyboard=None):
         console.deadline = limit
 
 
+def wait_display(console):
+    for event in (b"QEMU Virtio Keyboard", b"virtio_gpudrmfb frame buffer device"):
+        if event not in console.log.getvalue():
+            console.wait(event)
+
+
 def wait_login(console):
     """Never send an owner name to a second passphrase prompt or the rescue shell."""
     limit = console.deadline

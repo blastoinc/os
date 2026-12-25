@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.encrypted-home.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Validate the encrypted home mapping and configuration across checkpoint creation, recovery and a later boot.",
   "inputs": {
-    "scenario": {"min":0,"max":42,"unit":"protected-case"}
+    "scenario": {"min":0,"max":45,"unit":"protected-case"}
   },
   "output": {"min":0,"max":5,"unit":"protected-outcome"},
   "examples": [
@@ -50,6 +50,9 @@
     {"id":"extra-slave","rule":"Reject an extra backing device.","inputs":{"scenario":39},"expected":0},
     {"id":"mapper-number","rule":"Verify the opened kernel device number before formatting.","inputs":{"scenario":40},"expected":0},
     {"id":"multiple-mappers","rule":"Require exactly one matching device mapping.","inputs":{"scenario":41},"expected":0},
-    {"id":"backing-number","rule":"Refuse a backing device with a different major or minor number.","inputs":{"scenario":42},"expected":0}
+    {"id":"backing-number","rule":"Refuse a backing device with a different major or minor number.","inputs":{"scenario":42},"expected":0},
+    {"id":"changed-unlock-unit","rule":"Refuse changes to the unlock service settings.","inputs":{"scenario":43},"expected":0},
+    {"id":"linked-unlock-unit","rule":"Never follow a substituted unlock file.","inputs":{"scenario":44},"expected":0},
+    {"id":"early-input","rule":"Allow virtual input and display discovery before prompting for encrypted home.","inputs":{"scenario":45},"expected":2}
   ]
 }

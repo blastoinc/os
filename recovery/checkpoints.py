@@ -65,6 +65,12 @@ def digest(root, name):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+# On fast disks systemd can request the key while the virtual display is
+# still inactive. Bound the wait for the initial device events. Absence of
+# a graphics adapter must never prevent unlocking via the serial console.
+HOME_UNIT = r"etc/systemd/system/systemd-cryptsetup@blasto\x2dhome.service.d/20-input.conf"
+HOME_INPUT = ("[Unit]\nAfter=systemd-udev-trigger.service\n"
+              "[Service]\nExecStartPre=-/usr/bin/udevadm settle --timeout=30\n")
 HOME_MOUNT = "/dev/mapper/blasto-home /home btrfs defaults,subvol=@home,compress=zstd:1 0 0"
 
 
@@ -89,6 +95,12 @@ def home_configuration(root):
     if ids:
         require(regular(root / "etc/crypttab").stat().st_size <= 4096 and
                 (root / "etc/crypttab").read_text() == crypttab(ids[0]), "Unexpected encrypted home settings.")
+        path = root
+        for parent in HOME_UNIT.split("/")[:-1]:
+            path = path / parent
+            directory(path)
+        require(regular(root / HOME_UNIT).stat().st_size == len(HOME_INPUT) and
+                (root / HOME_UNIT).read_bytes() == HOME_INPUT.encode(), "Unexpected home unlock unit.")
         fstab = regular(root / "etc/fstab")
         require(fstab.stat().st_size <= 16384, "Unexpected filesystem table.")
         rows = [r.split() for r in fstab.read_text().splitlines()]
@@ -101,7 +113,7 @@ def boot_files(root, kernel):
     require(KERNEL.fullmatch(kernel), "Invalid kernel name")
     files = {name: digest(root, name) for name in ("etc/fstab", "var/lib/dpkg/status", "boot/blasto.cfg")}
     if home_configuration(root):
-        for name in ("etc/blasto-home", "etc/crypttab", "usr/bin/systemd-cryptsetup",
+        for name in ("etc/blasto-home", "etc/crypttab", HOME_UNIT, "usr/bin/systemd-cryptsetup",
                      "usr/lib/systemd/system-generators/systemd-cryptsetup-generator"):
             files[name] = digest(root, name)
     config = root / "boot/blasto.cfg"

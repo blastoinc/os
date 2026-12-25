@@ -220,7 +220,7 @@ RUNNERS = {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
     "recovery-encrypted-home": ("os.recovery.encrypted-home.v1", {
-        "scenario": span("protected-case", 42),
+        "scenario": span("protected-case", 45),
     }, span("protected-outcome", 5), lambda run, v: home_recovery_fixture.exercise(v["scenario"])),
     "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
         "scenario": span("power-case", 30),

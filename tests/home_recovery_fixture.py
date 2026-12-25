@@ -44,6 +44,17 @@ def configuration(case, top):
         elif case == 9:
             marker.symlink_to(marker.rename(top / "other"))
 
+        unit = root / checkpoints.HOME_UNIT
+        if case == 43:
+            unit.write_text("[Service]\nExecStartPre=/bin/false\n")
+        elif case == 44:
+            unit.symlink_to(unit.rename(top / "old-unit"))
+        elif case == 45:
+            name = unit.parent.name
+            assert name == r"systemd-cryptsetup@blasto\x2dhome.service.d"
+            assert "After=systemd-udev-trigger.service" in unit.read_text()
+            assert "ExecStartPre=-/usr/bin/udevadm settle --timeout=30" in unit.read_text()
+
         def ordinary(file):
             if file.is_symlink() or not file.is_file():
                 raise Refused("Expected ordinary file")
@@ -180,7 +191,7 @@ def running(case, top):
 def exercise(case):
     with TemporaryDirectory() as tmp:
         try:
-            if case < 10:
+            if case < 10 or 43 <= case <= 45:
                 return configuration(case, Path(tmp))
             if case < 24 or case >= 37:
                 return binding(case, Path(tmp))
