@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guard.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Check the fixed virtual device, full byte scan and identity through partitioning and formatting.",
   "inputs": {
-    "scenario": {"min":0,"max":55,"unit":"guard-case"}
+    "scenario": {"min":0,"max":61,"unit":"guard-case"}
   },
   "output": {"min":0,"max":1,"unit":"guard-result"},
   "examples": [
@@ -61,8 +61,14 @@
     {"id":"mounted","rule":"Refuse a mounted partition.","inputs":{"scenario":50},"expected":1},
     {"id":"busy-partition","rule":"Reject an active partition holder.","inputs":{"scenario":51},"expected":1},
     {"id":"invalid-uuid","rule":"Reject an invalid system filesystem ID.","inputs":{"scenario":52},"expected":1},
-    {"id":"extra-partition","rule":"Reject a third partition.","inputs":{"scenario":53},"expected":1},
+    {"id":"extra-partition","rule":"Reject an unrelated third partition.","inputs":{"scenario":53},"expected":1},
     {"id":"no-system","rule":"Require a partitioned disk before recovery.","inputs":{"scenario":54},"expected":1},
-    {"id":"unreadable-label","rule":"Never assume a missing partition label after settling.","inputs":{"scenario":55},"expected":1}
+    {"id":"unreadable-label","rule":"Never assume a missing partition label after settling.","inputs":{"scenario":55},"expected":1},
+    {"id":"locked-home","rule":"Allow a closed, correctly labelled LUKS home partition to proceed to volume identity checks.","inputs":{"scenario":56},"expected":0},
+    {"id":"home-parent","rule":"Check the home partition belongs to the selected disk.","inputs":{"scenario":57},"expected":1},
+    {"id":"home-type","rule":"Reject plain Btrfs in place of encrypted storage.","inputs":{"scenario":58},"expected":1},
+    {"id":"home-mount","rule":"Reject a mounted third partition.","inputs":{"scenario":59},"expected":1},
+    {"id":"home-open","rule":"Reject a third partition with an active mapping.","inputs":{"scenario":60},"expected":1},
+    {"id":"fourth","rule":"Refuse a fourth partition even when the third is encrypted.","inputs":{"scenario":61},"expected":1}
   ]
 }

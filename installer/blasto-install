@@ -9,25 +9,33 @@ sys.path.insert(0, "/usr/lib/blasto-live")
 from client import confirmed, review_space, download_review, request
 from product_feed import development_banner
 import owner
+import home_choice
 
 
-def local_account(preview):
-    if preview:
-        return {"mode": "preview", "password": ""}
+def hidden(first_prompt, repeat_prompt):
     if not sys.stdin.isatty():
         raise ValueError("Use an interactive terminal for a local password.")
     try:
         # Python's fallback may echo input. Refuse if hiding it fails.
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            first = getpass.getpass("Local password for blasto (blank cancels): ")
+            first = getpass.getpass(first_prompt)
             if not first:
                 return None
-            if first != getpass.getpass("Repeat the local password: "):
+            if first != getpass.getpass(repeat_prompt):
                 raise ValueError("The passwords did not match. The disk is unchanged.")
     except getpass.GetPassWarning:
         raise ValueError("This terminal cannot hide passwords. The disk is unchanged.") from None
     except (KeyboardInterrupt, EOFError):
+        return None
+    return first
+
+
+def local_account(preview):
+    if preview:
+        return {"mode": "preview", "password": ""}
+    first = hidden("Local password for blasto (blank cancels): ", "Repeat the local password: ")
+    if not first:
         return None
     value = {"mode": "owner", "password": first}
     owner.check(value)
@@ -50,11 +58,15 @@ def main():
                       help="Add the product or trial page to the app menu. Repeat for more links.")
     args.add_argument("--trial", action="store_true",
                       help="Add a general service signup link. This never starts a trial.")
+    args.add_argument("--encrypt-home", action="store_true",
+                      help="Protect /home with LUKS2. Requires storage packages on the ISO and a 12 GiB disk.")
     args.add_argument("--docker", action="store_true",
                       help="Install Docker Engine, Compose and Buildx from developer media. Requires a local owner.")
     args.add_argument("--preview-account", action="store_true",
                       help="Disposable VM only. Automatic login with a locked password and no admin rights.")
     options = args.parse_args()
+    if options.encrypt_home and options.preview_account:
+        args.error("--encrypt-home requires a password-protected owner")
     if options.docker and options.preview_account:
         args.error("--docker requires a password-protected owner")
     if options.preview_account and (options.app or options.app_and_trial_link):
@@ -65,7 +77,7 @@ def main():
     apps = (dict.fromkeys(options.app, "install") | dict.fromkeys(options.link, "link") |
             dict.fromkeys(options.app_and_trial_link, "install-link"))
     offline = options.checkpoints or options.restore is not None or options.check_efi or options.repair_efi
-    if offline and (apps or options.trial or options.preview_account or options.docker):
+    if offline and (apps or options.trial or options.preview_account or options.docker or options.encrypt_home):
         args.error("Product and account choices apply only to installation.")
     if options.check_efi or options.repair_efi:
         details = request("check-efi")
@@ -114,7 +126,9 @@ def main():
         print(f"Restored a writable system. The previous root is retained as {response['previous']}.")
         print("Shut down, eject the ISO and verify the restored system.")
         return
-    plan = request("preview", apps=apps, trial=options.trial, docker=options.docker)
+    extra = {"encrypted": True} if options.encrypt_home else {}
+    plan = request("preview", apps=apps, trial=options.trial, docker=options.docker, **extra)
+    phrase = home_choice.phrase(plan["confirmation"], options.encrypt_home)
     print(f"Blasto OS {plan['profile'].title()}  |  /dev/{plan['disk']}  |  {plan['model']}  |  "
           f"{plan['size'] // 1048576} MiB")
     if "windows" in plan:
@@ -127,6 +141,13 @@ def main():
         print("Virtual machine preview. This writes a new GPT with a 128 MiB EFI partition and a Btrfs system.")
         print("A disk containing any data will be refused. Use a new virtual disk with no other drives.")
     print("Home, logs and container data stay outside system snapshots. Keep a separate backup.")
+    if options.encrypt_home:
+        if not plan.get("home_system_mib"):
+            raise ValueError("Encrypted home is unavailable. Check the ISO and disk capacity.")
+        print(f"Btrfs system {plan['home_system_mib']} MiB. Use the remaining space for encrypted home.")
+        print(home_choice.NOTICE, home_choice.PROMPT)
+    elif plan.get("home_system_mib"):
+        print("Home encryption is off. Use --encrypt-home to protect /home with a separate passphrase.")
     if options.docker:
         print("Install Docker Engine, Compose and Buildx. The daemon starts at boot. Use sudo for access.")
     elif plan.get("docker"):
@@ -179,20 +200,27 @@ def main():
         print("Type the following phrase, a space and the installation code from Windows. Enter cancels.")
     else:
         print("Type the following phrase to begin. Press Enter to cancel.")
-    print(plan["confirmation"], flush=True)
+    print(phrase, flush=True)
     try:
         answer = input("> ")
     except (KeyboardInterrupt, EOFError):
         answer = ""
-    if not confirmed(plan, answer):
+    if not confirmed({**plan, "confirmation": phrase}, answer):
         print("Cancelled. No changes made.")
         return
     account = local_account(options.preview_account)
     if account is None:
         print("Cancelled. No changes made.")
         return
-    result = request("install", answer, apps=apps, trial=options.trial, account=account, docker=options.docker,
-                     development=development)
+    if options.encrypt_home:
+        unlock = hidden("Unlock passphrase for /home (blank cancels): ", "Repeat the unlock passphrase: ")
+        if not unlock:
+            print("Cancelled. No changes made.")
+            return
+        home_choice.select(plan["size"], 3, account["mode"], unlock, account["password"])
+        extra["unlock"] = unlock
+    result = request("install", answer, apps=apps, trial=options.trial, account=account,
+                     docker=options.docker, development=development, **extra)
     print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
     if result.get("windows"):
         print("Eject the ISO. Choose Blasto OS at startup or wait 10 seconds for Windows.")

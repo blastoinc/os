@@ -1,0 +1,31 @@
+// Size the Btrfs system before reserving the remaining partition for LUKS2.
+// The policy sees the description of a passphrase, never its contents.
+function systemMiB(mode: string, diskMiB: u64, packages: u64, characters: u64, kind: string): u64 {
+    if (diskMiB < 12288 || diskMiB > 131072 || packages !== 3) {
+        return 0;
+    }
+    if (mode === "review" && characters === 0 && kind === "absent") {
+        return diskMiB * 2 / 3;
+    }
+    if (mode !== "owner" || characters < 15 || characters > 128 || kind !== "separate") {
+        return 0;
+    }
+    return diskMiB * 2 / 3;
+}
+
+function main(mode: string, diskMiB: u64, packages: u64, characters: u64, kind: string): void {
+    console.log(systemMiB(mode, diskMiB, packages, characters, kind));
+}
+
+test(systemMiB("review", 12288, 3, 0, "absent") === 8192);
+test(systemMiB("review", 12288, 3, 1, "absent") === 0);
+test(systemMiB("owner", 12288, 3, 15, "separate") === 8192);
+test(systemMiB("owner", 131072, 3, 128, "separate") === 87381);
+test(systemMiB("owner", 131073, 3, 15, "separate") === 0);
+test(systemMiB("owner", 12287, 3, 15, "separate") === 0);
+test(systemMiB("owner", 12288, 3, 14, "separate") === 0);
+test(systemMiB("owner", 12288, 3, 129, "separate") === 0);
+test(systemMiB("owner", 12288, 3, 16, "reused") === 0);
+test(systemMiB("owner", 12288, 3, 16, "invalid") === 0);
+test(systemMiB("preview", 12288, 3, 16, "separate") === 0);
+test(systemMiB("owner", 12288, 2, 16, "separate") === 0);

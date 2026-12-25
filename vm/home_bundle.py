@@ -53,3 +53,9 @@ def stage(arch, source, target):
         (pending / "SHA256SUMS").write_text("".join(sorted(rows)), encoding="ascii")
         pending.rename(target)
     return versions
+
+
+def verify_cache(arch, source):
+    """Check reusable ISO inputs without occupying a standalone export destination."""
+    with tempfile.TemporaryDirectory() as tmp:
+        return stage(arch, source, Path(tmp) / "verified")

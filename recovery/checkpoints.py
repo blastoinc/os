@@ -65,9 +65,57 @@ def digest(root, name):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+# On fast disks systemd can request the key while the virtual display is
+# still inactive. Bound the wait for the initial device events. Absence of
+# a graphics adapter must never prevent unlocking via the serial console.
+HOME_UNIT = r"etc/systemd/system/systemd-cryptsetup@blasto\x2dhome.service.d/20-input.conf"
+HOME_INPUT = ("[Unit]\nAfter=systemd-udev-trigger.service\n"
+              "[Service]\nExecStartPre=-/usr/bin/udevadm settle --timeout=30\n")
+HOME_MOUNT = "/dev/mapper/blasto-home /home btrfs defaults,subvol=@home,compress=zstd:1 0 0"
+
+
+def home_record(path):
+    if not os.path.lexists(path):
+        return None
+    require(regular(path).stat().st_size <= 128, "Invalid encrypted home record.")
+    ids = path.read_text().split()
+    require(len(ids) == 2 and ids[0] != ids[1] and all(UUID.fullmatch(item) for item in ids),
+            "Invalid encrypted home identifiers.")
+    return tuple(ids)
+
+
+def crypttab(luks):
+    require(UUID.fullmatch(luks), "Invalid home partition ID.")
+    return f"blasto-home UUID={luks} none luks,password-cache=no\n"
+
+
+def home_configuration(root):
+    directory(root / "etc")
+    ids = home_record(root / "etc/blasto-home")
+    if ids:
+        require(regular(root / "etc/crypttab").stat().st_size <= 4096 and
+                (root / "etc/crypttab").read_text() == crypttab(ids[0]), "Unexpected encrypted home settings.")
+        path = root
+        for parent in HOME_UNIT.split("/")[:-1]:
+            path = path / parent
+            directory(path)
+        require(regular(root / HOME_UNIT).stat().st_size == len(HOME_INPUT) and
+                (root / HOME_UNIT).read_bytes() == HOME_INPUT.encode(), "Unexpected home unlock unit.")
+        fstab = regular(root / "etc/fstab")
+        require(fstab.stat().st_size <= 16384, "Unexpected filesystem table.")
+        rows = [r.split() for r in fstab.read_text().splitlines()]
+        require([row for row in rows if len(row) >= 2 and row[1] == "/home"] == [HOME_MOUNT.split()],
+                "Expected a mandatory encrypted home mount.")
+    return ids
+
+
 def boot_files(root, kernel):
     require(KERNEL.fullmatch(kernel), "Invalid kernel name")
     files = {name: digest(root, name) for name in ("etc/fstab", "var/lib/dpkg/status", "boot/blasto.cfg")}
+    if home_configuration(root):
+        for name in ("etc/blasto-home", "etc/crypttab", HOME_UNIT, "usr/bin/systemd-cryptsetup",
+                     "usr/lib/systemd/system-generators/systemd-cryptsetup-generator"):
+            files[name] = digest(root, name)
     config = root / "boot/blasto.cfg"
     require(config.stat().st_size < 1024 * 1024, "Unexpected menu size")
     text = config.read_text()
@@ -135,6 +183,12 @@ class Store:
         require(layout == f"btrfs-root-v1 {self.uuid}", "Unrecognized system disk")
         for name in SUBVOLUMES:
             require(directory(self.top / name).st_ino == 256, f"Missing subvolume {name}")
+        self.home = home_record(self.top / ".blasto-home")
+        if self.home:
+            # Preserve the v1 root layout. Never use its placeholder for user files.
+            reserved = self.top / "@home"
+            require(self.uuid not in self.home and not any(reserved.iterdir())
+                    and not reserved.stat().st_mode & 0o777, "Unexpected unencrypted home data.")
         self.root = self.top / "@root"
         self.snapshots = self.top / "@snapshots"
         require(not self.snapshots.stat().st_mode & 0o077, "Checkpoints must be private")
@@ -154,6 +208,7 @@ class Store:
             require(type(update_mib) is int and 0 < update_mib <= 4294967295,
                     "A positive update space estimate in MiB is required")
             database = self.root / "var/lib/dpkg"
+            require(home_configuration(self.root) == self.home, "Encrypted home configuration changed.")
             before = boot_files(self.root, kernel)
             audit = run("dpkg", f"--admindir={database}", "--audit")
             packages = "inconsistent" if audit else "consistent"
@@ -193,6 +248,7 @@ class Store:
                 "Checkpoint identity changed")
         require(run("btrfs", "property", "get", "-ts", source, "ro") == "ro=true",
                 "Checkpoint is writable")
+        require(home_configuration(source) == self.home, "Checkpoint home configuration changed.")
         require(boot_files(source, manifest["kernel"]) == manifest["files"],
                 "Checkpoint files changed")
         return source, manifest

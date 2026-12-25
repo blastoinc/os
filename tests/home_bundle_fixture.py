@@ -32,7 +32,7 @@ def example(work, source, arch, case):
         (tree / "DEBIAN").mkdir(parents=True)
         (tree / "DEBIAN").chmod(0o755)
         (tree / "DEBIAN/control").write_text(
-            f"Package: {label}\nVersion: {version}\nArchitecture: {cpu}\n"
+            f"Package: {label}\nVersion: {version}\nArchitecture: {cpu}\nInstalled-Size: 1\n"
             "Maintainer: Test <example@example.invalid>\nDescription: Test data only\n")
         (tree / "sample").write_text(name)
         file = source / filename
@@ -100,6 +100,11 @@ def exercise(arch, case):
         with patch.object(bundle.optional, "approved", side_effect=approved), \
                 patch.object(bundle.shutil, "copyfile", side_effect=copied):
             try:
+                if case >= 23:
+                    assert bundle.verify_cache(arch, source) == versions and not target.exists()
+                    if case == 24:
+                        file.write_bytes(file.read_bytes() + b"changed")
+                    assert bundle.verify_cache(arch, source) == versions and not target.exists()
                 result = bundle.stage(arch, source, target)
             except (OSError, ValueError, subprocess.CalledProcessError):
                 if case == 16:

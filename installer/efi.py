@@ -9,7 +9,7 @@ from bootmenu import HEADER, recorded
 from checkpoints import Store, boot_files, directory, regular, require, run
 from efi_file import publish
 from install import EFI, build_loader, mounted
-from rollback import filesystem
+from rollback import check_home, filesystem
 from target import detect
 
 POLICY = "/usr/lib/blasto/efi-action"
@@ -82,6 +82,7 @@ def inspect(disk, confirmation=None):
         with mounted(system, work / "system", "ro,rescue=nologreplay,subvolid=5,nodev,nosuid,noexec") as top:
             store = Store(top)
             require(store.uuid == uuid, "Unexpected root filesystem.")
+            check_home(view, store)
             store.offline()
             menu = menu_arch(store.root, uuid, fat)
         view.check()

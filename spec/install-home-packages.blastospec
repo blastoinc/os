@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.home-packages.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Stage the exact Debian package set for encrypted home storage with complete archives and matching CPU and versions.",
   "inputs": {
-    "scenario": {"min":0,"max":22,"unit":"home-package-case"}
+    "scenario": {"min":0,"max":24,"unit":"home-package-case"}
   },
   "output": {"min":0,"max":1,"unit":"home-package-result"},
   "examples": [
@@ -30,6 +30,8 @@
     {"id":"index","rule":"Propagate a signed index failure without publishing files.","inputs":{"scenario":19},"expected":0},
     {"id":"plain","rule":"Allow versions without a Debian epoch.","inputs":{"scenario":20},"expected":1},
     {"id":"digest","rule":"Reject a malformed SHA-256 field.","inputs":{"scenario":21},"expected":0},
-    {"id":"replace","rule":"Check the actual copied bytes before publication.","inputs":{"scenario":22},"expected":0}
+    {"id":"replace","rule":"Check the actual copied bytes before publication.","inputs":{"scenario":22},"expected":0},
+    {"id":"reuse","rule":"Share one verified cache between Core and Desktop without occupying the separate export path.","inputs":{"scenario":23},"expected":1},
+    {"id":"recheck","rule":"Refuse a cached package modified between two builds.","inputs":{"scenario":24},"expected":0}
   ]
 }

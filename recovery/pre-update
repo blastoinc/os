@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, "/usr/lib/blasto")
-from checkpoints import Refused, Store, UUID, require, regular, run
+from checkpoints import Refused, Store, UUID, home_configuration, require, regular, run
 
 ESTIMATOR = "/usr/lib/blasto/transaction"
 
@@ -54,13 +54,19 @@ def manual_lock():
 def validate():
     uuid = regular(Path("/etc/blasto-root")).read_text().strip()
     require(UUID.fullmatch(uuid), "Unexpected system UUID")
+    home = home_configuration(Path("/"))
     for path, name in (("/", "@root"), ("/boot", "@root"), ("/etc", "@root"),
                        ("/var/lib/dpkg", "@root"), ("/var/lib/apt", "@root"),
                        ("/usr/lib/modules", "@root"), ("/home", "@home"),
                        ("/var/log", "@log"), ("/var/lib/docker", "@docker"),
                        ("/var/lib/containerd", "@containerd")):
         fields = run("findmnt", "-nro", "FSTYPE,FSROOT,UUID", "-T", path).split()
-        require(fields == ["btrfs", "/" + name, uuid], f"Unexpected mount at {path}")
+        expected = home[1] if path == "/home" and home else uuid
+        require(fields == ["btrfs", "/" + name, expected], f"Unexpected mount at {path}")
+        if path == "/home" and home:
+            source = Path(run("findmnt", "-nro", "SOURCE", "-M", "/home").split("[")[0])
+            mapper = Path("/dev/mapper/blasto-home")
+            require(mapper.is_block_device() and source.samefile(mapper), "Encrypted home is not open.")
     return uuid
 
 

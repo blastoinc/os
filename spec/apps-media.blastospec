@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.media.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Keep Blasto products and the Stack Installer off all media and reject legacy embedding.",
   "inputs": {
-    "scenario": {"min":0,"max":29,"unit":"app-media-case"}
+    "scenario": {"min":0,"max":36,"unit":"app-media-case"}
   },
   "output": {"min":0,"max":1,"unit":"app-media-result"},
   "examples": [
@@ -37,6 +37,13 @@
     {"id":"linked-kernel","rule":"Reject a linked boot kernel.","inputs":{"scenario":26},"expected":1},
     {"id":"misplaced-docker","rule":"Reject unexpected archives on standard media.","inputs":{"scenario":27},"expected":1},
     {"id":"unexpected-parent","rule":"Reject a symlink above the optical files.","inputs":{"scenario":28},"expected":1},
-    {"id":"service-base","rule":"Reject the alternate Stack package name.","inputs":{"scenario":29},"expected":1}
+    {"id":"service-base","rule":"Reject the alternate Stack package name.","inputs":{"scenario":29},"expected":1},
+    {"id":"encrypted","rule":"Allow the three approved encrypted home packages on developer media.","inputs":{"scenario":30},"expected":0},
+    {"id":"encrypted-engine","rule":"Allow encrypted home with the independent Docker edition.","inputs":{"scenario":31},"expected":0},
+    {"id":"encrypted-stack","rule":"Reject a Stack installer hidden alongside the encryption packages.","inputs":{"scenario":32},"expected":1},
+    {"id":"encrypted-missing","rule":"Require the full set of storage tools.","inputs":{"scenario":33},"expected":1},
+    {"id":"encrypted-link","rule":"Require regular archive files.","inputs":{"scenario":34},"expected":1},
+    {"id":"encrypted-cpu","rule":"Match the installer architecture.","inputs":{"scenario":35},"expected":1},
+    {"id":"encrypted-unrequested","rule":"Reject an encryption bundle on ordinary media.","inputs":{"scenario":36},"expected":1}
   ]
 }

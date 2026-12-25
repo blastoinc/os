@@ -8,6 +8,7 @@ import tempfile
 
 from checkpoints import Refused, require
 import engine_setup
+import home_setup
 import product_feed as feed
 import products
 from stack import POLICY, PRODUCTS, package_name, regular
@@ -27,6 +28,8 @@ class Review:
     catalog: object
     engine: dict
     decision: str
+    storage: dict
+    system_mib: int
 
     def summary(self):
         if self.catalog is None:
@@ -50,8 +53,10 @@ def catalogue(profile, arch):
 
 
 def review(actions, trial, disk, arch, catalog, docker, login="review", *,
-           gate=GATE, policy=(POLICY,), estimator=(products.ESTIMATOR,)):
+           encrypted=False, gate=GATE, policy=(POLICY,), estimator=(products.ESTIMATOR,)):
     require(type(docker) is bool, "Invalid Docker choice.")
+    require(type(encrypted) is bool and (not encrypted or login in ("review", "owner")),
+            "Encrypted home requires a password-protected owner.")
     inventory = catalog.entries if catalog else {}
     order = products.select(actions, trial, disk.profile, arch, inventory, policy)
     decision = route(gate, "setup", len(order.apps), "core" in inventory, login)
@@ -61,18 +66,22 @@ def review(actions, trial, disk, arch, catalog, docker, login="review", *,
         require(catalog is not None and disk.profile == "desktop" and catalog.arch == arch,
                 "No approved Core installer for this desktop.")
         requested = catalog.subset({"core", *order.apps})
-    if requested or engine:
-        products.space(disk, {**(requested.entries if requested else {}), **engine}, estimator)
-    if engine:
-        products.simulate(engine, arch, products.BASE)
-    return Review(order, requested, engine, decision)
+    storage = home_setup.packages(arch) if encrypted else {}
+    system_mib = home_setup.select(disk.size, len(storage)).system_mib if encrypted else 0
+    local = {**engine, **storage}
+    if requested or local:
+        products.space(disk, {**(requested.entries if requested else {}), **local}, estimator,
+                       system_mib=system_mib)
+    if local:
+        products.simulate(local, arch, products.BASE)
+    return Review(order, requested, engine, decision, storage, system_mib)
 
 
 def resolve(order, arch, folder, progress, *, development=False):
     requested = order.catalog
     require(type(development) is bool and (not development or (requested and requested.development)),
             "Development approval does not match the selected downloads.")
-    files = dict(order.engine)
+    files = {**order.engine, **order.storage}
     apps = {}
     if requested:
         require(order.decision == "download-stack", "Review cannot download products.")
@@ -95,18 +104,18 @@ def resolve(order, arch, folder, progress, *, development=False):
         require(order.decision == "offline" and not order.selection.apps, "Missing Core setup.")
     steps = products.simulate(files, arch, products.BASE) if files else ()
     return products.Plan(apps, order.selection.links, order.selection.trial, files, steps,
-                         bool(order.engine), requested)
+                         bool(order.engine), requested, system_mib=order.system_mib)
 
 
 @contextmanager
-def confirmed(actions, trial, disk, arch, docker, login, progress, *, development=False):
+def confirmed(actions, trial, disk, arch, docker, login, progress, *, encrypted=False, development=False):
     with tempfile.TemporaryDirectory(dir="/run", prefix="blasto-download-") as work:
         try:
             catalog, _ = catalogue(disk.profile, arch)
-            order = review(actions, trial, disk, arch, catalog, docker, login)
+            order = review(actions, trial, disk, arch, catalog, docker, login, encrypted=encrypted)
             plan = resolve(order, arch, Path(work), progress, development=development)
         except (Refused, ValueError, OSError, subprocess.SubprocessError) as error:
-            raise BeforeWrite(f"{error} Disk unchanged. Retry or skip products.") from error
+            raise BeforeWrite(f"{error} Disk unchanged. Review your setup choices and try again.") from error
         # Errors after this point must never be reported as a safe preflight failure.
         yield plan
 

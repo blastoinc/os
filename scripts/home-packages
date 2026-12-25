@@ -18,6 +18,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=ARCHES)
     parser.add_argument("--fetch", action="store_true", help="Download missing or changed packages from Debian")
+    parser.add_argument("--cache-only", action="store_true",
+                        help="Verify a reusable ISO build cache without publishing a separate package set")
     args = parser.parse_args()
     if not os.geteuid():
         parser.error("Use an unprivileged build account")
@@ -28,14 +30,17 @@ def main():
     target = ROOT / "out" / ("home-packages-" + args.arch)
     with (optional.CACHE / "fetch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if source.is_symlink() or target.exists() or target.is_symlink():
+        if source.is_symlink() or (not args.cache_only and (target.exists() or target.is_symlink())):
             parser.error("Use an ordinary cache directory and a new destination")
         if args.fetch:
             optional.cache(args.arch, home_bundle.POOLS, source)
-        versions = home_bundle.stage(args.arch, source, target)
+        if args.cache_only:
+            versions = home_bundle.verify_cache(args.arch, source)
+        else:
+            versions = home_bundle.stage(args.arch, source, target)
         for name in sorted(versions):
             print(args.arch, name, versions[name])
-        print("Verified Debian packages in", target)
+        print("Verified Debian packages in", source if args.cache_only else target)
 
 
 if __name__ == "__main__":

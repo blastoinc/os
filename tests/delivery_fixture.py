@@ -27,6 +27,61 @@ def populate(root, arch):
     return feed.Catalog.load(root / "delivery/products.json", arch)
 
 
+def storage_review(arch, root, disk, catalog, gate, case, transfers):
+    """Exercise the live planner and APT against real, data-only archives."""
+    import engine_setup_fixture
+    import home_bundle_fixture
+    import home_choice
+    engine, home = delivery.engine_setup, delivery.home_setup
+    docker, storage, live = [root / name for name in ("docker", "storage", "live")]
+    for folder in (docker, storage, live):
+        folder.mkdir()
+    for name in ("cryptsetup", "libcryptsetup.so.12"):
+        (live / name).touch()
+    rows, _ = home_bundle_fixture.example(root, storage, arch, 0)
+    if case == 46:
+        rows.pop()
+    (live / "home.SHA256SUMS").write_text("".join(f"{digest}  {name}\n" for digest, name, _ in rows))
+    actions = {} if case in (40, 42, 43, 44, 45) else {"vibe": "install"}
+    docker_enabled = case in (41, 42, 47)
+    disk.size = (8 if case == 44 else 12) * 1024**3
+    if case == 42:
+        disk.profile, catalog = "core", None
+    if case == 45:
+        # Enough for an ordinary disk, insufficient once a third is reserved for home.
+        products.os.statvfs.return_value.f_blocks = 20 + 1792 * 1024
+    with patch.object(home_choice, "POLICY", native(arch, "home-action")), \
+            patch.object(home, "MEDIA", storage), patch.object(home, "SERVICE", live), \
+            patch.object(engine, "MEDIA", docker), patch.object(engine, "SERVICE", live), \
+            patch.object(engine, "POLICY", native(arch, "engine-choice")):
+        if docker_enabled:
+            engine_setup_fixture.data(arch, root, 0)
+        try:
+            order = delivery.review(actions, False, disk, arch, catalog, docker_enabled,
+                                    "preview" if case == 43 else "review" if case == 47 else "owner",
+                                    encrypted=1 if case == 48 else True, gate=gate,
+                                    policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
+        finally:
+            assert not transfers
+        assert order.system_mib == 8192 and order.storage.keys() == home.NAMES
+        assert order.engine.keys() == (engine.NAMES if docker_enabled else set())
+        if case == 47:
+            assert order.decision == "review-stack" and order.summary()["clients"] == ["vibe"]
+            return 3
+        plan = delivery.resolve(order, arch, root, lambda msg: None)
+        assert plan.system_mib == 8192 and plan.docker == docker_enabled
+        wanted = home.NAMES.union(order.engine)
+        if actions:
+            initial = (*catalog.entries["core"].libraries, "core")
+            assert transfers == [catalog.entries[n].digest + ".deb" for n in initial]
+            assert plan.followup == catalog.subset({"core", "vibe"})
+            wanted = wanted.union(feed.package_id(n) for n in initial)
+        else:
+            assert not (transfers or plan.followup or order.summary())
+        assert set(plan.files) == wanted == {n for step, n in plan.steps if step == "Conf"}
+        return 4 if actions else 1
+
+
 def live(root, arch, case, *, development=False, approval=False):
     catalog = replace(populate(root, arch), development=development)
     service, base = root / "service", root / "base"
@@ -73,6 +128,8 @@ def live(root, arch, case, *, development=False, approval=False):
             patch.object(products.os, "statvfs", return_value=SimpleNamespace(
                 f_blocks=100, f_bavail=10**7, f_bfree=80, f_frsize=4096)):
         available, warning = delivery.catalogue(disk.profile, arch)
+        if case >= 40:
+            return storage_review(arch, root, disk, available, gate, case, transfers)
         if case in (21, 22, 23, 24):
             assert available is None
             return 5 if warning else 6

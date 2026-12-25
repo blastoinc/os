@@ -11,9 +11,24 @@
 | Btrfs `@snapshots` | Read-only checkpoints and integrity records | Keep the recovery source outside the tree being replaced. |
 | FAT EFI system partition mounted at `/boot/efi` | UEFI boot files | Firmware must read it directly. A root snapshot cannot restore it. Keep tested recovery media and a separate EFI repair procedure. |
 
-**Account changes also roll back.** The system snapshot contains `/etc/shadow`, administrator groups and sign-in settings. Have the previous password available for recovery. Review users and groups and change passwords again after restoring an older account state. Restrict access to the disk and its backups. Setup does not encrypt these preview images.
+**Account changes also roll back.** The system snapshot contains `/etc/shadow`, administrator groups and sign-in settings. Have the previous password available for recovery. Review users and groups and change passwords again after restoring an older account state. Restrict access to the disk and its backups. A system checkpoint contains unencrypted account records even if home encryption is enabled.
 
 Nested subvolumes are excluded from a Btrfs snapshot. Remount them explicitly after recovery. Track applications that change persistent data formats. Restoring older software can leave it unable to read newer data. Keep separate, tested backups for important data and for device failure.
+
+## Encrypted home and rollback
+
+When the owner selects [home encryption](INSTALL.md#optional-encrypted-home), a third partition contains a LUKS2 volume. Debian unlocks it as `/dev/mapper/blasto-home` at boot. Its separate Btrfs `@home` subvolume must mount on `/home`. The original system-side `@home` subvolume remains empty and inaccessible to ordinary accounts. System checkpoints store the expected volume identifiers and verify the mount table, unlock settings, systemd helper and generator. They do not contain the passphrase or the home files.
+
+The update hook checks the running mount against the expected decrypted filesystem and device. Live recovery verifies the encrypted partition identity and restores only the system. It never needs to unlock home. The unlock passphrase remains independent of login password changes and system rollback. A missing or damaged home volume requires separate recovery from a backup.
+
+To test with [storage-enabled ISOs](BUILD.md#build-with-encrypted-home), use a different clean build directory for each run and repeat on `arm64`. The Desktop test also needs the matching Core recovery ISO.
+
+```sh
+python3 tests/install-vm.py amd64 --encrypt-home
+python3 tests/install-vm.py amd64 --profile desktop --gui --encrypt-home
+```
+
+Each run creates a new 12 GiB virtual disk, requests distinct temporary credentials and verifies the LUKS2 mapping and a new checkpoint on the installed system. It boots Core recovery, checks that the encrypted partition stays closed, cancels once, restores the first checkpoint and reboots to verify the retained user file and configuration. The Desktop run types the unlock passphrase through the VM keyboard. Keep the temporary disk private. The test credentials are discarded.
 
 ## Checkpoint behavior
 
