@@ -38,6 +38,8 @@ def main():
     mode = args.add_mutually_exclusive_group()
     mode.add_argument("--checkpoints", action="store_true", help="Verify and list offline checkpoints.")
     mode.add_argument("--restore", metavar="ID", help="Restore a verified checkpoint after confirmation.")
+    mode.add_argument("--check-efi", action="store_true", help="Check the fallback loader without changing the disk.")
+    mode.add_argument("--repair-efi", action="store_true", help="Confirm adding one missing fallback loader.")
     mode.add_argument("--preview", action="store_true", help="Inspect the virtual disk without writing.")
     args.add_argument("--app", metavar="ID", action="append", default=[],
                       help="Install this verified Desktop package. Repeat for more apps.")
@@ -55,9 +57,31 @@ def main():
         args.error("Choose only one action for each product.")
     apps = (dict.fromkeys(options.app, "install") | dict.fromkeys(options.link, "link") |
             dict.fromkeys(options.app_and_trial_link, "install-link"))
-    if (options.checkpoints or options.restore) and (apps or options.trial or options.preview_account):
+    offline = options.checkpoints or options.restore is not None or options.check_efi or options.repair_efi
+    if offline and (apps or options.trial or options.preview_account):
         args.error("Product and account choices apply only to installation.")
-    if options.checkpoints or options.restore:
+    if options.check_efi or options.repair_efi:
+        details = request("check-efi")
+        print(f"Offline disk /dev/{details['disk']} | EFI/BOOT/{details['loader']}")
+        if not details["confirmation"]:
+            print("The fallback file exists. Nothing was written. Its contents have not been verified.")
+            return
+        print("The fallback file is missing. The system root will stay read-only.")
+        if not options.repair_efi:
+            return
+        print("Add the fallback loader from this live system. Type the exact phrase or press Enter to cancel.")
+        print(details["confirmation"], flush=True)
+        try:
+            answer = input("> ")
+        except (KeyboardInterrupt, EOFError):
+            answer = ""
+        if answer != details["confirmation"]:
+            print("Cancelled. No changes made.")
+            return
+        response = request("repair-efi", answer)
+        print(f"Added EFI/BOOT/{response['repaired']}. Shut down, eject the ISO and verify the installed boot.")
+        return
+    if options.checkpoints or options.restore is not None:
         inventory = request("checkpoints")
         print(f"Offline disk /dev/{inventory['disk']} | {inventory['uuid']}")
         for row in inventory["records"]:

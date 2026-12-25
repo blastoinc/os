@@ -83,6 +83,29 @@ python3 tests/install-vm.py amd64 --kernel-recover
 
 Repeat with `arm64`. The test uses a fresh 8 GiB virtual disk and passes a checked older Debian package on a read-only second device after setup. It exercises APT installation, the real GRUB menu, the running-kernel guard, a default boot, APT removal and a confirmed restore from live media. It compares the restored menu, both kernel pairs, module indexes and dpkg status with the saved checksums.
 
+## Repair a missing EFI loader
+
+A Btrfs restore cannot recreate the separate FAT boot file. Use this procedure only on a trusted, powered-off **virtual disk** created by the current installer. Back up the VM first. Detach other disks and boot the matching Core ISO. The installed disk must be offline.
+
+```sh
+blasto-install --check-efi
+blasto-install --repair-efi
+```
+
+The first command inspects the disk read-only. Run the second only if the fallback file is missing. Check the disk name, identity, Btrfs UUID and EFI volume ID. Enter the exact phrase shown to proceed. An empty or different phrase cancels. Shut down, disconnect the ISO and verify that the guest starts again.
+
+The [repair service](installer/efi.py) checks the paired partitions, the root marker, the EFI mount record, the generated GRUB menu, the files for each listed kernel and a read-only FAT consistency check. The [native decision](src/efi-action.blasto) requires a matching CPU and explicit confirmation. The system root stays read-only. The service generates a fresh loader using the live ISO, then publishes only `EFI/BOOT/BOOTX64.EFI` on amd64 or `EFI/BOOT/BOOTAA64.EFI` on arm64. It compares the saved bytes with the generated file and checks FAT again.
+
+An existing loader is left untouched, even if it is broken. The inspection cannot establish the integrity of an existing binary or kernel. Unexpected paths, an old fixed menu, an inconsistent volume or a missing fallback directory require separate recovery. This operation cannot repartition a disk, repair damaged FAT structures, replace a firmware boot entry or enable Secure Boot.
+
+To reproduce on a new test disk after building the matching Core ISO, run the following command once per CPU in a separate [test directory](INSTALL.md#reproduce-the-checks).
+
+```sh
+python3 tests/install-vm.py amd64 --efi-repair --timeout 4800
+```
+
+The [guest exercise](tests/installed-efi) saves the original loader in the disposable account, then removes that one file from the test EFI partition. It requires QEMU, the tagged test disk and the expected mounts. It checks cancellation, repair, a second request that preserves the new file, and boot without the ISO. It also compares the menu, mount table and package database hashes and checks markers on the root and home subvolumes.
+
 ## Release workflow
 
 1. Check that the root layout is supported, no package transaction is active, package state is consistent and both Btrfs data and metadata have enough space for the update and recovery. Explain any refusal. Keep the last known-good checkpoint.
