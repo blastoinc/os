@@ -82,13 +82,13 @@ def span(unit, maximum):
 def wifi(run, values):
     args = (
         ("present", "absent", "unknown")[values["device"]],
-        ("open", "blocked", "unknown")[values["radio"]],
+        ("open", "blocked", "unknown", "disabled")[values["radio"]],
         ("passed", "failed", "untested")[values["scan"]],
         ("verified-usb", "missing", "unknown")[values["firmware"]],
     )
     code = run("adviser", *args).split()[0]
     return ("[absent]", "[switch]", "[unavailable]", "[untested]", "[failed]",
-            "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
+            "[scanned]", "[conflict]", "[firmware]", "[offline]", "[disabled]").index(code)
 
 
 def vm_host(run, values):
@@ -348,9 +348,9 @@ RUNNERS = {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
-        "device": span("device-state", 2), "radio": span("radio-state", 2),
+        "device": span("device-state", 2), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
-    }, span("advice", 8), wifi),
+    }, span("advice", 9), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
