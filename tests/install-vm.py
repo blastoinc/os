@@ -152,13 +152,14 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password):
+def graphical_install(console, parent, folder, failure, apps, password, engine):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     # Keep the failure handler on the command line. A command queued after
     # the terminator would be consumed as the first /dev/tty reply by GTK.
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
+                 (b" --install-docker" if engine else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
@@ -302,7 +303,7 @@ def repair_test(console, arch, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True, docker=False, controller=None, mirror=None, efi=False, link=None):
+        network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -312,7 +313,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
-                                        fresh=fresh, transaction=apt or kernel or docker)
+                                        fresh=fresh, transaction=apt or kernel or docker or engine)
         if network == "mirror" and phase == "installed":
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
@@ -360,7 +361,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure, apps, password)
+                graphical_install(console, parent, folder, failure, apps, password, engine)
             elif phase == "install":
                 options = b""
                 if link:
@@ -370,12 +371,16 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     options = b" --app-and-trial-link vibe --link bots --link command-center --trial"
                     if arch == "arm64":
                         options += b" --app pulse"
+                if engine:
+                    options += b" --docker"
                 if not password:
                     options += b" --preview-account"
                 command = b"blasto-install" + options + failure
                 name = storage.identity(controller or "virtio")[0].encode()
                 challenge = rb"(?:^|[\r\n])(INSTALL " + name + rb" [0-9a-f]{8})\r?\n"
                 console.send(command)
+                if engine:
+                    console.wait(b"Install Docker Engine, Compose and Buildx")
                 console.wait(challenge)
                 console.send(b"")
                 console.wait(b"Cancelled. No changes made.")
@@ -422,6 +427,15 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
+                if engine:
+                    console.send(b"for i in {1..120}; do systemctl is-active --quiet docker.service "
+                                 b"&& test -S /run/docker.sock && break; sleep 1; done; "
+                                 b"test ! -w /run/docker.sock && ! id -nG | grep -qw docker && "
+                                 b"systemctl is-enabled --quiet docker.service && "
+                                 b"blasto-docker | grep -F '[restricted]' && "
+                                 b"sudo -n docker version && docker compose version && docker buildx version && "
+                                 b"printf 'BLASTO_%s_OK\\n' ENGINE" + failure)
+                    console.wait(b"BLASTO_ENGINE_OK")
                 if controller is not None:
                     storage.check(console, controller, failure)
                 if efi:
@@ -474,6 +488,8 @@ def main():
                         help="Exercise the data-only app test ISO and verify installed choices")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
+    parser.add_argument("--install-docker", action="store_true",
+                        help="Select Docker in setup, check the owner and test the restricted daemon")
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument("--efi-repair", action="store_true",
                           help="Remove and rebuild the fallback loader on a fresh disposable Core disk")
@@ -502,6 +518,10 @@ def main():
             parser.error("Debian mirror tests require a fresh Core disk")
         args.recover = True
     transaction = args.apt_recover or args.kernel_recover or args.docker_recover
+    if args.install_docker:
+        if transaction or args.efi_repair or args.test_trial_link or args.storage:
+            parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
+        args.owner = True
     if args.storage:
         try:
             storage.validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only,
@@ -518,7 +538,7 @@ def main():
         args.owner = True
         try:
             guest_network.devices(args.network_test, "installed", owner=True, apps=args.fixture_apps,
-                                  fresh=not args.boot_only, transaction=transaction)
+                                  fresh=not args.boot_only, transaction=transaction or args.install_docker)
         except ValueError as error:
             parser.error(str(error))
     if transaction:
@@ -535,7 +555,8 @@ def main():
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
-                 fresh=not args.boot_only, controller=args.storage, efi=args.efi_repair,
+                 fresh=not args.boot_only, engine=args.install_docker, controller=args.storage,
+                 efi=args.efi_repair,
                  link=args.test_trial_link)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
@@ -554,7 +575,7 @@ def main():
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
-            size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover) else "8G"
+            size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover or args.install_docker) else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)

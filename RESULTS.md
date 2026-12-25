@@ -265,6 +265,12 @@ On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) pas
 
 The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
 
+## Docker selected during setup
+
+On December 25, 2026 UTC the [terminal installer](INSTALL.md#optional-docker-engine) installed the seven optional Debian packages from developer media in fresh offline Core VMs on [amd64](https://github.com/blastoinc/os/commit/9451a1fa0dd9fdace2a21968ca5342f1bee7157a) and [arm64](https://github.com/blastoinc/os/commit/25c109a8f368b93b4432789202d8df41a8232936). Both guests used a password-protected owner. The first installed boot and the boot after a confirmed Btrfs restore passed the package audit, local sign-in, administrator and Docker checks. Both disk image checks passed.
+
+The Docker service was enabled. The local user had no write access to the daemon socket and no Docker group membership. `blasto-docker` reported restricted access, `sudo docker version` reached the daemon and the Compose and Buildx plugins reported their versions. These tests used no registry. The [separate rollback exercise](#docker-data-after-an-installed-rollback) checks a real container, image and volume.
+
 ## Docker data after an installed rollback
 
 The [container recovery exercise](CONTAINERS.md#check-container-data-after-rollback) passed on December 25 in two fresh, offline Core VMs. The amd64 test used [305fa6e](https://github.com/blastoinc/os/commit/305fa6e1e109ad98c622cd7f4733fdcad80ed1c1) and earlier live media. The arm64 test used [66c43e8](https://github.com/blastoinc/os/commit/66c43e896da1dcf4bf651dc211853ab639fe7fce) with the rebuilt live filesystem. Each used one new 8 GiB virtual system disk. APT installed seven Debian packages from read-only media. The test took a second checkpoint after the install, then built an image with Buildx and created a named volume.

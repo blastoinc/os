@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "operation": "os.install.layout.v1",
+  "revision": 1,
+  "purpose": "Leave room for window decorations and keep setup controls available on small VM displays.",
+  "inputs": {
+    "width": {"min":0,"max":65535,"unit":"logical-pixels"},
+    "height": {"min":0,"max":65535,"unit":"logical-pixels"}
+  },
+  "output": {"min":0,"max":3,"unit":"layout"},
+  "examples": [
+    {"id":"unavailable","rule":"Require a reported monitor size.","inputs":{"width":0,"height":0},"expected":0},
+    {"id":"no-width","rule":"Reject an empty width.","inputs":{"width":0,"height":600},"expected":0},
+    {"id":"no-height","rule":"Reject an empty height.","inputs":{"width":800,"height":0},"expected":0},
+    {"id":"vga","rule":"Keep the action row at VGA resolution.","inputs":{"width":640,"height":480},"expected":1},
+    {"id":"panel","rule":"Allow a 32 pixel panel at VGA resolution.","inputs":{"width":640,"height":448},"expected":1},
+    {"id":"narrow","rule":"Preserve room for the controls before showing artwork.","inputs":{"width":743,"height":600},"expected":1},
+    {"id":"short","rule":"Prioritize controls when vertical room is limited.","inputs":{"width":800,"height":491},"expected":1},
+    {"id":"first-compact","rule":"Show the narrower sidebar at the lower bounds.","inputs":{"width":744,"height":492},"expected":2},
+    {"id":"small-desktop","rule":"Leave room for title and borders on an 800 by 600 desktop.","inputs":{"width":800,"height":600},"expected":2},
+    {"id":"small-panel","rule":"Allow an LXQt panel on an 800 by 600 desktop.","inputs":{"width":800,"height":568},"expected":2},
+    {"id":"wide-short","rule":"Use compact spacing on wide displays with little height.","inputs":{"width":1280,"height":647},"expected":2},
+    {"id":"tall-narrow","rule":"Use the compact sidebar when limited by width.","inputs":{"width":813,"height":900},"expected":2},
+    {"id":"first-full","rule":"Show the large wordmark and artwork with enough room.","inputs":{"width":814,"height":648},"expected":3},
+    {"id":"netbook","rule":"Support the 1024 by 768 work area.","inputs":{"width":1024,"height":768},"expected":3},
+    {"id":"desktop","rule":"Limit window dimensions on a large display.","inputs":{"width":1920,"height":1080},"expected":3},
+    {"id":"scaled","rule":"Use logical pixels on a scaled 4K desktop.","inputs":{"width":1280,"height":720},"expected":3},
+    {"id":"maximum","rule":"Do not scale the installer to fill an extremely large work area.","inputs":{"width":65535,"height":65535},"expected":3}
+  ]
+}

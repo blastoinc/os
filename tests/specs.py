@@ -17,6 +17,7 @@ import upstream_fixture
 import channel_fixture
 import stack_fixture
 import setup_fixture
+import engine_setup_fixture
 import app_media_fixture
 import trial_service_fixture
 import docker_bundle_fixture
@@ -227,6 +228,9 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-layout": ("os.install.layout.v1", {
+        "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
+    }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
     "install-storage": ("os.vm.install-storage.v1", {
         "scenario": span("storage-case", 19),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
@@ -296,6 +300,9 @@ RUNNERS = {
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
     }, span("docker-package-set", 3), lambda run, v: run("docker-packages", v["scenario"])),
+    "docker-setup": ("os.docker.setup.v1", {
+        "scenario": span("engine-setup-case", 40),
+    }, span("engine-setup-state", 3), lambda run, v: run("engine-setup", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
@@ -333,6 +340,8 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "engine-setup":
+            return engine_setup_fixture.exercise(target, *args)
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":

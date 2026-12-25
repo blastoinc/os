@@ -54,6 +54,8 @@ These are design targets. Count installed firmware, application runtimes, boot f
 
 The [Btrfs checkpoint tests](RECOVERY.md) restore the system separately from home, logs and container data. Keep independent backups for a lost or damaged disk.
 
+To run containers in the guest, [build with optional Docker Engine](CONTAINERS.md#choose-docker-in-setup). Select Docker, Compose and Buildx together during setup or skip them. Blasto apps and trials remain separate.
+
 Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native adviser with Docker. A local build can also export offline Docker archives and a combined OCI image.
 
 ## What we write in Blasto
