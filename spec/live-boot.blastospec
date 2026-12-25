@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "operation": "os.live.boot.v1",
+  "revision": 1,
+  "purpose": "Boot a local development ISO alone, with no network or writable system disk, and protect previous products.",
+  "inputs": {
+    "scenario": {"min":0,"max":8,"unit":"live-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"live-result"},
+  "examples": [
+    {"id":"core","rule":"Core attaches a read-only optical image and fresh firmware variables.","inputs":{"scenario":0},"expected":0},
+    {"id":"desktop","rule":"Desktop attaches a read-only optical image and fresh firmware variables.","inputs":{"scenario":1},"expected":0},
+    {"id":"missing","rule":"Fail before starting when no media exists.","inputs":{"scenario":2},"expected":1},
+    {"id":"empty","rule":"Fail before starting on an empty media file.","inputs":{"scenario":3},"expected":1},
+    {"id":"link","rule":"Never accept a symbolic link instead of media.","inputs":{"scenario":4},"expected":1},
+    {"id":"profile","rule":"Do not start the kernel fallback test as a live ISO.","inputs":{"scenario":5},"expected":2},
+    {"id":"old","rule":"The full build must refuse an occupied output directory.","inputs":{"scenario":6},"expected":3},
+    {"id":"iso","rule":"Do not overwrite an existing image.","inputs":{"scenario":7},"expected":4},
+    {"id":"checksum","rule":"Do not overwrite an existing checksum.","inputs":{"scenario":8},"expected":4}
+  ]
+}

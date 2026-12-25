@@ -12,6 +12,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
@@ -81,6 +82,20 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
 
+### Live media
+
+`os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
+
+### Live source disk
+
+[os.live.source.v1](live-source.blastospec) reads temporary QCOW2 images, checksums and package inventories for both CPUs. Result 0 requires the exact matching kernel ABI. Result 1 rejects a missing, changed, ambiguous or dependent source. These checks cover development inputs before media creation. Actual UEFI boots and overlay persistence are tested separately.
+
 ### Debian input signatures
 
 The final three [upstream input cases](upstream-inputs.blastospec) run the refresh program with real `sqv` checks and miniature [synthetic package indexes](../tests/fixtures/inputs/). The fixture uses a disposable signing key. Only its public certificate and signed test files are included. A clean release under that test key must produce an exact candidate. A changed label or use of the Debian production keyring must leave no candidate. The normal command always uses Debian's keyring.
+
+### Optional app setup
+
+[os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU.
+
+[os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.

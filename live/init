@@ -1,0 +1,53 @@
+#!/bin/sh
+# Minimal early userspace for the disposable, read-only Blasto live system.
+export PATH=/bin
+/bin/busybox --install -s /bin
+fail() {
+    echo "BLASTO_LIVE_FAILED $*" >/dev/console
+    sleep 5
+    poweroff -f
+    while :; do sleep 60; done
+}
+mount -t devtmpfs devtmpfs /dev || exit 1
+mount -t proc proc /proc || fail proc
+mount -t sysfs sysfs /sys || fail sysfs
+mount -t tmpfs -o mode=755 tmpfs /run || fail runtime
+mkdir -p /run/live/media /run/live/files /run/live/base /run/live/upper /run/live/work
+while read -r module; do
+    insmod "/modules/$module.ko" 2>/dev/null || echo "Optional module unavailable: $module"
+done </modules/load
+find_medium() {
+    for dev in /dev/sr* /dev/sd? /dev/vd? /dev/nvme*n?; do
+        [ -b "$dev" ] || continue
+        mount -t iso9660 -o ro "$dev" /run/live/media 2>/dev/null || continue
+        if [ -f /run/live/media/blasto/system.squashfs ]; then
+            echo "BLASTO_MEDIA $dev"
+            return 0
+        fi
+        umount /run/live/media
+    done
+    return 1
+}
+tries=0
+until find_medium; do
+    tries=$((tries+1))
+    [ "$tries" -le 30 ] || fail "No boot media detected"
+    sleep 1
+done
+losetup -r /dev/loop0 /run/live/media/blasto/system.squashfs || fail "media loop"
+mount -t squashfs -o ro /dev/loop0 /run/live/files || fail squashfs
+losetup -r /dev/loop1 /run/live/files/root.img || fail "root loop"
+mount -t ext4 -o ro,noload /dev/loop1 /run/live/base || fail "ext4 root"
+mount -t overlay overlay -o lowerdir=/run/live/base,upperdir=/run/live/upper,workdir=/run/live/work /newroot || fail overlay
+# Never mount partitions from the machine hosting this live session.
+: >/newroot/etc/fstab
+: >/newroot/etc/machine-id
+mkdir -p /newroot/etc/systemd/system/getty@tty1.service.d
+if [ ! -e /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf ]; then
+    printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux' > /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf
+fi
+echo BLASTO_LIVE_OVERLAY
+for item in run sys proc dev; do
+    mount -o move "/$item" "/newroot/$item" || fail "$item"
+done
+exec switch_root /newroot /sbin/init

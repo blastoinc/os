@@ -2,6 +2,8 @@
 
 **Planned, waiting for the non-AI work to finish.** The [ordered checklist](../../PLAN.md#7-ordered-ai-checklist) tracks all 20 features. None is included in the OS today. The first priority is a dependable [Debian desktop and CLI](../../GOALS.md) with reliable installation, [Btrfs recovery](../../RECOVERY.md), signed updates and [tested VM downloads](../../DOWNLOADS.md). The OS must remain usable offline and without a Blasto account.
 
+Complete [optional product setup and trial signup](../../PLAN.md#before-item-1--optional-product-setup) before item 1. The installer must offer direct choices without AI. Item 16 covers later project-specific recommendations.
+
 ## A possible first experience
 
 A laptop fails to connect after an update. The user opens **Blasto System Report**, sees the local Wi-Fi checks and chooses **Ask Blasto**. A preview shows the precise findings that would go to Blasto Core. The user can remove details or cancel. If they continue, the answer distinguishes evidence from guesses and points to a local diagnostic or a recovery option. The user stays in control of any change.

@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.recovery.transaction.v1",
+  "revision": 1,
+  "purpose": "Estimate space for a pre-dpkg checkpoint in MiB. Zero rejects an inconsistent or unbounded transaction.",
+  "inputs": {
+    "count": {"min":0,"max":4294967295,"unit":"packages"},
+    "installed": {"min":0,"max":4294967295,"unit":"kib"},
+    "archives": {"min":0,"max":4294967295,"unit":"kib"}
+  },
+  "output": {"min":0,"max":4294967295,"unit":"mib"},
+  "examples": [
+    {"id":"install","rule":"Reserve 128 MiB plus two per package and round combined KiB up.","inputs":{"count":3,"installed":3072,"archives":902},"expected":138},
+    {"id":"removal","rule":"A removal may still regenerate an initramfs.","inputs":{"count":0,"installed":0,"archives":0},"expected":128},
+    {"id":"exact","rule":"Do not charge a second MiB at an exact boundary.","inputs":{"count":1,"installed":1023,"archives":1},"expected":131},
+    {"id":"next","rule":"Round partial MiB upward.","inputs":{"count":1,"installed":1024,"archives":1},"expected":132},
+    {"id":"zero-installed","rule":"Allow small metadata-only packages.","inputs":{"count":1,"installed":0,"archives":1},"expected":131},
+    {"id":"missing-archive","rule":"Reject fewer archive KiB than archives.","inputs":{"count":2,"installed":1000,"archives":1},"expected":0},
+    {"id":"no-count","rule":"Reject archive bytes with no package.","inputs":{"count":0,"installed":0,"archives":1},"expected":0},
+    {"id":"extra","rule":"Reject sizes without a package.","inputs":{"count":0,"installed":1,"archives":0},"expected":0},
+    {"id":"maximum","rule":"Add the largest supported inputs without wrapping.","inputs":{"count":65535,"installed":4294967295,"archives":4294967295},"expected":8519806},
+    {"id":"too-many","rule":"Limit package count before accumulating overhead.","inputs":{"count":65536,"installed":9999,"archives":100000},"expected":0}
+  ]
+}

@@ -50,11 +50,13 @@ def poweroff(sock, screenshot=None, desktop_console=None):
         desktop_console.flush()
 
 
-def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
+def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
     name = f"sample-{sample}" if sample else mode
+    if repeat:
+        name += "-repeat"
     if kernel != "none":
         name = kernel
     path = ROOT / "out" / directory / (name + ".log")
@@ -93,7 +95,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
                             b"Kernel panic - not syncing", b"UEFI Interactive Shell",
                             b"error: you need to load the kernel first")):
                         raise RuntimeError(f"Boot failed before userspace, see {path}")
-                    if mode == "offline":
+                    if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode))
                             proc.stdin.flush()
@@ -113,6 +115,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none"):
                 raise RuntimeError(f"Docker smoke test failed, see {path}")
             if b"failed schema validation" in data:
                 raise RuntimeError(f"Invalid cloud-config in {path}")
+            if mode == "live" and b"BLASTO_LIVE_OVERLAY" not in data:
+                raise RuntimeError(f"Live overlay missing, see {path}")
             if proc.wait(timeout=10) or not done or failed or (mode != "provision" and ready is None):
                 raise RuntimeError(f"{arch} {mode} failed, see {path}")
         finally:
@@ -131,9 +135,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
     parser.add_argument("--profile", choices=["core", "desktop", "recovery", "docker"], default="core")
+    parser.add_argument("--live", action="store_true", help="Boot only the generated ISO")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
+    if args.live:
+        if args.profile not in ("core", "desktop") or args.offline_only:
+            parser.error("Use --live with core or desktop and no --offline-only")
+        boot(args.arch, "live", args.timeout, args.profile)
+        boot(args.arch, "live", args.timeout, args.profile, repeat=True)
+        raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
     if args.profile == "recovery":

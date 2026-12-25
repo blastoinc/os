@@ -1,0 +1,15 @@
+#!/bin/bash
+# Assemble files for the installed Btrfs system, never the live overlay.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+arch=${1:?architecture missing}
+root=${2:?staging directory missing}
+[[ $arch == amd64 || $arch == arm64 ]]
+[[ $root == out/* && $root != *..* && -d $root && ! -L $root ]]
+[[ $(realpath "$root") == "$PWD"/out/* ]]
+install -D -m755 recovery/pre-update "$root/usr/sbin/blasto-checkpoint"
+install -D -m644 recovery/checkpoints.py "$root/usr/lib/blasto/checkpoints.py"
+install -D -m644 recovery/10blasto-checkpoint "$root/etc/apt/apt.conf.d/10blasto-checkpoint"
+for name in snapshot transaction; do
+    install -m755 "out/$name-$arch" "$root/usr/lib/blasto/$name"
+done

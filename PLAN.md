@@ -10,11 +10,13 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [ ] Exercise the common CLI and graphical installer and boot the installed disk.
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
 - [ ] Compare both profiles with stock Debian and publish physical device results.
 - [x] Verify [Btrfs checkpoint and restore operations](RECOVERY.md#reproduce-the-isolated-tests) inside both QEMU guests.
+- [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.
 - [ ] Verify the full APT and offline rollback workflow, including a reboot, on both installed architectures.
 - [ ] Validate redistribution terms and release signing.
 
@@ -82,6 +84,12 @@ Before distribution, complete the [license, attribution and source review](LICEN
 **All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
 
 Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
+
+### Before item 1 — optional product setup
+
+- [ ] **Offer Blasto products during CLI and graphical setup.** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
+- [ ] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)
 

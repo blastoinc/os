@@ -1,0 +1,30 @@
+// Conservative planning input for a pre-dpkg checkpoint, in MiB.
+// Reserve overhead for a regenerated initramfs and per-package state.
+// A zero result means that we could not determine the size.
+function estimate(count: u64, unpackKiB: u64, archivesKiB: u64): u64 {
+    if (count > 65535 || unpackKiB > 4294967295 || archivesKiB > 4294967295) {
+        return 0;
+    }
+    if (count === 0) {
+        if (unpackKiB !== 0 || archivesKiB !== 0) {
+            return 0;
+        }
+        return 128;
+    }
+    if (archivesKiB < count) {
+        return 0;
+    }
+    return 128 + 2 * count + (unpackKiB + archivesKiB + 1023) / 1024;
+}
+
+function main(count: u64, unpackKiB: u64, archivesKiB: u64): void {
+    console.log(estimate(count, unpackKiB, archivesKiB));
+}
+
+test(estimate(0, 0, 0) === 128);
+test(estimate(0, 1, 0) === 0);
+test(estimate(1, 0, 1) === 131);
+test(estimate(1, 1023, 1) === 131);
+test(estimate(1, 1024, 1) === 132);
+test(estimate(2, 1000, 1) === 0);
+test(estimate(65536, 9999, 100000) === 0);
