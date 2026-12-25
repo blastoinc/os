@@ -6,9 +6,12 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import owner_fixture
 import upstream_fixture
 import channel_fixture
 import stack_fixture
+import setup_fixture
+import app_media_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -159,6 +162,15 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "account-local": ("os.account.local.v1", {
+        "scenario": span("account-case", 22),
+    }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
+    "apps-media": ("os.apps.media.v1", {
+        "scenario": span("app-media-case", 15),
+    }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+    "apps-setup": ("os.apps.setup.v1", {
+        "scenario": span("setup-case", 33),
+    }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
@@ -251,6 +263,12 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "app-media":
+            return app_media_fixture.exercise(target, *args)
+        if tool == "setup":
+            return setup_fixture.exercise(target, *args)
+        if tool == "owner":
+            return owner_fixture.exercise(target, *args)
         if tool == "guard":
             return installer_fixture.guard(target, *args)
         if tool == "restore":

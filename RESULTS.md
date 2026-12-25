@@ -36,6 +36,42 @@ A second run installed Core from the terminal on new 4 GiB virtual disks for amd
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
 
+## Desktop owner sign-in
+
+The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
+
+## Installed upgrade recovery
+
+On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.
+
+| Test with the ISO ejected except for recovery | amd64 | arm64 |
+| --- | --- | --- |
+| Install version 1 of an offline test package through APT | Passed | Passed |
+| Capture a verified checkpoint before version 2 leaves dpkg half-configured | Passed | Passed |
+| Boot Core recovery, cancel once, confirm restore and boot from disk | Passed | Passed |
+| Confirm version 1, identical pre-upgrade dpkg status checksum and clean audit | Passed | Passed |
+| Retain the home marker, discard the failing script's system marker and authenticate again | Passed | Passed |
+
+See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
+
+## Optional products
+
+The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
+
+In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
+
+The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
+
+### Private amd64 application startup
+
+On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
+
+Each application started from its installed desktop entry as an ordinary user in a separate boot of the restored disk. The test matched a new X11 window to an executable installed by the selected package and checked it again after ten seconds. All four passed that startup check.
+
+An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
+
+This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
+
 ## Developer VM
 
 On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.

@@ -1,0 +1,38 @@
+// A shared local sign-in decision. The executable never receives a password.
+// Its inputs describe an owner's entry after local validation.
+function decision(mode: string, characters: u64, bytes: u64, kind: string): string {
+    if (mode === "preview") {
+        if (characters === 0 && bytes === 0 && kind === "empty") {
+            return "locked-preview";
+        }
+        return "unexpected-password";
+    }
+    if (mode !== "owner") {
+        return "unknown-account";
+    }
+    if (characters < 15) {
+        return "too-short";
+    }
+    if (characters > 128 || bytes > 255) {
+        return "too-long";
+    }
+    if (bytes < characters || kind !== "text") {
+        return "invalid-text";
+    }
+    return "password-admin";
+}
+
+function main(mode: string, characters: u64, bytes: u64, kind: string): void {
+    console.log(decision(mode, characters, bytes, kind));
+}
+
+test(decision("owner", 15, 15, "text") === "password-admin");
+test(decision("owner", 14, 14, "text") === "too-short");
+test(decision("owner", 128, 255, "text") === "password-admin");
+test(decision("owner", 129, 129, "text") === "too-long");
+test(decision("owner", 128, 256, "text") === "too-long");
+test(decision("owner", 16, 16, "invalid") === "invalid-text");
+test(decision("owner", 16, 15, "text") === "invalid-text");
+test(decision("root", 18, 18, "text") === "unknown-account");
+test(decision("preview", 0, 0, "empty") === "locked-preview");
+test(decision("preview", 15, 15, "text") === "unexpected-password");

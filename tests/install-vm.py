@@ -2,12 +2,15 @@
 """Install from an ISO into a new test image, eject the ISO and boot that image."""
 import argparse
 import base64
+from contextlib import contextmanager
 import gzip
+from io import BytesIO
 import json
 import fcntl
 import os
 from pathlib import Path
 import re
+import secrets
 import selectors
 import shutil
 import socket
@@ -109,14 +112,8 @@ def desktop_ready(console, failure):
     console.wait(b"BLASTO_PANEL_OK")
 
 
-def graphical_install(console, parent, folder, failure):
-    desktop_ready(console, failure)
-    data = (ROOT / "tests/install-gui-guest.py").read_bytes()
-    payload = base64.encodebytes(gzip.compress(data, mtime=0))
-    # Keep the failure handler on the command line. A command queued after
-    # the terminator would be consumed as the first /dev/tty reply by GTK.
-    console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
-                 failure + b"\n" + payload + b"BLASTOGUI")
+@contextmanager
+def monitor(parent):
     parent.settimeout(30)
     with parent.makefile("rb") as stream:
         def execute(command):
@@ -124,25 +121,109 @@ def graphical_install(console, parent, folder, failure):
             while True:
                 reply = json.loads(stream.readline())
                 if "error" in reply:
-                    raise RuntimeError(reply)
+                    raise RuntimeError("QMP command failed", command["execute"])
                 if "return" in reply:
                     break
 
         if "QMP" not in json.loads(stream.readline()):
             raise RuntimeError("QMP handshake failed")
         execute({"execute": "qmp_capabilities"})
-        for stage in ("review", "confirm", "complete"):
+        yield execute
+
+
+def graphical_install(console, parent, folder, failure, apps, password):
+    desktop_ready(console, failure)
+    data = (ROOT / "tests/install-gui-guest.py").read_bytes()
+    payload = base64.encodebytes(gzip.compress(data, mtime=0))
+    # Keep the failure handler on the command line. A command queued after
+    # the terminator would be consumed as the first /dev/tty reply by GTK.
+    console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
+                 (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
+                 failure + b"\n" + payload + b"BLASTOGUI")
+    with monitor(parent) as execute:
+        for stage in ("review", "products", "login", "confirm", "complete"):
             console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
             capture = folder / f"gui-{stage}.ppm"
             execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
             if len(set(capture.read_bytes()[64:])) < 32:
                 raise RuntimeError("Installer display is blank")
             console.send(stage.encode())
+            if stage == "login" and password:
+                console.wait(b"BLASTO_GUI_SECRET ")
+                console.send(password)
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
 
-def run(arch, profile, folder, phase, timeout, gui=False):
+def product_checks(arch, apps):
+    directory = "/usr/local/share/applications/"
+    command = []
+    for name in ("vibe", "pulse", "bots", "command-center", "node"):
+        present = apps and (name == "vibe" or (name == "pulse" and arch == "arm64"))
+        command.append(f'test {"-s" if present else "! -e"} /usr/share/doc/{name}-desktop/fixture')
+        if present:
+            command.append(f'dpkg-query -W {name}-desktop | grep -qw 1')
+    if apps:
+        for name, path in (("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
+                           ("trial", "trial/")):
+            command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
+    command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {3 if apps else 0}')
+    return (" && ".join(command) + " && ").encode()
+
+
+def desktop_login(console, parent, password, failure, capture):
+    # The serial console is a separate session. Type on the VM keyboard
+    # only when tty1 is actually waiting for each response.
+    def wait_for(prompt):
+        console.send(b"for i in {1..120}; do sudo -n grep -Fq '" + prompt +
+                     b"' /dev/vcs1 && break; sleep 1; done; sudo -n grep -Fq '" + prompt +
+                     b"' /dev/vcs1 && printf 'BLASTO_%s_READY\\n' TTY" + failure)
+        console.wait(b"BLASTO_TTY_READY")
+
+    with monitor(parent) as execute:
+        for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
+            wait_for(prompt)
+            for code in [*reply, "ret"]:
+                key = {"type": "qcode", "data": code}
+                events = [{"type": "key", "data": {"down": down, "key": key}}
+                          for down in (True, False)]
+                execute({"execute": "input-send-event", "arguments": {"events": events}})
+        desktop_ready(console, failure)
+        execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+    console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
+
+
+def sign_in(console, password):
+    console.wait(rb"blasto login: ")
+    console.send(b"blasto")
+    console.wait(rb"Password: ")
+    console.send(password)
+
+
+def authenticate(console, password, failure):
+    console.send(b"sudo -k; ! sudo -n true 2>/dev/null && "
+                 b"sudo -p 'BLASTO_AUTH ' -v && sudo -n true && "
+                 b"printf 'BLASTO_%s_OK\\n' ADMIN" + failure)
+    console.wait(b"BLASTO_AUTH ")
+    console.send(password)
+    console.wait(b"BLASTO_ADMIN_OK")
+
+
+def package_test(console, folder, phase, failure):
+    data = (ROOT / "tests/installed-update").read_bytes()
+    payload = base64.encodebytes(gzip.compress(data, mtime=0))
+    console.send(b"set -o pipefail; base64 -d <<'BLASTOAPT' | gzip -d | bash -s -- " +
+                 phase.encode() + failure + b"\n" + payload + b"BLASTOAPT")
+    if phase == "installed":
+        key = console.wait(rb"BLASTO_APT_INTERRUPTED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
+        if key == (folder / "checkpoint").read_bytes():
+            raise RuntimeError("Expected a new checkpoint from the upgrade")
+        (folder / "update-checkpoint").write_bytes(key)
+    else:
+        console.wait(b"BLASTO_APT_RESTORED")
+
+
+def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -154,12 +235,19 @@ def run(arch, profile, folder, phase, timeout, gui=False):
         proc = launch(arch, profile, folder, live, channel)
         channel.close()
         try:
-            console = Serial(proc, log, timeout)
+            private = BytesIO() if password else None
+            console = Serial(proc, private or log, timeout)
+            if not live and password:
+                sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
             console.send(b"stty -echo; export TERM=dumb")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
+            console.send(b"printf 'BLASTO_%s_READY\\n' SILENT")
+            console.wait(b"BLASTO_SILENT_READY")
+            if not live and password:
+                authenticate(console, password, failure)
             if phase == "recover":
-                key = (folder / "checkpoint").read_bytes()
+                key = (folder / ("update-checkpoint" if apt else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
                 console.send(b"blasto-install --checkpoints" + failure)
@@ -176,9 +264,16 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure)
+                graphical_install(console, parent, folder, failure, apps, password)
             elif phase == "install":
-                command = b"blasto-install" + failure
+                options = b""
+                if apps:
+                    options = b" --app vibe --link bots --link command-center --trial"
+                    if arch == "arm64":
+                        options += b" --app pulse"
+                if not password:
+                    options += b" --preview-account"
+                command = b"blasto-install" + options + failure
                 challenge = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
                 console.send(command)
                 console.wait(challenge)
@@ -187,6 +282,11 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                 console.send(command)
                 answer = console.wait(challenge).group(1)
                 console.send(answer)
+                if password:
+                    console.wait(rb"Local password for blasto .*: ")
+                    console.send(password)
+                    console.wait(b"Repeat the local password: ")
+                    console.send(password)
                 key = console.wait(rb"Read-only checkpoint ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
                 (folder / "checkpoint").write_bytes(key)
                 console.wait(b"start the VM from its virtual disk")
@@ -198,6 +298,10 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                     state = (b'printf survived >"$HOME/after-snapshot" && '
                              b'printf changed >/var/tmp/blasto-after-snapshot && '
                              b'test -s /var/tmp/blasto-after-snapshot && ')
+                if apt and phase == "installed":
+                    state = b'printf survived >"$HOME/after-snapshot" && '
+                if not password:
+                    state += b'! id -nG | grep -qw sudo && ! sudo -n true 2>/dev/null && '
                 checks = (
                     b'test "$(findmnt -nro FSTYPE,FSROOT -M /)" = "btrfs /@root" && '
                     b'test "$(findmnt -nro FSTYPE -M /boot/efi)" = vfat && '
@@ -211,21 +315,29 @@ def run(arch, profile, folder, phase, timeout, gui=False):
                     b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
                     b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
                     b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
-                    b"printf 'BLASTO_%s_OK\\n' INSTALLED"
+                    product_checks(arch, apps) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
+                if apt:
+                    package_test(console, folder, phase, failure)
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
+            elif profile == "desktop" and password and not live:
+                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"))
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
             else:
                 poweroff(parent)
             console.wait()
+            if password and password in private.getvalue():
+                raise RuntimeError("Console input was echoed")
             if proc.wait(timeout=20):
                 raise RuntimeError("Emulator failed")
         finally:
+            if password:
+                log.write(private.getvalue().replace(password, b"[redacted]"))
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -245,7 +357,24 @@ def main():
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
+    parser.add_argument("--fixture-apps", action="store_true",
+                        help="Exercise the data-only app test ISO and verify installed choices")
+    parser.add_argument("--owner", action="store_true",
+                        help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
+    parser.add_argument("--apt-recover", action="store_true",
+                        help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     args = parser.parse_args()
+    if args.apt_recover:
+        args.owner = args.recover = True
+    if args.apt_recover and args.profile != "core":
+        parser.error("The failed upgrade test needs a new Core VM")
+    if args.owner and args.boot_only:
+        parser.error("Owner sign-in test needs a new VM")
+    # Never write this ephemeral credential to argv, disk or the report.
+    password = secrets.token_hex(16).encode() if args.owner else None
+    extra = dict(password=password, apt=args.apt_recover)
+    if args.fixture_apps and args.profile != "desktop":
+        parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
         parser.error("--gui needs a new Desktop disk")
     folder = ROOT / "out" / f"installed-{args.profile}-{args.arch}"
@@ -260,11 +389,11 @@ def main():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
             size = "4G" if args.profile == "core" else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
-            run(args.arch, args.profile, folder, "install", args.timeout, args.gui)
-        run(args.arch, args.profile, folder, "installed", args.timeout)
+            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
+        run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
         if args.recover:
-            run(args.arch, args.profile, folder, "recover", args.timeout)
-            run(args.arch, args.profile, folder, "restored", args.timeout)
+            run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
+            run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
 
 

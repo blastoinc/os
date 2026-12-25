@@ -1,9 +1,11 @@
 """Activate a real GTK installer on the disposable QEMU fixture only."""
+import getpass
 import os
 import re
 import runpy
 import subprocess
 import time
+import sys
 
 assert os.geteuid() != 0
 assert subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() in (b"qemu", b"kvm")
@@ -55,6 +57,36 @@ def show(button, stage):
 first = show("Continue", "review")
 assert any("/dev/vda" in label and "8 GiB" in label for label in labels())
 first.clicked()
+skip = show("Skip all", "products")
+fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
+signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+assert len(fields) == 6 and not signup.get_active()
+assert all(field.get_active_id() == "skip" for field in fields.values())
+if "--fixture-apps" in sys.argv:
+    assert fields["Vibe"].set_active_id("install")
+    if os.uname().machine == "aarch64":
+        assert fields["Pulse"].set_active_id("install")
+    assert fields["Bots"].set_active_id("link")
+    assert fields["Command Center"].set_active_id("link")
+    assert not fields["Node"].set_active_id("install")
+    signup.set_active(True)
+    button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
+    button.clicked()
+else:
+    skip.clicked()
+login = show("Review setup", "login")
+preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+assert not preview.get_active()
+hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
+if "--owner" in sys.argv:
+    password = getpass.getpass("BLASTO_GUI_SECRET ")
+    for field in hidden:
+        field.set_text(password)
+    del password
+else:
+    preview.set_active(True)
+login.clicked()
 confirm = show("Install Blasto OS", "confirm")
 entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
 phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))

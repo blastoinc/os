@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "operation": "os.apps.media.v1",
+  "revision": 1,
+  "purpose": "Keep product bundles off default media and verify the publisher, target and runtime before copying.",
+  "inputs": {
+    "scenario": {"min":0,"max":15,"unit":"app-media-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"app-media-result"},
+  "examples": [
+    {"id":"standard-media","rule":"Ignore staged apps without explicit permission.","inputs":{"scenario":0},"expected":0},
+    {"id":"standard-core","rule":"Core omits apps even if staged.","inputs":{"scenario":1},"expected":0},
+    {"id":"private-desktop","rule":"Include only verified apps and reviewed runtime files.","inputs":{"scenario":2},"expected":2},
+    {"id":"core-bundle","rule":"Decline product bundles on Core media.","inputs":{"scenario":3},"expected":1},
+    {"id":"wrong-cpu","rule":"Refuse a bundle staged for another CPU.","inputs":{"scenario":4},"expected":1},
+    {"id":"unknown-publisher","rule":"Reject a different publisher certificate.","inputs":{"scenario":5},"expected":1},
+    {"id":"embedded-key","rule":"Never use the staged bundle as its own source of trust.","inputs":{"scenario":6},"expected":1},
+    {"id":"relative-key","rule":"Require an absolute publisher certificate path.","inputs":{"scenario":7},"expected":1},
+    {"id":"missing-library","rule":"Do not include partial product media on a cache miss.","inputs":{"scenario":8},"expected":1},
+    {"id":"changed-library","rule":"Verify cached bytes before inclusion.","inputs":{"scenario":9},"expected":1},
+    {"id":"wrong-target","rule":"Require a local live ISO staging directory.","inputs":{"scenario":10},"expected":1},
+    {"id":"linked-target","rule":"Refuse a redirected staging directory.","inputs":{"scenario":11},"expected":1},
+    {"id":"no-overwrite","rule":"Preserve existing media files.","inputs":{"scenario":12},"expected":1},
+    {"id":"changed-package","rule":"Recheck staged packages against the external keyring.","inputs":{"scenario":13},"expected":1},
+    {"id":"unlisted-data","rule":"Omit unrelated files in a private staging folder.","inputs":{"scenario":14},"expected":2},
+    {"id":"linked-library","rule":"Reject a linked runtime file.","inputs":{"scenario":15},"expected":1}
+  ]
+}

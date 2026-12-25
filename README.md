@@ -60,9 +60,13 @@ Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native ad
 
 The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and installation decisions shared by the CLI and GTK interfaces. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
+### Local accounts
+
+The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `blasto`. You can sign in and use `sudo` without registering online. A disposable preview account offers automatic login without administrator rights. Development media remain unencrypted.
+
 ### Optional Blasto products
 
-[Planned for setup](PLAN.md#before-item-1--optional-product-setup) before any AI work. Choose individual products such as Vibe, Bots, Pulse and Command Center or skip all of them. The service will offer available trials and set their terms. The OS will work without signup. See [package verification and trial behavior](APPS.md).
+During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
 
 ## Future ideas
 
