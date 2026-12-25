@@ -8,6 +8,7 @@ import subprocess
 import installer_fixture
 import upstream_fixture
 import stack_fixture
+import setup_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -145,6 +146,9 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "apps-setup": ("os.apps.setup.v1", {
+        "scenario": span("setup-case", 24),
+    }, span("setup-result", 8), lambda run, v: run("setup", v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
@@ -223,6 +227,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "setup":
+            return setup_fixture.exercise(target, *args)
         if tool == "guard":
             return installer_fixture.guard(target, *args)
         if tool == "restore":

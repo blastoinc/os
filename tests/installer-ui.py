@@ -23,6 +23,8 @@ phrase = "INSTALL vda c8454570"
 
 def request(action, confirmation, progress, apps, trial):
     calls.append((action, confirmation, apps.copy(), trial))
+    if action == "preview" and apps and len(calls) == 2:
+        raise RuntimeError("Missing dependency in test media")
     if action == "preview":
         catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
                      "command-center": "Command Center", "core": "Core"}
@@ -119,6 +121,10 @@ signup.set_active(True)
 wait(window, "Continue")
 picture(window, "setup-chosen")
 wait(window, "Continue").clicked()
+wait(window, "Edit choices").clicked()
+wait(window, "Skip all")
+assert not window.busy and menus()["Vibe"].get_active_id() == "install"
+wait(window, "Continue").clicked()
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 assert menus()["Vibe"].get_active_id() == "install"
@@ -137,7 +143,8 @@ confirm.clicked()
 assert window.busy
 wait(window, "Close")
 expected = {"vibe": "install", "bots": "link", "command-center": "link"}
-assert not window.busy and calls == [("preview", "", {}, False), ("preview", "", expected, True),
-                                     ("preview", "", expected, True), ("install", phrase, expected, True)]
+assert not window.busy
+assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, True)] + [
+    ("install", phrase, expected, True)]
 picture(window, "setup-complete")
-print("GTK preview, incorrect and correct confirmation, progress and completion passed")
+print("GTK skip, edit, missing dependency, review, confirmation, progress and completion passed")

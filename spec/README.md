@@ -115,3 +115,15 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 [os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU.
 
 [os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.
+
+### Products during installation
+
+[os.apps.setup.v1](apps-setup.blastospec) exercises the privileged dispatcher, the two native policies, APT simulation and menu generation on both guest targets. The [runner](../tests/setup_fixture.py) uses temporary status files and data-only packages. Cases 0–8 cover skip, links, signup, individual and combined installs, unavailable products, Core, client terms and space. Cases 9–15 cover dependencies and damaged optional media. Cases 16–20 cover listing and restoring checkpoints, irrelevant choices and client trial terms. Cases 21–24 cover unknown input and console setup.
+
+| Result | Meaning |
+| --- | --- |
+| 0–3 | Skip, refuse, create product links, create a general trial link |
+| 4–6 | Accept one package, accept multiple packages and links, resolve the two offline libraries |
+| 7–8 | List checkpoints, restore a checkpoint |
+
+The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK controls. VM tests are still required for writes, package state and recovery.
