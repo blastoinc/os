@@ -70,6 +70,22 @@ The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
 
+## Starting and recovering from a virtual disk
+
+On December 25, 2026 UTC the [firmware test](https://github.com/blastoinc/os/commit/987ff86dc1cd9c8bef21a9a122f3b5b57c515791) tried a single disposable EFI disk in each QEMU VM. The [installation exercise](INSTALL.md#test-a-storage-controller) used separate 4 GiB disks, an offline Core ISO and a local administrator. Each pass includes confirmation, an installed boot without the ISO, a cancelled and a confirmed restore and a second installed boot. On both installed boots the check matched the Linux driver, serial, 512-byte logical sectors, EFI partition, root UUID and Btrfs root and home subvolumes.
+
+| QEMU controller | amd64 OVMF | arm64 AAVMF |
+| --- | --- | --- |
+| VirtIO block | GRUB started. [Default installation tests](#virtual-disk-installation) passed. | GRUB started. Default installation tests passed. |
+| NVMe | GRUB and install through restore passed | GRUB and install through restore passed |
+| VirtIO SCSI | GRUB and install through restore passed | GRUB and install through restore passed |
+| AHCI SATA | GRUB and install through restore passed | UEFI shell after installation and on the marker disk |
+| VMware PVSCSI | UEFI shell on the marker disk | Skipped, no guest driver |
+
+[Both NVMe runs](https://github.com/blastoinc/os/commit/ec218af91e1ca8d99e1199cf201447154f3eb094) passed after correcting the test to read the unpadded sector size. [AHCI on amd64](https://github.com/blastoinc/os/commit/ae2c8ef1f25b51e77808656b0b0e4117f1a791b9) and [VirtIO SCSI on arm64](https://github.com/blastoinc/os/commit/6f6ca569c173ba7b9a97e118688254085e4ee372) passed as well. These runs used the [earlier Core media](https://github.com/blastoinc/os/commit/6cfdf1c0eaad36554d3ce534134f39b38824b1e9). The current installer excludes the two configurations that reached the UEFI shell.
+
+The first amd64 SCSI installation booted but recovery refused the disk. A separate timing test observed a blank GPT label for the system partition before udev finished. Recovery now waits up to 30 seconds for the device queue before checking the parent, labels, filesystems and mount state. Missing metadata still blocks recovery. A [fresh amd64 SCSI install](https://github.com/blastoinc/os/commit/987ff86dc1cd9c8bef21a9a122f3b5b57c515791) with this change passed. The owner authenticated, the expected driver was present on both boots and the final image check found no errors. The firmware results apply only to the tested QEMU configurations. Mac, Windows and physical hardware still need direct tests.
+
 ## Emulated Ethernet adapters
 
 On December 25, the [Ethernet checks](DOWNLOADS.md#virtual-ethernet-tests) at [6da9704](https://github.com/blastoinc/os/commit/6da9704c8d34e746e5c143b634c7a2a254bc88c8) used both rebuilt Core ISOs under QEMU. Five adapters were attached at once. Each had an independent, restricted IPv4 network with no default route. Both guests booted from the live ISO, reported carrier and obtained a dynamic lease on every subnet, then shut down.

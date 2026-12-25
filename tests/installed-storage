@@ -1,0 +1,24 @@
+#!/bin/bash
+# Only for a fresh, single-controller, isolated Core test VM.
+set -euo pipefail
+trap 'echo "Storage test stopped at line $LINENO"' ERR
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(ls /sys/class/net) == lo && -d /sys/firmware/efi ]]
+target=/dev/${1:?}
+[[ -b $target && $(lsblk -dno SERIAL "$target") == "${2:?}" ]]
+[[ $(lsblk -dnro LOG-SEC "$target") == 512 ]]
+prefix=$target
+if [[ $target == /dev/nvme0n1 ]];then prefix+=p;fi
+[[ $(findmnt -nro SOURCE -M /boot/efi) == "${prefix}1" ]]
+[[ $(findmnt -nro SOURCE -M /) == "${prefix}2[/@root]" ]]
+[[ $(findmnt -nro SOURCE -M /home) == "${prefix}2[/@home]" ]]
+[[ $(findmnt -nro UUID -M /) == "$(sudo -n cat /etc/blasto-root)" ]]
+node=$(readlink -e "/sys/block/$1")
+while [[ $node == /sys/devices/* ]]; do
+    if [[ -L $node/driver && $(basename "$(readlink -e "$node/driver")") == "${3:?}" ]]; then
+        echo "BLASTO_STORAGE_OK $3"
+        exit 0
+    fi
+    node=${node%/*}
+done
+exit 1
