@@ -157,7 +157,7 @@ def decide(selection, profile, arch, available, policy=(POLICY,)):
         result = subprocess.check_output([*policy, name, action, profile, arch, cpu],
                                          text=True, timeout=15).strip()
         if action in ("install", "install-link"):
-            expected = name + "-desktop"
+            expected = package_name(name)
             if action == "install-link":
                 require(name in TRIAL_PAGES, f"No individual trial page for {PRODUCTS[name]}")
                 url = f"https://blasto.dev/trial/?plan={name}"

@@ -1,0 +1,141 @@
+"""QEMU HTTPS delivery fixture using only the restricted user-mode network."""
+from contextlib import contextmanager
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps"))
+from product_feed import Catalog
+from stack import checksum, regular, require
+
+HOST = "10.0.2.100:9443"
+URL = "https://" + HOST + "/test"
+
+
+def prepare(arch):
+    source = ROOT / "out" / ("fixture-tls-" + arch)
+    source.mkdir()
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-keyout", source / "server.key", "-out", source / "server.pem",
+                    "-days", "2", "-subj", "/CN=Isolated OS test only",
+                    "-addext", "subjectAltName=IP:10.0.2.100"],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                   check=True, timeout=60)
+
+
+def devices(reader):
+    require(re.fullmatch(r"/tmp/blasto-apps-[a-z0-9_]+/serve\.py", str(reader)),
+            "Unexpected download test server")
+    return ["-netdev", "user,id=products,ipv6=off,restrict=on,"
+            f"guestfwd=tcp:{HOST}-cmd:/usr/bin/python3 -IS {reader}", "-device",
+            "virtio-net-pci,netdev=products,romfile=,mac=52:54:00:ba:57:11"]
+
+
+@contextmanager
+def service(arch):
+    """Use a private socket per connection. No forwarding to the host or internet."""
+    public = ROOT / "out" / ("delivery-" + arch)
+    tls = ROOT / "out" / ("fixture-tls-" + arch)
+    approved = Catalog.load(public / "products.json", arch)
+    require(approved.url == URL, "Use the isolated fixture address.")
+    with TemporaryDirectory(dir="/tmp", prefix="blasto-apps-") as tmp:
+        root = Path(tmp)
+        (root / "downloads").mkdir()
+        for name in ("server.pem", "server.key"):
+            shutil.copyfile(regular(tls / name), root / name)
+            (root / name).chmod(0o600)
+        for pin in approved.entries.values():
+            name = pin.digest + ".deb"
+            file = public / "downloads" / name
+            require(pin.size <= 4 * 1024**2 and checksum(file) == pin.digest, "Changed fixture package.")
+            shutil.copyfile(file, root / "downloads" / name)
+        shutil.copyfile(ROOT / "tests/product_https.py", root / "serve.py")
+        yield Fixture(root, approved)
+
+
+class Fixture:
+    def __init__(self, root, catalog):
+        self.root = root
+        self.catalog = catalog
+        self.reader = root / "serve.py"
+        self.initial = [*catalog.entries["core"].libraries, "core"]
+        self.selected = ["vibe"] if catalog.arch == "amd64" else ["vibe", "pulse"]
+
+    def check(self, names):
+        requests = self.root / "requests"
+        actual = requests.read_text().splitlines() if requests.exists() else []
+        expected = [self.catalog.entries[n].digest + ".deb" for n in names]
+        require(actual == expected, f"Unexpected product traffic. Expected {len(names)}, got {len(actual)}.")
+
+    def before(self, console, failure):
+        # A preview and a shortcut must not contact the download host.
+        console.send(b"blasto-install --preview --app vibe | grep -Fq 'Blasto Core required.' && "
+                     b"blasto-install --preview --link vibe | grep -Fq 'trial signup link' && "
+                     b"printf 'BLASTO_%s_OK\\n' PREVIEW" + failure)
+        console.wait(b"BLASTO_PREVIEW_OK")
+        self.check([])
+
+    def login(self, console, phase, failure):
+        command = b"sudo -n /usr/bin/blasto-products"
+        finish = b" && printf 'BLASTO_%s_OK\\n' CLIENTS" + failure
+        clients = b"test ! -e /usr/share/doc/vibe-desktop/fixture && test ! -e /usr/share/doc/pulse-desktop/fixture"
+        console.send(clients + b" && blasto-products --review | grep -qF 'Command Center' && "
+                     b"test -x /usr/bin/blasto-stack && test -r /usr/local/share/applications/blasto-products.desktop && "
+                     b"printf 'BLASTO_%s_OK\\n' DEFERRED" + failure)
+        console.wait(b"BLASTO_DEFERRED_OK")
+        if phase == "installed":
+            self.check(self.initial)
+            # Decline the service stack. The test CLI must never start.
+            console.send(command + finish)
+            console.wait(b"Full service stack")
+            console.wait(b"SET UP SERVICES to start Stack Installer > ")
+            console.send(b"")
+            console.wait(b"Cancelled. No services or desktop apps started.")
+            console.wait(b"BLASTO_CLIENTS_OK")
+            self.check(self.initial)
+            # A cancellation in Stack Installer must not unlock any client.
+            console.send(b"! " + command + finish)
+            console.wait(b"SET UP SERVICES to start Stack Installer > ")
+            console.send(b"SET UP SERVICES")
+            console.wait(b"BLASTO_TEST_STACK_PROMPT")
+            console.send(b"cancel")
+            console.wait(b"No clients downloaded")
+            console.wait(b"BLASTO_CLIENTS_OK")
+            self.check(self.initial)
+            # Simulate a service success followed by one missing client.
+            file = self.root / "downloads" / (self.catalog.entries[self.selected[0]].digest + ".deb")
+            hidden = self.root / "hidden"
+            file.rename(hidden)
+            try:
+                console.send(b"! " + command + finish)
+                console.wait(b"SET UP SERVICES to start Stack Installer > ")
+                console.send(b"SET UP SERVICES")
+                console.wait(b"BLASTO_TEST_STACK_PROMPT")
+                console.send(b"fixture-only")
+                console.wait(b"BLASTO_TEST_STACK_OK")
+                console.wait(b"Download failed")
+                console.wait(b"BLASTO_CLIENTS_OK")
+            finally:
+                hidden.rename(file)
+            self.check(self.initial + self.selected[:1])
+        # Reopening setup after a failed download or rollback must never
+        # silently repeat the provisioning process.
+        console.send(command + finish)
+        console.wait(b"INSTALL APPS to resume the selected downloads > ")
+        console.send(b"INSTALL APPS")
+        console.wait(b"BLASTO_CLIENTS_OK")
+        repeats = 1 if phase == "installed" else 2
+        self.check(self.initial + self.selected[:1] + self.selected * repeats)
+        print(phase, "verified Stack and selected HTTPS downloads after owner consent", flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("amd64", "arm64") or os.geteuid() == 0:
+        sys.exit("Use a regular account and one CPU.")
+    os.umask(0o077)
+    prepare(sys.argv[1])

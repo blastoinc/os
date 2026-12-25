@@ -1,0 +1,174 @@
+#!/usr/bin/python3 -I
+"""Complete the chosen product installation in an interactive owner's session."""
+import fcntl
+import os
+from pathlib import Path
+import pwd
+import resource
+import stat
+import subprocess
+import sys
+import tempfile
+
+SERVICE = Path("/usr/lib/blasto-products")
+sys.path.insert(0, str(SERVICE))
+from product_feed import Catalog, LIBRARIES, checked_steps, download, package_id
+from stack import PRODUCTS, checksum, regular, require
+from stack_gate import SERVICES, route
+
+GATE = (SERVICE / "stack-action",)
+PROGRAM = Path("/usr/bin/blasto-products")
+STACK = Path("/usr/bin/blasto-stack")
+RECEIPT = Path("/home/.blasto-service-completed")
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
+
+
+def installed(name, pin):
+    result = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status} ${Version} ${Architecture}", name],
+                            env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    if result.returncode == 1 or result.stdout.startswith(("config-files ", "not-installed ")):
+        return False
+    parts = result.stdout.split()
+    require(result.returncode == 0 and len(parts) == 3 and parts[0] == "installed" and parts[2] == pin.arch,
+            f"Check the installed state of {name} before continuing.")
+    # A Debian security upgrade may already provide a newer library.
+    require(parts[1] == pin.version or name in LIBRARIES,
+            f"Review the installed {name} version before continuing. No downgrade attempted.")
+    return True
+
+
+def describe(catalog, complete):
+    clients = [PRODUCTS[n] for n in PRODUCTS if n != "core" and n in catalog.entries]
+    print("Finish Blasto setup")
+    print("Desktop apps you picked — " + (", ".join(clients) if clients else "None"))
+    print("Full service stack — " + SERVICES + ".")
+    if complete:
+        print("Stack Installer already completed. This run only checks the selected desktop apps.")
+    else:
+        print("All these services are set up together, even when you select one desktop app.")
+        print("Stack Installer handles sign-in, destination and costs. Review any proposed changes there.")
+        print("The service controls trial terms. Desktop apps wait until setup succeeds.")
+    print("Press Enter to stop and keep using the OS.")
+
+
+def run_stack(owner):
+    # The interactive upstream CLI runs as the logged-in user. Its terminal,
+    # browser sign-in and private configuration stay outside the root workflow.
+    user_env = dict(ENV, USER=owner.pw_name, LOGNAME=owner.pw_name, HOME=owner.pw_dir,
+                    TERM="xterm-256color", XDG_RUNTIME_DIR=f"/run/user/{owner.pw_uid}",
+                    DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{owner.pw_uid}/bus")
+    if "DISPLAY" in os.environ:
+        user_env["DISPLAY"] = os.environ["DISPLAY"]
+        user_env["XAUTHORITY"] = os.path.join(owner.pw_dir, ".Xauthority")
+    require(owner.pw_uid != 0 and owner.pw_name == "blasto", "Sign in as the local owner.")
+    return subprocess.run([regular(STACK), "install"], cwd=owner.pw_dir, user=owner.pw_uid,
+                          group=owner.pw_gid, extra_groups=os.getgrouplist(owner.pw_name, owner.pw_gid),
+                          env=user_env, umask=0o077).returncode
+
+
+def apt(files, directory, arch):
+    """Use the installed APT checkpoint hook. Supply only the local verified archives."""
+    empty = directory / "sources"
+    empty.mkdir()
+    source = directory / "empty.list"
+    source.touch()
+    options = ["--no-download", "--no-install-recommends", "--no-remove",
+               "-o", f"Dir::Etc::sourcelist={source}", "-o", f"Dir::Etc::sourceparts={empty}",
+               "-o", f"Dir::State::lists={empty}", "-o", "Dir::Cache::pkgcache=",
+               "-o", "Dir::Cache::srcpkgcache=", "install", *(p.file for p in files.values())]
+    result = subprocess.run(["apt-get", "--simulate", *options], env=ENV, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True, timeout=120)
+    require(result.returncode == 0, "Selected clients need other dependencies. Check for a compatible release.")
+    checked_steps(result.stdout, set(files), arch)
+    # Never consent to a package removal, downgrade or extra online dependency.
+    subprocess.run(["apt-get", "--yes", *options], env=ENV, stdin=subprocess.DEVNULL,
+                   check=True, timeout=1800)
+
+
+def clients(catalog):
+    selected = [name for name in PRODUCTS if name != "core" and name in catalog.entries]
+    pending = [n for n in selected if not installed(package_id(n), catalog.entries[n])]
+    if not pending:
+        return
+    needed = {lib for n in pending for lib in catalog.entries[n].libraries}
+    missing = [lib for lib in sorted(needed) if not installed(lib, catalog.entries[lib])]
+    ca = SERVICE / "product-test-ca.pem"
+    with tempfile.TemporaryDirectory(dir="/var/cache", prefix="blasto-download-") as tmp:
+        folder = Path(tmp)
+        files = download(catalog, [*missing, *pending], folder, print, ca=ca if ca.exists() else None)
+        apt(files, folder, catalog.arch)
+        for name in (*missing, *pending):
+            require(installed(package_id(name), catalog.entries[name]), "Client setup did not finish.")
+
+
+def finish(catalog, owner, digest, *, policy=GATE, receipt=RECEIPT):
+    require(installed("stack-installer", catalog.entries["core"]), "Missing verified Stack Installer.")
+    complete = receipt.exists() or receipt.is_symlink()
+    if complete:
+        require(regular(receipt).stat().st_size == 65 and receipt.read_text() == digest + "\n",
+                "The selected release changed. Review service setup before continuing.")
+    count = len(catalog.entries.keys() & PRODUCTS.keys())
+    describe(catalog, complete)
+    if not complete:
+        answer = input("Type SET UP SERVICES to start Stack Installer > ")
+        decision = route(policy, "services", count, True, "owner",
+                         "full-stack" if answer == "SET UP SERVICES" else "none")
+        if decision != "run-installer":
+            print("Cancelled. No services or desktop apps started.")
+            return
+        status = run_stack(owner)
+        if status != 0:
+            raise ValueError("Stack Installer stopped. Check its progress before retrying. No clients downloaded.")
+        # Only a successful interactive install makes this receipt. It is a
+        # retry marker, never evidence of entitlement or current service health.
+        with receipt.open("x") as stream:
+            stream.write(digest + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    elif count > 1 and input("Type INSTALL APPS to resume the selected downloads > ") != "INSTALL APPS":
+        print("Cancelled. No apps downloaded.")
+        return
+    require(route(policy, "clients", count, True, "owner", "completed") == "download-clients",
+            "Finish Core setup first.")
+    clients(catalog)
+    print("Blasto setup finished. Signup and trial terms stay with the service.")
+
+
+def main():
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    require(sys.argv[1:] in ([], ["--review"]), "Use blasto-products or blasto-products --review.")
+    if not sys.argv[1:] and os.geteuid() != 0:
+        require(sys.stdin.isatty() and sys.stdout.isatty(), "Use an interactive terminal.")
+        os.execv("/usr/bin/sudo", ["sudo", "--", str(PROGRAM)])
+    arch = subprocess.check_output(["dpkg", "--print-architecture"], env=ENV,
+                                   stdin=subprocess.DEVNULL, text=True, timeout=15).strip()
+    file = SERVICE / "products.json"
+    catalog = Catalog.load(file, arch)
+    if sys.argv[1:]:
+        describe(catalog, RECEIPT.exists())
+        return
+    # The root-owned record on the persistent home volume survives a system
+    # rollback. It contains just the release digest, never account information.
+    parent = RECEIPT.parent
+    info = parent.lstat()
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022 and
+            subprocess.check_output(["findmnt", "-nro", "FSROOT", "-M", parent],
+                                    text=True, env=ENV, timeout=15).strip() == "/@home",
+            "Mount the original home volume before completing product setup.")
+    owner = pwd.getpwnam("blasto")
+    require(sys.stdin.isatty() and sys.stdout.isatty() and os.geteuid() == 0 and
+            owner.pw_uid != 0 and os.environ.get("SUDO_UID") == str(owner.pw_uid),
+            "Open Finish Blasto setup as the local administrator.")
+    os.umask(0o077)
+    with Path("/run/blasto-products.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finish(catalog, owner, checksum(file))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Stopped. Check setup progress before retrying.")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        sys.exit(f"Setup stopped. {error}")

@@ -1,0 +1,46 @@
+#!/usr/bin/python3 -I
+"""Embed only trusted release metadata in the live installer. Never copy downloads."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vm"))
+from product_catalog import ARCHES, catalog, regular, require
+
+TEST_URL = "https://10.0.2.100:9443/test"
+
+
+def main():
+    arch, profile, folder = sys.argv[1:]
+    url = os.environ.get("BLASTO_PRODUCT_URL")
+    key = os.environ.get("BLASTO_PRODUCT_TRUST")
+    cert = os.environ.get("BLASTO_PRODUCT_TEST_CA")
+    if url is key is cert is None:
+        return
+    require(url and key and profile == "desktop" and arch in ARCHES and os.geteuid() != 0,
+            "Product downloads require a Desktop build, HTTPS directory and trusted publisher keyring.")
+    require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", folder), "Unexpected metadata destination.")
+    target = Path(folder) / "early/install/usr/lib/blasto-live"
+    require(target.is_dir() and target.resolve() == ROOT / target, "Use a new installer folder.")
+    pins = catalog(arch, url, Path(key), ROOT / "out" / ("apps-" + arch))
+    if cert is not None:
+        require(url == TEST_URL, "Test certificates are restricted to the isolated QEMU fixture.")
+        data = regular(Path(cert)).read_bytes()
+        require(len(data) < 4096 and re.fullmatch(
+            rb"-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n", data),
+            "Use only a public test certificate.")
+        with (target / "product-test-ca.pem").open("xb") as file:
+            file.write(data)
+        print("Local TLS fixture only. Do not distribute this image.")
+    pins.save(target / "products.json")
+    print("Recorded verified download metadata. No product packages copied.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Cannot prepare product metadata. {error}")

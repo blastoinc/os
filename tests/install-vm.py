@@ -20,6 +20,7 @@ import time
 
 from boot import poweroff
 import guest_network
+import guest_products
 import trial_browser
 import qualify_products
 import storage
@@ -30,7 +31,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None):
+           docker_media=False, controller=None, product_server=None):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -53,7 +54,11 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                 "-drive", f"if=pflash,format=raw,readonly=on,file={SHARE / code}",
                 "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
                 "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}"]
-    if live or swap or kernel_media or docker_media or network is None:
+    if product_server is not None:
+        if profile != "desktop" or swap or controller or kernel_media or docker_media or network != ["-nic", "none"]:
+            raise ValueError("Use only the isolated product adapter.")
+        command += guest_products.devices(product_server)
+    elif live or swap or kernel_media or docker_media or network is None:
         command += ["-nic", "none"]
     else:
         command += network
@@ -310,7 +315,7 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        products=(), launch_product=None):
+        products=(), launch_product=None, download_test=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -324,7 +329,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         if network == "mirror" and phase == "installed":
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
-        proc = launch(arch, profile, folder, live, channel,
+        server = download_test.reader if download_test and phase in ("install", "installed", "restored") else None
+        proc = launch(arch, profile, folder, live, channel, product_server=server,
                       kernel_media=kernel and phase == "installed", network=options, controller=controller,
                       docker_media=docker and phase == "installed")
         channel.close()
@@ -348,6 +354,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             console.wait(b"BLASTO_SILENT_READY")
             if not live and password:
                 authenticate(console, password, failure)
+            if download_test and phase == "install":
+                download_test.before(console, failure)
+            if download_test and phase in ("installed", "restored"):
+                download_test.login(console, phase, failure)
             if controller is not None and phase in ("install", "recover"):
                 storage.report(console, controller, arch, phase, failure)
             if phase == "repair":
@@ -495,7 +505,7 @@ def main():
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
     parser.add_argument("--fixture-apps", action="store_true",
-                        help="Exercise the data-only app test ISO and verify installed choices")
+                        help="Use the isolated signed product download fixture and verify consent and recovery")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
     parser.add_argument("--install-docker", action="store_true",
@@ -519,6 +529,10 @@ def main():
                         help="Install this private package in GTK, verify signup links and open it offline after restore")
     args = parser.parse_args()
     products = ()
+    if args.fixture_apps:
+        if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
+            parser.error("Use an isolated product fixture on a fresh Desktop target.")
+        args.owner = args.recover = True
     if args.test_product:
         try:
             products = qualify_products.selection(
@@ -592,6 +606,8 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
+            if args.fixture_apps:
+                extra["download_test"] = resources.enter_context(guest_products.service(args.arch))
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))

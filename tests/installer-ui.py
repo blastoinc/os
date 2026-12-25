@@ -42,9 +42,11 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
     if action == "preview":
         catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
                      "command-center": "Command Center", "core": "Core"}
-        return {"warning": "", "docker": "26" if engine else None, "products": {
+        downloads = {"services": "Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing", "bytes": 209715200, "clients": ["vibe"]} if any(
+            action.startswith("install") for action in apps.values()) else None
+        return {"warning": "", "downloads": downloads, "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
-                  "version": "1" if key in ("vibe", "pulse", "node") else None} for key, name in catalogue.items()},
+                  "version": "1" if key in ("vibe", "pulse", "node", "core") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
                 "size": 8 * 1073741824, "confirmation": phrase}
     if (action, confirmation) != ("install", phrase):
@@ -170,6 +172,18 @@ assert not fields["Command Center"].set_active_id("install")
 assert not fields["Command Center"].set_active_id("install-link")
 assert not fields["Bots"].set_active_id("install-link")
 assert fields["Node"].set_active_id("install")
+assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
+assert fields["Node"].set_active_id("skip")
+assert fields["Core"].get_sensitive() and fields["Core"].get_active_id() == "skip"
+assert fields["Core"].set_active_id("link")
+assert fields["Pulse"].set_active_id("install-link")
+assert fields["Core"].get_active_id() == "required" and "link" in fields["Core"].get_active_text()
+assert fields["Pulse"].set_active_id("skip")
+assert fields["Core"].get_active_id() == "link"
+assert fields["Core"].set_active_id("install")
+assert fields["Node"].set_active_id("install")
+assert fields["Node"].set_active_id("skip")
+assert fields["Core"].get_active_id() == "install" and fields["Core"].get_sensitive()
 assert not fields["Node"].set_active_id("install-link")
 assert fields["Vibe"].set_active_id("install")
 skip.clicked()
@@ -201,6 +215,7 @@ signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
 assert not signup.get_active()
 signup.set_active(True)
 wait(window, "Continue")
+assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
 picture(window, "setup-chosen")
 wait(window, "Continue").clicked()
 wait(window, "Edit choices").clicked()
@@ -214,6 +229,7 @@ assert menus()["Bots"].get_active_id() == "link"
 assert window.trial
 wait(window, "Continue").clicked()
 review = wait(window, "Review setup")
+assert not next(w for w in widgets(window) if isinstance(w, Gtk.CheckButton)).get_sensitive()
 fields = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 for field in fields:
     field.set_text("tiny")
@@ -226,6 +242,7 @@ assert all(not field.get_text() for field in fields)
 confirm = wait(window, "Install Blasto OS")
 assert all(sample not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 assert any("Install and add trial links for Vibe" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+assert any("Blasto Core required." in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 picture(window, "setup-confirm")
 entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()

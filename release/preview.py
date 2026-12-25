@@ -75,6 +75,8 @@ def check_loader(data, arch):
 
 def check_initrd(names, profile):
     check_installer_paths(names)
+    require(not any(n.endswith("/product-test-ca.pem") for n in names),
+            "Do not export media prepared for the isolated product download test.")
     for path in ("init", "bin/busybox", "install/usr/bin/blasto-install", "install/usr/bin/blasto-guest",
                  "install/usr/lib/blasto-live/guest_report.py", "install/usr/lib/blasto/guest-check"):
         require(names.count(path) == 1, "Missing or duplicate live installer file")

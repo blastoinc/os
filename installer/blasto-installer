@@ -12,7 +12,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import request
+from client import BeforeWrite, download_review, request
 import owner
 from layout import layout
 
@@ -189,8 +189,8 @@ class Installer(Gtk.Window):
 
     def products(self, plan):
         any_package = any(p["version"] for p in plan["products"].values())
-        message = ("Choose apps or links. Every product starts on Skip."
-                   if any_package else "This ISO has no bundled apps. Add links or skip this step.")
+        message = ("Apps require internet and Core. Review services separately after reboot."
+                   if any_package else "Downloads are unavailable. Add links or skip this step.")
         policy = "Links never start a trial. The service sets eligibility and trial length."
         self.page("STEP 2 OF 4", "Optional Blasto products", (plan["warning"] or message) + "\n" + policy)
         grid = Gtk.Grid(column_spacing=12, row_spacing=4)
@@ -202,7 +202,7 @@ class Installer(Gtk.Window):
             field.set_hexpand(True)
             field.append("skip", "Skip")
             if product["version"]:
-                field.append("install", "Install app")
+                field.append("install", "Set up Core" if name == "core" else "Install app")
                 if product["trial"]:
                     field.append("install-link", "Install app + trial signup link")
                 field.set_tooltip_text(f'{product["label"]} {product["version"]}')
@@ -210,6 +210,30 @@ class Installer(Gtk.Window):
             field.set_active_id(self.apps.get(name, "skip"))
             grid.attach(field, 1, row, 1, 1)
             controls[name] = field
+        core = controls.get("core")
+        if core and plan["products"]["core"]["version"]:
+            # Preserve a manual Core or information-link choice when the
+            # last client is deselected. Never send synthetic UI actions.
+            manual = [core.get_active_id()]
+
+            def changed(*_):
+                needed = any(field.get_active_id() in ("install", "install-link")
+                             for name, field in controls.items() if name != "core")
+                if needed and core.get_sensitive():
+                    manual[0] = core.get_active_id()
+                    caption = "Required + product link" if manual[0] == "link" else "Required with apps"
+                    core.append("required", caption)
+                    core.set_active_id("required")
+                    core.set_sensitive(False)
+                elif not needed and not core.get_sensitive():
+                    core.remove(core.get_active())
+                    core.set_active_id(manual[0])
+                    core.set_sensitive(True)
+
+            for name, field in controls.items():
+                if name != "core":
+                    field.connect("changed", changed)
+            changed()
         self.body.pack_start(grid, False, False, 0)
         signup = Gtk.CheckButton.new_with_label("Add a general trial signup link to the app menu")
         signup.get_child().set_line_wrap(True)
@@ -218,7 +242,9 @@ class Installer(Gtk.Window):
 
         def remember():
             self.apps = {name: field.get_active_id() for name, field in controls.items()
-                         if field.get_active_id() != "skip"}
+                         if field.get_active_id() not in ("skip", "required")}
+            if core and core.get_active_id() == "required" and manual[0] != "skip":
+                self.apps["core"] = manual[0]
             self.trial = signup.get_active()
 
         def go(page):
@@ -249,7 +275,7 @@ class Installer(Gtk.Window):
             return
         self.checking = plan
         self.page("STEP 2 OF 4", "Checking your choices",
-                  "Checking packages, offline dependencies and available storage. The disk is unchanged.")
+                  "Checking the catalog and available space. No downloads or disk changes yet.")
         self.show_all()
 
         def ready(updated):
@@ -282,10 +308,11 @@ class Installer(Gtk.Window):
         note = text("Your password is separate from any Blasto service.")
         self.body.pack_start(note, False, False, 0)
         preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
-        preview.set_sensitive(not self.docker)
+        preview.set_sensitive(not (self.docker or plan.get("downloads")))
         preview.get_child().set_line_wrap(True)
         self.body.pack_start(preview, False, False, 0)
-        warning = ("Docker requires a password. Go back to the disk review to remove Docker."
+        warning = ("Blasto products require a password-protected local administrator." if plan.get("downloads") else
+                   "Docker requires a password. Go back to the disk review to remove Docker."
                    if self.docker else "Automatic login gives anyone at the console access to files. "
                    "It disables password sign-in and administrator access.")
         self.body.pack_start(text(warning), False, False, 0)
@@ -328,6 +355,8 @@ class Installer(Gtk.Window):
             names = [plan["products"][n]["label"] for n, action in self.apps.items() if action == key]
             if names:
                 summary.append(label + ", ".join(names))
+        if plan.get("downloads"):
+            summary.append(download_review(plan))
         if self.trial:
             summary.append("Add the general Blasto trial signup link")
         if self.docker:
@@ -366,9 +395,17 @@ class Installer(Gtk.Window):
         self.page("INSTALLATION COMPLETE", "Ready to boot",
                   "Shut down the virtual machine. Disconnect the installer ISO, then start "
                   "the VM from its virtual disk.")
+        if any(action in ("install", "install-link") for action in self.apps.values()):
+            self.body.pack_start(text("After sign-in, open Finish Blasto setup to review the service stack."),
+                                 False, False, 0)
         self.body.pack_start(text("First read-only checkpoint"), False, False, 0)
         self.body.pack_start(text(result["checkpoint"], "code"), False, False, 0)
         self.actions("Close", self.destroy)
+
+    def before_write(self, message):
+        self.busy = False
+        self.page("SETUP PAUSED", "Product setup unavailable", message)
+        self.actions("Review setup again", self.start_preview, "Close")
 
     def failed(self, message):
         if self.checking is not None:
@@ -391,6 +428,8 @@ class Installer(Gtk.Window):
                 result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line),
                                  apps=self.apps, trial=self.trial, account=account, docker=self.docker)
                 GLib.idle_add(complete, result)
+            except BeforeWrite as error:
+                GLib.idle_add(self.before_write, str(error))
             except (ValueError, OSError, RuntimeError) as error:
                 GLib.idle_add(self.failed, str(error))
         Thread(target=worker, daemon=True).start()

@@ -81,7 +81,9 @@ elif "--fixture-apps" in sys.argv:
         assert fields["Pulse"].set_active_id("install")
     assert fields["Bots"].set_active_id("link")
     assert fields["Command Center"].set_active_id("link")
-    assert not fields["Node"].set_active_id("install")
+    assert fields["Node"].set_active_id("install")
+    assert fields["Node"].set_active_id("skip")
+    assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
 if "--products" in sys.argv or "--fixture-apps" in sys.argv:
     signup.set_active(True)
     button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
@@ -90,7 +92,7 @@ else:
     skip.clicked()
 login = show("Review setup", "login")
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert not preview.get_active() and preview.get_sensitive() != engine
+assert not preview.get_active() and preview.get_sensitive() != (engine or "--fixture-apps" in sys.argv or "--products" in sys.argv)
 hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
 if "--owner" in sys.argv:
@@ -102,6 +104,8 @@ else:
     preview.set_active(True)
 login.clicked()
 confirm = show("Install Blasto OS", "confirm")
+if "--fixture-apps" in sys.argv:
+    assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
 assert any("Start Docker at boot" in label for label in labels()) == engine
 entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
 phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))

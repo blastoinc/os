@@ -169,7 +169,7 @@ def app_selection(run, values):
     actual = run("app-choice", product, action, edition, cpu, bundle)
     return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
             "desktop-required", "unknown-cpu", "unknown-action", "no-package",
-            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page").index(actual)
+            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page", "stack-installer").index(actual)
 
 
 def download(run, values):
@@ -299,7 +299,7 @@ RUNNERS = {
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 4),
         "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
-    }, span("app-action", 10), app_selection),
+    }, span("app-action", 11), app_selection),
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),

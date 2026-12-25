@@ -6,6 +6,20 @@ import subprocess
 BACKEND = ["/usr/bin/sudo", "-n", "--", "/usr/lib/blasto-live/action"]
 
 
+class BeforeWrite(RuntimeError):
+    """Setup stopped before acquiring the disk for writing."""
+
+
+def download_review(plan):
+    order = plan.get("downloads")
+    if not order:
+        return ""
+    size = (order["bytes"] + 1048575) // 1048576
+    return (f"Blasto Core required. Download Stack Installer and dependencies ({size} MiB) now.\n"
+            f"After reboot, Finish Blasto setup asks separately to set up {order['services']}. "
+            "Apps wait until you agree and Core setup succeeds.")
+
+
 def request(op, confirmation="", progress=print, apps=None, trial=False, account=None, docker=False):
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     result = None
@@ -22,6 +36,8 @@ def request(op, confirmation="", progress=print, apps=None, trial=False, account
             if "progress" in response:
                 progress(response["progress"])
             elif "error" in response:
+                if response.get("before_write") is True:
+                    raise BeforeWrite(response["error"])
                 raise RuntimeError(response["error"])
             else:
                 result = response

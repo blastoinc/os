@@ -172,3 +172,25 @@ def download(catalog, names, directory, progress, *, ca=None, memory=False):
         require(inspect(file, name, catalog.arch, pin.digest) == pin, "Product metadata changed.")
         result[package_id(name)] = Package(file, pin.arch, pin.digest, pin.version, pin.kib)
     return result
+
+
+def checked_steps(output, wanted, arch, check=require):
+    """Keep APT's early configuration steps, including Pre-Depends barriers."""
+    unpacked, configured, steps = set(), set(), []
+    for line in output.splitlines():
+        row = line.split()
+        if not row or row[0] not in ("Inst", "Conf", "Remv", "Purg"):
+            continue
+        check(row[0] in ("Inst", "Conf") and len(row) >= 2,
+                "Unexpected package operation.")
+        name, sep, cpu = row[1].partition(":")
+        check(name in wanted and (not sep or cpu == arch), "Unexpected package in the offline plan.")
+        if row[0] == "Inst":
+            check(name not in unpacked, "Duplicate package unpack.")
+            unpacked.add(name)
+        else:
+            check(name in unpacked and name not in configured, "Unexpected package configuration.")
+            configured.add(name)
+        steps.append((row[0], name))
+    check(wanted and unpacked == configured == wanted, "Incomplete offline package plan.")
+    return tuple(steps)
