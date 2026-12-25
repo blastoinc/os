@@ -2,7 +2,7 @@
 
 [**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 256 pages · 34.6 MiB
 
-Select a section on page 2 or open the PDF bookmarks. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 12 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
 
 [**Download all 254 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 31.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
@@ -56,6 +56,6 @@ The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works w
 The PDF and ZIP contain the same 254 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
 
 ```text
-bab3d39be0ab34df80988d9d919a62ff51cdf47dddaacdbaa20e9ac2a56fbf02  Blasto-OS-Screenshots.pdf
+8e2cd10ab6dadf5cbd456c1592430eed39606bea29cb67a0dd16b40374c0d63e  Blasto-OS-Screenshots.pdf
 f81c95dacc2a5a947178cafe12fb19e27afe097b367b9d0f3d0e1e2591888473  Blasto-OS-Screenshots.zip
 ```
