@@ -49,6 +49,8 @@ blasto-install --app-and-trial-link vibe --app pulse --link command-center
 
 ### Confirm services separately
 
+![Test installation review with the full service list, an example transfer size and a separate decision after reboot](evidence/amd64/service-review.png)
+
 1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
 2. **Confirm the OS installation.** Setup downloads only the verified Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
 3. **Sign in as the local owner.** Open **Finish Blasto setup** from the app menu or run `blasto-products` in a terminal. Use `blasto-products --review` to view the selection without starting setup.
