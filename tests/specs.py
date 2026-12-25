@@ -41,6 +41,7 @@ import cli_inventory_fixture
 import download_fixture
 import preview_fixture
 import removable_fixture
+import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
 
@@ -328,6 +329,9 @@ RUNNERS = {
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
+    "live-devices": ("os.live.devices.v1", {
+        "scenario": span("device-case", 40),
+    }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -421,6 +425,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "desktop-devices":
+            return desktop_devices_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
