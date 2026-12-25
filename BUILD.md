@@ -115,6 +115,8 @@ BLASTO_PROFILE=docker scripts/vm amd64 offline
 
 Run `blasto-docker` in that VM. This read-only report inspects the local account, socket, systemd service and plugins. It does not start containers. Membership in the system Docker group or permission to write to its socket would give the account substantial control over the VM. The locked preview account intentionally has neither. The [setup test](vm/docker-test) runs as root during provisioning. It builds a disposable local image from scratch with Buildx using only the native adviser and runtime libraries, starts it through Compose with a read-only filesystem, no network and UID 65534, then removes it. Reboot checks run as the preview user.
 
+To prepare the seven [offline engine packages](CONTAINERS.md#offline-docker-packages), use the same Docker profile cache and run `scripts/docker-packages amd64`. This rechecks the signed stable, update and security lists.
+
 To run the *Blasto CLI as a container* on your own Docker host, use the [separate container instructions](CONTAINERS.md). A full VM uses its own Linux kernel. Neither test requires Docker Hub publication.
 
 ## Live ISO
