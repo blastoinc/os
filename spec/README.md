@@ -29,6 +29,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
+| [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing the EFI file | First boot file published or setup stopped |
@@ -255,3 +256,7 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 ### Private desktop applications
 
 [os.apps.qualification.v1](apps-qualification.blastospec) exercises the [offline product checks](../tests/qualify_products.py) using the native selector, generated menu entries and temporary package and window records. Cases 0–3 cover single, mixed and full selections. Cases 4–14 reject invalid or incompatible requests. Cases 15–24 check missing, unexpected or ambiguous packages and signup links. Cases 25–28 distinguish a new stable product window from old, unrelated and closed windows. Outputs 0–4 mean refusal, a single app with a plan, multiple apps with plans, general signup only and a matching stable window. Use the [private VM exercise](../APPS.md#check-private-product-installers) to test real application startup.
+
+### Home storage packages
+
+[os.install.home-packages.v1](install-home-packages.blastospec) tests the [build host selector](../vm/home_bundle.py) with signed-index decisions supplied by a [fixture](../tests/home_bundle_fixture.py). Cases 0–22 use real data-only Debian archives and exercise CPU, Debian epochs, complete payloads, copies, index errors and destination handling. Output 1 requires all three archives, their expected control versions and a matching inventory. Output 0 means the bundle was refused. Verify the real signed Debian index with [the separate build commands](../BUILD.md#encrypted-storage-packages).
