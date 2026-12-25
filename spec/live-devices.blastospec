@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Confirm isolated Desktop guest input and playback using USB events and the recorded stereo output of an emulated HDA device.",
   "inputs": {
-    "scenario": {"min":0,"max":33,"unit":"device-case"}
+    "scenario": {"min":0,"max":40,"unit":"device-case"}
   },
   "output": {"min":0,"max":2,"unit":"device-result"},
   "examples": [
@@ -41,6 +41,13 @@
     {"id":"sample-rate","rule":"Require one of the two test sample rates.","inputs":{"scenario":30},"expected":0},
     {"id":"level","rule":"Reject a signal below the minimum energy.","inputs":{"scenario":31},"expected":0},
     {"id":"duration","rule":"Require at least 200 ms of matching blocks per pitch.","inputs":{"scenario":32},"expected":0},
-    {"id":"truncation","rule":"Refuse an incomplete final block needed for the minimum duration.","inputs":{"scenario":33},"expected":0}
+    {"id":"truncation","rule":"Refuse an incomplete final block needed for the minimum duration.","inputs":{"scenario":33},"expected":0},
+    {"id":"first-character","rule":"Accept the first letter of the USB test word.","inputs":{"scenario":34},"expected":1},
+    {"id":"typed-prefix","rule":"Accept a correctly ordered initial sequence.","inputs":{"scenario":35},"expected":1},
+    {"id":"full-word","rule":"Confirm the completed text before submitting it.","inputs":{"scenario":36},"expected":1},
+    {"id":"blank","rule":"Do not acknowledge an empty field.","inputs":{"scenario":37},"expected":0},
+    {"id":"repeated-letter","rule":"Reject a repeated first key.","inputs":{"scenario":38},"expected":0},
+    {"id":"wrong-key","rule":"Refuse a mismatched middle letter.","inputs":{"scenario":39},"expected":0},
+    {"id":"extra-input","rule":"Refuse input beyond the test word.","inputs":{"scenario":40},"expected":0}
   ]
 }

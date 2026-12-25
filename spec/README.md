@@ -182,7 +182,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Desktop input and sound
 
-[os.live.devices.v1](live-devices.blastospec) covers the [QEMU wrapper](../scripts/vm) and the [input and stereo recording checks](../tests/desktop_devices.py). The [fixture](../tests/desktop_devices_fixture.py) records launcher arguments in a temporary tree for cases 0–7. Cases 8–19 exercise pointer bounds and button and key transitions. Cases 20–33 check stereo PCM waveforms, including silence, phase changes, missing channels and incomplete signals. Output 0 means refusal, 1 means the device check passed and 2 means an ordinary Desktop boot with its usual input devices. Run the [full guest test](../tests/desktop-devices.py) separately to demonstrate actual interaction in QEMU.
+[os.live.devices.v1](live-devices.blastospec) covers the [QEMU wrapper](../scripts/vm) and the [input and stereo recording checks](../tests/desktop_devices.py). The [fixture](../tests/desktop_devices_fixture.py) records launcher arguments in a temporary tree for cases 0–7. Cases 8–19 exercise pointer bounds and button and key transitions. Cases 20–33 check stereo PCM waveforms, including silence, phase changes, missing channels and incomplete signals. Cases 34–40 exercise the actual [guest input check](../tests/desktop_devices_guest.py) as each letter arrives. Output 0 means refusal, 1 means the device check passed and 2 means an ordinary Desktop boot with its usual input devices. Run the [full guest test](../tests/desktop-devices.py) separately to demonstrate actual interaction in QEMU.
 
 ### Fresh live filesystem
 

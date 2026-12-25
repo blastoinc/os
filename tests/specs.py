@@ -329,7 +329,7 @@ RUNNERS = {
         "scenario": span("cli-report-case", 26),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
-        "scenario": span("device-case", 33),
+        "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),

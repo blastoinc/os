@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 import wave
 
 import desktop_devices as devices
+import desktop_devices_guest as guest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,4 +118,10 @@ def measure(arch, case):
             return launch(Path(tmp), arch, case)
         if case < 20:
             return input_events(case)
-        return audio(Path(tmp) / "sound.wav", case)
+        if case < 34:
+            return audio(Path(tmp) / "sound.wav", case)
+        word = ("b", "blas", "blasto", "", "bb", "bxa", "blastoo")[case - 34]
+        try:
+            return int(guest.typed_prefix(word) == len(word))
+        except ValueError:
+            return 0
