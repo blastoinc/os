@@ -9,6 +9,7 @@ from unittest.mock import patch
 from feed_fixture import CLIENTS, ROOT, feed, inputs
 from setup_fixture import products, Refused
 import delivery
+from client import download_review, edit_products
 from stack_gate import SERVICES
 
 
@@ -80,8 +81,8 @@ def live(root, arch, case):
                    15: {"vibe": "install-link", "bots": "link"}, 16: {"core": "install"},
                    27: {"core": "link"}, 29: {"/tmp/other.deb": "install"},
                    32: {"vibe": "install", "core": "install"}, 37: {"bots": "link"}}
-        actions = choices.get(case, {"vibe": "install"})
-        login = "review" if case in (4, 5, 6, 17) else ("preview" if case == 11 else "owner")
+        actions = choices.get(case, {"core" if case == 39 else "vibe": "install"})
+        login = "review" if case in (4, 5, 6, 17, 38, 39) else ("preview" if case == 11 else "owner")
         review = delivery.review(actions, 14 if case == 30 else case == 15, disk, arch, available,
                                  1 if case == 31 else False, login, gate=gate,
                                  policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
@@ -93,6 +94,13 @@ def live(root, arch, case):
             summary = review.summary()
             assert summary["services"] == SERVICES and set(summary["clients"]) == selected - {"core"}
             assert summary["bytes"] == sum(p.size for p in catalog.subset(["core"]).entries.values())
+            if case in (38, 39):
+                original = {"downloads": summary, "disk": "vda", "products": available.entries}
+                fresh = edit_products(original)
+                assert download_review(original) and fresh["disk"] == original["disk"]
+                assert fresh["products"] == original["products"]
+                if not download_review(fresh) and fresh["downloads"] is None:
+                    return 1
             return 3
         if case in (33, 34):
             return boundary(root, arch, disk, review, case)
