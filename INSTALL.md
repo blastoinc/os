@@ -255,6 +255,16 @@ The [test](tests/common_guest.py) uses the real terminal guide, first skips and 
 
 To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
 
+### Check the graphical browser install
+
+Use a disposable Desktop VM with a fresh owner, internet access for Debian and enough space for [Chromium and its dependencies](#how-much-space-to-allow). The automated test above installs a small package through the terminal. This separate check exercises desktop approval and launching a browser.
+
+1. At first sign-in, select **Browse the web**. Firefox ESR should already be installed. Neither Chromium nor GNOME Web should be selected.
+2. Select only Chromium, continue and check that no shortcut is selected. Request only the Chromium shortcut. Review both lists, then cancel. Run `blasto-apps --list` and confirm Chromium is still available to install. No Chromium shortcut should exist.
+3. Reopen **Common Apps** from LXQt and repeat the choices. Select **Install apps** and approve the system’s administrator prompt. Keep passwords and the prompt out of screenshots. Confirm Chromium appears under both **Installed** and **On your desktop**.
+4. Disconnect the VM network. Open the shortcut and use a local HTML file to verify the browser runs offline. Check `dpkg --audit` and `dpkg --verify chromium` for unexpected output.
+5. Record the CPU, ISO checksum, VM software and version, and which steps succeeded. If a step fails, record the last working screen without including account information. Reopen the guide and check the package status before retrying.
+
 ### Upgrade one Debian package and roll back
 
 For a real transaction on a fresh, disposable Core VM, select the internet test and explicitly request the [upgrade check](tests/online_upgrade.py). Substitute `arm64` for `amd64` to run on the other CPU.
@@ -282,7 +292,7 @@ This tests the software path inside one disposable VM. It cannot establish physi
 
 ### Run the internet test on GitHub
 
-Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to include the real package change and recovery above. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
+Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Keep **simulate** for the connectivity test alone. Choose **upgrade** to apply a Debian upgrade, or **apps** to install htop through Common Apps and restore the previous system. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.
 
 This test runs only on manual request. Normal pushes and pull requests keep their existing checks. The runner uses no signing credentials and uploads no disk images, installer kits or guest logs. The job log records which network stages passed. This tests QEMU on a hosted Linux runner. It cannot qualify Wi-Fi, physical network adapters or a different hypervisor.
 
