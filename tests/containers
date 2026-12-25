@@ -14,6 +14,7 @@ for arch in amd64 arm64; do
     run=(docker run --platform "linux/$arch" "${opts[@]}" "${emulator[@]}" "$tag")
     "${run[@]}" /usr/bin/cat /usr/lib/blasto/adviser | cmp - "out/adviser-$arch"
     "${run[@]}" /usr/bin/cat /usr/bin/blasto-hw | cmp - scripts/blasto-hw
+    "${run[@]}" /usr/bin/cat /usr/bin/blasto-status | cmp - container/status
     "${run[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
     "${run[@]}" /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
     "${run[@]}" /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'

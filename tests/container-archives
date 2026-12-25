@@ -27,12 +27,15 @@ for arch in amd64 arm64; do
         if [[ $arch == arm64 ]]; then runner+=(-q "$(command -v qemu-aarch64)"); fi
         cmp "$root/usr/lib/blasto/adviser" "out/adviser-$arch"
         cmp "$root/usr/bin/blasto-hw" scripts/blasto-hw
+        cmp "$root/usr/bin/blasto-status" container/status
         "${runner[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
         "${runner[@]}" /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
         "${runner[@]}" /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
         "${runner[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
         cmp "$root/usr/share/doc/blasto-hw/copyright" LICENSE
         cmp "$root/usr/share/doc/blasto-hw/NOTICE" NOTICE
+        # Release this private store before importing the next archive.
+        rm -rf -- "$store" "$store-bundle"
         echo "$type $arch archive passed"
     done
 done
