@@ -1,6 +1,6 @@
 # Authenticate VM and container downloads
 
-The [download tool](../scripts/download-index) prepares a versioned file list for review and verifies downloads against a separate OpenPGP signature. It works offline. It cannot approve a release, upload files, inspect a guest OS or qualify a hypervisor. There is no official release key or signed public release yet.
+The [download tool](../scripts/download-index) prepares a versioned file list for review and verifies downloads against a separate OpenPGP signature. It works offline. It cannot approve a release, upload files, inspect a guest OS or qualify a hypervisor. Sign a reviewed candidate with [Linux release signing](../docs/CODE_SIGNING.md). There is no official signed public release yet.
 
 ## Check one download
 
@@ -32,7 +32,7 @@ This writes only `downloads.json` and `SHA256SUMS`. Input order has no effect on
 
 Review every byte source and compare with the [platform matrix](../DOWNLOADS.md), actual tested digests, [notices and source obligations](INVENTORY.md), support dates and known issues. Check for local user data, test certificates, private app packages and other unapproved content. Recognizing a filename cannot establish any of these properties. **Keep development media and private test kits private.**
 
-For an approved set, the authorized release operator signs the reviewed `SHA256SUMS` bytes with a separately protected signing key. Place the ASCII-armored detached signature at `SHA256SUMS.asc`. Keep secret keys off the build host. Rerun the full verification on an independent copy, supplying the expected tag and separately trusted release keyring. Follow every [release check](../DOWNLOADS.md) before publishing.
+For an approved set, the authorized release operator signs each ISO and VM image, then the reviewed `SHA256SUMS` bytes, with the Linux GPG key. Place each ASCII-armored detached signature at `<file>.asc` and publish `blasto-release-key.asc`. `scripts/sign-linux artifacts` writes those files and checks them against `LINUX_GPG_FINGERPRINT`. A missing credential stops the run. Rerun the full verification on an independent copy, supplying the expected tag and separately trusted release keyring. Follow every [release check](../DOWNLOADS.md) before publishing.
 
 ## Reproduce the signature test
 

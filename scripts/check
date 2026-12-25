@@ -5,3 +5,4 @@ cd "$(dirname "$0")/.."
 scripts/build-tools
 python3 tests/check-tools.py
 python3 tests/specs.py
+python3 tests/check-linux-signing.py
