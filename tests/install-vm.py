@@ -19,12 +19,14 @@ import time
 
 from boot import poweroff
 import guest_network
+import docker_recovery
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
-def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None):
+def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
+           docker_media=False):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -46,7 +48,7 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                 "-drive", f"if=pflash,format=raw,readonly=on,file={SHARE / code}",
                 "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
                 "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}"]
-    if live or swap or kernel_media or network is None:
+    if live or swap or kernel_media or docker_media or network is None:
         command += ["-nic", "none"]
     else:
         command += network
@@ -56,6 +58,8 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                     "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
     else:
         command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+    if docker_media:
+        command += docker_recovery.command(ROOT, arch)
     if kernel_media:
         media = ROOT / "out/cache" / f"recovery-{arch}" / "apps.img"
         command += ["-drive", f"if=none,id=kernels,format=raw,readonly=on,file={media}",
@@ -257,7 +261,7 @@ def kernel_test(console, arch, folder, phase, failure):
 
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
-        network="offline", fresh=True):
+        network="offline", fresh=True, docker=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -267,9 +271,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
-                                        fresh=fresh, transaction=apt or kernel)
+                                        fresh=fresh, transaction=apt or kernel or docker)
         proc = launch(arch, profile, folder, live, channel,
-                      kernel_media=kernel and phase == "installed", network=options)
+                      kernel_media=kernel and phase == "installed", network=options,
+                      docker_media=docker and phase == "installed")
         channel.close()
         try:
             private = BytesIO() if password else None
@@ -292,7 +297,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if not live and password:
                 authenticate(console, password, failure)
             if phase == "recover":
-                key = (folder / ("update-checkpoint" if apt or kernel else "checkpoint")).read_bytes()
+                key = (folder / ("update-checkpoint" if apt or kernel or docker else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
                 console.send(b"blasto-install --checkpoints" + failure)
@@ -343,7 +348,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     state = (b'printf survived >"$HOME/after-snapshot" && '
                              b'printf changed >/var/tmp/blasto-after-snapshot && '
                              b'test -s /var/tmp/blasto-after-snapshot && ')
-                if (apt or kernel) and phase == "installed":
+                if (apt or kernel or docker) and phase == "installed":
                     state = b'printf survived >"$HOME/after-snapshot" && '
                 if not password:
                     state += b'! id -nG | grep -qw sudo && ! sudo -n true 2>/dev/null && '
@@ -368,6 +373,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     guest_network.check(console, network, phase, failure)
                 if apt:
                     package_test(console, folder, phase, failure)
+                if docker:
+                    docker_recovery.check(console, ROOT, arch, folder, phase, failure)
                 if kernel:
                     kernel_test(console, arch, folder, phase, failure)
             if gui:
@@ -415,28 +422,33 @@ def main():
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
+    recovery.add_argument("--docker-recover", action="store_true",
+                          help="Restore the OS and verify a later Docker image and volume survive")
     parser.add_argument("--network-test", choices=("isolated", "internet"), default="offline",
                         help="Opt in to DHCP only or external Debian HTTPS and APT checks on a new owner VM")
     args = parser.parse_args()
+    transaction = args.apt_recover or args.kernel_recover or args.docker_recover
     if args.network_test != "offline":
         args.owner = True
         try:
             guest_network.devices(args.network_test, "installed", owner=True, apps=args.fixture_apps,
-                                  fresh=not args.boot_only, transaction=args.apt_recover or args.kernel_recover)
+                                  fresh=not args.boot_only, transaction=transaction)
         except ValueError as error:
             parser.error(str(error))
-    if args.apt_recover or args.kernel_recover:
+    if transaction:
         args.owner = args.recover = True
         if args.profile != "core":
             parser.error("These package recovery tests need a new Core VM")
     if args.owner and args.boot_only:
         parser.error("Owner sign-in test needs a new VM")
+    if args.docker_recover:
+        docker_recovery.command(ROOT, args.arch)
     if args.kernel_recover:
         kernel_digest(args.arch)
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_hex(16).encode() if args.owner else None
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
-                 network=args.network_test, fresh=not args.boot_only)
+                 docker=args.docker_recover, network=args.network_test, fresh=not args.boot_only)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -451,7 +463,7 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            size = "4G" if args.profile == "core" and not args.kernel_recover else "8G"
+            size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover) else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)

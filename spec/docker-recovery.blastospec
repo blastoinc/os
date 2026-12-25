@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "operation": "os.docker.recovery.v1",
+  "revision": 1,
+  "purpose": "Supply only verified Debian container test inputs to the installed Core recovery exercise.",
+  "inputs": {
+    "scenario": {"min":0,"max":17,"unit":"docker-recovery-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"docker-recovery-result"},
+  "examples": [
+    {"id":"matching","rule":"Select the complete installed-Core Docker, Compose and Buildx dependency set.","inputs":{"scenario":0},"expected":0},
+    {"id":"full-profile","rule":"Skip the base libraries already installed from the distribution image.","inputs":{"scenario":1},"expected":0},
+    {"id":"missing","rule":"Reject a missing container runtime.","inputs":{"scenario":2},"expected":1},
+    {"id":"wrong-cpu","rule":"Reject a package for another architecture.","inputs":{"scenario":3},"expected":1},
+    {"id":"extra","rule":"Reject an unreviewed package.","inputs":{"scenario":4},"expected":1},
+    {"id":"repeated","rule":"Refuse two entries for the same binary package.","inputs":{"scenario":5},"expected":1},
+    {"id":"bad-digest","rule":"Require all 64 lowercase hexadecimal digits.","inputs":{"scenario":6},"expected":1},
+    {"id":"directory","rule":"Reject a relative directory inside a filename.","inputs":{"scenario":7},"expected":1},
+    {"id":"argument","rule":"Reject a filename with a shell delimiter.","inputs":{"scenario":8},"expected":1},
+    {"id":"missing-media","rule":"Require a package disk.","inputs":{"scenario":9},"expected":1},
+    {"id":"empty-media","rule":"Refuse empty package media.","inputs":{"scenario":10},"expected":1},
+    {"id":"link","rule":"Refuse a symbolic link as package media.","inputs":{"scenario":11},"expected":1},
+    {"id":"index-link","rule":"Refuse a linked index.","inputs":{"scenario":12},"expected":1},
+    {"id":"too-large","rule":"Bound the test index before reading its entries.","inputs":{"scenario":13},"expected":1},
+    {"id":"blank","rule":"Refuse an empty package list.","inputs":{"scenario":14},"expected":1},
+    {"id":"unknown","rule":"Refuse an unknown target CPU.","inputs":{"scenario":15},"expected":1},
+    {"id":"comma","rule":"Preserve QEMU argument boundaries when the working path has a comma.","inputs":{"scenario":16},"expected":0},
+    {"id":"absent","rule":"Refuse a missing index.","inputs":{"scenario":17},"expected":1}
+  ]
+}

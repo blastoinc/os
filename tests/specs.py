@@ -17,6 +17,7 @@ import app_media_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
+import docker_recovery_fixture
 import branding
 import exports
 import media_fixture
@@ -244,6 +245,9 @@ RUNNERS = {
         "emulator": span("emulator", 2), "device": span("kvm-access", 3),
         "inside": span("environment", 2),
     }, span("host-advice", 6), vm_host),
+    "docker-recovery": ("os.docker.recovery.v1", {
+        "scenario": span("docker-recovery-case", 17),
+    }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
     "docker-preview": ("os.docker.preview.v1", {
         "account": span("account-access", 2), "socket": span("socket-access", 3),
         "service": span("daemon-state", 2), "compose": span("availability", 1),
@@ -287,6 +291,8 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
+        if tool == "docker-recovery":
+            return docker_recovery_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "source":

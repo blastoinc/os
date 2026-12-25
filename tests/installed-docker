@@ -1,0 +1,115 @@
+#!/bin/bash
+# Run only inside the installer's isolated guest with its disposable owner.
+set -euo pipefail
+trap 'echo "Docker check stopped at line $LINENO"' ERR
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /var/lib/docker) == "btrfs /@docker" ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /var/lib/containerd) == "btrfs /@containerd" ]]
+target=$(lsblk -dnpro NAME,SERIAL | awk '$2=="BLASTO-TARGET" {print $1}')
+[[ $target =~ ^/dev/vd[a-z]+$ && -b $target ]]
+uuid=$(findmnt -nro UUID -M /)
+[[ $(readlink -e "/dev/disk/by-uuid/$uuid") == "$target"2 ]]
+[[ ${1:?} == installed || $1 == restored ]]
+phase=$1
+sudo -n true
+work=$(mktemp -d /var/tmp/blasto-container-XXXXXX)
+finish() {
+    if mountpoint -q "$work/media"; then sudo -n umount "$work/media" || return; fi
+    rm -rf -- "$work"
+}
+trap finish EXIT
+chmod 755 "$work"
+destination=/var/tmp/blasto-after-snapshot
+[[ ! -e $destination ]]
+if [[ $phase == installed ]]; then
+    [[ $(ls /sys/class/net) == lo ]]
+    disk=$(lsblk -dnpro NAME,SERIAL | awk '$2=="BLASTO-DOCKER" {print $1}')
+    [[ $disk =~ ^/dev/vd[a-z]+$ && -b $disk && $disk != "$target" ]]
+    [[ $(lsblk -dno RO "$disk") == 1 && $(lsblk -dno LABEL "$disk") == BLASTOAPPS ]]
+    mkdir "$work"/{media,etc}
+    touch "$work/offline.list"
+    sudo -n mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$disk" "$work/media"
+    cat >"$work/digests" <<'DEBS'
+# VERIFIED_INDEX
+DEBS
+    cd "$work/media"
+    sha256sum --strict --check "$work/digests"
+    paths=()
+    while read -r _ file; do
+        [[ -f $file && ! -L $file ]]
+        name=${file#./}
+        [[ $(dpkg-deb -f "$file" Package) == "${name%%_*}" ]]
+        [[ $(dpkg-deb -f "$file" Architecture) == "$(dpkg --print-architecture)" ]]
+        paths+=("$PWD/$file")
+    done <"$work/digests"
+    cd "$work"
+    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist="$work/offline.list" \
+        -o Dir::Etc::sourceparts="$work/etc" --no-install-recommends --no-remove \
+        install "${paths[@]}" | tee "$work/apt.log"
+    grep -q '^Blasto checkpoint .* verified' "$work/apt.log"
+    sudo -n umount "$work/media"
+    sudo -n systemctl enable --now docker.service
+fi
+[[ -z $(dpkg --audit) ]]
+for _ in {1..120}; do
+    if systemctl is-active --quiet docker.service && [[ -S /run/docker.sock ]]; then break; fi
+    sleep 1
+done
+systemctl is-active docker.service
+[[ -S /run/docker.sock && ! -w /run/docker.sock && " $(id -nG) " != *" docker "* ]]
+engine() { sudo -n docker "$@"; }
+[[ $(engine info --format '{{.DockerRootDir}}') == /var/lib/docker ]]
+engine version --format '{{.Server.Version}}'
+engine compose version
+engine buildx version
+image=blasto-restore:local
+volume=blasto-restore-data
+cd "$work"
+if [[ $phase == installed ]]; then
+    sha256sum /var/lib/dpkg/status >"$HOME/container-before"
+    checkpoint=$(sudo -n blasto-checkpoint --estimate-mib 128 | \
+        awk '$1 == "Blasto" && $2 == "checkpoint" && $4 == "verified" {print $3}')
+    [[ $checkpoint =~ ^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$ ]]
+    echo "BLASTO_DOCKER_SAVED $checkpoint"
+    printf changed >"$destination"
+    mkdir root
+    for binary in /usr/lib/blasto/adviser /usr/bin/cat; do
+        cp --parents "$binary" root/
+        while read -r lib; do
+            cp -L --parents "$lib" root/
+        done < <(ldd "$binary" | awk '$1 ~ /^\// {print $1} $3 ~ /^\// {print $3}')
+    done
+    printf 'FROM scratch\nCOPY root/ /\n' >Dockerfile
+    engine buildx build --builder default --network=none --pull=false --load --provenance=false \
+        --progress=plain -t "$image" .
+    engine image inspect --format '{{.Id}}' "$image" >"$HOME/container-image"
+    engine volume create "$volume"
+    mountpoint=$(engine volume inspect -f '{{.Mountpoint}}' "$volume")
+    [[ $mountpoint == /var/lib/docker/volumes/"$volume"/_data ]]
+    printf 'preserved\n' | sudo -n tee "$mountpoint/probe" >/dev/null
+else
+    sha256sum -c --strict "$HOME/container-before"
+    [[ $(engine image inspect --format '{{.Id}}' "$image") == "$(cat "$HOME/container-image")" ]]
+    engine volume inspect "$volume" >/dev/null
+fi
+cat >compose.yaml <<'YAML'
+services:
+  adviser:
+    image: blasto-restore:local
+    pull_policy: never
+    network_mode: none
+    read_only: true
+    user: "65534:65534"
+    volumes:
+      - retained:/data:ro
+    command: ["/usr/lib/blasto/adviser", "present", "open", "passed", "unknown"]
+volumes:
+  retained:
+    external: true
+    name: blasto-restore-data
+YAML
+engine compose -p blasto-volume -f compose.yaml run --rm adviser | grep -F '[scanned]'
+engine compose -p blasto-volume -f compose.yaml run --rm adviser /usr/bin/cat /data/probe | grep -Fx preserved
+echo "BLASTO_DOCKER_PASSED $phase"
