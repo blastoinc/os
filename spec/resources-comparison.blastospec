@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.resources.comparison.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Compare equivalent five-boot measurements for Core, Desktop and Debian on amd64 and arm64.",
   "inputs": {
-    "scenario": {"min":0,"max":31,"unit":"comparison-case"}
+    "scenario": {"min":0,"max":35,"unit":"comparison-case"}
   },
   "output": {"min":0,"max":2,"unit":"comparison-result"},
   "examples": [
@@ -39,6 +39,10 @@
     {"id":"negative-busy","rule":"Reject negative CPU usage.","inputs":{"scenario":28},"expected":0},
     {"id":"busy-over-limit","rule":"Reject more than one hundred percent busy time.","inputs":{"scenario":29},"expected":0},
     {"id":"nonfinite-busy","rule":"Exclude nonfinite CPU readings.","inputs":{"scenario":30},"expected":0},
-    {"id":"formula","rule":"Keep nonnumeric expressions out of the published data.","inputs":{"scenario":31},"expected":0}
+    {"id":"formula","rule":"Keep nonnumeric expressions out of the published data.","inputs":{"scenario":31},"expected":0},
+    {"id":"median-just-under","rule":"A Core median one KiB under the limit leaves four starts within target.","inputs":{"scenario":32},"expected":2},
+    {"id":"median-equal","rule":"A Core median at the limit includes the middle boot, giving three within target.","inputs":{"scenario":33},"expected":2},
+    {"id":"median-just-over","rule":"A Core median one KiB over the limit leaves two starts within target.","inputs":{"scenario":34},"expected":2},
+    {"id":"median-eight-over","rule":"Report an eight KiB miss even when the rounded median looks exactly on target.","inputs":{"scenario":35},"expected":2}
   ]
 }

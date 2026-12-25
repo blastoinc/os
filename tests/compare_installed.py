@@ -53,8 +53,8 @@ def reading(doc, field):
 def comparison(series, run):
     values = ["| Profile and CPU | System | Ready (s) | RAM (MiB) | Disk (MiB) | Swap (MiB) | CPU (%) |",
               "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
-    differences = ["| Profile and CPU | Disk difference | RAM difference (MiB) | Blasto boots within both limits |",
-                   "| --- | ---: | ---: | ---: |"]
+    differences = ["| Profile and CPU | Disk difference | RAM difference (MiB) | Blasto median RAM (KiB) | Blasto boots within both limits |",
+                   "| --- | ---: | ---: | ---: | ---: |"]
     for profile, arch in product(PROFILES, ARCHES):
         label = f"{profile.title()} {arch}"
         for system, name in SYSTEMS.items():
@@ -73,7 +73,8 @@ def comparison(series, run):
             if status not in OUTCOMES:
                 raise ValueError("Missing budget decision")
             fits += status == "within target"
-        differences.append(f"| {label} | {disk:+.1f}% | {ram:+.1f} | {fits} of 5 |")
+        exact = blasto["median"]["memory_KiB"]
+        differences.append(f"| {label} | {disk:+.1f}% | {ram:+.1f} | {exact:,} | {fits} of 5 |")
     return "\n".join(differences + [""] + values)
 
 

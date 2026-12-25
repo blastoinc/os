@@ -35,6 +35,12 @@ def exercise(run, case):
         del rows[-5:]
     elif case in (11, 12):
         return invalid_decision(rows, case)
+    elif 32 <= case <= 35:
+        # All four medians display as 256.0 MiB. Count the actual
+        # unrounded decisions, including the 8 KiB miss we saw in a VM.
+        center = (262143, 262144, 262145, 262152)[case - 32]
+        for offset in range(-2, 3):
+            rows[3 + offset][5] = str(center + offset)
     elif case >= 13:
         column, value = (
             (0, "live"), (1, "i386"), (2, "other"), (3, "0"), (3, "6"), (4, "0"), (4, "NaN"),
@@ -50,11 +56,17 @@ def exercise(run, case):
     for profile, arch in product(report.PROFILES, report.ARCHES):
         label = f"{profile.title()} {arch}"
         fits = 4 if (case, label) in ((2, "Core amd64"), (3, "Desktop amd64")) else 5
-        assert f"| {label} | -50.0% | +10.0 | {fits} of 5 |" in table
+        if case >= 32 and label == "Core amd64":
+            matches = (4, 3, 2, 0)[case - 32]
+            assert f"| {label} | -50.0% | +103.0 | {center:,} | {matches} of 5 |" in table
+            assert "| Core amd64 | Blasto OS | 65.25 (65.25–65.25) | 256.0 (256.0–256.0)" in table
+            continue
+        median = "166,912" if profile == "core" else "412,672"
+        assert f"| {label} | -50.0% | +10.0 | {median} | {fits} of 5 |" in table
     assert "163.0 (161.0–" in table
     if case == 4:
         assert "0.75 (0.75–100.00)" in table
-    return 2 if case in (2, 3) else 1
+    return 2 if case in (2, 3) or case >= 32 else 1
 
 
 def invalid_decision(rows, case):

@@ -276,6 +276,8 @@ After `scripts/build-tools` on the amd64 build host, run the [comparison tool](t
 python3 tests/compare_installed.py out/installed-boots.csv
 ```
 
+The first table gives exact median RAM in KiB. The second table rounds to tenths of a MiB. Use the per-boot decisions for the count within both limits. A median can hide an occasional miss.
+
 Use these columns in this order.
 
 ```text
