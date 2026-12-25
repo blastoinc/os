@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Blasto VM Check
+Comment=Check boot media, virtual disks and drivers before setup
+Exec=/usr/bin/blasto-guest --wait
+Icon=blasto-os
+Terminal=true
+Categories=System;Monitor;

@@ -28,6 +28,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
 | [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
@@ -133,6 +134,12 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
 
+### VM hardware observations
+
+[os.install.guest-check.v1](install-guest-check.blastospec) uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits.
+
+Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical machine, unknown VM, check live media, no disk, multiple disks, occupied, read-only, removable, unknown properties, wrong sector size, too small and too large. Zero is reserved. A preview suggestion cannot authorize writing a disk.
+
 ### Controller tests
 
 [os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
@@ -157,7 +164,7 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 ### Distribution inventory
 
-[os.release.preview.v1](preview-kit.blastospec) revision 1 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately.
+[os.release.preview.v1](preview-kit.blastospec) revision 2 checks the [transfer tool](../release/preview.py). Cases 0–9 check the ISO file list and UEFI boot extent. Cases 10–13 check CPU headers, 14–19 cover installer entries and 20–24 cover initial guest state. Cases 25–31 use the native download selector and a temporary filesystem to exercise copying and failure cleanup with the disk inspector replaced. Results 0, 1 and 2 mean refusal, one successful check and a verified fixture folder. Real [ISO and package verification](../RESULTS.md#private-vm-test-folders) runs separately. Cases 32–37 require the VM check command, reader, native policy and correct desktop entry in the live image.
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
 

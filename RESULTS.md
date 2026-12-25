@@ -69,6 +69,21 @@ On December 25, the [transfer tool](DOWNLOADS.md#make-a-private-vm-test-folder) 
 
 These are local transfer checks. Copying to a Mac or Windows machine, starting the images on vendor hypervisors, publisher signatures and final licensing review remain pending.
 
+## Live VM advice
+
+On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Storage driver reported before setup | `nvme` | `virtio_scsi` |
+| No partitions seen, suggested installer preview | Passed | Passed |
+| Owner install and first boot from disk | Passed | Passed |
+| Partitions detected when booted into recovery | Occupied | Occupied |
+| Restore, owner sign-in and disk consistency check | Passed | Passed |
+| Files verified in each new [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) | 232 | 232 |
+
+The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.

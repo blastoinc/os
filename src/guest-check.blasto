@@ -1,0 +1,62 @@
+// Live VM observations only. The installer makes its own privileged checks.
+import { minimumMiB } from "./plan.blasto";
+
+function nextStep(cpu: string, vm: string, firmware: string, media: string, profile: string, disk: string, sizeMiB: u64, sector: u64): string {
+    if (cpu !== "amd64" && cpu !== "arm64") {
+        return "[cpu] Use a 64-bit x86 or ARM guest with matching media.";
+    }
+    if (firmware !== "uefi") {
+        return "[firmware] Select UEFI in the VM settings.";
+    }
+    if (vm === "none") {
+        return "[physical] Installation on a physical disk is unavailable.";
+    }
+    if (vm !== "qemu" && vm !== "kvm" && vm !== "parallels" && vm !== "vmware" && vm !== "microsoft" && vm !== "oracle") {
+        return "[platform] This virtual machine type is unrecognized.";
+    }
+    if (media !== "optical") {
+        return "[media] Attach the matching ISO as a read-only optical disc and boot from it.";
+    }
+    const minimum = minimumMiB(profile);
+    if (minimum === 0) {
+        return "[profile] Use a Core or Desktop live ISO.";
+    }
+    if (disk === "absent") {
+        return "[absent] No virtual disk detected. Check the controller and disk attachment.";
+    }
+    if (disk === "multiple") {
+        return "[multiple] Shut down and attach only one new virtual disk.";
+    }
+    if (disk === "occupied") {
+        return "[occupied] Partitions found. Use another blank virtual disk for setup.";
+    }
+    if (disk === "readonly") {
+        return "[readonly] Attach a writable virtual disk.";
+    }
+    if (disk === "removable") {
+        return "[removable] Attach a fixed virtual disk.";
+    }
+    if (disk !== "candidate" || sizeMiB === 0 || sector === 0) {
+        return "[unknown] Could not read all required disk properties.";
+    }
+    if (sector !== 512) {
+        return "[sector] Use a virtual disk with 512-byte logical sectors.";
+    }
+    if (sizeMiB < minimum) {
+        return `[small] This edition requires at least ${minimum} MiB.`;
+    }
+    if (sizeMiB > 131072) {
+        return "[large] Use a virtual disk of at most 128 GiB for this preview.";
+    }
+    return "[preview] Run blasto-install --preview to check the model and installation policy.";
+}
+
+function main(cpu: string, vm: string, firmware: string, media: string, profile: string, disk: string, sizeMiB: u64, sector: u64): void {
+    console.log(nextStep(cpu, vm, firmware, media, profile, disk, sizeMiB, sector));
+}
+
+test(nextStep("arm64", "parallels", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
+test(nextStep("amd64", "microsoft", "uefi", "optical", "desktop", "candidate", 8191, 512) === "[small] This edition requires at least 8192 MiB.");
+test(nextStep("amd64", "vmware", "uefi", "optical", "core", "occupied", 16384, 512) === "[occupied] Partitions found. Use another blank virtual disk for setup.");
+test(nextStep("amd64", "none", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[physical] Installation on a physical disk is unavailable.");
+test(nextStep("arm64", "qemu", "uefi", "usb", "core", "absent", 0, 0) === "[media] Attach the matching ISO as a read-only optical disc and boot from it.");

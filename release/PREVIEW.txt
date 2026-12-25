@@ -39,6 +39,9 @@ Try Blasto OS
    In QEMU use a VirtIO block disk with serial BLASTO-TARGET.
 
 2. Boot the ISO. The temporary live session signs in automatically.
+   Run blasto-guest in the terminal or open Blasto VM Check in LXQt.
+   Check the guest CPU, boot medium, storage and reported drivers.
+   This read-only check cannot approve the disk or qualify the host.
    Try the terminal or LXQt desktop. Shut down to discard the session.
 
 3. To install, run blasto-install --preview and inspect the target first.

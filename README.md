@@ -24,7 +24,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 | Windows x86-64 PC | amd64 | VMware Workstation and Hyper-V Generation 2 | Pending |
 | Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | [Core and LXQt booted](RESULTS.md) |
 
-Use the image matching the VM's CPU architecture. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
+Use the image matching the VM's CPU architecture. In the live session, run [`blasto-guest`](INSTALL.md#inspect-a-vm-before-setup) or open **Blasto VM Check** to inspect the guest hardware before setup. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
 
 ### Apps and commands
 

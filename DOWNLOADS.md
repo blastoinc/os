@@ -52,7 +52,7 @@ These steps are for a test release after the ISO and installer have been validat
 
 1. Install [Parallels Desktop](https://www.parallels.com/products/desktop/) from the vendor. Download the Desktop ISO for the chip in your Mac. Verify the publisher's signature on the checksum file and check the ISO with `shasum -a 256` on macOS.
 2. Create a new VM from the ISO. If detection fails, select Linux and the matching Debian architecture. Use UEFI and a new empty virtual disk. Start testing with 2 virtual CPUs, 4 GiB RAM and a 24 GiB dynamically allocated virtual disk. Leave physical disks and shared folders disconnected.
-3. Boot the ISO and try the desktop, terminal, network controls and display resizing. Stop if the installer cannot identify the new virtual disk or the CPU is wrong.
+3. Boot the ISO and run [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup). Try the desktop, terminal, network controls and display resizing. Stop if the installer cannot identify the new virtual disk or the CPU is wrong.
 4. Check the proposed layout and confirmation phrase. After installation, shut down, disconnect the ISO, and boot from the virtual disk. Confirm a local sign-in and successful network connection. Keep the ISO available for recovery.
 5. Verify a checkpoint, update, rollback and a later boot with new files preserved in the home directory. Record the Mac model, host OS version, Parallels version and image checksum.
 

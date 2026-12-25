@@ -346,6 +346,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             console.wait(b"BLASTO_SILENT_READY")
             if not live and password:
                 authenticate(console, password, failure)
+            if controller is not None and phase in ("install", "recover"):
+                storage.report(console, controller, arch, phase, failure)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
