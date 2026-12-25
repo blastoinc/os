@@ -58,6 +58,10 @@ IN BLASTO OS
 8. Wait for a checkpoint and successful boot registration. Eject the ISO.
    Restart. Windows Boot Manager is the default after ten seconds. Choose
    Blasto OS for Linux. The original Windows firmware entry remains.
+9. Sign in as blasto. On Desktop, Common Apps asks what you want to
+   do first and lets you choose shortcuts separately. On Core, run
+   blasto-apps. This step is optional. Skip it to stay offline and
+   reopen it later. Debian app downloads need administrator approval.
 
 RECOVERY
 If interrupted, keep the disk intact. Use the original Windows Boot

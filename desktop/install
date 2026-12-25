@@ -6,6 +6,7 @@ test -x /usr/bin/firefox-esr
 test -x /usr/bin/xdg-open
 test -x /usr/bin/qtxdg-mat
 test -x /usr/bin/desktop-file-validate
+test -x /usr/bin/pkexec
 # The system default applies only until the user picks another browser.
 install -d -m755 /etc/xdg
 (

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Common Apps
+Comment=Choose everyday software and desktop shortcuts
+Exec=/usr/bin/blasto-apps --gui
+Icon=blasto-os
+Terminal=false
+Categories=System;
+Keywords=install;software;browser;office;desktop;shortcut;
