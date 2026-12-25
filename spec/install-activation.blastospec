@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "operation": "os.install.activation.v1",
+  "revision": 1,
+  "purpose": "Publish the first EFI file only after verifying and flushing the initial Btrfs checkpoint.",
+  "inputs": {
+    "scenario": {"min":0,"max":19,"unit":"activation-case"}
+  },
+  "output": {"min":0,"max":3,"unit":"activation-result"},
+  "examples": [
+    {"id":"ready","rule":"Accept the space boundary and publish the complete loader after verification.","inputs":{"scenario":0},"expected":1},
+    {"id":"menu","rule":"Stop if the kernel menu cannot be generated.","inputs":{"scenario":1},"expected":0},
+    {"id":"build","rule":"Discard a failed EFI build on the live system.","inputs":{"scenario":2},"expected":0},
+    {"id":"different-root","rule":"Require the selected Btrfs filesystem.","inputs":{"scenario":3},"expected":0},
+    {"id":"data","rule":"Leave EFI empty with too little data space.","inputs":{"scenario":4},"expected":0},
+    {"id":"metadata","rule":"Leave EFI empty with too little metadata space.","inputs":{"scenario":5},"expected":0},
+    {"id":"package-state","rule":"Refuse an inconsistent package database.","inputs":{"scenario":6},"expected":0},
+    {"id":"snapshot","rule":"Do not activate a failed snapshot.","inputs":{"scenario":7},"expected":0},
+    {"id":"verification","rule":"Do not activate an unverified checkpoint.","inputs":{"scenario":8},"expected":0},
+    {"id":"kernel","rule":"Reject a verified checkpoint for a different kernel.","inputs":{"scenario":9},"expected":0},
+    {"id":"changed","rule":"Compare the active package status with the verified checkpoint.","inputs":{"scenario":10},"expected":0},
+    {"id":"flush-root","rule":"Require the system filesystem flush to succeed.","inputs":{"scenario":11},"expected":0},
+    {"id":"disk-changed","rule":"Recheck disk identity before opening the EFI partition.","inputs":{"scenario":12},"expected":0},
+    {"id":"mount-failed","rule":"Stop if the EFI partition cannot be mounted.","inputs":{"scenario":13},"expected":0},
+    {"id":"device-changed","rule":"Recheck the device before copying the loader.","inputs":{"scenario":14},"expected":0},
+    {"id":"empty","rule":"Refuse an empty loader.","inputs":{"scenario":15},"expected":0},
+    {"id":"short-copy","rule":"Never expose a truncated EFI file at the boot path.","inputs":{"scenario":16},"expected":0},
+    {"id":"existing","rule":"Never replace a pre-existing boot directory or file.","inputs":{"scenario":17},"expected":2},
+    {"id":"file-sync","rule":"Leave the fallback path absent if flushing the temporary file fails.","inputs":{"scenario":18},"expected":0},
+    {"id":"final-sync","rule":"Report failure if flushing the ESP fails after publication.","inputs":{"scenario":19},"expected":3}
+  ]
+}

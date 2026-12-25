@@ -1,15 +1,13 @@
 """Recreate one absent UEFI fallback file. Never reformat or replace an existing file."""
-import ctypes
 import hashlib
-import os
 from pathlib import Path
 import re
-import shutil
 import tempfile
 
 from binding import exclusive, mapped
 from bootmenu import HEADER, recorded
 from checkpoints import Store, boot_files, directory, regular, require, run
+from efi_file import publish
 from install import EFI, build_loader, mounted
 from rollback import filesystem
 from target import detect
@@ -58,30 +56,6 @@ def state(esp, loader):
             and files[0].is_file() and not files[0].is_symlink()):
         return "present"
     return "other"
-
-
-def publish(source, target):
-    """Flush the completed file before publishing it with RENAME_NOREPLACE."""
-    rename = ctypes.CDLL(None, use_errno=True).renameat2
-    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
-    rename.restype = ctypes.c_int
-    pending = tempfile.NamedTemporaryFile(dir=target.parent, prefix="blasto-", delete=False)
-    try:
-        with pending, source.open("rb") as incoming:
-            shutil.copyfileobj(incoming, pending)
-            pending.flush()
-            os.fsync(pending.fileno())
-        at_fdcwd, no_replace = -100, 1
-        if rename(at_fdcwd, os.fsencode(pending.name), at_fdcwd, os.fsencode(target), no_replace):
-            error = ctypes.get_errno()
-            raise OSError(error, os.strerror(error))
-        parent = os.open(target.parent, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
-        try:
-            os.fsync(parent)
-        finally:
-            os.close(parent)
-    finally:
-        Path(pending.name).unlink(missing_ok=True)
 
 
 def inspect(disk, confirmation=None):

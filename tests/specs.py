@@ -10,6 +10,7 @@ import storage_fixture
 import network_fixture
 import mirror_fixture
 import efi_fixture
+import activation_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -179,6 +180,9 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "install-activation": ("os.install.activation.v1", {
+        "scenario": span("activation-case", 19),
+    }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
@@ -341,6 +345,8 @@ def measure(path, target):
             return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "activation":
+            return activation_fixture.measure(target, run, *args)
         if tool == "efi-recovery":
             return efi_fixture.measure(target, run, *args)
         if tool == "kernel-menu":
