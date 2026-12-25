@@ -72,7 +72,7 @@ A [private x86-64 test](RESULTS.md#private-amd64-application-startup) installed 
 
 ## Future ideas
 
-All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.
+All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. Every feature will use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`). The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.
 
 ## Contributing and licensing
 
