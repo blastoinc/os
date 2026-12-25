@@ -247,3 +247,5 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 [os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) exercises the [power test controls](../tests/power_update.py). Cases 0–12 feed temporary console records and process states to the host logic. Cases 13–18 check the evidence after a restore. Outputs 0–2 mean refusal, confirmed abrupt VM termination and evidence for both package versions. The examples are host checks. Use the [separate VM test](../tests/interrupt-update.py) on each CPU for Btrfs, APT and real boot coverage.
 
 Revision 2 of [os.recovery.update-interruption.v1](recovery-update-interruption.blastospec) adds cases 19–25. Require the measured low-space refusal before the retry. The offline guest compares package state and the read-only subvolume list while the temporary reservation is in place.
+
+Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and durable write. The disposable package signals the last one through the guest kernel console so the test can stop the VM while the package script is still running.

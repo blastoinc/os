@@ -8,16 +8,16 @@ KEY = rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
 def interrupt(console, initial, execute, proc):
     if not re.fullmatch(KEY, initial):
         raise ValueError("Missing initial checkpoint")
-    low = console.wait(rb"BLASTO_LOW_DATA_OK ([1-9][0-9]{0,2})\r?\n")
+    low = console.wait(rb"(?:^|[\r\n])BLASTO_LOW_DATA_OK ([1-9][0-9]{0,2})\r?\n")
     remaining = int(low.group(1))
     if remaining >= 512:
         raise ValueError("Expected less than the minimum data reserve")
-    console.wait(rb"BLASTO_UPDATE_START\r?\n")
+    console.wait(rb"(?:^|[\r\n])BLASTO_UPDATE_START\r?\n")
     verified = console.wait(rb"Blasto checkpoint (" + KEY + rb") verified \(estimate [1-9][0-9]* MiB\)")
     key = verified.group(1)
     if key == initial:
         raise ValueError("The package update needs its own checkpoint")
-    console.wait(rb"BLASTO_UPDATE_WRITTEN\r?\n")
+    console.wait(rb"(?:^|[\r\n])BLASTO_UPDATE_WRITTEN\r?\n")
     execute({"execute": "stop"})
     if proc.poll() is not None:
         raise RuntimeError("The guest shut down before the simulated interruption")

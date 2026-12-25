@@ -58,7 +58,9 @@ set -eu
 test "$(cat /usr/share/blasto-recovery-test/version)" = 2
 printf interrupted > /var/tmp/blasto-after-snapshot
 sync -f /var/tmp/blasto-after-snapshot
-echo BLASTO_UPDATE_WRITTEN
+# Use the guest kernel console directly. APT can buffer maintainer
+# script output until configuration returns, which is too late.
+printf '\nBLASTO_UPDATE_WRITTEN\n' >/dev/console
 sleep 300
 exit 1
 POSTINST

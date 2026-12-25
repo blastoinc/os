@@ -38,6 +38,16 @@ def exercise(case):
         data = data.replace(b"verified", b"failed")
     if case == 6:
         data = data.replace(b"8 MiB", b"0 MiB")
+    if case == 26:
+        data = data.replace(written, b"\r\n" + written)
+    elif case == 27:
+        data = data.replace(written, b"prefix" + written)
+    elif case == 28:
+        data = data.replace(written, b"BLASTO_UPDATE_WRITTEN is pending\r\n")
+    elif case == 29:
+        data = data.replace(low, b"skipped " + low)
+    elif case == 30:
+        data = data.replace(start, b"missing " + start)
     events = []
 
     class Console:

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.update-interruption.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Require a low-space refusal, a distinct verified APT checkpoint, observed package configuration and proof of both roots after an abrupt VM stop.",
   "inputs": {
-    "scenario": {"min":0,"max":25,"unit":"power-case"}
+    "scenario": {"min":0,"max":30,"unit":"power-case"}
   },
   "output": {"min":0,"max":2,"unit":"power-result"},
   "examples": [
@@ -33,6 +33,11 @@
     {"id":"large","rule":"Reject an unexpectedly large measurement.","inputs":{"scenario":22},"expected":0},
     {"id":"positive","rule":"Accept a positive measured result below the reserve.","inputs":{"scenario":23},"expected":1},
     {"id":"no-pressure","rule":"Require proof of a low-space refusal before retry.","inputs":{"scenario":24},"expected":0},
-    {"id":"stale-pressure","rule":"Require refusal evidence before the actual interruption.","inputs":{"scenario":25},"expected":0}
+    {"id":"stale-pressure","rule":"Require refusal evidence before the actual interruption.","inputs":{"scenario":25},"expected":0},
+    {"id":"console","rule":"Recognize the marker written directly to the guest kernel console.","inputs":{"scenario":26},"expected":1},
+    {"id":"prefix","rule":"Require a separate payload marker line.","inputs":{"scenario":27},"expected":0},
+    {"id":"suffix","rule":"Reject a payload marker with trailing text.","inputs":{"scenario":28},"expected":0},
+    {"id":"skip-refusal","rule":"Reject embedded refusal text.","inputs":{"scenario":29},"expected":0},
+    {"id":"skip-retry","rule":"Reject embedded upgrade start text.","inputs":{"scenario":30},"expected":0}
   ]
 }
