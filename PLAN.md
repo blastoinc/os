@@ -22,6 +22,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.
 - [x] Verify a [failed APT upgrade, offline rollback and reboot](RESULTS.md#installed-upgrade-recovery) on installed amd64 and arm64 Core VMs.
 - [x] Preserve a later Docker image and named volume through a [system rollback](RESULTS.md#docker-data-after-an-installed-rollback) and verify both with Compose on amd64 and arm64.
+- [x] [Refuse an upgrade at low disk space and recover from power loss during APT](RESULTS.md#power-loss-during-apt) on both Core VMs. Check the restored and displaced package versions.
 - [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
 - [x] Rebuild [all four live roots](RESULTS.md#rebuilt-live-filesystems) on fresh filesystems and check the final ISOs for the original machine ID and package changes.
 - [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
@@ -80,6 +81,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 ## 6. Mac and Windows VM release gate
 
+- [x] Check [live VM advice](RESULTS.md#live-vm-advice) with no disk, a new disk and a disk containing an installed system on each CPU.
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
 - [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
 - [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture.
