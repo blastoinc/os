@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,22 +44,28 @@ def generated(folder):
     return result.hexdigest()
 
 
-def check(folder, expected, *, system, machine, uid, euid, prefix):
+def executable(path, tool):
+    require(not path.is_symlink() and path.is_file() and os.access(path, os.X_OK),
+            "Expected an executable file for " + tool)
+    with path.open("rb") as stream:
+        header = stream.read(64)
+    # ELF64, little-endian, ET_EXEC or PIE, EM_AARCH64.
+    require(len(header) == 64 and header[:7] == b"\x7fELF\x02\x01\x01" and
+            header[16:18] in (b"\x02\0", b"\x03\0") and header[18:20] == b"\xb7\0",
+            "Expected an ARM64 ELF executable for " + tool)
+
+
+def check(folder, expected, *, system, machine, uid, euid, prefix, compiler):
     require(system == "Linux" and machine == "aarch64" and 0 < uid == euid,
             "Use an ordinary user on ARM64 Linux.")
     require(prefix == [], "Run ARM64 programs directly.")
     require(re.fullmatch("[a-f0-9]{64}", expected) and generated(folder) == expected,
             "Generated Rust differs from the reference build.")
+    require(compiler is not None, "Missing Blasto compiler.")
+    executable(Path(compiler), "blasto")
     for tool in sorted(set(POLICIES.values())):
         path = folder / (tool + "-arm64")
-        require(not path.is_symlink() and path.is_file() and os.access(path, os.X_OK),
-                "Expected an executable file for " + tool)
-        with path.open("rb") as stream:
-            header = stream.read(64)
-        # ELF64, little-endian, ET_EXEC or PIE, EM_AARCH64.
-        require(len(header) == 64 and header[:7] == b"\x7fELF\x02\x01\x01" and
-                header[16:18] in (b"\x02\0", b"\x03\0") and header[18:20] == b"\xb7\0",
-                "Expected an ARM64 ELF executable for " + tool)
+        executable(path, tool)
 
 
 def main(args):
@@ -70,7 +77,7 @@ def main(args):
     import specs
     host = os.uname()
     check(OUT, args[1], system=host.sysname, machine=host.machine, uid=os.getuid(),
-          euid=os.geteuid(), prefix=specs.TARGETS["arm64"])
+          euid=os.geteuid(), prefix=specs.TARGETS["arm64"], compiler=shutil.which("blasto"))
     print("Matched the reference Rust output. Running ARM64 binaries directly.", flush=True)
     for name in POLICIES:
         specs.measure(ROOT / "spec" / (name + ".blastospec"), "arm64")
