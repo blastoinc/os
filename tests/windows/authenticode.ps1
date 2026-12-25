@@ -53,10 +53,21 @@ try {
     if ($plainResult.Status -ne 'Valid') {
         throw "Throwaway signing without a timestamp failed. Status: $($plainResult.Status)"
     }
-    $stampedResult = Set-AuthenticodeSignature -LiteralPath $timestamped -Certificate $cert `
-        -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.acs.microsoft.com'
+    $stampedResult = Set-AuthenticodeSignature -LiteralPath $timestamped -Certificate $cert -HashAlgorithm SHA256
     if ($stampedResult.Status -ne 'Valid') {
-        throw "Throwaway signing with a timestamp failed. Status: $($stampedResult.Status)"
+        throw "Throwaway signing before the timestamp failed. Status: $($stampedResult.Status). $($stampedResult.StatusMessage)"
+    }
+    $signtool = Get-ChildItem -Path (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin') `
+        -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.Directory.Name -eq 'x64' } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1
+    if (!$signtool) { throw 'signtool.exe was not found on this Windows runner.' }
+    & $signtool.FullName timestamp /tr 'http://timestamp.acs.microsoft.com' /td SHA256 $timestamped
+    if ($LASTEXITCODE) { throw "RFC3161 timestamp failed with exit $LASTEXITCODE." }
+    $stamped = Get-AuthenticodeSignature -LiteralPath $timestamped
+    if ($stamped.Status -ne 'Valid' -or !$stamped.TimeStamperCertificate) {
+        throw "Throwaway timestamp failed. Status: $($stamped.Status)"
     }
 
     $env:AZURE_SIGNER_NAME = ''
