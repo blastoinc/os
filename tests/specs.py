@@ -52,6 +52,7 @@ import portable_fixture
 import removable_fixture
 import windows_fixture
 import windows_kit_fixture
+import windows_live_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -148,6 +149,17 @@ def transaction(run, values):
     return int(run("transaction", *args))
 
 
+def windows_action(run, v):
+    platform = ("windows-uefi-reserved", "unknown")[v["platform"]]
+    profile = ("core", "desktop", "unknown")[v["profile"]]
+    state = ("reserved", "empty-pair", "occupied", "checkpoint-and-loader", "unknown")[v["state"]]
+    reply = ("inspect", "matched", "cancel", "wrong")[v["reply"]]
+    result = run("windows-action", platform, profile, str(v["capacity"]), state, reply)
+    return ("cancelled", "unsupported-layout", "unsupported-size", "preserve-existing",
+            "review-reservation", "require-windows-code", "inspect-both-partitions",
+            "install-in-pair", "add-boot-choice", "unknown-state").index(result)
+
+
 def installer(run, values):
     platform = ("live-virtual-disk", "physical")[values["platform"]]
     profile = ("core", "desktop", "unknown")[values["profile"]]
@@ -209,7 +221,7 @@ MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
     "install-activation": ("os.install.activation.v1", {
-        "scenario": span("activation-case", 19),
+        "scenario": span("activation-case", 23),
     }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
@@ -389,6 +401,13 @@ RUNNERS = {
     "windows-kit": ("os.windows.kit.v1", {
         "scenario": span("windows-kit-case", 30),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-live": ("os.windows.live.v1", {
+        "scenario": span("windows-live-case", 57),
+    }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
+    "windows-action": ("os.windows.action.v1", {
+        "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
+        "state": span("partition-state", 4), "reply": span("confirmation", 3),
+    }, span("decision", 9), windows_action),
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
@@ -506,6 +525,8 @@ def measure(path, target):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":
             return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-live":
+            return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
         if tool == "removable":

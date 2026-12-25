@@ -12,7 +12,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
-from client import BeforeWrite, download_review, edit_products, request
+from client import BeforeWrite, confirmed, download_review, edit_products, request, review_space
 from product_feed import UNSIGNED, WARNING
 import owner
 from layout import layout
@@ -172,19 +172,27 @@ class Installer(Gtk.Window):
         self.trial = False
         self.docker = False
         self.checking = None
-        self.page("VIRTUAL MACHINE", "Checking the target", "Looking for one new virtual disk.")
+        self.page("BLASTO OS", "Checking the target", "Looking for one compatible disk.")
         self.show_all()
         self.begin("preview", "", self.show_plan)
 
     def show_plan(self, plan):
-        self.page("STEP 1 OF 4", "Review the virtual disk",
-                  "Setup writes a new partition table. Only an empty virtual disk is accepted. "
-                  "Leave the ISO attached until installation finishes.")
+        if "windows" in plan:
+            self.page("STEP 1 OF 4", UNSIGNED,
+                      "Use a disposable VM with a verified backup. Partition changes can cause data loss "
+                      "or prevent Windows from starting.", danger=True)
+            self.body.pack_start(text("Install alongside Windows", "title"), False, False, 0)
+        else:
+            self.page("STEP 1 OF 4", "Review the virtual disk",
+                      "Setup writes a new partition table. Only an empty virtual disk is accepted. "
+                      "Leave the ISO attached until installation finishes.")
         size = plan["size"] / 1073741824
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         card.set_name("card")
         card.pack_start(text(f"/dev/{plan['disk']}    {plan['model']}    {size:g} GiB", "code"), False, False, 0)
-        card.pack_start(text("128 MiB EFI boot partition\nBtrfs system with read-only snapshots"), False, False, 0)
+        space = (review_space(plan) if "windows" in plan else
+                 "128 MiB EFI boot partition\nBtrfs system with read-only snapshots")
+        card.pack_start(text(space), False, False, 0)
         self.body.pack_start(card, False, False, 0)
         self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
         if plan.get("docker"):
@@ -346,10 +354,11 @@ class Installer(Gtk.Window):
         note = text("Your password is separate from any Blasto service.")
         self.body.pack_start(note, False, False, 0)
         preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
-        preview.set_sensitive(not (self.docker or plan.get("downloads")))
+        preview.set_sensitive(not (self.docker or plan.get("downloads") or "windows" in plan))
         preview.get_child().set_line_wrap(True)
         self.body.pack_start(preview, False, False, 0)
-        warning = ("Blasto products require a password-protected local administrator." if plan.get("downloads") else
+        warning = ("Dual boot requires a local administrator password." if "windows" in plan else
+                   "Blasto products require a password-protected local administrator." if plan.get("downloads") else
                    "Docker requires a password. Go back to the disk review to remove Docker."
                    if self.docker else "Automatic login gives anyone at the console access to files. "
                    "It disables password sign-in and administrator access.")
@@ -384,10 +393,13 @@ class Installer(Gtk.Window):
         fields[0].grab_focus()
 
     def confirm(self, plan, account):
-        self.page("STEP 4 OF 4", "Confirm installation",
-                  "Check the disk name and type the phrase below. The installer will check every "
-                  "block before it writes to the disk.")
-        if (plan.get("downloads") or {}).get("development"):
+        if "windows" in plan:
+            self.page("STEP 4 OF 4", "Confirm dual boot", review_space(plan))
+        else:
+            self.page("STEP 4 OF 4", "Confirm installation",
+                      "Check the disk name and type the phrase below. The installer will check every "
+                      "block before it writes to the disk.")
+        if "windows" in plan or (plan.get("downloads") or {}).get("development"):
             self.body.pack_start(text(UNSIGNED, "danger-small"), False, False, 0)
         summary = []
         for key, label in (("install", "Install "), ("install-link", "Install and add trial links for "),
@@ -406,6 +418,9 @@ class Installer(Gtk.Window):
         summary.append("Local administrator with password" if account["mode"] == "owner" else
                        "Automatic login without administrator access")
         self.body.pack_start(text("\n".join(summary)), False, False, 0)
+        if "windows" in plan:
+            message = "Type this phrase, a space and the installation code from Windows."
+            self.body.pack_start(text(message), False, False, 0)
         challenge = text(plan["confirmation"], "code")
         self.body.pack_start(challenge, False, False, 0)
         entry = Gtk.Entry()
@@ -416,7 +431,7 @@ class Installer(Gtk.Window):
         button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text(), account), "Cancel",
                               lambda: self.login(plan))
         button.set_sensitive(False)
-        entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == plan["confirmation"]))
+        entry.connect("changed", lambda field: button.set_sensitive(confirmed(plan, field.get_text())))
         entry.grab_focus()
 
     def write_disk(self, phrase, account):
@@ -432,9 +447,11 @@ class Installer(Gtk.Window):
 
     def done(self, result):
         self.busy = False
-        self.page("INSTALLATION COMPLETE", "Ready to boot",
-                  "Shut down the virtual machine. Disconnect the installer ISO, then start "
-                  "the VM from its virtual disk.")
+        message = ("Eject the ISO. Choose Blasto OS at startup or wait 10 seconds for Windows."
+                   if result.get("windows") else
+                   "Shut down the virtual machine. Disconnect the installer ISO, then start "
+                   "the VM from its virtual disk.")
+        self.page("INSTALLATION COMPLETE", "Ready to boot", message)
         if any(action in ("install", "install-link") for action in self.apps.values()):
             self.body.pack_start(text("After sign-in, open Finish Blasto setup to review the service stack."),
                                  False, False, 0)

@@ -19,6 +19,7 @@ BLKGETDISKSEQ = 0x80081280
 BLKGETSIZE64 = 0x80081272
 LOOP_CTL_GET_FREE = 0x4C82
 LOOP_CONFIGURE = 0x4C0A
+LOOP_GET_STATUS64 = 0x4C05
 LO_FLAGS_READ_ONLY = 1
 LO_FLAGS_AUTOCLEAR = 4
 LO_FLAGS_PARTSCAN = 8
@@ -61,23 +62,41 @@ class Mapping:
     holder: int
     path: Path
     sequence: int
+    region: tuple | None = None
+    writable: bool = False
 
     def check(self):
         check_source(self.disk, self.source)
         sys = Path("/sys/block") / self.path.name
-        require(number(self.holder, BLKGETSIZE64) == self.disk.size and
+        size = self.disk.size
+        if self.region is not None:
+            offset, size = self.region
+            status = fcntl.ioctl(self.holder, LOOP_GET_STATUS64, bytes(232))
+            flags, = struct.unpack_from("=I", status, 52)
+            require(struct.unpack_from("=QQ", status, 24) == (offset, size) and
+                    not (flags & LO_FLAGS_PARTSCAN) and
+                    bool(flags & LO_FLAGS_READ_ONLY) != self.writable,
+                    "The temporary partition mapping changed.")
+        require(number(self.holder, BLKGETSIZE64) == size and
                 number(self.holder, BLKGETDISKSEQ) == self.sequence and
                 int((sys / "diskseq").read_text()) == self.sequence and
                 self.path.stat().st_rdev == os.fstat(self.holder).st_rdev,
                 "The temporary disk mapping changed.")
 
     def part(self, index):
+        require(self.region is None, "A bounded partition cannot have child disks.")
         return Path(f"{self.path}p{index}")
 
 
 @contextmanager
-def mapped(disk, source, write):
+def mapped(disk, source, write, *, region=None):
     check_source(disk, source)
+    offset, limit = 0, 0
+    if region is not None:
+        offset, limit = region
+        require(type(offset) is int and type(limit) is int and offset > 0 and limit > 0
+                and offset % 512 == limit % 512 == 0 and offset + limit <= disk.size,
+                "Invalid partition boundaries.")
     control = os.open("/dev/loop-control", OPEN | os.O_RDWR)
     try:
         index = fcntl.ioctl(control, LOOP_CTL_GET_FREE)
@@ -86,13 +105,13 @@ def mapped(disk, source, write):
     path = Path(f"/dev/loop{index}")
     holder = os.open(path, OPEN | os.O_RDWR)
     try:
-        flags = LO_FLAGS_AUTOCLEAR | LO_FLAGS_PARTSCAN
+        flags = LO_FLAGS_AUTOCLEAR | (LO_FLAGS_PARTSCAN if region is None else 0)
         if not write:
             flags |= LO_FLAGS_READ_ONLY
-        config = CONFIG.pack(source, 512, 0, 0, 0, 0, 0, 0, 0, 0, flags)
+        config = CONFIG.pack(source, 512, 0, 0, 0, offset, limit, 0, 0, 0, flags)
         # Atomic setup fails if another consumer claimed the loop device.
         fcntl.ioctl(holder, LOOP_CONFIGURE, config)
-        view = Mapping(disk, source, holder, path, number(holder, BLKGETDISKSEQ))
+        view = Mapping(disk, source, holder, path, number(holder, BLKGETDISKSEQ), region, write)
         view.check()
         yield view
         view.check()

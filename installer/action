@@ -36,10 +36,13 @@ def main():
     request = json.loads(raw)
     with open("/run/blasto-installer.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        dispatch(request, detect())
+        kind = Path("/usr/lib/blasto-live/target-kind").read_text()
+        require(kind in ("blank\n", "windows\n"), "Unknown installer media.")
+        windows = kind == "windows\n"
+        dispatch(request, detect(windows=windows), windows=windows)
 
 
-def dispatch(request, disk):
+def dispatch(request, disk, *, windows=False):
     require(type(request) is dict, "Invalid request.")
     keys = {"action", "confirmation", "apps", "trial"}
     docker = request.get("docker", False)
@@ -59,15 +62,20 @@ def dispatch(request, disk):
     require(request["action"] in ("preview", "install") or not (apps or trial),
             "Product choices apply only to installation.")
     op = request["action"]
+    if windows:
+        from windows_install import preview, install as install_pair, recovery, restore
+        require(op not in ("repair-efi", "check-efi"), "Never apply blank-disk EFI repair to Windows.")
     if op == "preview":
-        plan = disk.decision("")
-        require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
+        if not windows:
+            plan = disk.decision("")
+            require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
         arch = run("dpkg", "--print-architecture")
+        target = preview(disk, arch) if windows else {"confirmation": disk.confirmation}
         catalog, warning = delivery.catalogue(disk.profile, arch)
         available = catalog.entries if catalog else {}
         order = delivery.review(apps, trial, disk, arch, catalog, docker)
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
-             confirmation=disk.confirmation, products=choices(disk.profile, available), warning=warning,
+             **target, products=choices(disk.profile, available), warning=warning,
              docker=engine_setup.offer(arch), downloads=order.summary())
     elif op == "check-efi":
         require(not request["confirmation"], "Unexpected EFI confirmation.")
@@ -76,15 +84,25 @@ def dispatch(request, disk):
         require(request["confirmation"], "EFI repair requires confirmation.")
         emit(**efi.inspect(disk, request["confirmation"]))
     elif op == "checkpoints":
-        emit(**rollback.inventory(disk))
+        if windows:
+            with recovery(disk) as (store, _):
+                emit(**rollback.records(disk, store))
+        else:
+            emit(**rollback.inventory(disk))
     elif op == "restore":
-        emit(previous=rollback.restore(disk, request["confirmation"]))
+        action = restore if windows else rollback.restore
+        emit(previous=action(disk, request["confirmation"]))
     elif op == "install":
-        require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
+        if not windows:
+            require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
         account = owner.check(request["account"])
-        key = install(request["confirmation"], lambda message: emit(progress=message), apps, trial, account,
-                      docker, development=request.get("development", False))
-        emit(installed=disk.name, checkpoint=key)
+        args = (request["confirmation"], lambda message: emit(progress=message), apps, trial, account, docker)
+        dev = request.get("development", False)
+        if windows:
+            key = install_pair(disk, *args, development=dev)
+        else:
+            key = install(*args, development=dev)
+        emit(installed=disk.name, checkpoint=key, windows=windows)
     else:
         raise Refused("Unknown action.")
 
