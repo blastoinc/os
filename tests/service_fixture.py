@@ -152,14 +152,18 @@ def offline_apt(program, root, arch, case):
             assert run.call_count == 1 and "--simulate" in run.call_args.args[0]
             raise
     prepare, commit = run.call_args_list
-    first, second = prepare.args[0], commit.args[0]
+    assert commit.args[0][:4] == ["unshare", "--net", "--", "apt-get"]
+    first, second = prepare.args[0], commit.args[0][3:]
     assert first[1] == "--simulate" and second[1] == "--yes" and first[2:] == second[2:]
-    assert "--no-download" in first and "--no-remove" in first and first[-1] == file
+    assert "--no-download" not in first and "--no-remove" in first and first[-1] == file
     assert (root / "empty.list").read_bytes() == b"" and not list((root / "sources").iterdir())
     return 10
 
 
 def exercise(arch, case):
+    if case >= 40:
+        import local_apt
+        return 10 + local_apt.exercise(arch, case == 41)
     with TemporaryDirectory() as tmp, patch.object(sys, "path", sys.path.copy()):
         program = runpy.run_path(str(ROOT / "installer/blasto-products"))["finish"].__globals__
         root = Path(tmp)

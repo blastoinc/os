@@ -74,7 +74,7 @@ def apt(files, directory, arch):
     empty.mkdir()
     source = directory / "empty.list"
     source.touch()
-    options = ["--no-download", "--no-install-recommends", "--no-remove",
+    options = ["--no-install-recommends", "--no-remove",
                "-o", f"Dir::Etc::sourcelist={source}", "-o", f"Dir::Etc::sourceparts={empty}",
                "-o", f"Dir::State::lists={empty}", "-o", "Dir::Cache::pkgcache=",
                "-o", "Dir::Cache::srcpkgcache=", "install", *(p.file for p in files.values())]
@@ -82,8 +82,9 @@ def apt(files, directory, arch):
                             capture_output=True, text=True, timeout=120)
     require(result.returncode == 0, "Selected clients need other dependencies. Check for a compatible release.")
     checked_steps(result.stdout, set(files), arch)
-    # Never consent to a package removal, downgrade or extra online dependency.
-    subprocess.run(["apt-get", "--yes", *options], env=ENV, stdin=subprocess.DEVNULL,
+    # APT needs its local file acquisition step for absolute .deb paths. An
+    # empty source list and an isolated network keep the transaction offline.
+    subprocess.run(["unshare", "--net", "--", "apt-get", "--yes", *options], env=ENV, stdin=subprocess.DEVNULL,
                    check=True, timeout=1800)
 
 

@@ -4,9 +4,9 @@
   "revision": 1,
   "purpose": "Ask the owner separately before starting Stack Installer and defer the selected clients until it succeeds.",
   "inputs": {
-    "scenario": {"min":0,"max":39,"unit":"services-case"}
+    "scenario": {"min":0,"max":41,"unit":"services-case"}
   },
-  "output": {"min":0,"max":10,"unit":"services-result"},
+  "output": {"min":0,"max":12,"unit":"services-result"},
   "examples": [
     {"id":"decline","rule":"Declining services leaves the selected app pending.","inputs":{"scenario":0},"expected":1},
     {"id":"empty","rule":"Pressing Enter cancels even a Core-only request.","inputs":{"scenario":1},"expected":1},
@@ -47,6 +47,8 @@
     {"id":"apt-unavailable","rule":"Stop if APT cannot solve the requested selection.","inputs":{"scenario":36},"expected":0},
     {"id":"display","rule":"Let the upstream owner open the local desktop browser.","inputs":{"scenario":37},"expected":5},
     {"id":"wrong-command","rule":"A non-executable file cannot start service provisioning.","inputs":{"scenario":38},"expected":0},
-    {"id":"short-circuit","rule":"Do not trust a receipt when the approved installer is absent.","inputs":{"scenario":39},"expected":0}
+    {"id":"short-circuit","rule":"Do not trust a receipt when the approved installer is absent.","inputs":{"scenario":39},"expected":0},
+    {"id":"real-apt","rule":"Pass the local digest-named client file from APT to dpkg in an empty test root.","inputs":{"scenario":40},"expected":11},
+    {"id":"real-apt-pair","rule":"Apply two local verified client packages to the disposable database.","inputs":{"scenario":41},"expected":12}
   ]
 }

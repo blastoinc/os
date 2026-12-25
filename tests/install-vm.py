@@ -15,13 +15,11 @@ import selectors
 import shutil
 import socket
 import subprocess
-import tempfile
 import time
 
 from boot import poweroff
 import guest_network
 import trial_browser
-import qualify_products
 import storage
 import docker_recovery
 
@@ -159,7 +157,7 @@ def monitor(parent):
         yield execute
 
 
-def graphical_install(console, parent, folder, failure, apps, password, engine, products):
+def graphical_install(console, parent, folder, failure, apps, password, engine):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -168,7 +166,6 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
                  (b" --install-docker" if engine else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
-                 (b" --products " + " ".join(products).encode() if products else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
         for stage in ("review", "products", "login", "confirm", "complete"):
@@ -205,7 +202,7 @@ def product_checks(arch, apps, link=None):
     return (" && ".join(command) + " && ").encode()
 
 
-def desktop_login(console, parent, password, failure, capture, link, arch, products, launch_product):
+def desktop_login(console, parent, password, failure, capture, link):
     # The serial console is a separate session. Type on the VM keyboard
     # only when tty1 is actually waiting for each response.
     def wait_for(prompt):
@@ -224,13 +221,10 @@ def desktop_login(console, parent, password, failure, capture, link, arch, produ
                 execute({"execute": "input-send-event", "arguments": {"events": events}})
         desktop_ready(console, failure)
         try:
-            if products:
-                qualify_products.check(console, arch, products, launch_product, failure)
             if link:
                 trial_browser.check(console, link, failure, execute)
         finally:
-            if not launch_product:
-                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
@@ -315,7 +309,7 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        products=(), launch_product=None, download_test=None):
+        download_test=None):
     live = phase in ("install", "recover", "repair")
     if phase in ("recover", "repair"):
         # Recover both editions using the smaller, matching Core ISO.
@@ -380,7 +374,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
-                graphical_install(console, parent, folder, failure, apps, password, engine, products)
+                graphical_install(console, parent, folder, failure, apps, password, engine)
             elif phase == "install":
                 options = b""
                 if link:
@@ -442,7 +436,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
                     b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
                     b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
-                    (b"" if products else product_checks(arch, apps, link)) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
+                    product_checks(arch, apps, link) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
                 )
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
@@ -470,8 +464,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
-                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link,
-                              arch, products, launch_product)
+                desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link)
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
@@ -525,10 +518,9 @@ def main():
                         help="Test restricted DHCP, a local Debian mirror or external HTTPS on a new owner VM")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
                         help="Check a signup shortcut in Firefox after offline installation and rollback")
-    parser.add_argument("--test-product", choices=qualify_products.PRODUCTS, action="append", default=[],
+    parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
-    products = ()
     if args.fixture_apps:
         if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
@@ -585,7 +577,7 @@ def main():
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage, efi=args.efi_repair,
-                 link=args.test_trial_link, products=products)
+                 link=args.test_trial_link)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -620,17 +612,6 @@ def main():
             run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        # Every app gets its own boot of the same restored disk. Throw away
-        # its profile data when the VM exits.
-        for product in products:
-            print(f"Opening {product} in a fresh offline overlay", flush=True)
-            with tempfile.TemporaryDirectory(dir=folder) as tmp:
-                overlay = Path(tmp) / "test.qcow2"
-                subprocess.run(["qemu-img", "create", "-f", "qcow2", "-F", "qcow2",
-                                "-b", disk, overlay], check=True)
-                run(args.arch, args.profile, Path(tmp), "restored", args.timeout,
-                    launch_product=product, **extra)
-            print(f"Verified {product} window", flush=True)
 
 
 if __name__ == "__main__":

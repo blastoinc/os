@@ -228,8 +228,8 @@ RUNNERS = {
         "scenario": span("setup-download-case", 37),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
-        "scenario": span("services-case", 39),
-    }, span("services-result", 10), lambda run, v: run("services", v["scenario"])),
+        "scenario": span("services-case", 41),
+    }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),

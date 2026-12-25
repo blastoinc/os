@@ -79,6 +79,7 @@ class Fixture:
                      b"printf 'BLASTO_%s_OK\\n' PREVIEW" + failure)
         console.wait(b"BLASTO_PREVIEW_OK")
         self.check([])
+        print("Offline preview and signup links made no requests", flush=True)
 
     def login(self, console, phase, failure):
         command = b"sudo -n /usr/bin/blasto-products"
@@ -107,6 +108,7 @@ class Fixture:
             console.wait(b"No clients downloaded")
             console.wait(b"BLASTO_CLIENTS_OK")
             self.check(self.initial)
+            print("Separate consent and upstream cancellation verified", flush=True)
             # Simulate a service success followed by one missing client.
             file = self.root / "downloads" / (self.catalog.entries[self.selected[0]].digest + ".deb")
             hidden = self.root / "hidden"
@@ -123,11 +125,13 @@ class Fixture:
             finally:
                 hidden.rename(file)
             self.check(self.initial + self.selected[:1])
+            print("Client failure kept service completion for retry", flush=True)
         # Reopening setup after a failed download or rollback must never
         # silently repeat the provisioning process.
         console.send(command + finish)
         console.wait(b"INSTALL APPS to resume the selected downloads > ")
         console.send(b"INSTALL APPS")
+        console.wait(rb"Blasto checkpoint [0-9]{8}T[0-9]{6}Z-[a-f0-9]{12} verified")
         console.wait(b"BLASTO_CLIENTS_OK")
         repeats = 1 if phase == "installed" else 2
         self.check(self.initial + self.selected[:1] + self.selected * repeats)
