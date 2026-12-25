@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.kvm.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Require native hardware acceleration for two explicit offline optical boots and verify it through the QEMU monitor.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"kvm-case"}
@@ -55,8 +55,8 @@
     {"id":"other","rule":"Refuse manual checks outside main.","inputs":{"scenario":44},"expected":0},
     {"id":"occupied","rule":"Keep previous output intact.","inputs":{"scenario":45},"expected":0},
     {"id":"access","rule":"Use the existing account directly when it already has access.","inputs":{"scenario":46},"expected":1},
-    {"id":"group-check","rule":"Use the build user's UID with the device group for the fixed preflight only.","inputs":{"scenario":47},"expected":1},
-    {"id":"group-boot","rule":"Keep the original non-root UID for the fixed native Core boot check.","inputs":{"scenario":48},"expected":1},
+    {"id":"group-check","rule":"Use setpriv to drop to the original UID and verified device group before the fixed preflight.","inputs":{"scenario":47},"expected":1},
+    {"id":"group-boot","rule":"Run the Core boot check as the original user with no extra groups, capabilities or new privileges.","inputs":{"scenario":48},"expected":1},
     {"id":"self-hosted","rule":"Never select a temporary group on a self-hosted runner.","inputs":{"scenario":49},"expected":0},
     {"id":"off-platform","rule":"Require the hosted Actions context.","inputs":{"scenario":50},"expected":0},
     {"id":"os","rule":"Only Linux supports the hosted test.","inputs":{"scenario":51},"expected":0},
