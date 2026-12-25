@@ -77,9 +77,9 @@ Local Windows builds stay unsigned. Azure signing runs only in the release workf
 
 ## GitHub Actions
 
-[Test Blasto OS](../.github/workflows/ci.yml) runs on pull requests with no signing secrets. It uses a throwaway key for the Linux signing tests. The Windows CI job builds `BlastoSetup.exe` and leaves it unsigned.
+[Test Blasto OS](../.github/workflows/ci.yml) runs on pull requests with no signing secrets. It uses a throwaway key for the Linux signing tests. The Windows CI job builds `BlastoSetup.exe` and leaves that file unsigned. A separate step signs a temporary copy with a throwaway certificate and checks `Get-AuthenticodeSignature` for a valid timestamped signature, an unset or matching publisher, an unexpected publisher, a missing timestamp and an unsigned file.
 
-[Sign Blasto OS release](../.github/workflows/release.yml) signs release files. A manual run downloads the unsigned ISO and VM images from an earlier workflow run, then checks the Linux settings. The same workflow builds and signs `BlastoSetup.exe` on `main` or a `v*` tag. If one required setting is missing, the job fails and names the setting. It uploads signed files as a workflow artifact. It does not publish a GitHub Release.
+[Sign Blasto OS release](../.github/workflows/release.yml) signs release files. A manual run from `main` downloads the unsigned ISO and VM images from an earlier workflow run, then checks the Linux settings. A dispatch from any other ref fails before Linux credentials are used. The same workflow builds and signs `BlastoSetup.exe` on `main` or a `v*` tag. If one required setting is missing, the job fails and names the setting. It uploads signed files as a workflow artifact. It does not publish a GitHub Release.
 
 ## Check a download
 

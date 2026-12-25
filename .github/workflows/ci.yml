@@ -11,7 +11,7 @@ permissions:
 jobs:
   windows-setup:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +34,9 @@ jobs:
             $failed = $true
           }
           if (!$failed) { throw 'The verifier accepted an unsigned CI executable.' }
+      - name: Exercise Authenticode verification with a throwaway certificate
+        shell: powershell
+        run: tests/windows/authenticode.ps1
   check:
     runs-on: ubuntu-24.04
     steps:
