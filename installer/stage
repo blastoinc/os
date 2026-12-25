@@ -15,6 +15,7 @@ installed="$root/install/usr/lib/blasto-live/installed"
 mkdir "$installed"
 recovery/stage "$arch" "$installed"
 if [[ $3 == desktop ]]; then
+    install -m644 installer/layout.py "$root/install/usr/lib/blasto-live/"
     install -m755 installer/blasto-installer "$root/install/usr/bin/"
     install -D -m644 installer/blasto-installer.desktop "$root/install/usr/local/share/applications/blasto-installer.desktop"
 fi

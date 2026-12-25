@@ -46,7 +46,7 @@ def safe_path(path):
     return str(path).replace(",", ",,")
 
 
-def command(arch, media, work, share, qmp):
+def optical(arch, media, work, share, qmp):
     require(arch in ("amd64", "arm64"), "Unexpected architecture")
     iso = media / f"blasto-core-{arch}.iso"
     checks = iso.with_suffix(".iso.sha256")
@@ -56,25 +56,31 @@ def command(arch, media, work, share, qmp):
         machine, port = "q35", "ide-cd,drive=cd,bus=ide.0"
         emulator, accel = "qemu-system-x86_64", "tcg,thread=single"
         code, template = "OVMF/OVMF_CODE_4M.fd", "OVMF/OVMF_VARS_4M.fd"
-        sata = "ide.1"
     else:
         machine, port = "virt", "scsi-cd,drive=cd,bus=optical.0"
         emulator, accel = "qemu-system-aarch64", "tcg"
         code, template = "AAVMF/AAVMF_CODE.fd", "AAVMF/AAVMF_VARS.fd"
-        sata = "ahci.0"
     variables = work / "vars.fd"
     with variables.open("xb") as dest, (share / template).open("rb") as src:
         shutil.copyfileobj(src, dest)
     args = [emulator, "-machine", machine, "-cpu", "max", "-accel", accel, "-smp", "2", "-m", "1536",
-            "-L", str(share / "qemu"), "-no-reboot", "-nodefaults", "-display", "none", "-nic", "none",
+            "-L", str(share / "qemu"), "-no-reboot", "-nodefaults", "-display", "none",
             "-serial", "stdio", "-monitor", "none", "-chardev", f"socket,id=control,fd={qmp}",
             "-mon", "chardev=control,mode=control",
             "-drive", f"if=pflash,format=raw,readonly=on,file={safe_path((share / code).resolve())}",
             "-drive", f"if=pflash,format=raw,file={safe_path(variables)}",
             "-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={safe_path(iso)}"]
     if arch == "arm64":
-        args += ["-device", "virtio-scsi-pci,id=optical", "-device", "ich9-ahci,id=ahci"]
-    args += ["-device", port + ",bootindex=1", "-device", "virtio-scsi-pci,id=vscsi",
+        args += ["-device", "virtio-scsi-pci,id=optical"]
+    return args + ["-device", port + ",bootindex=1"]
+
+
+def command(arch, media, work, share, qmp):
+    args = optical(arch, media, work, share, qmp) + ["-nic", "none"]
+    if arch == "arm64":
+        args += ["-device", "ich9-ahci,id=ahci"]
+    sata = "ide.1" if arch == "amd64" else "ahci.0"
+    args += ["-device", "virtio-scsi-pci,id=vscsi",
              "-device", "pvscsi,id=pv"]
     devices = {"VIRTIO": "virtio-blk-pci", "SCSI": "scsi-hd,bus=vscsi.0", "NVME": "nvme",
                "SATA": "ide-hd,bus=" + sata, "PVSCSI": "scsi-hd,bus=pv.0"}

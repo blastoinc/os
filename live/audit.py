@@ -44,10 +44,12 @@ def verify_source(text, profile, arch, packages, version):
                 'PRETTY_NAME="Blasto OS (Debian 13, development)"'}
     if profile == "desktop":
         identity.add("LOGO=blasto-os")
-        for key in ("python3-gi", "gir1.2-gtk-3.0"):
-            if not any(row.startswith(key + "\t") and row.endswith("\t" + arch)
+        required = {"python3-gi": arch, "gir1.2-gtk-3.0": arch, "firefox-esr": arch,
+                    "qtxdg-tools": arch, "desktop-file-utils": arch, "xdg-utils": "all"}
+        for key, cpu in required.items():
+            if not any(row.startswith(key + "\t") and row.endswith("\t" + cpu)
                        for row in packages.splitlines()):
-                raise ValueError("Rebuild Desktop with the GTK installer dependencies")
+                raise ValueError(f"Rebuild Desktop with {key} for {cpu}")
     rows = [line for line in packages.splitlines() if line.startswith("blasto-hw\t")]
     if (profile not in ("core", "desktop") or arch not in ("amd64", "arm64")
             or not identity <= set(text.splitlines())

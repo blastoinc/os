@@ -9,11 +9,12 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 sys.path.insert(0, "/usr/lib/blasto-live")
 from client import request
 import owner
+from layout import layout
 
 BASE = """
 window { font-family: "Geist", "Inter", sans-serif; }
@@ -65,6 +66,7 @@ def text(value, name="body", width=44):
     label = Gtk.Label(label=value, xalign=0)
     label.set_name(name)
     label.set_line_wrap(True)
+    label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
     label.set_max_width_chars(width)
     return label
 
@@ -75,43 +77,71 @@ class Installer(Gtk.Window):
         self.busy = False
         self.set_icon_name("blasto-os")
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.set_default_size(754, 510)
+        display = self.get_display()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        area = monitor.get_workarea()
+        view = layout(area.width, area.height)
+        self.set_default_size(view.width, view.height)
         self.connect("delete-event", lambda *_: self.busy)
         self.connect("destroy", Gtk.main_quit)
         panels = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         self.add(panels)
+        if view.side:
+            panels.pack_start(self.sidebar(artwork, view.side), False, False, 0)
+
+        # Only the content scrolls. A tall error, product list or review
+        # cannot push the action buttons below the bottom of the VM screen.
+        self.right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=view.spacing)
+        self.right.set_border_width(view.margin)
+        panels.pack_start(self.right, True, True, 0)
+        self.area = Gtk.ScrolledWindow()
+        self.area.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.area.set_overlay_scrolling(False)
+        self.area.get_accessible().set_name("Setup details")
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=view.spacing)
+        self.area.add(self.body)
+        self.right.pack_start(self.area, True, True, 0)
+        self.start_preview()
+
+    @staticmethod
+    def sidebar(artwork, width):
+        compact = width < 218
+        inset = 16 if compact else 24
+        height = 230 if compact else 350
         sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         sidebar.set_name("side")
-        panels.pack_start(sidebar, False, False, 0)
-        mark = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(artwork / "lockup-dark.png"), 152, -1, True)
+        mark = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(artwork / "lockup-dark.png"), 120 if compact else 152, -1, True)
         brand = Gtk.Image.new_from_pixbuf(mark)
         brand.get_accessible().set_name("Blasto")
         brand.set_halign(Gtk.Align.START)
-        brand.set_margin_top(32)
-        brand.set_margin_start(24)
+        brand.set_margin_top(inset + 8)
+        brand.set_margin_start(inset)
         sidebar.pack_start(brand, False, False, 0)
-        tag = text("OS  /  Debian 13 Desktop", "caption")
+        tag = text("OS  /  Debian 13" if compact else "OS  /  Debian 13 Desktop", "caption")
         tag.set_margin_top(5)
-        tag.set_margin_start(24)
+        tag.set_margin_start(inset)
         sidebar.pack_start(tag, False, False, 0)
-        image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(artwork / "first-light.png"), -1, 350, True)
-        thumb = image.new_subpixbuf((image.get_width()-218)//2, 0, 218, 350)
+        image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(artwork / "first-light.png"), -1, height, True)
+        thumb = image.new_subpixbuf((image.get_width() - width) // 2, 0, width, height)
         sidebar.pack_end(Gtk.Image.new_from_pixbuf(thumb), False, False, 0)
-        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
-        self.body.set_border_width(28)
-        panels.pack_start(self.body, True, True, 0)
-        self.start_preview()
+        return sidebar
 
     def page(self, step, title, message):
+        for child in self.right.get_children():
+            if child != self.area:
+                self.right.remove(child)
         for child in self.body.get_children():
             self.body.remove(child)
+        for adjustment in (self.area.get_vadjustment(), self.area.get_hadjustment()):
+            adjustment.set_value(adjustment.get_lower())
         self.body.pack_start(text(step, "step"), False, False, 0)
         self.body.pack_start(text(title, "title"), False, False, 0)
         self.body.pack_start(text(message), False, False, 0)
 
     def actions(self, label, callback, secondary=None, back=None):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.body.pack_end(row, False, False, 0)
+        self.right.pack_end(row, False, False, 0)
         button = Gtk.Button.new_with_label(label)
         button.set_name("primary")
         button.connect("clicked", lambda _: callback())
@@ -149,6 +179,7 @@ class Installer(Gtk.Window):
         self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
         if plan.get("docker"):
             docker = Gtk.CheckButton.new_with_label("Install Docker Engine, Compose and Buildx")
+            docker.get_child().set_line_wrap(True)
             docker.set_active(self.docker)
             docker.connect("toggled", lambda widget: setattr(self, "docker", widget.get_active()))
             self.body.pack_start(docker, False, False, 0)
@@ -158,9 +189,10 @@ class Installer(Gtk.Window):
 
     def products(self, plan):
         any_package = any(p["version"] for p in plan["products"].values())
-        message = ("Choose each app separately or skip them all. Nothing is selected by default."
-                   if any_package else "No apps are bundled with this ISO. Add links or skip this step.")
-        self.page("STEP 2 OF 4", "Optional Blasto products", plan["warning"] or message)
+        message = ("Choose apps or links. Every product starts on Skip."
+                   if any_package else "This ISO has no bundled apps. Add links or skip this step.")
+        policy = "Links never start a trial. The service sets eligibility and trial length."
+        self.page("STEP 2 OF 4", "Optional Blasto products", (plan["warning"] or message) + "\n" + policy)
         grid = Gtk.Grid(column_spacing=12, row_spacing=4)
         controls = {}
         for row, (name, product) in enumerate(plan["products"].items()):
@@ -171,20 +203,18 @@ class Installer(Gtk.Window):
             field.append("skip", "Skip")
             if product["version"]:
                 field.append("install", "Install app")
+                if product["trial"]:
+                    field.append("install-link", "Install app + trial signup link")
                 field.set_tooltip_text(f'{product["label"]} {product["version"]}')
             field.append("link", "Trial signup link" if product["trial"] else "Product page link")
             field.set_active_id(self.apps.get(name, "skip"))
             grid.attach(field, 1, row, 1, 1)
             controls[name] = field
-        area = Gtk.ScrolledWindow()
-        area.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        area.set_min_content_height(165)
-        area.add(grid)
-        self.body.pack_start(area, True, True, 0)
-        signup = Gtk.CheckButton.new_with_label("Add Blasto trial signup to the app menu")
+        self.body.pack_start(grid, False, False, 0)
+        signup = Gtk.CheckButton.new_with_label("Add a general trial signup link to the app menu")
+        signup.get_child().set_line_wrap(True)
         signup.set_active(self.trial)
         self.body.pack_start(signup, False, False, 0)
-        self.body.pack_start(text("Signup is optional. The service sets eligibility and trial length."), False, False, 0)
 
         def remember():
             self.apps = {name: field.get_active_id() for name, field in controls.items()
@@ -201,7 +231,7 @@ class Installer(Gtk.Window):
             self.check_products(plan)
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.body.pack_end(row, False, False, 0)
+        self.right.pack_end(row, False, False, 0)
         for label, callback in (("Back", lambda: go(self.show_plan)), ("Skip Blasto apps" if self.docker else "Skip all", skip),
                                 ("Continue", lambda: go(self.check_products))):
             button = Gtk.Button.new_with_label(label)
@@ -253,6 +283,7 @@ class Installer(Gtk.Window):
         self.body.pack_start(note, False, False, 0)
         preview = Gtk.CheckButton.new_with_label("Use automatic login for a disposable VM")
         preview.set_sensitive(not self.docker)
+        preview.get_child().set_line_wrap(True)
         self.body.pack_start(preview, False, False, 0)
         warning = ("Docker requires a password. Go back to the disk review to remove Docker."
                    if self.docker else "Automatic login gives anyone at the console access to files. "
@@ -292,12 +323,13 @@ class Installer(Gtk.Window):
                   "Check the disk name and type the phrase below. The installer will check every "
                   "block before it writes to the disk.")
         summary = []
-        for key, label in (("install", "Install "), ("link", "Add links for ")):
+        for key, label in (("install", "Install "), ("install-link", "Install and add trial links for "),
+                           ("link", "Add links for ")):
             names = [plan["products"][n]["label"] for n, action in self.apps.items() if action == key]
             if names:
                 summary.append(label + ", ".join(names))
         if self.trial:
-            summary.append("Add the Blasto trial signup link")
+            summary.append("Add the general Blasto trial signup link")
         if self.docker:
             summary.append("Install Docker Engine, Compose and Buildx. Start Docker at boot.")
         if not summary:

@@ -9,6 +9,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Boot both Debian Core images through UEFI and run the adviser as an ordinary user ([Debian migration](BUILD.md#debian-guest-migration)).
 - [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [x] Verify [DHCP after installation and rollback](RESULTS.md#installed-guest-networking) with a different emulated Ethernet address on both CPUs.
+- [x] Verify five [emulated Ethernet adapters](RESULTS.md#emulated-ethernet-adapters) with isolated DHCP on both Core ISOs.
 - [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
@@ -95,9 +96,11 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 ### Before item 1 — optional product setup
 
 - [x] **Offer [Blasto products during CLI and graphical setup](APPS.md).** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
-- [x] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [x] **Offer a trial through the service.** Allow individual signup links with verified Vibe, Bots and Pulse installs. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** Install Vibe, Bots, Command Center and Node together and [open each after rollback](RESULTS.md#private-amd64-application-startup) in an offline Desktop VM.
-- [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
+- [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
+- [ ] **Check the browser.** Open the selected trial shortcut in the installed Desktop on each CPU before and after recovery.
+- [ ] **Verify the products and trial service.** Record supported commercial builds on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)
 

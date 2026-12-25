@@ -68,7 +68,7 @@ signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
 assert len(fields) == 6 and not signup.get_active()
 assert all(field.get_active_id() == "skip" for field in fields.values())
 if "--fixture-apps" in sys.argv:
-    assert fields["Vibe"].set_active_id("install")
+    assert fields["Vibe"].set_active_id("install-link")
     if os.uname().machine == "aarch64":
         assert fields["Pulse"].set_active_id("install")
     assert fields["Bots"].set_active_id("link")

@@ -7,6 +7,7 @@ import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from setup_fixture import products, ROOT
@@ -15,8 +16,9 @@ from setup_fixture import products, ROOT
 def cli(argv, reply=""):
     calls = []
     phrase = "INSTALL vda sample"
+    inventory = {"vibe": SimpleNamespace(version="1")} if "--app-and-trial-link" in argv else {}
     view = {"disk": "vda", "size": 8 * 1024**3, "model": "test", "profile": "desktop",
-            "products": products.choices("desktop", {}), "warning": "", "confirmation": phrase}
+            "products": products.choices("desktop", inventory), "warning": "", "confirmation": phrase}
 
     def call(action, confirmation="", *, apps, trial, account=None, docker=False):
         assert docker == ("--docker" in argv)
@@ -48,7 +50,18 @@ assert calls == [("preview", choices, True)] and "Cancelled" in output
 calls, output = cli(args + ["--preview-account"], "INSTALL vda sample")
 assert calls == [("preview", choices, True), ("install", choices, True)]
 assert "install app" in output and "trial signup link" in output and "product information link" in output
-for args in (["--link", "vibe", "--app", "vibe"], ["--app", "node", "--app", "node"],
+combo = ["--app-and-trial-link", "vibe", "--app", "pulse", "--link", "node"]
+choices = {"vibe": "install-link", "pulse": "install", "node": "link"}
+calls, output = cli(combo + ["--preview-account"], "INSTALL vda sample")
+assert calls == [("preview", choices, False), ("install", choices, False)]
+assert "install app and add trial signup link" in output and "or both" in output
+assert "--app-and-trial-link ID" in output
+for args in (["--app-and-trial-link", "vibe", "--app", "vibe"],
+             ["--app-and-trial-link", "vibe", "--link", "vibe"],
+             ["--checkpoints", "--app-and-trial-link", "vibe"],
+             ["--check-efi", "--app-and-trial-link", "vibe"],
+             ["--repair-efi", "--app-and-trial-link", "bots"],
+             ["--link", "vibe", "--app", "vibe"], ["--app", "node", "--app", "node"],
              ["--checkpoints", "--trial"], ["--restore", "any", "--app", "vibe"],
              ["--trial-days", "14"], ["--trial", "14"]):
     assert cli(args) == ([], "rejected")
