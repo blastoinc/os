@@ -45,7 +45,7 @@ Use Debian's signed Trixie repositories for the kernel, drivers and applications
 | Common frustration | Design choice | How we will check it |
 | --- | --- | --- |
 | Background services consume memory on a small machine | Keep Core small. Add LXQt, a terminal, file manager, settings and Firefox ESR for Desktop. Make Docker and office tools optional. | Measure five idle boots on each architecture and compare with stock Debian. |
-| An installer can leave a laptop without Wi-Fi | Show detected hardware before setup. Include redistributable firmware for qualified devices and explain gaps. | Install offline with a real adapter, reboot and reconnect. |
+| An installer can leave a laptop without Wi-Fi | Show detected hardware before setup. [Look up a missing firmware file and verify an offline copy](docs/WIFI-FIRMWARE.md). Include redistributable firmware for qualified devices and explain gaps. | Install offline with a real adapter, reboot and reconnect. |
 | An update can break the graphical login | Use Btrfs system snapshots and retain a known-good kernel. Keep user data separate. | Restore a bootable system and verify package state and user files after a failed update. |
 | Graphical and terminal setup disagree | Give both interfaces the same Blasto checks, proposed disk layout, cancellation path and explicit confirmation. | Compare plans, test refusal on existing disks and reboot a clean VM. |
 
