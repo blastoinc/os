@@ -178,6 +178,24 @@ A second run installed Core from the terminal on new 4 GiB virtual disks for amd
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
 
+## Windows dual-boot fixture
+
+The [Windows reservation test](tests/windows/test.ps1) used Microsoft’s Storage provider and a temporary VHDX on Windows Server 2022. A separate [offline QEMU exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) consumed the C# planner's test geometry and code. Each synthetic 256 GiB GPT disk had a Windows-style EFI partition, Microsoft Reserved space, a test NTFS volume, a recovery marker, a 16 GiB reservation and additional unallocated space.
+
+| Core guest | amd64 | arm64 |
+| --- | --- | --- |
+| Preview, cancellation and incorrect code | Zero target writes | Zero target writes |
+| Ten-second default choice | GNU EFI sample reached | GNU EFI sample reached |
+| Choose Blasto, sign in, use sudo and check mounts | Passed | Passed |
+| Restore the initial checkpoint and boot, retaining the home marker | Passed | Passed |
+| Default boot after restoration and original firmware entry byte comparison | Passed | Passed |
+
+The first amd64 trial caught Debian’s cloud-image initramfs growing the root partition on boot. The installer now sets `/etc/growroot-disabled` before checkpoint creation. On clean reruns every changed qcow2 cluster remained within the two Blasto partitions after setup, both boot choices, restoration and both post-recovery boots. The test data outside included both GPT copies and the Windows EFI volume. The root marker disappeared on restore. The separate home file survived.
+
+The [Desktop review](evidence/windows/dual-review.png) and [confirmation](evidence/windows/dual-confirm.png) were captured from the live amd64 VM. Eight GTK layout checks covered normal and larger text at 640×448, 800×568, 814×648 and 1280×800.
+
+The sample at the Windows Boot Manager path is an independent Debian GNU EFI program. No Windows system booted in these tests. Windows 10/11, real C: shrinking, BitLocker configurations, vendor hypervisors and physical hardware remain unqualified.
+
 ## Installed guest networking
 
 On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-network) used a new Core owner account and a restricted QEMU network on each architecture. The live install and recovery environments had no network device. The test changed the simulated Ethernet address between the installed boot and the restored boot.

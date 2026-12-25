@@ -24,6 +24,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
+| [Dual-boot policy](windows-action.blastospec) | Limit the installer to the reviewed Windows reservation | Decision from the native Blasto policy on each CPU |
+| [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -281,7 +283,15 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ### First checkpoint and startup
 
-[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Output 0 means no fallback file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
+[os.install.activation.v1](install-activation.blastospec) measures the [installer](../installer/install.py) and [shared file publisher](../installer/efi_file.py). The [runner](../tests/activation_fixture.py) uses ordinary temporary files, the native Blasto snapshot policy and simulated mount, device and Btrfs calls. Cases 0–11 cover the space boundary, boot preparation, snapshot identity, package consistency, verification and system flush. Cases 12–19 cover device changes, the EFI mount, empty or truncated files, an existing loader and failed flushes. Revision 2 adds cases 20–23 for the dedicated Windows chooser and automatic partition expansion guards on both the running and saved roots. Output 0 means no new EFI file, 1 a complete install, 2 a preserved existing file and 3 an error after publication. A failed setup requires inspection even when the loader is visible. The [interruption test](../tests/interrupted-install.py) uses disposable Core VMs.
+
+### Windows dual boot
+
+[os.windows.action.v1](windows-action.blastospec) revision 1 exercises [the native gate](../src/windows-action.blasto) on both architectures. The [trusted runner](../tests/specs.py) supplies the layout, edition, reserved MiB, validation state and consent. Results 0–3 cancel or refuse. Result 4 permits review, 5 needs confirmation, 6 permits a read of both partitions and 7 permits installation in the empty pair. Result 8 permits a new boot option after the checkpoint and loader. Result 9 rejects an unknown state. No result grants permission to write a partition table.
+
+[os.windows.live.v1](windows-live.blastospec) revision 2 measures the [handoff](../tests/windows_live_fixture.py). Cases 0–19 use the Windows planner and sparse GPT structures. Cases 20–37 exercise EFI records and the boot menu. Cases 38–44 check confirmation and byte ranges. Cases 45–54 inspect the actual loop configuration passed to simulated kernel calls. Cases 55–57 check the Debian growroot opt-out. Result 0 means refusal. Results 1 and 2 distinguish matching and mismatched handoff codes. Results 3 and 4 distinguish registration from preservation after a late change, 5 marks a valid menu, 6 a complete phrase, 7 a successful storage check and 8 a bounded mapping.
+
+The [VM exercise](../WINDOWS.md#reproduce-the-offline-vm-exercise) checks real disk writes, boot choices and Btrfs restoration on a generated disk. Its EFI sample program cannot establish Windows compatibility.
 
 ### EFI recovery
 
