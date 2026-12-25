@@ -1,0 +1,62 @@
+{
+  "architecture": "arm64",
+  "profile": "desktop",
+  "samples": [
+    {
+      "ready_seconds": 115.31,
+      "memory_KiB": 294436,
+      "disk_KiB": 1867388,
+      "swap_KiB": 0,
+      "busy_percent": 1.19
+    },
+    {
+      "ready_seconds": 212.09,
+      "memory_KiB": 294960,
+      "disk_KiB": 1867396,
+      "swap_KiB": 0,
+      "busy_percent": 4.87
+    },
+    {
+      "ready_seconds": 209.43,
+      "memory_KiB": 295048,
+      "disk_KiB": 1867408,
+      "swap_KiB": 0,
+      "busy_percent": 0.85
+    },
+    {
+      "ready_seconds": 133.39,
+      "memory_KiB": 291192,
+      "disk_KiB": 1867420,
+      "swap_KiB": 0,
+      "busy_percent": 0.75
+    },
+    {
+      "ready_seconds": 105.27,
+      "memory_KiB": 298296,
+      "disk_KiB": 1867424,
+      "swap_KiB": 0,
+      "busy_percent": 1.15
+    }
+  ],
+  "median": {
+    "ready_seconds": 133.39,
+    "memory_KiB": 294960,
+    "disk_KiB": 1867408,
+    "swap_KiB": 0,
+    "busy_percent": 1.15
+  },
+  "min": {
+    "ready_seconds": 105.27,
+    "memory_KiB": 291192,
+    "disk_KiB": 1867388,
+    "swap_KiB": 0,
+    "busy_percent": 0.75
+  },
+  "max": {
+    "ready_seconds": 212.09,
+    "memory_KiB": 298296,
+    "disk_KiB": 1867424,
+    "swap_KiB": 0,
+    "busy_percent": 4.87
+  }
+}
