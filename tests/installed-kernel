@@ -1,0 +1,96 @@
+#!/bin/bash
+# Run only in the installer test's isolated Core VM. The extra device is read-only.
+set -euo pipefail
+trap 'echo "Kernel test stopped at line $LINENO"' ERR
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+[[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+sudo -n true
+work=$(mktemp -d /var/tmp/blasto-kernel-XXXXXX)
+finish() {
+    if mountpoint -q "$work/packages"; then sudo -n umount "$work/packages" || return; fi
+    rm -rf -- "$work"
+}
+trap finish EXIT
+chmod 755 "$work"
+mkdir "$work"/{packages,sources}
+touch "$work/offline.list"
+arch=$(dpkg --print-architecture)
+old="6.12.117+deb13-$arch"
+package="linux-image-$old"
+menu=/boot/blasto.cfg
+phase=${1:?}
+if [[ $phase == installed ]]; then
+    uname -r >"$HOME/current-kernel"
+fi
+new=$(cat "$HOME/current-kernel")
+dpkg --compare-versions "$new" gt "$old"
+if [[ $phase == previous ]]; then
+    [[ $(uname -r) == "$old" ]]
+else
+    [[ $(uname -r) == "$new" ]]
+fi
+assert_menu() {
+    diff -u <(printf '%s\n' "$@") <(awk '/^# kernel / {print $3}' "$menu")
+    grep -Fxq 'set default=0' "$menu"
+    [[ $(grep -c '^menuentry ' "$menu") -eq $# ]]
+    for name in "$@"; do
+        [[ -s /boot/vmlinuz-$name && -s /boot/initrd.img-$name ]]
+        [[ -s /usr/lib/modules/$name/modules.dep ]]
+    done
+    [[ -z $(dpkg --audit) ]]
+}
+offline_apt() {
+    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist="$work/offline.list" \
+        -o Dir::Etc::sourceparts="$work/sources" --no-install-recommends "$@"
+}
+case $phase in
+    installed)
+        assert_menu "$new"
+        [[ ${2:?} =~ ^[0-9a-f]{64}$ && ! -e /var/tmp/blasto-after-snapshot ]]
+        disk=/dev/disk/by-id/virtio-BLASTO-KERNEL
+        [[ -b $disk && $(lsblk -dno RO "$disk") == 1 ]]
+        sudo -n mount -t ext4 -o ro,noload,nodev,nosuid,noexec "$disk" "$work/packages"
+        files=("$work/packages/${package}_"*"_$arch.deb")
+        [[ ${#files[@]} == 1 && -f ${files[0]} && ! -L ${files[0]} ]]
+        sudo -n install -m 0644 "${files[0]}" "$work/kernel.deb"
+        sudo -n umount "$work/packages"
+        printf '%s  %s\n' "$2" "$work/kernel.deb" | sha256sum -c --strict
+        [[ $(dpkg-deb -f "$work/kernel.deb" Package) == "$package" ]]
+        offline_apt --no-remove install "$work/kernel.deb" | tee "$work/apt.log"
+        grep -q '^Blasto checkpoint .* verified' "$work/apt.log"
+        assert_menu "$new" "$old"
+        sudo -n sha256sum "$menu" /var/lib/dpkg/status \
+            /boot/{initrd.img,vmlinuz}-{"$new","$old"} \
+            /usr/lib/modules/{"$new","$old"}/modules.dep | tee "$HOME/boot.before" >/dev/null
+        checkpoint=$(sudo -n blasto-checkpoint --estimate-mib 128 | \
+            awk '$1 == "Blasto" && $2 == "checkpoint" && $4 == "verified" {print $3}')
+        [[ $checkpoint =~ ^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$ ]]
+        printf changed >/var/tmp/blasto-after-snapshot
+        printf 'BLASTO_KERNEL_SAVED %s\n' "$checkpoint"
+        ;;
+    previous)
+        assert_menu "$new" "$old"
+        # Call the exact pre-removal hook, without asking APT to remove a running kernel.
+        if result=$(sudo -n /etc/kernel/prerm.d/zz-blasto-boot "$old" "/boot/vmlinuz-$old" 2>&1); then
+            exit 1
+        fi
+        [[ $result == *keep-running* ]]
+        sudo -n sha256sum -c --strict "$HOME/boot.before"
+        ;;
+    current)
+        assert_menu "$new" "$old"
+        sudo -n sha256sum -c --strict "$HOME/boot.before"
+        offline_apt remove "$package"
+        [[ ! -e /boot/vmlinuz-$old && ! -e /boot/initrd.img-$old ]]
+        assert_menu "$new"
+        ;;
+    restored)
+        assert_menu "$new" "$old"
+        sudo -n sha256sum -c --strict "$HOME/boot.before"
+        [[ $(dpkg-query -W -f='${db:Status-Status}' "$package") == installed ]]
+        ;;
+    *) exit 2 ;;
+esac
+printf 'BLASTO_KERNEL_PASSED %s %s\n' "$phase" "$(uname -r)"

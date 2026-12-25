@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
-def launch(arch, profile, folder, live, channel, *, swap=False):
+def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -50,6 +50,10 @@ def launch(arch, profile, folder, live, channel, *, swap=False):
                     "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
     else:
         command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+    if kernel_media:
+        media = ROOT / "out/cache" / f"recovery-{arch}" / "apps.img"
+        command += ["-drive", f"if=none,id=kernels,format=raw,readonly=on,file={media}",
+                    "-device", "virtio-blk-pci,drive=kernels,serial=BLASTO-KERNEL"]
     if profile == "desktop":
         command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                     "-device", "virtio-tablet-pci"]
@@ -190,7 +194,31 @@ def package_test(console, folder, phase, failure):
         console.wait(b"BLASTO_APT_RESTORED")
 
 
-def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False):
+def kernel_digest(arch):
+    index = ROOT / "out/cache" / f"recovery-{arch}" / "packages.sha256"
+    pattern = (r"([0-9a-f]{64})  \./linux-image-6\.12\.117\+deb13-" + arch +
+               r"_[0-9a-zA-Z.+~-]+_" + arch + r"\.deb")
+    found = [m[1] for line in index.read_text().splitlines() if (m := re.fullmatch(pattern, line))]
+    if len(found) != 1 or not index.with_name("apps.img").is_file():
+        raise ValueError("Prepare the matching recovery test packages first")
+    return found[0].encode()
+
+
+def kernel_test(console, arch, folder, phase, failure):
+    data = (ROOT / "tests/installed-kernel").read_bytes()
+    payload = base64.encodebytes(gzip.compress(data, mtime=0))
+    digest = b" " + kernel_digest(arch) if phase == "installed" else b""
+    console.send(b"set -o pipefail; base64 -d <<'BLASTOKERNEL' | gzip -d | bash -s -- " +
+                 phase.encode() + digest + failure + b"\n" + payload + b"BLASTOKERNEL")
+    if phase == "installed":
+        key = console.wait(rb"BLASTO_KERNEL_SAVED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
+        if key == (folder / "checkpoint").read_bytes():
+            raise RuntimeError("The two-kernel checkpoint must be new")
+        (folder / "update-checkpoint").write_bytes(key)
+    console.wait(b"BLASTO_KERNEL_PASSED " + phase.encode())
+
+
+def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False):
     live = phase in ("install", "recover")
     if phase == "recover":
         # Recover both editions using the smaller, matching Core ISO.
@@ -199,11 +227,19 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     print(f"{phase} on {arch}, see {path}", flush=True)
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
-        proc = launch(arch, profile, folder, live, channel)
+        proc = launch(arch, profile, folder, live, channel, kernel_media=kernel and phase == "installed")
         channel.close()
         try:
             private = BytesIO() if password else None
             console = Serial(proc, private or log, timeout)
+            if kernel and phase == "previous":
+                # Down and Enter in GRUB on the UEFI serial console. No change
+                # to the config, so the next boot must use the newer kernel.
+                match = console.wait(rb"Blasto OS  \|  Linux 6\.12\.117|Linux version ")
+                if match.group() == b"Linux version ":
+                    raise RuntimeError("Booted without seeing the fallback menu")
+                proc.stdin.write(b"\x1b[B\r")
+                proc.stdin.flush()
             if not live and password:
                 sign_in(console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
@@ -214,7 +250,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if not live and password:
                 authenticate(console, password, failure)
             if phase == "recover":
-                key = (folder / ("update-checkpoint" if apt else "checkpoint")).read_bytes()
+                key = (folder / ("update-checkpoint" if apt or kernel else "checkpoint")).read_bytes()
                 if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
                     raise ValueError("Invalid saved checkpoint")
                 console.send(b"blasto-install --checkpoints" + failure)
@@ -265,7 +301,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     state = (b'printf survived >"$HOME/after-snapshot" && '
                              b'printf changed >/var/tmp/blasto-after-snapshot && '
                              b'test -s /var/tmp/blasto-after-snapshot && ')
-                if apt and phase == "installed":
+                if (apt or kernel) and phase == "installed":
                     state = b'printf survived >"$HOME/after-snapshot" && '
                 checks = (
                     b'test "$(findmnt -nro FSTYPE,FSROOT -M /)" = "btrfs /@root" && '
@@ -286,6 +322,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(b"BLASTO_INSTALLED_OK")
                 if apt:
                     package_test(console, folder, phase, failure)
+                if kernel:
+                    kernel_test(console, arch, folder, phase, failure)
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop":
@@ -324,16 +362,21 @@ def main():
                         help="Exercise the data-only app test ISO and verify installed choices")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password and verify login and sudo on Core")
-    parser.add_argument("--apt-recover", action="store_true",
-                        help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
+    recovery = parser.add_mutually_exclusive_group()
+    recovery.add_argument("--apt-recover", action="store_true",
+                          help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
+    recovery.add_argument("--kernel-recover", action="store_true",
+                          help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     args = parser.parse_args()
-    if args.apt_recover:
+    if args.kernel_recover:
+        kernel_digest(args.arch)
+    if args.apt_recover or args.kernel_recover:
         args.owner = args.recover = True
     if args.owner and (args.boot_only or args.profile != "core"):
         parser.error("Owner sign-in test needs a new Core VM")
     # Never write this ephemeral credential to argv, disk or the report.
     password = secrets.token_urlsafe(24).encode() if args.owner else None
-    extra = dict(password=password, apt=args.apt_recover)
+    extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -348,10 +391,13 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            size = "4G" if args.profile == "core" else "8G"
+            size = "4G" if args.profile == "core" and not args.kernel_recover else "8G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
+        if args.kernel_recover:
+            run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
+            run(args.arch, args.profile, folder, "current", args.timeout, **extra)
         if args.recover:
             run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
