@@ -210,6 +210,9 @@ RUNNERS = {
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
+    "install-layout": ("os.install.layout.v1", {
+        "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
+    }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
     "install-guard": ("os.install.guard.v1", {
         "scenario": span("guard-case", 22),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
