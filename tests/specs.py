@@ -45,6 +45,7 @@ import clean_fixture
 import inventory_fixture
 import source_review_fixture
 import source_archive_fixture
+import guest_sources_fixture
 import cli_inventory_fixture
 import download_fixture
 import signing_fixture
@@ -435,6 +436,9 @@ RUNNERS = {
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
+    "release-guest-sources": ("os.release.guest-sources.v1", {
+        "scenario": span("guest-source-case", 34),
+    }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -562,6 +566,8 @@ def measure(path, target):
             return windows_signing_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
+        if tool == "guest-sources":
+            return guest_sources_fixture.measure(target, *args)
         if tool == "source-archive":
             return source_archive_fixture.measure(target, *args)
         if tool == "source-review":
