@@ -18,7 +18,7 @@ def run(*cmd, **kwargs):
 def compare():
     domains = [
         ("present", "absent", "unknown"),
-        ("open", "blocked", "unknown"),
+        ("open", "blocked", "unknown", "disabled"),
         ("passed", "failed", "untested"),
         ("verified-usb", "missing", "unknown"),
     ]
@@ -36,13 +36,18 @@ def compare():
         results.add(code)
         if "invalid" in args:
             assert code == "[invalid]"
+        if args[1] == "disabled":
+            expected = "[disabled]" if args[0] == "present" and args[2] != "passed" and args[3] == "unknown" else "[conflict]"
+            assert code == expected, args
+        if code == "[disabled]":
+            assert args[1] == "disabled" and "software" in native and "hardware" not in native
         if code == "[offline]":
             assert args[0] == "absent" and args[3] == "verified-usb"
             assert "Debian firmware" in native and args[1] != "blocked"
         if code == "[scanned]":
             assert args[0] == "present" and args[2:] == ("passed", "unknown")
             assert "unverified" in native and args[1] != "blocked"
-    assert results == set("[firmware] [unavailable] [invalid] [absent] [switch] [untested] [failed] [conflict] [scanned] [offline]".split()), results
+    assert results == set("[firmware] [unavailable] [invalid] [absent] [switch] [untested] [failed] [conflict] [scanned] [offline] [disabled]".split()), results
     print(f"{len(cases)} cross-architecture cases matched, {len(results)} outcomes")
 
 
@@ -83,6 +88,8 @@ def packages():
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             run("dpkg-deb", "--extract", package, root)
+            assert (root / "usr/bin/blasto-hw").read_bytes() == pathlib.Path("scripts/blasto-hw").read_bytes()
+            assert (root / "usr/lib/blasto/adviser").read_bytes() == (OUT / f"adviser-{arch}").read_bytes()
             # The package hook refuses a missing or invalid Installed-Size.
             seen = set()
             kib = 1
@@ -224,11 +231,35 @@ def fixtures(root):
     radio.mkdir(parents=True)
     (radio / "hard").write_text("0\n")
     assert probe(root) == ["[untested]"]
+    (radio / "soft").write_text("1\n")
+    assert probe(root) == ["[disabled]"]
     (radio / "hard").write_text("1\n")
     assert probe(root) == ["[switch]"]
     (net / "private1/wireless").mkdir(parents=True)
     assert probe(root) == ["[switch]", "[untested]"]
-    print("5 sysfs fixtures passed")
+    # A later open switch cannot hide a software block. Any hardware block wins.
+    (radio / "hard").write_text("0\n")
+    other = radio.parent / "rfkill9"
+    other.mkdir()
+    (other / "hard").write_text("0\n")
+    (other / "soft").write_text("0\n")
+    assert probe(root) == ["[disabled]", "[untested]"]
+    (other / "hard").write_text("1\n")
+    assert probe(root) == ["[switch]", "[untested]"]
+    (other / "hard").unlink()
+    (radio / "hard").unlink()
+    assert probe(root) == ["[disabled]", "[untested]"]
+    (radio / "soft").write_text("invalid\n")
+    assert probe(root) == ["[untested]", "[untested]"]
+    # Each PHY gets its own result, even when the first has incomplete data.
+    second = net / "private1/phy80211/rfkill2"
+    second.mkdir(parents=True)
+    (second / "soft").write_text("1\n")
+    assert probe(root) == ["[untested]", "[disabled]"]
+    (radio / "soft").write_text("0\n")
+    (radio / "hard").write_text("1\n")
+    assert probe(root) == ["[switch]", "[disabled]"]
+    print("12 sysfs fixtures passed")
 
 
 if __name__ == "__main__":

@@ -18,14 +18,14 @@ scripts/check
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
-Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads sysfs, including per-radio hard blocks when available. It never initiates a scan, guesses at missing firmware or changes the system.
+Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads Linux RF-kill state from sysfs for each Wi-Fi interface. `[switch]` points to a physical switch or airplane mode key. `[disabled]` means software has turned Wi-Fi off. Check the Wi-Fi and airplane mode controls in network settings. If both blocks are present, check the physical switch first and run the command again. Missing or malformed flags cannot establish a block. This check never initiates a scan, guesses at missing firmware or changes the system.
 
 The binary takes four observations for **one** adapter in this order.
 
 | Field | Valid inputs |
 | --- | --- |
 | Interface | present, absent, unknown |
-| Radio switch | open, blocked, unknown |
+| Radio switch | open, blocked (hardware), unknown, disabled (software) |
 | Scan | passed, failed, untested |
 | Required firmware | unknown, missing, verified-usb |
 

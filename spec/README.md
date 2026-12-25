@@ -30,7 +30,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
-| [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
+| [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
@@ -78,10 +78,10 @@ The version 2 format uses unsigned integers. In each row below, read values from
 | Device | present, absent, unknown |
 | OCI scenario | matching image, other architecture, root user, truncated layer, modified layer, no layers |
 | Archive judgment | accepted, wrong target or user, bad size, digest mismatch, empty root |
-| Radio | open, blocked, unknown |
+| Radio | open, blocked, unknown, disabled |
 | Scan | passed, failed, untested |
 | Firmware | verified-usb, missing, unknown |
-| Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline |
+| Advice | absent, switch, unavailable, untested, failed, scanned, conflict, firmware, offline, disabled |
 | Profile | core, desktop, cancel, unsupported. Budget reports accept only the first two. |
 | Disk state | unverified, readonly, busy, partitioned, unknown |
 | Plan | cancel, choose profile, read-only, in use, partitioned, cannot verify, insufficient capacity, capacity only |
