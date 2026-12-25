@@ -1,0 +1,255 @@
+Number,Section,Screen,View,Width,Height,File,SHA256
+1,Windows wizard,Start Windows setup,,1200,850,01-Windows/001-start-windows-setup.png,59a192fa3648f97d9d579b90a0994d816af0e9f45fe8c406f5b946e90a484733
+2,Windows wizard,Review the space needed,,720,630,01-Windows/002-review-the-space-needed.png,1107976b5330a08db60d876704bf73c75cd4ccdd778b725bb5e0a5089f944b4e
+3,Windows wizard,Reserve free space,,720,630,01-Windows/003-reserve-free-space.png,2abaa43ec260657b783f7664f86e182c60cf4530a982ac20c9b0479a7e4ae497
+4,Windows wizard,Installation code,,720,630,01-Windows/004-installation-code.png,1c7498f6701523b23281931bd122ec505f6a6c696b171f3d0d2bb7be386d5c22
+5,Install alongside Windows,Review the disk,x86-64,1280,800,02-Dual-boot/005-x86-64-review-the-disk.png,5abd5fcabf46e53f60bbb2bd8eb61a3c3d10896a7eb84e8e030400b253bcf3c8
+6,Install alongside Windows,Choose optional apps,x86-64,1280,800,02-Dual-boot/006-x86-64-choose-optional-apps.png,a26154ca3e58d07389f30abbb6cb47935b975b7f1f9ccd51e6a3aef65f5cc615
+7,Install alongside Windows,Set up local sign-in,x86-64,1280,800,02-Dual-boot/007-x86-64-set-up-local-sign-in.png,c180256d93d9fcc491255cca91318407ddad5285f366e187ccb595d5d3132043
+8,Install alongside Windows,Confirm installation,x86-64,1280,800,02-Dual-boot/008-x86-64-confirm-installation.png,a9b6ca6f5bba58edafe08b9b158d479a94bb4f7d487a10ce32d2b9b76c3f82d6
+9,Install alongside Windows,Ready to boot,x86-64,1280,800,02-Dual-boot/009-x86-64-ready-to-boot.png,ceba40d1874b9aea7d6de2a53dce4041e1695240469105659acaf87473e4fa00
+10,Install alongside Windows,Installed desktop,x86-64,1280,800,02-Dual-boot/010-x86-64-installed-desktop.png,0e9110560f71d08e903ba9f5ec26e695564da78c376ab9f04c1cc0219de076f2
+11,Install alongside Windows,Restored desktop,x86-64,1280,800,02-Dual-boot/011-x86-64-restored-desktop.png,9f736cb243f239e17a48a96fd6a906b9cba3d2455251f1b7df38c119c7d7b246
+12,Install alongside Windows,Review the disk,ARM64,1280,800,02-Dual-boot/012-arm64-review-the-disk.png,d66fc17e8583d0f91fde9fbb916faea8a07fb6580aaf30c79b6c8ae3d119500f
+13,Install alongside Windows,Choose optional apps,ARM64,1280,800,02-Dual-boot/013-arm64-choose-optional-apps.png,17f2a13bc754ae45b888e3f1a5d6856f9a2749e4275820e10286e043afb2ac56
+14,Install alongside Windows,Set up local sign-in,ARM64,1280,800,02-Dual-boot/014-arm64-set-up-local-sign-in.png,20c56b7d1f72f41456e506e9df9b745640794012353fcdf5dd60b399e9cce78f
+15,Install alongside Windows,Confirm installation,ARM64,1280,800,02-Dual-boot/015-arm64-confirm-installation.png,4e7680a67083464396b502fd9d555a3d0ef712bf801048203a19af4aaa908690
+16,Install alongside Windows,Review dual boot,Window test,780,620,02-Dual-boot/016-window-test-review-dual-boot.png,1fb2566c3a5bd27d9c333046cc6a95110cfdd81f1f8ee1bdbfabfa1860cc4aaa
+17,Install alongside Windows,Confirm dual boot,Window test,780,620,02-Dual-boot/017-window-test-confirm-dual-boot.png,63446f98cf8d55a720cb88bf8dbbe537bf08c94a867ac7324e455249e12ac7b3
+18,Debian desktop and setup,Desktop,x86-64,1280,800,03-Debian/018-x86-64-desktop.png,d16ae796380eb2d4c1bfe00bd54f2a59e2907be053159f494964d5588367fe5c
+19,Debian desktop and setup,Optional Docker tools,x86-64,780,620,03-Debian/019-x86-64-optional-docker-tools.png,33ddd56a64161a5b45d79c56ead2b8cc7c9da7e9ac22e2d2326f903450675a7b
+20,Debian desktop and setup,Apps that require Blasto Core,x86-64,780,620,03-Debian/020-x86-64-apps-that-require-blasto-core.png,1aef6936acbc84f23e08932308226affd3209f2f60cbd4be7a44bd69d11be204
+21,Debian desktop and setup,App and trial choices,x86-64,754,599,03-Debian/021-x86-64-app-and-trial-choices.png,bb893c94f072ca6b1108c1969b6b41d4f2ac6fa7042517298f1d3aebb8de25c7
+22,Debian desktop and setup,Product choices in a small window,x86-64,760,504,03-Debian/022-x86-64-product-choices-in-a-small-window.png,a4d5bdbed1b6a1d1471e19de3ea6a2356f2aed33c8f025a70faba1e1494abe31
+23,Debian desktop and setup,Unsigned build warning,x86-64,780,620,03-Debian/023-x86-64-unsigned-build-warning.png,c590ed34b7d2b29fe1971995c150d686859c6bf774e5cb77cce061ab67ad67a7
+24,Debian desktop and setup,Local sign-in,x86-64,1280,800,03-Debian/024-x86-64-local-sign-in.png,4b072ee1e99ed9726a2b2e88e6d5f997142a285967eadd861eaf7c8423163433
+25,Debian desktop and setup,Review services before installing,x86-64,780,620,03-Debian/025-x86-64-review-services-before-installing.png,a864f76f0dc4ec5da6becb29afc6d9d17a68af2979dc29eca4f7b1c038da978c
+26,Debian desktop and setup,Desktop,ARM64,1280,800,03-Debian/026-arm64-desktop.png,1c5e03e3312dfc5b907c1dc156d2ca9284d65eb01805aad3057916c99362b557
+27,Debian desktop and setup,Installer,ARM64,1280,800,03-Debian/027-arm64-installer.png,6993502eb5c6ab361d487c1086e314e0d68605061d0866a8d40ae42b97d747ec
+28,Debian desktop and setup,Optional products,ARM64,1280,800,03-Debian/028-arm64-optional-products.png,d3c7c9fd1665145b40ad35ea598fce67103571c924bb4d4bb5101ab3335cab53
+29,Debian desktop and setup,Choose optional apps,,780,620,03-Debian/029-choose-optional-apps.png,2f96a56aa37982c5839e40b37a7d3bf638f46e72f1528208395a93955dbf004a
+30,Debian desktop and setup,Ready to boot,,780,620,03-Debian/030-ready-to-boot.png,65465249c83ca0f461937a47f82ca6fe179708738713699bc9c64e00bbcee412
+31,USB boot tests,USB desktop,x86-64,1280,800,04-USB/031-x86-64-usb-desktop.png,ebc6465b31a8fada82ffcbd9d0f8691cd63a07d7b706c88933bffdab20ee94ab
+32,USB boot tests,USB desktop on repeat boot,x86-64,1280,800,04-USB/032-x86-64-usb-desktop-on-repeat-boot.png,00c949c44fa8b0e3419846b93e8f4c5ab266bb4dc7180990b16190e079db0fdd
+33,USB boot tests,USB desktop on repeat boot,ARM64,1280,800,04-USB/033-arm64-usb-desktop-on-repeat-boot.png,9701eceb76e45d64cf2d306a4ca09e8188da94145c164a1a5e4b5d0542024c1d
+34,Apps and services,Review the disk,x86-64,1280,800,05-Products/034-x86-64-review-the-disk.png,2cfaa96ed8b0fda5867e930f4eaa2e78903a9085d34909366b163c7788758f86
+35,Apps and services,Choose optional apps,x86-64,1280,800,05-Products/035-x86-64-choose-optional-apps.png,97d9af18b0451a4e96b21c5075ae751bff668ea269c4d335ee7d58d0b9579668
+36,Apps and services,Set up local sign-in,x86-64,1280,800,05-Products/036-x86-64-set-up-local-sign-in.png,ac0e073f6bcdf0b3e8457c19eda1b748529766e4d4b07e9620c8113ac34e212c
+37,Apps and services,Confirm installation,x86-64,1280,800,05-Products/037-x86-64-confirm-installation.png,b6f622a45ee924da532863dff6a3f8382e6e07d0ad8446d95e2683797b2a31a4
+38,Apps and services,Ready to boot,x86-64,1280,800,05-Products/038-x86-64-ready-to-boot.png,81e16c08afc12ce448b3eaa92ad4dcfb4f2e0a03c8072e2e4131fb5444055e21
+39,Apps and services,Live session,x86-64,1280,800,05-Products/039-x86-64-live-session.png,7c182ce0baf622bdb75a2d14d990e8dfa892d8a7ca06b76fc19f063b623409cf
+40,Apps and services,Live session,x86-64,1280,800,05-Products/040-x86-64-live-session.png,e29c25e2a0dc979abcb82342e8bb7250fa0f31f248d5b44660946deea4ac84e1
+41,Apps and services,Restored desktop,x86-64,1280,800,05-Products/041-x86-64-restored-desktop.png,b2e0f007775f09ded58805d96f4b976740280db46622b35162c5e8aef34c9727
+42,Apps and services,Review the disk,ARM64,1280,800,05-Products/042-arm64-review-the-disk.png,f9717150f3e044e95a12b169d51eb7403ebf0e7565a40b67f0c9bae663258df9
+43,Apps and services,Review the disk,ARM64,1280,800,05-Products/043-arm64-review-the-disk.png,92c7acbeeb9217d9cd4c4773e7ef257e3a0bf3a48b69a64ab051290b3f4ef8e0
+44,Apps and services,Choose optional apps,ARM64,1280,800,05-Products/044-arm64-choose-optional-apps.png,08b6a2ef5bd4e366eecbae9956a28cf4357e523af057a7a8517e4bfca07254db
+45,Apps and services,Choose optional apps,ARM64,1280,800,05-Products/045-arm64-choose-optional-apps.png,4f1e9bacc531fd5c46987ac8f540208b5e30f7817163be314321876ef92697d3
+46,Apps and services,Set up local sign-in,ARM64,1280,800,05-Products/046-arm64-set-up-local-sign-in.png,bc9d113dfebe2845a3f473f621790844e20f5a6d5941d575ff6143bec11cedcb
+47,Apps and services,Set up local sign-in,ARM64,1280,800,05-Products/047-arm64-set-up-local-sign-in.png,01265fb3ea5cb5cd4be14e7234debd300b144a71e9a0bb1ec40971b55cc72b03
+48,Apps and services,Confirm installation,ARM64,1280,800,05-Products/048-arm64-confirm-installation.png,bcd439385f49e6bdbe6e63ede3c8b3f58e1d465bd50b26cf0b3e0bef7b66f708
+49,Apps and services,Confirm installation,ARM64,1280,800,05-Products/049-arm64-confirm-installation.png,e7d35d90d44648947ce43d8acd8e55228ed97b54a18a29f9571aecd91568e4a2
+50,Apps and services,Ready to boot,ARM64,1280,800,05-Products/050-arm64-ready-to-boot.png,69ef3652e5844fb354f0340b86dfdcf500195db9456e4d5769b8b8fc29028360
+51,Apps and services,Installed desktop,ARM64,1280,800,05-Products/051-arm64-installed-desktop.png,379ec348dccfcea37e7bade62e2562922f70320d96318a91a96ad6f0df3e604f
+52,Apps and services,Review the disk,,780,620,05-Products/052-review-the-disk.png,582d7763ca88dff191fef96ca06cc1bf3dc30aa9b6a4a454139060ec07b878fb
+53,Apps and services,Disk review in dark mode,,780,620,05-Products/053-disk-review-in-dark-mode.png,fc8854cdcafcb648f4af0dc71a3fe28ea118406f9a7a86484e398fff5c66492c
+54,Apps and services,Choose optional apps,,780,620,05-Products/054-choose-optional-apps.png,2b1965882921fa7dbe1028a130904103627df6c12924f08be29452f9d8da623f
+55,Apps and services,Selected apps,,780,620,05-Products/055-selected-apps.png,22de7faf6d9e739ec5a62456af4b38c5f7bd81902a8e48ee979e9c38dbaf2884
+56,Apps and services,Local sign-in,,780,620,05-Products/056-local-sign-in.png,1b1c753016720d570777e2e76f05bf146f4c090c7372b43c672d4a2c4750be81
+57,Apps and services,Confirm installation,,780,620,05-Products/057-confirm-installation.png,f0c7688a90a8b3fbd340d1cc7ecec792032c35e5b666b3e5b25979d9bac156fd
+58,Apps and services,Ready to boot,,780,620,05-Products/058-ready-to-boot.png,f48adf9d768233c56a96cfc252d37160425bbbe4835ddd1aa6c39791ea47b91f
+59,Apps and services,Catalog products,,1280,800,05-Products/059-catalog-products.png,bc3b4d907cd447491ea64e1348f2e5c957801e8c4f63f150801a3c1f6a64ce62
+60,Apps and services,Product catalog,,780,620,05-Products/060-product-catalog.png,46b0b070a819d67eb0f0632e6aee371ca5f7a02b166a3eeb1025eea245cf1f44
+61,Unsigned development builds,Live session,x86-64,1280,800,06-Development/061-x86-64-live-session.png,7233156b081ab130cb06b391f160348bf20d8c69bd68cbfec321c4c078d1ea08
+62,Unsigned development builds,Installed desktop,x86-64,1280,800,06-Development/062-x86-64-installed-desktop.png,0333aeb246e4ce25a19f14157d0c057c9379e66e1874485a491c72ab5406dc60
+63,Unsigned development builds,Restored desktop,x86-64,1280,800,06-Development/063-x86-64-restored-desktop.png,f142e25d68ed8306e1d4eb0315fb74644f4e8fa653212ba94b115d622e199a78
+64,Unsigned development builds,Review the disk,ARM64,1280,800,06-Development/064-arm64-review-the-disk.png,dacdd286a550664abc50690a589a3fb9a2af0209770abf43e5824adb5aea7410
+65,Unsigned development builds,Choose optional apps,ARM64,1280,800,06-Development/065-arm64-choose-optional-apps.png,443bbc57ea4b6485e3532a1e1cd67a9f9753e7f29db087437ae08cac5911020d
+66,Unsigned development builds,Unsigned software warning,ARM64,1280,800,06-Development/066-arm64-unsigned-software-warning.png,4abd8d0ad8b2e3fec261dfb92a3bdc3b1b7462b9864bb0ce63149aeeef30aa02
+67,Unsigned development builds,Set up local sign-in,ARM64,1280,800,06-Development/067-arm64-set-up-local-sign-in.png,924d103e45efde3365281e1565d669f2b9a6e5dbc3d2564e46403ba2dfcf1a80
+68,Unsigned development builds,Confirm installation,ARM64,1280,800,06-Development/068-arm64-confirm-installation.png,15bf856e42bece3fefa20ddfc8276665ea9605f454187c87cf0addff724b2437
+69,Unsigned development builds,Ready to boot,ARM64,1280,800,06-Development/069-arm64-ready-to-boot.png,47781271a75c82b4f4bbc2b0b55c7b2c97a6d7e0c3efc594995d7e2377748fca
+70,Unsigned development builds,Unsigned build warning in dark mode,,780,620,06-Development/070-unsigned-build-warning-in-dark-mode.png,c1b689e67d6f1ecb66f9ee5fd3c61bb331e1ab159133b4b5024a855829e79737
+71,Installation and recovery,Live session,x86-64,1280,800,07-Recovery/071-x86-64-live-session.png,f4a2a3283412e94e7fbd5700d2511b79ad03dd669cdb0ee388b697f76571c2f8
+72,Installation and recovery,Installed desktop,x86-64,1280,800,07-Recovery/072-x86-64-installed-desktop.png,ef3a1474abc7fc168ad85939084bd73203bd0421d3a40d5c93a5ab974d21c2e8
+73,Installation and recovery,Restored desktop,x86-64,1280,800,07-Recovery/073-x86-64-restored-desktop.png,293372102bd16aef241ee68b1aa6eb2c10fe014ace479bb57463339efaa262ed
+74,Installation and recovery,Review the disk,ARM64,1280,800,07-Recovery/074-arm64-review-the-disk.png,7453d40ca598083d0e5edfd0136fd30b6bb8d08476e66a76dd20a310785236c8
+75,Installation and recovery,Choose optional apps,ARM64,1280,800,07-Recovery/075-arm64-choose-optional-apps.png,9cb9e05d6581968a701bd22529308252f4f7636df4853a19b833048ff21d9423
+76,Installation and recovery,Set up local sign-in,ARM64,1280,800,07-Recovery/076-arm64-set-up-local-sign-in.png,ee77b5c8304e982dadcb15113ed13929fab8bdd49ad5464da80b1cd33515f103
+77,Installation and recovery,Confirm installation,ARM64,1280,800,07-Recovery/077-arm64-confirm-installation.png,cbee5c4a1538f9227276e920b12d1c7ee42c90a24cc58c3bd1d8f259769dbcdf
+78,Installation and recovery,Ready to boot,ARM64,1280,800,07-Recovery/078-arm64-ready-to-boot.png,c3730171d94b3ac2b89c8fb30ab9f4094dc993bd18707a583eaf3ba3eefb04ae
+79,Encrypted home experiments,Review the disk,x86-64,1280,800,08-Home/079-x86-64-review-the-disk.png,4d8dff59ba14f16dc3bdf81155dde55f9b94d53aac7eb37bc1723fae62fbfe0b
+80,Encrypted home experiments,Encrypted home option,x86-64,760,504,08-Home/080-x86-64-encrypted-home-option.png,929ed752cca446e94b1ed5853f96044a3f0365e0f491251e2c2362ac343776de
+81,Encrypted home experiments,Choose optional apps,x86-64,1280,800,08-Home/081-x86-64-choose-optional-apps.png,b72ef1ebcec7fbe5355afbbec296f262a9113ca8c478ee9a0daacb73f955b375
+82,Encrypted home experiments,Set up local sign-in,x86-64,1280,800,08-Home/082-x86-64-set-up-local-sign-in.png,5ea4efa695454683647d0eae30ceba061615eb959222f7ef3a7543281262551d
+83,Encrypted home experiments,Confirm installation,x86-64,1280,800,08-Home/083-x86-64-confirm-installation.png,5c6b5fad8083c2643eacced3f688821fe26e8baf80fb92e6f82f7a4b51a32216
+84,Encrypted home experiments,Ready to boot,x86-64,1280,800,08-Home/084-x86-64-ready-to-boot.png,71a10bf4bf00b871c941c15913e8988f9836992a7a34eef6957fe2c01d6f472f
+85,Encrypted home experiments,Unlock home at startup,x86-64,1280,800,08-Home/085-x86-64-unlock-home-at-startup.png,755e0b8aaad7182ec28d7e056642af5cfde89d27d7deb8c15316da7dcc640b68
+86,Encrypted home experiments,Installed desktop,x86-64,1280,800,08-Home/086-x86-64-installed-desktop.png,4e3d799ab2b417012e5724044d1e3f74bd49042ab9c8e458a6a0e999d1b40122
+87,Encrypted home experiments,Home unlock after restore,x86-64,1280,800,08-Home/087-x86-64-home-unlock-after-restore.png,40375a04264e31e14092bd17335e92f19579478b7628bce52b6ebca0527ab24d
+88,Encrypted home experiments,Restored desktop,x86-64,1280,800,08-Home/088-x86-64-restored-desktop.png,aee8754628711521bd67de3387becb189114540174c05076e4a828194dd60cb4
+89,Encrypted home experiments,Review the disk,ARM64,1280,800,08-Home/089-arm64-review-the-disk.png,65d5d77291130418e48ba852691fd10cb34fddb3b1964d40fb67d3112765dad1
+90,Encrypted home experiments,Choose optional apps,ARM64,1280,800,08-Home/090-arm64-choose-optional-apps.png,42731c5ecd28e7ec6534692f57450a0e59d9c8f3e7d4e021f4c7235dc08ea065
+91,Encrypted home experiments,Set up local sign-in,ARM64,1280,800,08-Home/091-arm64-set-up-local-sign-in.png,ebd32283f483242ec402338f697735dddda09475962de12e6fa4db8dc037b39b
+92,Encrypted home experiments,Confirm installation,ARM64,1280,800,08-Home/092-arm64-confirm-installation.png,764a8d527e601ff28439e6000c2a74db97aeafe04a3288a6078cb13d91f07db7
+93,Encrypted home experiments,Ready to boot,ARM64,1280,800,08-Home/093-arm64-ready-to-boot.png,8645349efb3aed9101fd965837be2489f8125b5a54583c38469b6c36dca4f222
+94,Encrypted home experiments,Unlock home at startup,ARM64,1280,800,08-Home/094-arm64-unlock-home-at-startup.png,0e041af57ddc9a3aae2fbd558c49c8e3082fbcc2a2aed2390cda6271d564bca3
+95,Display and text sizes,Choose optional apps,1280×800,780,620,09-Layouts/095-1280-800-choose-optional-apps.png,947f3bcdcdad37bb4fc625c5ba061cdb2a0a59a5d2048767c9442a802733dc15
+96,Display and text sizes,Selected apps,1280×800,780,620,09-Layouts/096-1280-800-selected-apps.png,3915e3a3d24f90ae668608b33afe20492f4427447bf357758439a8b48c56f44f
+97,Display and text sizes,Local sign-in,1280×800,780,620,09-Layouts/097-1280-800-local-sign-in.png,e05fa1640ecaf4991b20fd1a589dc262f398c36914c9acf546da3e4e7b849ee7
+98,Display and text sizes,Confirm installation,1280×800,780,620,09-Layouts/098-1280-800-confirm-installation.png,12d0b59b99384e7f9bda3964fcabd79bc429d084912f5f294205f51b16f74a19
+99,Display and text sizes,Review the disk,640×480,600,416,09-Layouts/099-640-480-review-the-disk.png,db3c751dc5cc875622f2deb855e797323dfab1a4b3262ca887818eb724f4c625
+100,Display and text sizes,Disk review in dark mode,640×480,600,416,09-Layouts/100-640-480-disk-review-in-dark-mode.png,ae6c58a629be0198066019ed8e97da6c0f20b47577d3c0ea5c7c1fbf4d5b10af
+101,Display and text sizes,Choose optional apps,640×480,600,416,09-Layouts/101-640-480-choose-optional-apps.png,1230bc91ff222d0ed02e5be8e9c638303160bfea24817a10f42a8f64b45b1d9b
+102,Display and text sizes,Selected apps,640×480,600,416,09-Layouts/102-640-480-selected-apps.png,babce9ad01df535fd38526471825b7eaf7d792e85dd93aea64061c9558cc1686
+103,Display and text sizes,Local sign-in,640×480,600,416,09-Layouts/103-640-480-local-sign-in.png,dc234ef3648f4befbe5698be83718906bb8ceedbb088ed718ad4046d1c668f2b
+104,Display and text sizes,Confirm installation,640×480,600,416,09-Layouts/104-640-480-confirm-installation.png,779978f26f0a0192ad0809eaf587e20e27cc9b9dbea03a5aa0060d9b0bae9da6
+105,Display and text sizes,Ready to boot,640×480,600,416,09-Layouts/105-640-480-ready-to-boot.png,5432391b7c9778a7a54834a0ffe4e14f55f7322b1ce7f4fe61c36cedebe6d782
+106,Display and text sizes,Review the disk,800×600,760,536,09-Layouts/106-800-600-review-the-disk.png,9a311ba95f34a1a7272328eef6093ac7945d8f4df3d1ae106b390f007c7bfb90
+107,Display and text sizes,Disk review in dark mode,800×600,760,536,09-Layouts/107-800-600-disk-review-in-dark-mode.png,aad704e238830e6f6dfe21b5bf296815bf05711bd73ac0b2e00b03709858e54c
+108,Display and text sizes,Choose optional apps,800×600,760,536,09-Layouts/108-800-600-choose-optional-apps.png,6b0feab09569e04c0175b429fd45689492a9badc1c61b32b4c106faff4837cce
+109,Display and text sizes,Selected apps,800×600,760,536,09-Layouts/109-800-600-selected-apps.png,fef103bbc16a9e2dfffe5bb8d325aec86b98f67c3097899ddaf9fd7f29df0a70
+110,Display and text sizes,Local sign-in,800×600,760,536,09-Layouts/110-800-600-local-sign-in.png,82483545e71288889d4fe9037aaeb216022420bc45d67259e42e98ad0ac7fa7e
+111,Display and text sizes,Confirm installation,800×600,760,536,09-Layouts/111-800-600-confirm-installation.png,92a976be0dba46041f681e9e9b50a59362b2842a62f54a89b7794c2d7ef79545
+112,Display and text sizes,Ready to boot,800×600,760,536,09-Layouts/112-800-600-ready-to-boot.png,534fe7895bf9c9c42bd1fb75e647535df66dc7e6d76e400cb947d16e65c61c16
+113,Display and text sizes,Review the disk,large 1280×800,780,620,09-Layouts/113-large-1280-800-review-the-disk.png,1b8e84e141c445608b9bd3b67760a44a4d9765df89b72fd07d9e04f4d23dd613
+114,Display and text sizes,Disk review in dark mode,large 1280×800,780,620,09-Layouts/114-large-1280-800-disk-review-in-dark-mode.png,c638b56c1e7b51359efcf43b90b6d21d35ac53721e0ecc0b2f569af973faa558
+115,Display and text sizes,Docker option,large 1280×800,780,620,09-Layouts/115-large-1280-800-docker-option.png,5f5f178e47807ce3c92b786ab5a46bbb0c465a3cedb5c5994b3ae4d1fee99c53
+116,Display and text sizes,Home encryption option,large 1280×800,780,620,09-Layouts/116-large-1280-800-home-encryption-option.png,c02968ac446752f392264b68fe809744888862db61d38728bd63ef92f0a39b0d
+117,Display and text sizes,Choose optional apps,large 1280×800,780,620,09-Layouts/117-large-1280-800-choose-optional-apps.png,bf97a558eae3b814f548e0d20fbde6240e1a89a4c1623925e8db870c30aaa032
+118,Display and text sizes,Selected apps,large 1280×800,780,620,09-Layouts/118-large-1280-800-selected-apps.png,0c6567f74400b09d92acb515e4d3399fceb4f7ebdb8ecb726cd532209bc7d856
+119,Display and text sizes,Local sign-in,large 1280×800,780,620,09-Layouts/119-large-1280-800-local-sign-in.png,9ab777d6f5d6d349a7547c2169e56fd55c4093ec3c57abbbb1f35cbcc8c8dff9
+120,Display and text sizes,Confirm installation,large 1280×800,780,620,09-Layouts/120-large-1280-800-confirm-installation.png,dfe6b02844d75cb97b5f738cad8c4ce0c2ba5a86cd7158cd8daedbe6b4c3a696
+121,Display and text sizes,Ready to boot,large 1280×800,780,620,09-Layouts/121-large-1280-800-ready-to-boot.png,e4dadf03420beab65f804f5ac16277f9ec6c1d17c1c9c2f58fa59fe6b9f20903
+122,Display and text sizes,Review the disk,large 640×448,600,384,09-Layouts/122-large-640-448-review-the-disk.png,3dff98ec131594e380ebe1d7c860be8dc5eb5693d45aded3d7903c49cba9d478
+123,Display and text sizes,Disk review in dark mode,large 640×448,600,384,09-Layouts/123-large-640-448-disk-review-in-dark-mode.png,4a5828040c89353f2409e6dbd1742476a94510b8421551047e3df6e1b4a11b76
+124,Display and text sizes,Docker option,large 640×448,600,384,09-Layouts/124-large-640-448-docker-option.png,918ebb161ddf872b4f4e42cee606afbcee8eb14eb6b3c567fc344a171ae1d525
+125,Display and text sizes,Home encryption option,large 640×448,600,384,09-Layouts/125-large-640-448-home-encryption-option.png,b0ea1d0fb762d92d12a43cb6d4fbcfc57b1f66ceb02b71ea015980d6d9ebfa65
+126,Display and text sizes,Choose optional apps,large 640×448,600,384,09-Layouts/126-large-640-448-choose-optional-apps.png,29faf79005d4d2d782f6dcf19dd56e21782439a7e4468ff0a8ed5ab6c8b6bd3a
+127,Display and text sizes,Selected apps,large 640×448,600,384,09-Layouts/127-large-640-448-selected-apps.png,27b837bdfa589a32e760827ec233779c7970fa7c5e656365dfede2dc6a054527
+128,Display and text sizes,Local sign-in,large 640×448,600,384,09-Layouts/128-large-640-448-local-sign-in.png,ac309c712ffd61629377613b24be1b9ef2c5f82e26e538c79120b7eb31c2c4a7
+129,Display and text sizes,Confirm installation,large 640×448,600,384,09-Layouts/129-large-640-448-confirm-installation.png,20f052a22cf71791c2d6ad972110d5c78e78109bd5e6bb81568cb4cdc5dbf3c2
+130,Display and text sizes,Ready to boot,large 640×448,600,384,09-Layouts/130-large-640-448-ready-to-boot.png,b3366cbcb126c41ac53e67df1166089790db300a58175a6074c305ad2d2184e0
+131,Display and text sizes,Review the disk,large 800×568,760,504,09-Layouts/131-large-800-568-review-the-disk.png,e1a13f2b4dc1474f5a448352ddec3abe86697ed61f9a85fb331340c28a3a9acc
+132,Display and text sizes,Disk review in dark mode,large 800×568,760,504,09-Layouts/132-large-800-568-disk-review-in-dark-mode.png,774afe8f2432f39488f1a723bd8bc873d246e5137ccf224934742b4b72bef8af
+133,Display and text sizes,Docker option,large 800×568,760,504,09-Layouts/133-large-800-568-docker-option.png,8aabbad3e9cd74cb440c45086d7aa1ab1c67a18ff8312b4103cd3ff05777add5
+134,Display and text sizes,Home encryption option,large 800×568,760,504,09-Layouts/134-large-800-568-home-encryption-option.png,28d273a08e591970ab35e6a2803b6d02632e3785c73b599efd3ac166d15fb801
+135,Display and text sizes,Choose optional apps,large 800×568,760,504,09-Layouts/135-large-800-568-choose-optional-apps.png,09fe92c8e0b38c25bf6abe3e0f2fe2ce9aab4d38135312b126624c4eac3e421b
+136,Display and text sizes,Selected apps,large 800×568,760,504,09-Layouts/136-large-800-568-selected-apps.png,6149f416872a3f1ccd3246b6f630756fdfe7d963ce75f1588aa5546fb1c20384
+137,Display and text sizes,Local sign-in,large 800×568,760,504,09-Layouts/137-large-800-568-local-sign-in.png,2853d56c4c1d75ac37467fd4349664aeee7a6b84a9cb782790dfe9a1099f1835
+138,Display and text sizes,Confirm installation,large 800×568,760,504,09-Layouts/138-large-800-568-confirm-installation.png,1a46c3fc0c7933361664ac9752b3dcfa32e2bca3f8cfcb63cd5e2e9f9c066d8d
+139,Display and text sizes,Ready to boot,large 800×568,760,504,09-Layouts/139-large-800-568-ready-to-boot.png,074d634f466d322a90977d18e1f85e6a9e0932e0417355f05def87ca0d0e22e2
+140,Display and text sizes,Review the disk,large 814×648,774,584,09-Layouts/140-large-814-648-review-the-disk.png,55d25d8fdca5ea36e1020ce951059f05970911b5156400584b57a44ccd38a350
+141,Display and text sizes,Disk review in dark mode,large 814×648,774,584,09-Layouts/141-large-814-648-disk-review-in-dark-mode.png,4670242d615fcdc687dd3548ae3c6782e70ec69b96cd903b660441da10f4d0b4
+142,Display and text sizes,Docker option,large 814×648,774,584,09-Layouts/142-large-814-648-docker-option.png,7798aedba341f0abb107dd2be23e05123a204a9127c50e24718c16ad778d8c8d
+143,Display and text sizes,Home encryption option,large 814×648,774,584,09-Layouts/143-large-814-648-home-encryption-option.png,8ec9ebf60a6e591ebbe1b59c918d5e41e7d364e126b4109b299859df391d81b6
+144,Display and text sizes,Choose optional apps,large 814×648,774,584,09-Layouts/144-large-814-648-choose-optional-apps.png,164446dc0c44bef09e74d996734a94520161f16f766354ab4ef7333ef8db5802
+145,Display and text sizes,Selected apps,large 814×648,774,584,09-Layouts/145-large-814-648-selected-apps.png,1975b40a6be59a6134b186721ba6938dd0d4b77c9ffcfbbff3ff32176e08ea65
+146,Display and text sizes,Local sign-in,large 814×648,774,584,09-Layouts/146-large-814-648-local-sign-in.png,5f31c42899d2b6d081ea2ed7a745520cb5155450d6198490151d4480a8426516
+147,Display and text sizes,Confirm installation,large 814×648,774,584,09-Layouts/147-large-814-648-confirm-installation.png,9af46d8e405446377dc223754cf92c26b55325e4f5f0da04d900ada0eefc016a
+148,Display and text sizes,Ready to boot,large 814×648,774,584,09-Layouts/148-large-814-648-ready-to-boot.png,3033c6de55b2b5fda1f51ade7c7e07f4483b8c25b3d510fa35ed562c28b45285
+149,Display and text sizes,Home encryption option,normal 1280×800,780,620,09-Layouts/149-normal-1280-800-home-encryption-option.png,1f504986907d5f846c62afb547c090da324e7f27c7bc5cfcc21058069f27c07b
+150,Display and text sizes,Review the disk,normal 640×448,600,384,09-Layouts/150-normal-640-448-review-the-disk.png,eea13098617b818fc48de86b812dd7851112f5a89877b14d78b2d6ac39ffe13e
+151,Display and text sizes,Disk review in dark mode,normal 640×448,600,384,09-Layouts/151-normal-640-448-disk-review-in-dark-mode.png,e3d54b53de020aa87fd437fa026f82cb2f8c328035669e11ef861876ebeac801
+152,Display and text sizes,Docker option,normal 640×448,600,384,09-Layouts/152-normal-640-448-docker-option.png,fe51c9cee52c6bd72c2182e578a7f1308a45bccd4da86198ac0d75afafa53bc2
+153,Display and text sizes,Home encryption option,normal 640×448,600,384,09-Layouts/153-normal-640-448-home-encryption-option.png,6a00161be5cfb308557d5ca28795af4bba7097faeb7edcd8bd430d1ffe8dc1d2
+154,Display and text sizes,Choose optional apps,normal 640×448,600,384,09-Layouts/154-normal-640-448-choose-optional-apps.png,2d4d0dcc6418cd63664b577b2b598c7abfb7950678f41326373a51e8d51295c1
+155,Display and text sizes,Selected apps,normal 640×448,600,384,09-Layouts/155-normal-640-448-selected-apps.png,c85ce246155bdb3a4a21fdaedcf89be1f78ab3da1fd61bf8896ab7a258077199
+156,Display and text sizes,Local sign-in,normal 640×448,600,384,09-Layouts/156-normal-640-448-local-sign-in.png,1af19df507a2701d0dd29c40a188cd0803bb411e55fcb0653f357d9b19f92758
+157,Display and text sizes,Confirm installation,normal 640×448,600,384,09-Layouts/157-normal-640-448-confirm-installation.png,39b4c2cf56f228bb18ee0019e4d32236a856cce509efe2f1d9684b551c0e366d
+158,Display and text sizes,Ready to boot,normal 640×448,600,384,09-Layouts/158-normal-640-448-ready-to-boot.png,5ada9f9040fac29d74f71fc1f7b2978cb222462754e5a9cdddf3761462f15a01
+159,Display and text sizes,Review the disk,normal 800×568,760,504,09-Layouts/159-normal-800-568-review-the-disk.png,817fade716b0fa3ac9acfcab492fd7dad454cac2070cbc48142d972da1dd4743
+160,Display and text sizes,Disk review in dark mode,normal 800×568,760,504,09-Layouts/160-normal-800-568-disk-review-in-dark-mode.png,355be39ee612b000211ceac3bd2b09f291249bd3ee39216664106b1dd065606c
+161,Display and text sizes,Docker option,normal 800×568,760,504,09-Layouts/161-normal-800-568-docker-option.png,78c799616297495f6735d57a21fbb9d52c208708e5ae58ffe7d775f2ebab4ce6
+162,Display and text sizes,Choose optional apps,normal 800×568,760,504,09-Layouts/162-normal-800-568-choose-optional-apps.png,f6b7d9b37963d2e7813f80b248b5462c45686fee4f7e4ea156b6dac8d4e5a581
+163,Display and text sizes,Local sign-in,normal 800×568,760,504,09-Layouts/163-normal-800-568-local-sign-in.png,3d1314a351e59a4cf58124a50eb0f399becdc936e4a04c17d9f20e1ce45ddc38
+164,Display and text sizes,Confirm installation,normal 800×568,760,504,09-Layouts/164-normal-800-568-confirm-installation.png,f355d16e06aca0f9ffe2b43be208fb702fda7c4901125164c94344bcd6bc7a99
+165,Display and text sizes,Ready to boot,normal 800×568,760,504,09-Layouts/165-normal-800-568-ready-to-boot.png,86c2135292303def35dab497e4b41808f68ffd6182591763f2e9d76b75de7fb3
+166,Display and text sizes,Review the disk,normal 814×648,774,584,09-Layouts/166-normal-814-648-review-the-disk.png,d7916c52a5d2f8ff2dbf0df7dcdcb59607c2f84a7bff2378b4c025d6f0d99bc0
+167,Display and text sizes,Disk review in dark mode,normal 814×648,774,584,09-Layouts/167-normal-814-648-disk-review-in-dark-mode.png,f1289309b3e4a05e54191f743e0b3c8624cb310ae9a09c7a29d7f478c71278f8
+168,Display and text sizes,Docker option,normal 814×648,774,584,09-Layouts/168-normal-814-648-docker-option.png,07b58a3c1e71a46f9c14747c0529d595000dc0615e27250cb594a78d98a9e699
+169,Display and text sizes,Home encryption option,normal 814×648,774,584,09-Layouts/169-normal-814-648-home-encryption-option.png,19191e1513eb573b4ad97292696a272ee7cfbebcb08a051257b249d7e66bf56b
+170,Display and text sizes,Choose optional apps,normal 814×648,774,584,09-Layouts/170-normal-814-648-choose-optional-apps.png,5612704f87abbdfe7ebd0a46fbb6a91af500d51b8a57dd4a863b9325929607d9
+171,Display and text sizes,Selected apps,normal 814×648,774,584,09-Layouts/171-normal-814-648-selected-apps.png,8a2808f4daba39c847341151b2b5abc77e8ba945904e3701071c7df13f23919e
+172,Display and text sizes,Local sign-in,normal 814×648,774,584,09-Layouts/172-normal-814-648-local-sign-in.png,05079517ca221d60082ac882c232330398b6cc81649c47f1e86f7cdbe859dff6
+173,Display and text sizes,Confirm installation,normal 814×648,774,584,09-Layouts/173-normal-814-648-confirm-installation.png,bc4e20d433fb6656f6b6939af36594e93a2a9c5770433595d91ad82cd7151ec4
+174,Display and text sizes,Ready to boot,normal 814×648,774,584,09-Layouts/174-normal-814-648-ready-to-boot.png,a97a68dbd80ae5ea0e3928aeaed10cf43d1f7b12ed48284ed1709a49be484437
+175,Display and text sizes,Selected apps,tab 1280×800,780,620,09-Layouts/175-tab-1280-800-selected-apps.png,39be09cd3dee858299960b0f518e98da927f341dabc7e45518819f9b6b3a0833
+176,Display and text sizes,Choose optional apps,tab 640×448,600,384,09-Layouts/176-tab-640-448-choose-optional-apps.png,23924286a005f09ede627dbd8bdb2a5675ba056621f3cbde99171684d96fda46
+177,Display and text sizes,Selected apps,tab 640×448,600,384,09-Layouts/177-tab-640-448-selected-apps.png,f3152e5b243d3dd3ff9393fd2a815d5901730a97276ada06ae421769de516db9
+178,Display and text sizes,Choose optional apps,tab 800×568,760,504,09-Layouts/178-tab-800-568-choose-optional-apps.png,1b1ca9c8f3ad58b45ab5c2598df2cb184eac589515960b50469469ad8deaa5af
+179,Display and text sizes,Selected apps,tab 800×568,760,504,09-Layouts/179-tab-800-568-selected-apps.png,6d405d54db08409c0140f633e8976ecd8c4eaad61a08c2be4149dc4ace3822c5
+180,Display and text sizes,Choose optional apps,te×t 1280×800,780,620,09-Layouts/180-te-t-1280-800-choose-optional-apps.png,58e117c2015ebf1d7ef4094b243464dd596fdc1ae4a2355040751074b6ad3ce2
+181,Display and text sizes,Selected apps,te×t 1280×800,780,620,09-Layouts/181-te-t-1280-800-selected-apps.png,27740ffb5921ee25c6a49617e386f4d63b2e4c7b7c214dcb6392a7a28360f3ae
+182,Display and text sizes,Choose optional apps,te×t 640×448,600,384,09-Layouts/182-te-t-640-448-choose-optional-apps.png,4462b174837a7fef3d1a9526adcd7d43b033cb75a4376d854d60ead63704f6f7
+183,Display and text sizes,Selected apps,te×t 640×448,600,384,09-Layouts/183-te-t-640-448-selected-apps.png,327c7022212a2fdedd0b003c0efe1c9e3771471dee84a7786fdac7caba8e04bf
+184,Display and text sizes,Choose optional apps,te×t 800×568,760,504,09-Layouts/184-te-t-800-568-choose-optional-apps.png,4864c54ff178a1cb868eac901634d810c48a584ed5ff9c565ca000915438e874
+185,Display and text sizes,Selected apps,te×t 800×568,760,504,09-Layouts/185-te-t-800-568-selected-apps.png,01d3b067bd79f20712b84f3a751b4c0aa5f9af7207e0a4f39c7250fd714c1241
+186,Display and text sizes,Review the disk,updated 813×648,773,584,09-Layouts/186-updated-813-648-review-the-disk.png,caa88dcd22d2434b816898701b09b91eb56e21c4c11efde4e26ac04353563945
+187,Display and text sizes,Disk review in dark mode,updated 813×648,773,584,09-Layouts/187-updated-813-648-disk-review-in-dark-mode.png,e202f5e8c7f25f6d6bf3e46c5adcb233c5dbb9f1759e048a70a3cf224487a404
+188,Display and text sizes,Choose optional apps,updated 813×648,773,584,09-Layouts/188-updated-813-648-choose-optional-apps.png,9b94ac5d33719815ad2686aa5a80eefd8edd7a67cacfa77bcc7d583fe8eb9fdf
+189,Display and text sizes,Selected apps,updated 813×648,773,584,09-Layouts/189-updated-813-648-selected-apps.png,e6114f49babf27669641c4b0ff1e0b097445706431f659d41efee68b802108a5
+190,Display and text sizes,Local sign-in,updated 813×648,773,584,09-Layouts/190-updated-813-648-local-sign-in.png,c24509dddec6853713d02c20482def0ed1e119e5c106b9d878c5a847e6a0a740
+191,Display and text sizes,Confirm installation,updated 813×648,773,584,09-Layouts/191-updated-813-648-confirm-installation.png,e90ff83244d499558e58ccfb48e84c0c14c106f515b11d27e5529b1be53f7e9a
+192,Display and text sizes,Ready to boot,updated 813×648,773,584,09-Layouts/192-updated-813-648-ready-to-boot.png,86ddbf1dd1bdc7d9ea0da5b902533b4f9ad4f7a68c4e665ff6b224d1f1537bdd
+193,Display and text sizes,Choose optional apps,updated 814×648,774,584,09-Layouts/193-updated-814-648-choose-optional-apps.png,c9ef66d7e1dade7c17f2f6b6fea3a577db38edd264d391d21eed3fb9735145a3
+194,Display and text sizes,Selected apps,updated 814×648,774,584,09-Layouts/194-updated-814-648-selected-apps.png,6f4d0cd4d47e1df75ba39026c5a2536a92a1fa74124a2151b82cccfeffbe21d3
+195,Earlier designs and tests,Browser after installation,x86-64,1280,800,10-Earlier/195-x86-64-browser-after-installation.png,de72cfa52cbc2fcfe2ba887d5e121b0f16a7daf43b46d2b61f6e9ba594a5d378
+196,Earlier designs and tests,Browser after restore,x86-64,1280,800,10-Earlier/196-x86-64-browser-after-restore.png,6e86aafb316141cc489e2070e24eb7030ad400fc26811f1f0ccb030b7056bf64
+197,Earlier designs and tests,Amd small,x86-64,576,360,10-Earlier/197-x86-64-amd-small.png,22e6cece12dab564b6d061bd638bc610a091bee59248c006d2b2673d9021a78d
+198,Earlier designs and tests,Browser address,x86-64,1120,700,10-Earlier/198-x86-64-browser-address.png,a06dc4a6a458c5f6c67c021d11f63c3e044b5e558fcc93c2efee67d07fb059d1
+199,Earlier designs and tests,Browser after installation,x86-64,900,124,10-Earlier/199-x86-64-browser-after-installation.png,0c4d666c051e50c6f11b2eb5ad3fb14de0b3866e3a3f4788f6d94eae14d7c3d6
+200,Earlier designs and tests,Browser after restore,x86-64,920,124,10-Earlier/200-x86-64-browser-after-restore.png,11725215a3d852e621b7d1d406c8f9fe277107a5b7f8baf7250cab070e10b87e
+201,Earlier designs and tests,Browser after restore,x86-64,900,124,10-Earlier/201-x86-64-browser-after-restore.png,30deb4377ccd4fd236ae7d17c263dd73f0d9161109081da21563a9b3d1befe94
+202,Earlier designs and tests,Offline desktop,x86-64,760,475,10-Earlier/202-x86-64-offline-desktop.png,3622d846153aea92b59426bdf6ab829d914a5e9666b5f33b95c6b8c27fcc90da
+203,Earlier designs and tests,Desktop,x86-64,1280,800,10-Earlier/203-x86-64-desktop.png,398121a5d90bab1f6271f63c89587721caa25a6ac01d4cb5e53233a928b0b89e
+204,Earlier designs and tests,Desktop,x86-64,1280,800,10-Earlier/204-x86-64-desktop.png,97e521d63a2f2b63377f72684cf5caa95767e59ea658acd35fb46383372c7f30
+205,Earlier designs and tests,Arm small,ARM64,640,400,10-Earlier/205-arm64-arm-small.png,d25252c05038f56d1643d1f586fd22391cdc83da5ac6ba23d2d5e73533349b9e
+206,Earlier designs and tests,Panel detail,ARM64,400,100,10-Earlier/206-arm64-panel-detail.png,1d95a50d44ef15cc5ff9dd6c60ea1404fc81191434ff4c6fbc7d37cdfc55709e
+207,Earlier designs and tests,Browser address,ARM64,920,124,10-Earlier/207-arm64-browser-address.png,ba2ac32cff25b97792129be394217e2113dc759d38e051c35d8f606d06793a43
+208,Earlier designs and tests,Browser after installation,ARM64,900,124,10-Earlier/208-arm64-browser-after-installation.png,6083ca73c913b52b314b67367130ec73f07cf26ee9f469b74301259427564011
+209,Earlier designs and tests,Browser after restore,ARM64,900,124,10-Earlier/209-arm64-browser-after-restore.png,23ca975c30a72dc2934e7393eb72a3d70a26894538c7ef5aeaf4762ac8adace4
+210,Earlier designs and tests,Offline desktop,ARM64,730,456,10-Earlier/210-arm64-offline-desktop.png,a7090163de4a431f64082893df52aa8deec3565a3ffe98eb5907d154b964973d
+211,Earlier designs and tests,Desktop,ARM64,1280,800,10-Earlier/211-arm64-desktop.png,b21dbdd70bc1b5702c586822a13ca61eaf124f3e9933cd454190cb16d36bca48
+212,Earlier designs and tests,Desktop,ARM64,1280,800,10-Earlier/212-arm64-desktop.png,fb7cedd4fa6fc2990810b9b1299b0791572a3eab3a980080dd2ec38b604de993
+213,Earlier designs and tests,Review the disk,,754,599,10-Earlier/213-review-the-disk.png,2414a62d979370f782816da827dd9bb8110cb01e0cdf7865d4f7104c5f9b468f
+214,Earlier designs and tests,Review the disk,,754,599,10-Earlier/214-review-the-disk.png,87918256d82836396db48333e80f03c494e153b8204a304f4f94fbfa0f1273d2
+215,Earlier designs and tests,Review the disk,,754,599,10-Earlier/215-review-the-disk.png,6f0a1a9c0ca255bd52c97f64d22ac9954dce8dfa437e77ebd4ba010df68bc16d
+216,Earlier designs and tests,Disk review in dark mode,,754,599,10-Earlier/216-disk-review-in-dark-mode.png,80058454b77f25cf69020cc3e59dd51b29234f3ae9e37128d04c6ddf5238d867
+217,Earlier designs and tests,Disk review in dark mode,,754,599,10-Earlier/217-disk-review-in-dark-mode.png,dc1a9e2f0e9f97fc77e574db240d51133361ce0f18763a5fe93a52f9460a6c5c
+218,Earlier designs and tests,Disk review in dark mode,,754,599,10-Earlier/218-disk-review-in-dark-mode.png,e1558d110df3b51b0e97921cdf2f18fb69275957e51ee1608b8683576bc806fe
+219,Earlier designs and tests,Disk review in dark mode,,754,599,10-Earlier/219-disk-review-in-dark-mode.png,a3677bf5e668679565d8f1f8fc805d2ca3b4fc23650e2c8d80dc613d161e5c98
+220,Earlier designs and tests,Disk review in dark mode,,754,599,10-Earlier/220-disk-review-in-dark-mode.png,3cadb427694cedb988ed3157d832c1ecf5e03803d397a2c70b4d0c9cd36a6bdc
+221,Earlier designs and tests,Choose optional apps,,754,599,10-Earlier/221-choose-optional-apps.png,027a6655f9977ea2aa485f620e863ab52f49003a11883a3076e6c7b18e30381e
+222,Earlier designs and tests,Choose optional apps,,754,599,10-Earlier/222-choose-optional-apps.png,8be2c8f56d8f829b1c32fc448ac167de719909bb40afc81569205956a895dd0d
+223,Earlier designs and tests,Choose optional apps,,754,599,10-Earlier/223-choose-optional-apps.png,8682d15ffc6ec81e3e9bf92ba46815cbb3021024c161e53cfdaf832b90cbf541
+224,Earlier designs and tests,Choose optional apps,,754,599,10-Earlier/224-choose-optional-apps.png,3937cc8c52fe9b60c5ad9fac422a81ca2e4ee381ef7eb89f8327f9c9918c10ce
+225,Earlier designs and tests,Choose optional apps,,754,599,10-Earlier/225-choose-optional-apps.png,8a2a6d5fabaf43a352ef3fc2a9c131eed52ccacf0d99ac539197f462cfda7651
+226,Earlier designs and tests,Selected apps,,754,599,10-Earlier/226-selected-apps.png,5d271f21137317b3253ee66abeafd0aa15fa0f6e5351e79e76786089a5f11df5
+227,Earlier designs and tests,Selected apps,,754,599,10-Earlier/227-selected-apps.png,c6fc3b391d7b154bca0d29952feade2d4231b604b67b5384e8a65220f7d4af51
+228,Earlier designs and tests,Selected apps,,754,599,10-Earlier/228-selected-apps.png,2bd60eb175cd0fdb0468a70b447a5d1680f2cd902d30aa28076106481edd5470
+229,Earlier designs and tests,Selected apps,,754,599,10-Earlier/229-selected-apps.png,ba10fc7252ecd9a3a132b1f8116cc6f01c3a2a988ee1b91e7060574152618e9b
+230,Earlier designs and tests,Selected apps,,754,599,10-Earlier/230-selected-apps.png,25cd5cdf7701db700fd23e2bfe5ff4968cd3d30be0c33fcc9931b3b26d995af0
+231,Earlier designs and tests,Local sign-in,,754,599,10-Earlier/231-local-sign-in.png,9bd2db64fe4ba9e9c93c625ae647f2b4b616b0c1182f3a4a93449fb6d9f77b19
+232,Earlier designs and tests,Local sign-in,,754,599,10-Earlier/232-local-sign-in.png,2575ea267bbdc97515debeee67711b31f43e2a509fd55d6673bc428fa3927c50
+233,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/233-confirm-installation.png,0a4769bc994e9afd23fdf6185bc39a5e455dbf24fb232d5a21c2920f94ab19cb
+234,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/234-confirm-installation.png,cf8c9dd7b583853c3cd4ddce486f6787b1d9b3151fa84c82a61aab7ff8de6582
+235,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/235-confirm-installation.png,b1d09f28f47dfc57c4cc1980ce15a581da7f83b707148f4da0e4fc0a244e58c5
+236,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/236-confirm-installation.png,c73843a99709e6b5d31e0f43b760234272b25caf8c2ca4e0f3b943bd59a0e7de
+237,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/237-confirm-installation.png,04c21434caf8e23b4084f8a7d7d471341c72376828b9332b916f4f2e4a95b573
+238,Earlier designs and tests,Confirm installation,,754,599,10-Earlier/238-confirm-installation.png,502d9434150f7ad12bc6951ab570f88e94e5aa1e91aac744a8c115c6260ee034
+239,Earlier designs and tests,Ready to boot,,754,599,10-Earlier/239-ready-to-boot.png,c6394f7998ea7989983072c706ba1322b7ed6f134af5ada52fdc8fc44b17b166
+240,Earlier designs and tests,Installed desktop,,580,363,10-Earlier/240-installed-desktop.png,5f474a9a63d8e2f71c3ce92fb94a4312db247e723b2f35931d6f300f856c09c1
+241,Earlier designs and tests,Panel detail,,640,120,10-Earlier/241-panel-detail.png,d3a34573f300abc053ffe4b32c89abc9ccd71a27053857f15db6f25addfaa704
+242,Earlier designs and tests,Screen,,800,450,10-Earlier/242-screen.png,461d80a2e45849119d0db1de4ae39f87ae4a0dfff754bb0d259fdb71d85408c8
+243,Earlier designs and tests,Verified,,860,538,10-Earlier/243-verified.png,56589f8296d1813031432532b2bbf49c0a02b491ec436024b65769aa384e13f5
+244,Earlier designs and tests,Arm,,520,325,10-Earlier/244-arm.png,9d0121bf5cf435bcac6e00dd281eac0cccdfd4928b6ed4ac7d7521f6c2d741ac
+245,Earlier designs and tests,Examine,,700,438,10-Earlier/245-examine.png,28c066fc63531488ab23724fa64a757b9a5752e81d5776da2eb93873e8a24138
+246,Earlier designs and tests,Guest,,560,350,10-Earlier/246-guest.png,9f63150c4b8247f46b9bfda600b73e3bc9ec82495550638feb3d2b667a2c1817
+247,Original prototype,Repeat live boot,x86-64,1280,800,11-Prototype/247-x86-64-repeat-live-boot.png,c838b8be566b5733390ba1d2f027602e7e59be84b4a81610c3262dfe74718aa0
+248,Original prototype,Live session,x86-64,1280,800,11-Prototype/248-x86-64-live-session.png,a743ecdfd88b6596852ac7a8288fc1401a570796ffed3248df6f12ca360fbe32
+249,Original prototype,Offline desktop,x86-64,1280,800,11-Prototype/249-x86-64-offline-desktop.png,674140f3510ee6bb4029880b4e531a1891d0ac311ebe208a5d7c960a6045c393
+250,Original prototype,Live session,x86-64,1280,800,11-Prototype/250-x86-64-live-session.png,199244e77b138de5cc141f90ddd4a88fcc36b3c7ce109a55e6da54445736805b
+251,Original prototype,Offline desktop,x86-64,1280,800,11-Prototype/251-x86-64-offline-desktop.png,1c7599e18228cb9c332c4073f1b7d53d3e80f44a333fa16770f87037aeee2def
+252,Original prototype,First boot warning,ARM64,1280,800,11-Prototype/252-arm64-first-boot-warning.png,572a5299dc82ce473ebb05f88e011ce60f47d5dd10df4606a230cb743c0f4d42
+253,Original prototype,First session warning,ARM64,720,450,11-Prototype/253-arm64-first-session-warning.png,d10e43dec0c5788400cfc11a7e064d49b618fdceb8816b2643e24f1693e4f680
+254,Display transition,Blank display,x86-64,1280,800,12-Transition/254-x86-64-blank-display.png,2ae356ff20427ad085bc7870c24a3fc1d3cc6c8db876be9619a4dfd8e57d9d28

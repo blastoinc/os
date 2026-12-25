@@ -9,9 +9,11 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). Core and LXQt Desktop boot from disk and from a read-only [live ISO](BUILD.md#live-iso) in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). [Install from the terminal or desktop](INSTALL.md) on a blank virtual disk and restore the first Btrfs checkpoint from live media. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Screenshots](docs/screenshots/README.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
+
+[Browse 254 screenshots](docs/screenshots/README.md) or [download the offline gallery](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) (31.2 MiB).
 
 **Try a private VM build.** On a [prepared Linux host](BUILD.md#host-prerequisites), run `scripts/build-iso arm64 desktop --preview-zip` for Apple silicon or `scripts/build-iso amd64 desktop --preview-zip` for Intel Macs and x86-64 Windows PCs. [Verify the ZIP and extract the ISO](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) before creating a disposable VM. These previews are unsigned.
 
