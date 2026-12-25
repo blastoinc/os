@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "operation": "os.live.clean.v1",
+  "revision": 1,
+  "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
+  "inputs": {
+    "scenario": {"min":0,"max":27,"unit":"clean-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"clean-result"},
+  "examples": [
+    {"id":"core","rule":"Retain the target package files and create a generic DHCP profile.","inputs":{"scenario":0},"expected":0},
+    {"id":"desktop","rule":"Rebuild a Desktop home and leave networking to NetworkManager.","inputs":{"scenario":1},"expected":0},
+    {"id":"login","rule":"Drop login history, home configuration and root data.","inputs":{"scenario":2},"expected":0},
+    {"id":"identity","rule":"Discard host keys, old IDs, random seeds and backup account files.","inputs":{"scenario":3},"expected":0},
+    {"id":"cloud","rule":"Drop cloud-init state, leases, persistent network rules and wireless profiles.","inputs":{"scenario":4},"expected":0},
+    {"id":"logs","rule":"Omit journals, crash data, backups and temporary files.","inputs":{"scenario":5},"expected":0},
+    {"id":"containers","rule":"Exclude Docker and containerd storage.","inputs":{"scenario":6},"expected":0},
+    {"id":"apt","rule":"Remove authentication files, cached downloads and old package lists.","inputs":{"scenario":7},"expected":0},
+    {"id":"boot","rule":"Discard machine boot settings while keeping the kernel.","inputs":{"scenario":8},"expected":0},
+    {"id":"hard-links","rule":"Preserve file modes, hard links and symlinks for retained paths.","inputs":{"scenario":9},"expected":0},
+    {"id":"prior-output","rule":"Refuse to overwrite a previous build.","inputs":{"scenario":10},"expected":1},
+    {"id":"linked-output","rule":"Reject a symbolic link as the output directory.","inputs":{"scenario":11},"expected":1},
+    {"id":"unlocked-user","rule":"Reject a password on the build user.","inputs":{"scenario":12},"expected":1},
+    {"id":"blank-root","rule":"Reject an empty root password field.","inputs":{"scenario":13},"expected":1},
+    {"id":"extra-user","rule":"Refuse additional interactive users.","inputs":{"scenario":14},"expected":1},
+    {"id":"duplicate","rule":"Require unique shadow account records.","inputs":{"scenario":15},"expected":1},
+    {"id":"bad-home","rule":"Refuse a substituted user home.","inputs":{"scenario":16},"expected":1},
+    {"id":"extra-root","rule":"Refuse another account with UID zero.","inputs":{"scenario":17},"expected":1},
+    {"id":"orphan","rule":"Refuse mismatched passwd and shadow entries.","inputs":{"scenario":18},"expected":1},
+    {"id":"missing-user","rule":"Refuse a build without the locked preview account.","inputs":{"scenario":19},"expected":1},
+    {"id":"system-user","rule":"Preserve locked service accounts and Debian nobody.","inputs":{"scenario":20},"expected":0},
+    {"id":"control-file","rule":"Strip a hidden file in a nested system state directory.","inputs":{"scenario":21},"expected":0},
+    {"id":"unknown","rule":"Reject an unknown profile.","inputs":{"scenario":22},"expected":1},
+    {"id":"sudo","rule":"Refuse a member of the administrator group.","inputs":{"scenario":23},"expected":1},
+    {"id":"clean-scan","rule":"Accept a rebuilt filesystem without the previous machine identity.","inputs":{"scenario":24},"expected":0},
+    {"id":"old-id","rule":"Reject the old identity in a new image even when it is outside an ordinary file.","inputs":{"scenario":25},"expected":1},
+    {"id":"boundary","rule":"Find a retained identity split across two sequential reads.","inputs":{"scenario":26},"expected":1},
+    {"id":"invalid-id","rule":"Reject a missing or malformed original build identity.","inputs":{"scenario":27},"expected":1}
+  ]
+}

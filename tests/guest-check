@@ -7,6 +7,22 @@ if [ "$mode" = live ]; then
     test "$(findmnt -n -o FSTYPE /)" = overlay
     test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
     test "$(cat /sys/block/loop1/ro)" = 1
+    lower=/run/live/base
+    test -f "$lower/etc/machine-id"
+    test ! -s "$lower/etc/machine-id"
+    test -s /etc/machine-id
+    test -f "$lower/etc/fstab"
+    test ! -s "$lower/etc/fstab"
+    test "$(readlink "$lower/var/lib/dbus/machine-id")" = /etc/machine-id
+    test -f "$lower/etc/netplan/90-blasto.yaml"
+    test -f "$lower/home/blasto/.profile"
+    test ! -e "$lower/home/blasto/.cache"
+    test ! -e "$lower/home/blasto/desktop.log"
+    test -d "$lower/var/log"
+    test -z "$(ls -A "$lower/var/log")"
+    test ! -e "$lower/var/lib/cloud/instance"
+    test ! -e "$lower/var/lib/systemd/random-seed"
+    echo BLASTO_CLEAN_BASE
     test ! -e "$HOME/live-session-test"
     touch "$HOME/live-session-test"
     test -f "$HOME/live-session-test"
