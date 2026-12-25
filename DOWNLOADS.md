@@ -104,7 +104,7 @@ Each QEMU guest boots its verified optical image with five labeled 24 MiB test d
 | SATA | `ahci` |
 | VMware PVSCSI | `vmw_pvscsi` on amd64. Unavailable on this arm64 kernel. |
 
-See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. The test does not enable new installer disk models.
+See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. For separate [firmware, installation and rollback checks](INSTALL.md#test-a-storage-controller), try QEMU NVMe or VirtIO SCSI on either CPU. Our reference UEFI firmware could read the boot file on neither arm64 AHCI nor amd64 PVSCSI. These combinations remain unavailable to the installer test.
 
 ## Virtual Ethernet tests
 
