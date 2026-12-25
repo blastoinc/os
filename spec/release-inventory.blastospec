@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.release.inventory.v1",
+  "revision": 1,
+  "purpose": "Bind installed packages, exact source versions, additional source fields and unmodified notices to a verified live-image base.",
+  "inputs": {
+    "scenario": {"min":0,"max":24,"unit":"inventory-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"inventory-state"},
+  "examples": [
+    {"id":"installed","rule":"Accept a complete installed package set.","inputs":{"scenario":0},"expected":1},
+    {"id":"held","rule":"Include packages that are on hold.","inputs":{"scenario":1},"expected":1},
+    {"id":"shared","rule":"Retain architecture-independent packages.","inputs":{"scenario":2},"expected":1},
+    {"id":"bin-nmu","rule":"Use the explicit Debian source version for a binary rebuild.","inputs":{"scenario":3},"expected":1},
+    {"id":"linked","rule":"Retain wrapped Built-Using and Static-Built-Using references with their exact versions.","inputs":{"scenario":4},"expected":1},
+    {"id":"incomplete","rule":"Stop on a half-configured package.","inputs":{"scenario":5},"expected":0},
+    {"id":"foreign","rule":"Reject a binary for the other CPU.","inputs":{"scenario":6},"expected":0},
+    {"id":"drift","rule":"Require exact agreement with the local binary inventory.","inputs":{"scenario":7},"expected":0},
+    {"id":"tool","rule":"Require Blasto guest tools for the target CPU.","inputs":{"scenario":8},"expected":0},
+    {"id":"unversioned","rule":"Reject a source reference with no exact version.","inputs":{"scenario":9},"expected":0},
+    {"id":"boot","rule":"Read the pinned BusyBox and GRUB package metadata and notices.","inputs":{"scenario":10},"expected":1},
+    {"id":"boot-arch","rule":"Reject a wrong-architecture live package.","inputs":{"scenario":11},"expected":0},
+    {"id":"boot-hash","rule":"Require a matching digest for each boot package.","inputs":{"scenario":12},"expected":0},
+    {"id":"boot-missing","rule":"Detect a missing boot tool.","inputs":{"scenario":13},"expected":0},
+    {"id":"boot-duplicate","rule":"Reject repeated boot artifacts.","inputs":{"scenario":14},"expected":0},
+    {"id":"boot-link","rule":"Reject symbolic links as boot package inputs.","inputs":{"scenario":15},"expected":0},
+    {"id":"notices","rule":"Retain the original notice bytes and their digests.","inputs":{"scenario":16},"expected":1},
+    {"id":"doc-link","rule":"Follow an in-tree Debian documentation directory link.","inputs":{"scenario":17},"expected":1},
+    {"id":"missing-notice","rule":"Identify a missing notice for manual review.","inputs":{"scenario":18},"expected":2},
+    {"id":"outside","rule":"Leave links outside the approved documentation tree unresolved.","inputs":{"scenario":19},"expected":2},
+    {"id":"duplicate-notice","rule":"Store identical notices once while accounting for both packages.","inputs":{"scenario":20},"expected":1},
+    {"id":"no-docs","rule":"Stop if the disk yields no usable package notices.","inputs":{"scenario":21},"expected":0},
+    {"id":"cycle","rule":"Report a repeated directory link as unresolved.","inputs":{"scenario":22},"expected":2},
+    {"id":"unsafe-name","rule":"Refuse unsafe package paths.","inputs":{"scenario":23},"expected":0},
+    {"id":"duplicate-field","rule":"Reject ambiguous package metadata.","inputs":{"scenario":24},"expected":0}
+  ]
+}
