@@ -166,7 +166,23 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 | Confirm version 1, identical pre-upgrade dpkg status checksum and clean audit | Passed | Passed |
 | Retain the home marker, discard the failing script's system marker and authenticate again | Passed | Passed |
 
-See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
+See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. The tests below cover a separate interruption during APT. Neither test qualifies a Mac or Windows host.
+
+### Power loss during APT
+
+On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-and-power-loss-during-apt) ran offline on fresh 4 GiB Core disks using the [same ISOs as the setup interruption test](#power-loss-during-setup).
+
+| Observation | amd64 | arm64 |
+| --- | --- | --- |
+| Runner commit | `d90a6ba` | `4044733` |
+| Available data space when APT refused the upgrade | 448 MiB | 448 MiB |
+| Version 1, package database and read-only subvolume list unchanged after refusal | Passed | Passed |
+| Released reservation, verified a new checkpoint and stopped the VM during version 2 configuration | Passed | Passed |
+| Restored version 1, identical dpkg status checksum, clean audit and retained home file | Passed | Passed |
+| Found version 2 and the interruption marker only in the displaced system | Passed | Passed |
+| QCOW2 consistency checks after the stop and after the restored boot | Passed twice | Passed twice |
+
+The first instrumentation attempt on each CPU missed a signal in buffered APT output. The passing runs signalled through the guest console after flushing the new payload. They cover an abrupt VM stop at that point. They do not simulate lost controller writes, metadata exhaustion or a second interruption during recovery.
 
 ## Installed kernel recovery
 
