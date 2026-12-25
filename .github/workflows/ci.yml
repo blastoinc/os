@@ -99,6 +99,7 @@ jobs:
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
           PACKAGE_CHECK: ${{ inputs.package_check || 'simulate' }}
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: |
           export PATH="/usr/sbin:$PATH"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
