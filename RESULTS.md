@@ -32,6 +32,19 @@ Development tests on December 25, 2026 UTC installed LXQt from the read-only ISO
 
 Both guests then booted the matching Core ISO, verified a checkpoint, cancelled a restore and completed a confirmed restore. After reboot, the desktop came back, the home marker survived and the newer system marker was absent. These first Desktop runs preceded the APT hook integration. The [isolated APT tests](RECOVERY.md#apt-transaction-checkpoints) cover a failing package transaction separately. See [how to reproduce installation and recovery](INSTALL.md#reproduce-the-checks).
 
+## Developer VM
+
+On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Build from scratch using local files and the default Buildx builder | Passed | Passed |
+| Compose runs the native Blasto adviser as UID 65534 with a read-only root and networking disabled | Passed | Passed |
+| Docker starts after reboot without a network interface from the host | Passed | Passed |
+| The ordinary preview account cannot write to the system daemon socket | Passed | Passed |
+
+The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.
