@@ -426,7 +426,7 @@ RUNNERS = {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
-        "scenario": span("kvm-case", 45),
+        "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
