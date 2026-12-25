@@ -105,7 +105,9 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Check [Docker and signed test packages together](RESULTS.md#docker-and-optional-products-together) in graphical setup and after Btrfs recovery on both CPUs.
 - [x] Retest Docker with [on-demand Blasto product downloads](RESULTS.md#on-demand-setup-and-separate-consent) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
-- [ ] Confirm native KVM boots on amd64 and arm64, local libvirt sessions, graphical management and nested-host limitations.
+- [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
+- [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#native-hosts-and-acceleration). Compare compiler output with x86-64 and execute selected ARM64 policies directly.
+- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Verify local libvirt sessions, graphical management and nested-host limitations.
 
 ## 7. Ordered AI checklist
 

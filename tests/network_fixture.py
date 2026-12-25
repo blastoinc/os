@@ -42,9 +42,15 @@ def connected(arch, scenario, *choice):
                  f"guest {arch} --profile core --network-test internet --recover --timeout 4800"]
         if choice == ("upgrade",):
             steps[1] += " --test-debian-upgrade"
+        elif choice == ("tcg",):
+            steps = steps[:1]
         elif choice not in ((), ("simulate",)):
             assert run.returncode == 2 and not run.stdout
             return 3
+        if scenario == 29 and choice == ("tcg",):
+            assert run.returncode == 0 and run.stdout.splitlines() == steps + [
+                f"{arch} Core passed the two offline TCG boots."]
+            return 2
         if scenario == 29:
             assert run.returncode == 0 and run.stdout.splitlines()[:2] == steps
             assert len(run.stdout.splitlines()) == 3 and "before and after restore" in run.stdout
