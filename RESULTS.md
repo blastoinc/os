@@ -402,6 +402,19 @@ The amd64 owner declined service setup. Only two library packages and the review
 
 A development digest identifies a particular file. It cannot authenticate a publisher. Both tests used disposable disks. They did not start a trial, create an account or test a production service. Trial length remains a service decision.
 
+### Missing or changed installer downloads
+
+On December 25, 2026 UTC, four disposable QEMU Desktop guests [tested a failed product download](APPS.md#test-an-unavailable-installer). Each used an isolated HTTPS fixture. The product and signup previews made no requests. We then selected Vibe. The server first withheld Stack Installer and on retry changed its contents without changing its length. Both attempts stopped before any write or discard to the target. The graphical tests also checked the reset controls. The unsigned tests required renewed development consent.
+
+| Download fixture | Desktop interface | ISO SHA-256 |
+| --- | --- | --- |
+| [Signed](https://github.com/blastoinc/os/commit/512caa44524651f38465f9ca657a4f949897ce29) | amd64 terminal | `9323dff1b49ce0810cd3fe5c325f478b0ae8bef6b986c63c41fe0c2e5c9522ae` |
+| Signed | arm64 GTK | `a83ecc0146221df73a6d462e530815f9d6b341a13c829386ed00f284f8da4862` |
+| [Unsigned development](https://github.com/blastoinc/os/commit/a7e746b08a716e42fbca04b739757de0654fc6e4) | amd64 terminal | `eb54e530f7f183e31a5c2ed023464808dd4d0edf55491913f0e5bb4e07cdab82` |
+| Unsigned development | arm64 GTK | `0d1964091a703184d41aa621d5eb40a325fc34369c4d635a6a0b69caff51a2c6` |
+
+After declining all products, we installed the base system on the same disk, booted with the virtual network adapter disconnected, restored the installation checkpoint and booted again. Each installed session checked that product tools and pending services were absent. All four virtual disks passed the final consistency check. These tests did not contact the commercial service, enroll a trial or verify a live service outage.
+
 ### Earlier offline packaging tests
 
 
