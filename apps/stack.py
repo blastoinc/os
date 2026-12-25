@@ -1,4 +1,4 @@
-"""Optional desktop apps for media built by a trusted packager."""
+"""Verify desktop products in a separate staging directory."""
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
@@ -81,7 +81,7 @@ def read_index(source, arch, keyring):
 
 
 def packages(source, arch):
-    # A key is placed on the immutable ISO only by the trusted media builder.
+    # The trusted packager supplies the certificate independently during staging.
     # Never accept a key or package path from a live UI request.
     if not source.exists() and not source.is_symlink():
         return {}
@@ -121,7 +121,7 @@ def stage(source, arch, keyring, dest):
         require({n: p.digest for n, p in verified.items()} ==
                 {n: sha for n, (sha, _) in entries.items()}, "Bundle changed while copying")
         # An authentic package may still have been truncated before signing.
-        # Check the complete private copies before making them available on media.
+        # Check the complete private copies before making them available for delivery.
         for name, package in verified.items():
             probe = subprocess.run(["dpkg-deb", "--contents", package.file], timeout=300,
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

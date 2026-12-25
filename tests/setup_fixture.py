@@ -187,10 +187,9 @@ def exercise(arch, case):
             stack.stage(work / "download", arch, FIXTURES / "publisher.asc", bundle)
         if case in (14, 15, 38):
             (bundle / f"vibe-desktop_{arch}.deb").write_bytes(b"wrong")
-        with patch.object(products, "BUNDLE", bundle), patch.object(products, "RUNTIME", libraries), \
-                patch.object(products, "BASE", base), patch.object(products.os, "statvfs",
+        with patch.object(products, "BASE", base), patch.object(products.os, "statvfs",
                 return_value=SimpleNamespace(f_blocks=4096, f_bfree=2048, f_frsize=1024**2)):
-            inventory, warning = products.catalogue(profile, arch)
+            inventory, warning = products.catalogue(profile, arch, verified_download=bundle)
             if bool(warning) != (case in (14, 15, 38)):
                 raise AssertionError(warning)
             if case in (34, 35, 42):
@@ -214,7 +213,7 @@ def exercise(arch, case):
                     (libraries / "SHA256SUMS").write_text(f"{item.digest}  {item.file.name}\n")
             try:
                 plan = products.prepare(actions, trial, disk, arch, inventory,
-                                        policy=(*prefix, tools / f"app-choice-{arch}"),
+                                        policy=(*prefix, tools / f"app-choice-{arch}"), runtime=libraries,
                                         estimator=(*prefix, tools / f"transaction-{arch}"))
             except (Refused, ValueError, FileNotFoundError):
                 return 1

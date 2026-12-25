@@ -206,8 +206,8 @@ RUNNERS = {
         "scenario": span("vm-observation", 39),
     }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
-        "scenario": span("app-media-case", 15),
-    }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
+        "scenario": span("app-media-case", 29),
+    }, span("app-media-result", 1), lambda run, v: run("app-media", v["scenario"])),
     "apps-qualification": ("os.apps.qualification.v1", {
         "scenario": span("qualification-case", 28),
     }, span("qualification-result", 4), lambda run, v: run("qualification", v["scenario"])),

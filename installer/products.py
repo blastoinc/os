@@ -13,9 +13,7 @@ from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
                    decide, packages, regular, write_links)
 from target import LIVE, MIB
 
-BUNDLE = LIVE / "media/blasto/apps"
 BASE = LIVE / "base"
-RUNTIME = LIVE / "media/blasto/app-runtime"
 LIBRARIES = {"libnotify4", "libnss3"}
 ESTIMATOR = "/usr/lib/blasto-live/installed/usr/lib/blasto/transaction"
 TRIAL = "https://blasto.dev/trial/"
@@ -31,15 +29,17 @@ class Plan:
     docker: bool = False
 
 
-def catalogue(profile, arch):
-    if profile != "desktop":
+def catalogue(profile, arch, *, verified_download=None):
+    # Never look for products or publisher keys on installation media.
+    # A command from the live UI cannot supply a package path.
+    if profile != "desktop" or verified_download is None:
         return {}, ""
     try:
-        inventory = packages(BUNDLE, arch)
+        inventory = packages(verified_download, arch)
     except (ValueError, OSError, subprocess.SubprocessError):
         # The base system must remain installable offline. Never treat
         # verification failure as permission to fetch a package elsewhere.
-        return {}, "The app bundle failed verification. Only links are available."
+        return {}, "The product download failed verification. Only links are available."
     return inventory, ""
 
 
@@ -75,6 +75,7 @@ def dependencies(apps, arch, base, runtime):
             needed.remove(name)
     if not needed:
         return {}
+    require(runtime is not None, "Missing runtime library download")
     index = regular(runtime / "SHA256SUMS")
     require(index.stat().st_size < 4096, "Invalid library inventory")
     found = {}
@@ -146,12 +147,12 @@ def batches(plan):
 
 
 def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
-            docker=False, login="review"):
+            docker=False, login="review", runtime=None):
     plan = select(actions, trial, disk.profile, arch, inventory, policy)
     require(type(docker) is bool, "Invalid Docker choice.")
     if not plan.apps and not docker:
         return plan
-    files = dependencies(plan.apps, arch, BASE, RUNTIME)
+    files = dependencies(plan.apps, arch, BASE, runtime)
     files.update({name + "-desktop": item for name, item in plan.apps.items()})
     if docker:
         files.update(engine_setup.packages(arch, login))

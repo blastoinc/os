@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Build a private signed app payload. No private software is included by default."""
+"""Verify signed client downloads in a separate host folder. Never add them to an OS image."""
 import argparse
 import os
 from pathlib import Path
