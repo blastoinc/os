@@ -7,10 +7,12 @@ import subprocess
 import time
 import sys
 
+protected = "--encrypt-home" in sys.argv
+capacity = 12 if protected else 8
 assert os.geteuid() != 0
 assert subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() in (b"qemu", b"kvm")
 assert subprocess.check_output(["lsblk", "-ndo", "SERIAL", "/dev/vda"]).strip() == b"BLASTO-TARGET"
-assert subprocess.check_output(["lsblk", "-bdno", "SIZE", "/dev/vda"]).strip() == b"8589934592"
+assert subprocess.check_output(["lsblk", "-bdno", "SIZE", "/dev/vda"]).strip() == str(capacity * 1024 ** 3).encode()
 ui = runpy.run_path("/usr/bin/blasto-installer", run_name="blasto_ui")
 Gtk = ui["Gtk"]
 window = ui["Installer"]()
@@ -55,8 +57,7 @@ def show(button, stage):
 
 
 first = show("Continue", "review")
-protected = "--encrypt-home" in sys.argv
-size = "12 GiB" if protected else "8 GiB"
+size = f"{capacity} GiB"
 assert any("/dev/vda" in label and size in label for label in labels())
 if protected:
     option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton) and "LUKS2" in w.get_label())
