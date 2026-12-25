@@ -44,12 +44,29 @@ def control(file, field):
 
 def read_index(source, arch, keyring):
     require(arch in ARCHES and source.is_dir() and not source.is_symlink(), "Invalid app bundle")
+    if not (source / "InRelease").exists() and not (source / "InRelease").is_symlink():
+        # The desktop build jobs can sign each .deb separately. Keep both
+        # files together and verify before reading the package control data.
+        records = {}
+        for file in sorted(source.glob("*.deb")):
+            match = re.fullmatch(r"([a-z-]+)-desktop_(amd64|arm64)\.deb", file.name)
+            require(match, "Invalid desktop package filename")
+            name, cpu = match.groups()
+            require(name in PRODUCTS and name != "core" and cpu == arch and name not in records,
+                    "Unexpected desktop package or architecture")
+            sig = regular(source / (file.name + ".asc"))
+            require(sig.stat().st_size <= 65536, "Oversized app signature")
+            subprocess.run(["sqv", "--keyring", regular(keyring), "--signature-file", sig, regular(file)],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+            records[name] = checksum(file), file
+        require(records, "Empty app bundle")
+        return records
     release = regular(source / "InRelease")
     require(release.stat().st_size <= 65536, "Oversized app manifest")
     with tempfile.TemporaryDirectory() as work:
         checked = Path(work) / "index"
         subprocess.run(["sqv", "--keyring", regular(keyring), "--cleartext",
-                        "--output", checked, release], check=True, stdout=subprocess.DEVNULL, timeout=30)
+                        "--output", checked, release], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30)
         lines = checked.read_text().splitlines()
     require(0 < len(lines) <= len(PRODUCTS), "Invalid app count")
     records = {}
@@ -90,11 +107,16 @@ def stage(source, arch, keyring, dest):
     with tempfile.TemporaryDirectory(dir=dest.parent) as work:
         payload = Path(work) / "apps"
         payload.mkdir()
-        shutil.copyfile(source / "InRelease", payload / "InRelease")
+        combined = (source / "InRelease").is_file()
+        if combined:
+            shutil.copyfile(source / "InRelease", payload / "InRelease")
         shutil.copyfile(keyring, payload / "signer.pgp")
         for expected, file in entries.values():
             require(checksum(file) == expected, "App digest mismatch")
             shutil.copyfile(file, payload / file.name)
+            if not combined:
+                signature = file.name + ".asc"
+                shutil.copyfile(regular(source / signature), payload / signature)
         verified = packages(payload, arch)
         require({n: p.digest for n, p in verified.items()} ==
                 {n: sha for n, (sha, _) in entries.items()}, "Bundle changed while copying")

@@ -62,6 +62,18 @@ def verify(arch, scenario):
         dest = work / "out"
         fixture(source, arch)
         first = source / f"vibe-desktop_{arch}.deb"
+        if scenario in (9, 10, 11, 12):
+            (source / "InRelease").unlink()
+            key = FIXTURES / "detached.asc"
+            for file in source.glob("*.deb"):
+                shutil.copyfile(FIXTURES / (file.stem + ".asc"), source / (file.name + ".asc"))
+            if scenario == 10:
+                (source / (first.name + ".asc")).unlink()
+            elif scenario == 11:
+                with first.open("ab") as f:
+                    f.write(b"modified")
+            elif scenario == 12:
+                key = FIXTURES / "publisher.asc"
         if scenario == 1:
             with first.open("ab") as payload:
                 payload.write(b"changed")

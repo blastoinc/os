@@ -12,7 +12,7 @@ from stack import ARCHES, stage
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("arch", choices=ARCHES)
-parser.add_argument("bundle", type=Path, help="signed InRelease and approved .deb files")
+parser.add_argument("bundle", type=Path, help="approved .deb files with .deb.asc signatures or a signed InRelease")
 parser.add_argument("--keyring", type=Path, required=True, help="trusted publisher certificate")
 args = parser.parse_args()
 if os.geteuid() == 0:
