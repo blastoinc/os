@@ -6,6 +6,10 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 
 | File | Decision | Observable output |
 | --- | --- | --- |
+| [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
+| [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
+| [Product media](apps-media.blastospec) | Decide whether to include apps in a Desktop ISO | Staged packages and library manifest |
+| [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
