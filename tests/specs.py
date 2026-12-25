@@ -54,6 +54,7 @@ import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -428,6 +429,9 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "live-kvm": ("os.live.kvm.v1", {
+        "scenario": span("kvm-case", 45),
+    }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -558,6 +562,8 @@ def measure(path, target):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "kvm":
+            return kvm_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":

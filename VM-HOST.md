@@ -47,6 +47,25 @@ qemu-system-aarch64 -accel help
 
 An accelerator in the help output means the emulator supports that option. Whether the current machine can use it is a separate check. A same-CPU test with `-accel kvm` must boot successfully before recording KVM support. An explicit `-accel tcg` boot tests software emulation.
 
+## Verify a native KVM boot
+
+Use a Linux test host with a working QEMU installation and existing, authorized KVM access. This optional [live ISO test](BUILD.md#live-iso) requires a Core or Desktop ISO built for the host CPU. Use the standard optical test first. On an x86-64 host with the Core ISO in `out/amd64/`, run the following as an ordinary account.
+
+```sh
+(cd out/amd64 && sha256sum -c blasto-core-amd64.iso.sha256)
+python3 tests/boot.py amd64 --profile core --live-kvm
+```
+
+On an ARM64 host, use `arm64` throughout. For Desktop, replace `core` with `desktop` and use `out/desktop-amd64/` or `out/desktop-arm64/`. Copy the matching ISO and checksum there first if they were built on a different machine. Verify your source of the files independently.
+
+The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged process, a KVM character device matching sysfs, and read/write access. It does not change device permissions. The [launcher](scripts/vm) requests only KVM with two virtual CPUs and the host CPU model. The ISO is read-only. There is no network adapter or writable guest system disk. Both starts use fresh firmware variables.
+
+Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
+
+To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The runner must already expose KVM to the build account. The check stops before building the ISO if the preflight fails.
+
+This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
+
 ## Optional graphical management
 
 On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-driver-qemu libvirt-clients virt-manager` first. Installing these packages can enable local services and virtual networks. Use a trusted host, approve the packages explicitly and start with a per-user connection. Access to the system hypervisor can grant powerful control over the host.
