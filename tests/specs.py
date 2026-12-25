@@ -78,6 +78,11 @@ def target_plan(run, values):
     raise ValueError(message)
 
 
+def transaction(run, values):
+    args = (str(values[key]) for key in ("count", "installed", "archives"))
+    return int(run("transaction", *args))
+
+
 def checkpoint(run, values):
     layout = ("btrfs-root-v1", "unknown")[values["layout"]]
     packages = ("consistent", "busy", "incomplete")[values["packages"]]
@@ -127,6 +132,9 @@ RUNNERS = {
     "live-boot": ("os.live.boot.v1", {
         "scenario": span("live-case", 8),
     }, span("live-result", 4), lambda run, v: run("media", v["scenario"])),
+    "recovery-transaction": ("os.recovery.transaction.v1", {
+        "count": span("packages", 4294967295), "installed": KIB, "archives": KIB,
+    }, MIB, transaction),
     "recovery-checkpoint": ("os.recovery.checkpoint.v1", {
         "layout": span("layout", 1), "packages": span("packages", 2),
         "data": MIB, "metadata": MIB, "estimate": MIB,
