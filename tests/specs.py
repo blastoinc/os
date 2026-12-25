@@ -447,6 +447,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 60),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "release-owner-files": ("os.release.owner-files.v1", {
+        "scenario": span("owner-file-case", 20),
+    }, span("owner-files-match", 1), lambda run, v: run("owner-files", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
@@ -454,7 +457,7 @@ RUNNERS = {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "windows-kit": ("os.windows.kit.v1", {
-        "scenario": span("windows-kit-case", 35),
+        "scenario": span("windows-kit-case", 38),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
     "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
         "scenario": span("reserved-bytes-case", 21),
@@ -491,7 +494,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 34),
+        "scenario": span("guest-source-case", 48),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -632,6 +635,8 @@ def measure(path, target):
             return removable_fixture.measure(target, *args)
         if tool == "portable":
             return portable_fixture.exercise(target, run, *args)
+        if tool == "owner-files":
+            return preview_fixture.owner_payload(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":

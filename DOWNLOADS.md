@@ -60,7 +60,7 @@ scripts/preview-kit arm64 desktop
 (cd out/previews/desktop-arm64 && sha256sum --check --quiet SHA256SUMS)
 ```
 
-If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache and tool packages in place. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
+If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache, installer sources and compiled tools in place. The transfer check compares each Common Apps file in the ISO with that build, including the native catalog for the chosen CPU. Rebuild from one revision if the files differ. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
 
 Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA-256 value printed on the build host for comparison. The folder contains the ISO, a plain-text setup guide, package list, [notice inventory](release/INVENTORY.md) and checksums. It excludes the source disk, seed, machine logs and optional product packages. Standard Desktop media can still offer [opt-in product and trial links](APPS.md). The service determines trial terms.
 
@@ -69,6 +69,8 @@ On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUM
 The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
 
 ## Parallels setup to qualify
+
+Use the [Mac and Windows test sheet](docs/VM-TRIALS.md) to record the exact host versions, CPU, controller, installation, recovery and repeat run for each product.
 
 These steps are for a test release after the ISO and installer have been validated on the intended Mac.
 

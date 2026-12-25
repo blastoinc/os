@@ -28,6 +28,12 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Desktop power notices
+
+On December 25, 2026 UTC, we tested the [VM power defaults](INSTALL.md#power-settings-during-sign-in) on new x86-64 and ARM64 QEMU Desktop builds. Neither virtual machine exposed a power supply or a lid. On both architectures the offline source boot and both subsequent live ISO boots started LXQt power management without writing its first-run key to the user's settings. The last configuration directory contained the VM defaults and idle monitoring remained enabled. Each live boot also rendered six distinct Common Apps activity icons.
+
+The fixture tests cover machines with a battery, an AC adapter or a lid. A separate x86-64 Qt settings test checked precedence with existing user settings. Physical laptops and the required commercial hypervisors still need direct tests.
+
 ### Native hosts and acceleration
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
@@ -162,6 +168,21 @@ On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-pr
 | Core | amd64 | 2 of 2 | `d457b763b9ca158c2cd995e703d9218b7f11755f9477f6299c0f7451d4737a7e` |
 
 All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
+
+### Private previews with Common Apps
+
+On December 25, 2026 UTC, we made four new [VM preview ZIPs](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). Each ISO first passed two offline UEFI optical boots in QEMU. After packing, the tests reopened and extracted the ZIP, checked the file list and digests, and compared the extracted ISO byte for byte with the booted file. The two Desktop builds included the SVG loader and VM power defaults.
+
+| Edition | CPU | Build | ZIP bytes | ISO SHA-256 |
+| --- | --- | --- | ---: | --- |
+| Core | x86-64 | [7bd79f5](https://github.com/blastoinc/os/commit/7bd79f5bbe83f4fc32ec32d4e1e38a1d18c9f691) | 389,906,065 | `7609166dcc542e58169abf67a1ec6fc438d014e997c28d2f952fd7271ec93581` |
+| Core | ARM64 | [94f79e1](https://github.com/blastoinc/os/commit/94f79e1b91fa524cade0ebeddb6cef596d61de8d) | 409,734,798 | `7fc4c402fca01f4d52076afd34f15cfeb08214038de6b407f0271c07b8836813` |
+| Desktop | x86-64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 795,971,484 | `91a0dc9a3309e21428adaaff1fdcfa94b42af7814e45008807dd45286e1833bf` |
+| Desktop | ARM64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 802,551,697 | `a8b3088c4c9bb43bde6534162633e7b299da3a0ab75345d33418bf8c49c53ce5` |
+
+Each Core ZIP listed 232 file checksums and each Desktop ZIP listed 471. We then ran the [new file check](release/preview.py) separately on the initrd read back from each archived ISO. All 30 installed Common Apps files matched the originals in contents, permissions, ownership and link count. The native catalogs had the expected ELF architecture. The [source recheck](release/INVENTORY.md#recheck-after-adding-common-apps) covers these builds and the two CLI containers.
+
+All four ZIPs are private and unsigned. Each contains the standard VM installer. Windows dual-boot media are separate. A successful local extraction cannot establish compatibility with a commercial hypervisor.
 
 ## Live VM advice
 
@@ -385,11 +406,30 @@ The preview inspection matched all 30 copies of the app guide files in those ISO
 
 For each CPU we also checked the 15 graphical launcher names from the native catalog against Debian 13.8’s signed `Contents` index. We verified package checksums, extracted each launcher and applied the guide’s file and entry checks in a temporary directory, using the extracting user as the test owner. All 30 files contained an `Exec` entry. The two bundled applications came from the Desktop build inputs. The others came from Debian main.
 
+### Install Chromium and open the shortcut
+
+On December 25, 2026 UTC, we started a disposable copy of each restored Desktop guest and used [Common Apps](INSTALL.md#choose-common-apps) to select **Browse the web**, **Chromium** and **Add to desktop**. The tests drove the GTK controls and approved the package prompt through the LXQt authorization agent. Debian's signed packages came from the read-only test disk. Both VMs remained offline.
+
+We checked `chromium` 156.0.8078.79-1~deb13u1 with `dpkg --verify`, checked package consistency and verified the user's executable shortcut matched Debian's launcher byte for byte. The temporary package cache contained no files. We removed the test source, used `gio launch` on the shortcut and verified the Chromium window title on a local HTML page. Both disposable disks passed `qemu-img check`. This tests the installed launcher and browser. It does not measure internet performance.
+
+An earlier ARM64 run reached the authorization prompt but timed out before confirming the installation. We repeated the graphical step from a clean copy of the previously restored system with more time for keyboard input and installation.
+
+### Install htop from Debian online
+
+On December 25, 2026 UTC, we ran [the connected test](INSTALL.md#run-the-internet-test-on-github) with `package_check=apps` at [fb8df88](https://github.com/blastoinc/os/commit/fb8df882ac06a220bf3fbc9e0e23963ca841191f). Each Core VM used the owner CLI, cancelled the first installation, installed htop from Debian on the next attempt and checked the APT checkpoint. After a Btrfs restore and reboot, each VM had the original packages and retained the owner's home files. Both guests verified public DNS, HTTPS, signed package indexes and an upgrade simulation before and after recovery.
+
+| Core guest and job log | Installation ISO SHA-256 |
+| --- | --- |
+| [x86-64](https://github.com/blastoinc/os/actions/runs/51848623224/job/160295961380) | `a18b8113d5bff61da8e46780b8ca03a1b6be787fb0701431c2bda52b721b208d` |
+| [ARM64](https://github.com/blastoinc/os/actions/runs/51848633447/job/160295993518) | `7804749967290ae59200725b88434798491f85d2527770f7d5c36c33cf55c136` |
+
 ### Package estimates
 
 We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
 
-These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+We repeated the Desktop calculation with the [SVG loader](vm/desktop.packages) for the six activity icons. The 16 optional choices together required 359 new packages on x86-64 and 357 on ARM64. Debian reported 537.4 MiB to download and 2,071.1 MiB to install on x86-64, and 498.7 MiB and 2,056.2 MiB respectively on ARM64.
+
+The package estimates alone cannot establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
 
 ## Encrypted storage package checks
 

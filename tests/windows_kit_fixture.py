@@ -149,6 +149,9 @@ def measure(arch, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         try:
+            if case >= 36:
+                change = ("mode", "autostart", "foreign")[case - 36]
+                return preview_fixture.staged(arch, "core" if case == 36 else "desktop", windows=True, change=change)
             if case in (31, 32):
                 return preview_fixture.staged(arch, "desktop" if case == 32 else "core", windows=True)
             if 9 <= case <= 20 or case >= 33:

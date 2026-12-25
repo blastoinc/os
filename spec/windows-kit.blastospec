@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.windows.kit.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Pair each Windows wizard with one verified, dedicated ISO and read it back from its private ZIP.",
   "inputs": {
-    "scenario": {"min":0,"max":35,"unit":"windows-kit-case"}
+    "scenario": {"min":0,"max":38,"unit":"windows-kit-case"}
   },
   "output": {"min":0,"max":4,"unit":"windows-kit-result"},
   "examples": [
@@ -43,6 +43,9 @@
     {"id":"guide-desktop","rule":"Check the owner welcome step for a Desktop Windows pair.","inputs":{"scenario":32},"expected":1},
     {"id":"missing-catalog","rule":"Refuse Windows transfer media without the Blasto catalog.","inputs":{"scenario":33},"expected":0},
     {"id":"missing-welcome","rule":"Refuse the Desktop ISO when its owner welcome entry is missing.","inputs":{"scenario":34},"expected":0},
-    {"id":"core-desktop","rule":"Keep Desktop-only launchers off Core Windows media.","inputs":{"scenario":35},"expected":0}
+    {"id":"core-desktop","rule":"Keep Desktop-only launchers off Core Windows media.","inputs":{"scenario":35},"expected":0},
+    {"id":"helper-mode","rule":"Check the install helper executable permissions on dedicated Core media.","inputs":{"scenario":36},"expected":0},
+    {"id":"owner-autostart","rule":"Compare the Desktop first-login entry with the build.","inputs":{"scenario":37},"expected":0},
+    {"id":"owner-arch","rule":"Refuse the other CPU\u2019s Common Apps catalog on Windows setup media.","inputs":{"scenario":38},"expected":0}
   ]
 }

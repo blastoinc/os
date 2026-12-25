@@ -12,10 +12,15 @@ REVISION = "d" * 40
 
 
 def dataset(case):
-    files = {name: "100644" for name in source.NOTICES + ("src/plan.blasto", "src/adviser.blasto")}
+    modules = ("src/plan.blasto", "src/adviser.blasto", "src/common-app.blasto")
+    files = dict.fromkeys(source.NOTICES + modules, "100644")
+    if case in (46, 48):
+        files["src/next.blasto"] = "100644"
     files.update(dict.fromkeys(source.SCRIPTS, "100755"))
     if 1 <= case <= 5:
         del files[("LICENSE", "NOTICE", "scripts/build-tools", "src/plan.blasto", "src/adviser.blasto")[case - 1]]
+    if case == 35:
+        del files["src/common-app.blasto"]
     if 6 <= case <= 12:
         name = ("src/link.blasto", "src/.env", "src/other.py", "src/example/x.blasto", "../escape.blasto",
                 "/tmp/input", "out/blasto-hw-amd64.deb")[case - 6]
@@ -33,7 +38,7 @@ def dataset(case):
     return {name: b"synthetic input\n" for name in names}
 
 
-def packages(root, work, arch, case):
+def packages(root, work, arch, case, inputs):
     for directory in (root, work):
         (directory / "out").mkdir()
     for current, name in zip(source.ARCHES, source.PACKAGES):
@@ -48,16 +53,46 @@ def packages(root, work, arch, case):
             shutil.copyfile(root / name, work / name)
         if current == arch and case == 27:
             (work / name).write_bytes(b"changed")
-    if case != 31:
-        (root / "out/adviser.rs").write_bytes(b"generated")
-        (work / "out/adviser.rs").write_bytes(b"stale" if case == 32 else b"generated")
+    programs = ['adviser', 'common-app']
+    if case in (47, 48):
+        programs.append('next')
+    for name in programs:
+        if (name == "adviser" and case == 31) or (name == "common-app" and case == 36):
+            continue
+        rust = f"out/{name}.rs"
+        (root / rust).write_bytes(b"generated")
+        (work / rust).write_bytes(b"stale" if case == 32 else b"generated")
+        for cpu in source.ARCHES:
+            item = f"out/{name}-{cpu}"
+            data = (name + "-" + cpu).encode()
+            (root / item).write_bytes(data)
+            (work / item).write_bytes(data)
+    program = f"out/common-app-{arch}"
+    if case in (37, 38, 40, 41):
+        missing, other = (root, work) if case in (37, 40) else (work, root)
+        (missing / program).unlink()
+        if case in (40, 41):
+            (missing / program).symlink_to(other / program)
+    if case == 39:
+        (work / program).write_bytes(b"changed")
+    if case == 42:
+        other_cpu, = [cpu for cpu in source.ARCHES if cpu != arch]
+        shutil.copyfile(work / f"out/common-app-{other_cpu}", root / program)
+    if case == 43:
+        (work / "out/unused-amd64").write_bytes(b"unexpected")
+    if case == 44:
+        (root / "out/unrelated.log").write_bytes(b"private")
+    if case == 45:
+        (work / program).write_bytes(b"")
     if case == 33:
         (work / "out/extra name.rs").write_bytes(b"unexpected")
-    return source.confirm(root, work)
+    return source.confirm(root, work, inputs)
 
 
 def archive(inputs, work, case):
     outputs = {name: b"package" for name in source.PACKAGES}
+    outputs.update({f"out/common-app-{cpu}": cpu.encode() for cpu in source.ARCHES})
+    outputs["out/common-app.rs"] = b"generated"
     data = source.bundle(REVISION, inputs, "1-1", outputs)
     assert data == source.bundle(REVISION, dict(reversed(inputs.items())), "1-1", outputs)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
@@ -104,8 +139,13 @@ def measure(arch, case):
             inputs = dataset(case)
             if case < 26:
                 return archive(inputs, work, case)
-            version, outputs = packages(root, work, arch, case)
-            assert version and set(outputs) == set(source.PACKAGES) | {"out/adviser.rs"}
+            version, outputs = packages(root, work, arch, case, inputs)
+            expected = set(source.PACKAGES)
+            programs = ("adviser", "common-app", "next") if case == 48 else ("adviser", "common-app")
+            for tool in programs:
+                expected.add(f"out/{tool}.rs")
+                expected.update(f"out/{tool}-{cpu}" for cpu in source.ARCHES)
+            assert version and set(outputs) == expected
             return 2
         except (ValueError, OSError):
             if case == 17:

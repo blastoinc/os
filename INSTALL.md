@@ -42,7 +42,7 @@ Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logi
 | No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
-For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
+For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
 
@@ -156,7 +156,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · Firefox ESR | Already installed | Included | Already installed | Included |
 | Desktop · Chromium | 120 MiB | 389 MiB | 113 MiB | 386 MiB |
 | Desktop · GNOME Web | 73 MiB | 283 MiB | 67 MiB | 283 MiB |
-| Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
+| Desktop · all 16 optional apps | 537 MiB | 2,071 MiB | 499 MiB | 2,056 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
 Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
