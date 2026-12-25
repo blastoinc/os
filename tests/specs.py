@@ -22,6 +22,7 @@ import controller_fixture
 import branding
 import exports
 import media_fixture
+import clean_fixture
 import inventory_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -208,6 +209,9 @@ RUNNERS = {
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
+    "live-clean": ("os.live.clean.v1", {
+        "scenario": span("clean-case", 44),
+    }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
     }, span("source-result", 1), lambda run, v: run("source", v["scenario"])),
@@ -301,6 +305,8 @@ def measure(path, target):
             return controller_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
+        if tool == "clean":
+            return clean_fixture.measure(target, *args)
         if tool == "source":
             return media_fixture.source(target, *args)
         if tool == "media":
