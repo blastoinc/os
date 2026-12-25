@@ -76,6 +76,8 @@ def check_loader(data, arch):
 
 def check_initrd(names, profile):
     check_installer_paths(names)
+    require(not any(n.endswith("/product-test-ca.pem") for n in names),
+            "Do not export media prepared for the isolated product download test.")
     require("install/usr/lib/blasto-live/products.json" not in names,
             "Build a standard ISO without optional product metadata before export")
     for path in ("init", "bin/busybox", "install/usr/bin/blasto-install", "install/usr/bin/blasto-guest",

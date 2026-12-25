@@ -31,11 +31,14 @@ function choose(product: string, action: string, profile: string, cpu: string, b
     if (action !== "install" && action !== "install-link") {
         return "unknown-action";
     }
-    if (product === "core" || bundle === "absent") {
+    if (bundle === "absent") {
         return "no-package";
     }
     if (bundle !== cpu) {
         return "wrong-package-cpu";
+    }
+    if (product === "core") {
+        return "stack-installer";
     }
     if (action === "install-link") {
         return `${product}-desktop https://blasto.dev/trial/?plan=${product}`;
@@ -51,7 +54,9 @@ test(choose("vibe", "skip", "desktop", "amd64", "amd64") === "skip");
 test(choose("vibe", "link", "desktop", "arm64", "absent") === "https://blasto.dev/trial/?plan=vibe");
 test(choose("bots", "install", "desktop", "amd64", "amd64") === "bots-desktop");
 test(choose("node", "install", "desktop", "arm64", "amd64") === "wrong-package-cpu");
-test(choose("core", "install", "desktop", "amd64", "amd64") === "no-package");
+test(choose("core", "install", "desktop", "amd64", "amd64") === "stack-installer");
+test(choose("core", "install", "desktop", "arm64", "amd64") === "wrong-package-cpu");
+test(choose("core", "install", "desktop", "arm64", "absent") === "no-package");
 test(choose("pulse", "install", "desktop", "arm64", "absent") === "no-package");
 test(choose("vibe", "link", "core", "amd64", "absent") === "desktop-required");
 test(choose("unknown", "link", "desktop", "amd64", "absent") === "unknown-product");

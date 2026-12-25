@@ -10,7 +10,8 @@ from bootmenu import HOOKS, publish
 from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, boot_files, require, run
 from efi_file import publish as publish_loader
 import owner
-from products import apply, catalogue, prepare
+from products import apply
+import delivery
 from target import LIVE, detect, verified_disk
 
 PAYLOAD = Path("/usr/lib/blasto-live/installed")
@@ -154,11 +155,11 @@ def preflight():
 def install(confirmation, progress, actions, trial, account, docker=False):
     kernel, arch = preflight()
     disk = detect()
-    inventory, _ = catalogue(disk.profile, arch)
-    plan = prepare(actions, trial, disk, arch, inventory, docker=docker, login=account.mode)
-    progress("Checking every block of the virtual disk")
-    with verified_disk(disk, confirmation) as view:
-        return initialize(view, kernel, arch, progress, plan, account)
+    require(confirmation == disk.confirmation, "The disk selection changed.")
+    with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress) as plan:
+        progress("Checking every block of the virtual disk")
+        with verified_disk(disk, confirmation) as view:
+            return initialize(view, kernel, arch, progress, plan, account)
 
 
 def initialize(view, kernel, arch, progress, plan, account):
@@ -193,6 +194,7 @@ def initialize(view, kernel, arch, progress, plan, account):
             copy_system(top)
             layout(top, uuid, esp_uuid)
             apply(top / "@root", plan, progress)
+            delivery.install_followup(top / "@root", plan)
             progress("Configuring local sign-in")
             owner.configure(top / "@root", account, arch)
             # This is the complete allowlist for the installed system. Never copy

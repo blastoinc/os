@@ -210,6 +210,22 @@ def exercise(arch, case):
                 return 1
             if case < 60:
                 return fetched(root, catalog, case)
+            if case >= 65:
+                from feed_packages import installer
+                file = installer(root, arch)
+                source = root / "source"
+                subprocess.run(["dpkg-deb", "--raw-extract", file, source], check=True)
+                command = source / "usr/bin/blasto-stack"
+                if case in (65, 66):
+                    command.unlink()
+                    if case == 66:
+                        command.symlink_to("other")
+                else:
+                    command.chmod(0o644 if case == 67 else 0o777)
+                subprocess.run(["dpkg-deb", "--root-owner-group", "--build", source, file],
+                               check=True, stdout=subprocess.DEVNULL)
+                feed.inspect(file, "core", arch, stack.checksum(file))
+                return 1
             chosen = {60: ["core"], 61: ["core", "node", "bots"], 62: ["vibe"],
                       63: ["core", "new"], 64: []}[case]
             subset = catalog.subset(chosen)

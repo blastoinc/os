@@ -10,7 +10,7 @@
 | Add a link | Create a shortcut locally. Open it after sign-in to visit the service. This action installs no product and starts no trial. |
 | Install a Blasto product | Require Blasto Core. Download the verified installer and selected software on demand. This path is pending [delivery qualification](PLAN.md#before-item-1--optional-product-setup). |
 
-The current ISO offers links only. It never loads a product from installation media. The former private ISO option is retired. A package request without a trusted download fails before disk changes. It never turns into a link automatically.
+The standard build offers links only. A Desktop build with [approved download metadata](#prepare-a-download-feed) also offers installation for the available products. It never loads a product from installation media. The former private ISO option is retired. A package request without a trusted download fails before disk changes. It never turns into a link automatically.
 
 Trial pages for [Vibe](https://blasto.dev/trial/?plan=vibe), [Bots](https://blasto.dev/trial/?plan=bots) and [Pulse](https://blasto.dev/trial/?plan=pulse) send only the selected product ID. [Command Center](https://blasto.dev/#command-center), [Node](https://blasto.dev/node/) and [Core](https://blasto.dev/core/) link to product information. The [trial service](https://blasto.dev/trial/) owns the available plans, invitation requirements, eligibility, start time, duration, expiry and billing. Never grant access based on a local clock, snapshot, selection file or a fixed number of days. Restoring an OS snapshot cannot reset a trial.
 
@@ -18,7 +18,11 @@ Installation must work without signing up. Visiting a page is separate from acce
 
 ## Choose products in setup
 
-In [Desktop setup](INSTALL.md), review the virtual disk and open **Optional Blasto products**. Choose links individually or skip the page. The separate checkbox adds the general signup page. Review your choices, go back to change them or cancel.
+In [Desktop setup](INSTALL.md), review the virtual disk and open **Optional Blasto products**. Choose each app or link individually, or skip the page. The separate checkbox adds the general signup page. Choosing any installation requires a local administrator with a password. Core becomes required automatically and returns to your previous choice if you remove all the apps.
+
+![GTK test with Vibe selected, links for Bots and Command Center and Blasto Core required](evidence/amd64/required-core.png)
+
+This screenshot uses a test catalog. Availability depends on approved releases for your CPU.
 
 | Product | CLI ID | Available link |
 | --- | --- | --- |
@@ -35,6 +39,25 @@ Preview a trial shortcut, product information and the general signup page in the
 blasto-install --preview --link vibe --link command-center --trial
 blasto-install --link vibe --link command-center --trial
 ```
+
+On a Desktop build offering downloads, select Vibe with its signup link, Pulse without a link and just the information link for Command Center.
+
+```sh
+blasto-install --preview --app-and-trial-link vibe --app pulse --link command-center
+blasto-install --app-and-trial-link vibe --app pulse --link command-center
+```
+
+### Confirm services separately
+
+![Test installation review with the full service list, an example transfer size and a separate decision after reboot](evidence/amd64/service-review.png)
+
+1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
+2. **Confirm the OS installation.** Setup downloads only the verified Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
+3. **Sign in as the local owner.** Open **Finish Blasto setup** from the app menu or run `blasto-products` in a terminal. Use `blasto-products --review` to view the selection without starting setup.
+4. **Decide about the whole stack.** Stack Installer sets up Blasto Core with safety checks, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
+5. **Finish the selected clients.** A successful Stack Installer exit enables the selected desktop downloads. No other desktop apps install. If a download fails, reopen setup and type `INSTALL APPS` to retry missing apps. No operation grants trial access.
+
+After a service error or interruption, inspect progress in Stack Installer before retrying. A partial deployment can outlive the VM. A successful run records a digest of the chosen release metadata on the separate home volume. It prevents automatic provisioning after a client failure or OS rollback. It contains no credentials and proves neither entitlement nor service health. Restoring a system checkpoint does not reverse cloud changes.
 
 ## Delivery requirements
 
@@ -77,6 +100,18 @@ The [feed builder](vm/product_catalog.py) verifies each signature or signed chec
 
 Use an immutable HTTPS directory with no redirects, URL parameters or embedded credentials. The [download client](apps/product_feed.py) sends only the digest filename under that directory. It enforces time and size limits and verifies the entire package before installation. A product mirror cannot provide its own new trust key or change the approved version.
 
+### Configure the Desktop build
+
+After the approved files are available at their digest URLs, use the same verified publisher keyring and HTTPS directory to build a new image.
+
+```sh
+BLASTO_PRODUCT_URL=https://packages.example.invalid/release/amd64 \
+BLASTO_PRODUCT_TRUST=/path/to/authorized-publishers.pgp \
+  scripts/build-iso amd64 desktop
+```
+
+The [metadata step](scripts/media-products) rechecks the staged packages, including the root-owned executable `/usr/bin/blasto-stack`. It writes a small catalog into the live installer. The VM trusts this catalog via the verified image. Changing a release or origin requires rebuilding the image. There is no runtime field for an arbitrary URL, keyring or local package. No production publisher or endpoint ships by default.
+
 ## Tests
 
 Install the host tools listed in [Build](BUILD.md#host-prerequisites) and [Install](INSTALL.md#reproduce-the-checks), including APT, dpkg, sqv, desktop-file-utils and xdg-utils.
@@ -92,6 +127,27 @@ xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 The tests cover mixed choices, skip, cancellation, signatures, modified packages, wrong CPU, missing dependencies, low space and recovery. A local browser substitute records the exact URL handed to `xdg-open` and exercises a failed handoff. No account is created.
 
 The HTTPS test requires OpenSSL, curl and a temporary loopback listener. It generates a disposable certificate and tests valid downloads, untrusted TLS, modified files and a missing object. The signed fixtures use an inert CLI simulator and data-only clients. No account or service is involved.
+
+### Exercise the whole flow in an isolated VM
+
+Use a fresh checkout per CPU with the [build tools](BUILD.md#host-prerequisites), a regular user, OpenSSL and QEMU. The following example uses a reserved guest IP. It makes no downloads from a product publisher and provisions no service. Debian and build dependencies still require access to their normal sources.
+
+```sh
+arch=amd64
+scripts/build-iso "$arch" core
+tests/prepare-app-fixture "$arch" --downloads
+python3 tests/guest_products.py "$arch"
+scripts/cache-app-runtime "$arch"
+key="$PWD/tests/fixtures/apps/feed-publisher.asc"
+url=https://10.0.2.100:9443/test
+scripts/product-feed "$arch" --keyring "$key" --url "$url"
+BLASTO_PRODUCT_URL="$url" BLASTO_PRODUCT_TRUST="$key" \
+BLASTO_PRODUCT_TEST_CA="$PWD/out/fixture-tls-$arch/server.pem" \
+  scripts/build-iso "$arch" desktop
+python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --timeout 4800
+```
+
+For the graphical Docker combination, set `arch=arm64`, add `BLASTO_INCLUDE_DOCKER=1` to the Desktop build environment and append `--gui --install-docker` to the last command. Run these tests in disposable directories. The test certificate lasts two days. Keep the temporary private key and disk private. Never distribute the test ISO. The test uses a restricted QEMU adapter, verifies the exact HTTPS request sequence, declines consent, cancels the simulated installer, interrupts a client download, retries and restores the initial Btrfs checkpoint.
 
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 

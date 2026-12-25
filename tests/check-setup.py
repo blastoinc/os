@@ -16,22 +16,24 @@ from setup_fixture import products, ROOT
 def cli(argv, reply=""):
     calls = []
     phrase = "INSTALL vda sample"
-    inventory = {"vibe": SimpleNamespace(version="1")} if "--app-and-trial-link" in argv else {}
+    installing = "--app" in argv or "--app-and-trial-link" in argv
+    inventory = {name: SimpleNamespace(version="1") for name in ("vibe", "pulse", "core")} if installing else {}
     view = {"disk": "vda", "size": 8 * 1024**3, "model": "test", "profile": "desktop",
-            "products": products.choices("desktop", inventory), "warning": "", "confirmation": phrase}
+            "products": products.choices("desktop", inventory), "warning": "", "confirmation": phrase,
+            "downloads": {"services": "Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing", "bytes": 1048577, "clients": ["vibe"]} if installing else None}
 
     def call(action, confirmation="", *, apps, trial, account=None, docker=False):
         assert docker == ("--docker" in argv)
         calls.append((action, apps, trial))
         if action == "preview":
             return view
-        assert account == {"mode": "preview", "password": ""}
+        assert account == {"mode": "owner", "password": "test"}
         assert (action, confirmation) == ("install", phrase)
         return {"installed": "vda", "checkpoint": "sample"}
 
     run = runpy.run_path(str(ROOT / "installer/blasto-install"))["main"]
     out = StringIO()
-    with patch.dict(run.__globals__, {"request": call}), patch("builtins.input", return_value=reply), \
+    with patch.dict(run.__globals__, {"request": call, "local_account": lambda preview: {"mode": "owner", "password": "test"}}), patch("builtins.input", return_value=reply), \
             patch.object(sys, "argv", ["blasto-install"] + argv), redirect_stdout(out), redirect_stderr(out):
         try:
             run()
@@ -47,15 +49,24 @@ args = ["--app", "vibe", "--link", "bots", "--link", "command-center", "--trial"
 choices = {"vibe": "install", "bots": "link", "command-center": "link"}
 calls, output = cli(args)
 assert calls == [("preview", choices, True)] and "Cancelled" in output
-calls, output = cli(args + ["--preview-account"], "INSTALL vda sample")
+assert cli(args + ["--preview-account"]) == ([], "rejected")
+calls, output = cli(args, "INSTALL vda sample")
 assert calls == [("preview", choices, True), ("install", choices, True)]
 assert "install app" in output and "trial signup link" in output and "product information link" in output
 combo = ["--app-and-trial-link", "vibe", "--app", "pulse", "--link", "node"]
 choices = {"vibe": "install-link", "pulse": "install", "node": "link"}
-calls, output = cli(combo + ["--preview-account"], "INSTALL vda sample")
+assert cli(combo + ["--preview-account"]) == ([], "rejected")
+calls, output = cli(combo, "INSTALL vda sample")
 assert calls == [("preview", choices, False), ("install", choices, False)]
 assert "install app and add trial signup link" in output and "or both" in output
 assert "--app-and-trial-link ID" in output
+assert "required for product setup" in output and "Blasto Core required." in output
+assert "2 MiB" in output and "blasto-products" in output
+calls, output = cli(["--preview", "--app", "node", "--link", "core"])
+assert "required for product setup + information link" in output
+assert calls == [("preview", {"node": "install", "core": "link"}, False)]
+calls, output = cli(["--preview", "--link", "vibe"])
+assert "Blasto Core required." not in output and "required for product setup" not in output
 for args in (["--app-and-trial-link", "vibe", "--app", "vibe"],
              ["--app-and-trial-link", "vibe", "--link", "vibe"],
              ["--checkpoints", "--app-and-trial-link", "vibe"],

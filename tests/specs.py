@@ -22,6 +22,9 @@ import setup_fixture
 import engine_setup_fixture
 import app_media_fixture
 import feed_fixture
+import metadata_fixture
+import service_fixture
+import delivery_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
@@ -172,7 +175,17 @@ def app_selection(run, values):
     actual = run("app-choice", product, action, edition, cpu, bundle)
     return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
             "desktop-required", "unknown-cpu", "unknown-action", "no-package",
-            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page").index(actual)
+            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page", "stack-installer").index(actual)
+
+
+def stack_action(run, values):
+    step = ("setup", "services", "clients", "trial")[values["step"]]
+    verified = ("missing", "verified", "wrong-cpu")[values["core"]]
+    login = ("preview", "review", "owner")[values["login"]]
+    consent = ("none", "full-stack", "completed", "unknown")[values["consent"]]
+    result = run("stack-action", step, str(values["count"]), verified, login, consent)
+    return ("offline", "core-required", "review-stack", "owner-required", "download-stack",
+            "keep-pending", "run-installer", "download-clients", "invalid-selection", "unknown-action").index(result)
 
 
 def download(run, values):
@@ -209,11 +222,25 @@ RUNNERS = {
     "install-guest-check": ("os.install.guest-check.v1", {
         "scenario": span("vm-observation", 39),
     }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
+    "apps-stack-action": ("os.apps.stack-action.v1", {
+        "step": span("stack-step", 3), "count": span("selected-products", 7),
+        "core": span("stack-verification", 2), "login": span("stack-login", 2),
+        "consent": span("stack-consent", 3),
+    }, span("stack-action", 9), stack_action),
+    "apps-setup-download": ("os.apps.setup-download.v1", {
+        "scenario": span("setup-download-case", 39),
+    }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
+    "apps-services": ("os.apps.services.v1", {
+        "scenario": span("services-case", 41),
+    }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
+    "apps-metadata": ("os.apps.metadata.v1", {
+        "scenario": span("product-metadata-case", 29),
+    }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
     "apps-feed": ("os.apps.feed.v1", {
         "scenario": span("product-feed-case", 41),
     }, span("product-feed-result", 1), lambda run, v: run("product-feed", v["scenario"])),
     "apps-transfer": ("os.apps.transfer.v1", {
-        "scenario": span("product-transfer-case", 22),
+        "scenario": span("product-transfer-case", 26),
     }, span("product-transfer-result", 4), lambda run, v: run("product-feed", v["scenario"] + 42)),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 29),
@@ -302,7 +329,7 @@ RUNNERS = {
     "apps-selection": ("os.apps.selection.v1", {
         "product": span("app", 6), "choice": span("app-choice", 4),
         "edition": span("edition", 2), "cpu": span("cpu", 2), "bundle": span("package-cpu", 3),
-    }, span("app-action", 10), app_selection),
+    }, span("app-action", 11), app_selection),
     "release-download": ("os.release.download.v1", {
         "product": span("product", 9), "cpu": span("cpu", 2), "edition": span("edition", 3),
     }, span("artifact", 10), download),
@@ -341,7 +368,7 @@ RUNNERS = {
         "scenario": span("portable-case", 39),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 37),
+        "scenario": span("preview-case", 38),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
@@ -396,6 +423,12 @@ def measure(path, target):
         if tool == "guest-check-fixture":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure(target, policy, *args)
+        if tool == "setup-download":
+            return delivery_fixture.exercise(target, *args)
+        if tool == "services":
+            return service_fixture.exercise(target, *args)
+        if tool == "product-metadata":
+            return metadata_fixture.exercise(target, *args)
         if tool == "product-feed":
             return feed_fixture.exercise(target, *args)
         if tool == "app-media":
