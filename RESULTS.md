@@ -177,6 +177,24 @@ On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) pas
 
 The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
 
+## Docker data after an installed rollback
+
+The [container recovery exercise](CONTAINERS.md#check-container-data-after-rollback) passed on December 25 in two fresh, offline Core VMs. The amd64 test used [305fa6e](https://github.com/blastoinc/os/commit/305fa6e1e109ad98c622cd7f4733fdcad80ed1c1) and earlier live media. The arm64 test used [66c43e8](https://github.com/blastoinc/os/commit/66c43e896da1dcf4bf651dc211853ab639fe7fce) with the rebuilt live filesystem. Each used one new 8 GiB virtual system disk. APT installed seven Debian packages from read-only media. The test took a second checkpoint after the install, then built an image with Buildx and created a named volume.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Automatic checkpoint before APT unpacked the packages | Passed | Passed |
+| Offline restore returned the root to the post-install checkpoint | Passed | Passed |
+| Package database digest matched, later home marker survived | Passed | Passed |
+| Docker 26.1.5 kept the image ID and the named volume | Passed | Passed |
+| Compose 2.26.1 read the later volume marker without pulling | Passed | Passed |
+| Owner required sudo to access the daemon socket | Passed | Passed |
+| Clean virtual disk check after shutdown | Passed | Passed |
+
+The test ran the Blasto adviser as UID 65534 with a read-only root, a read-only volume mount and networking disabled. Both tests used Buildx 0.13.1. This verifies separation of the system and container data with the same Engine version. It does not establish that an older engine can read newer data or that a database can recover from a crash.
+
+Two earlier ARM64 starts stalled in AAVMF before GRUB under concurrent emulation. Another paused run timed out during boot. The complete ARM64 exercise passed with both virtual CPUs on one TCG thread and no pause. No vendor hypervisor or performance claim follows from this run.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.
