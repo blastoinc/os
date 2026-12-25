@@ -25,6 +25,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Installer display](install-layout.blastospec) | Reserve room for window borders and action buttons | Full, compact or hidden artwork based on usable screen size |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
@@ -90,6 +91,10 @@ base=$(mktemp)
 git show origin/main:spec/resources-budget.blastospec > "$base"
 blasto spec check spec/resources-budget.blastospec --against "$base"
 ```
+
+### Installer display
+
+[os.install.layout.v1](install-layout.blastospec) checks the [GTK sizing decision](../installer/layout.py) in logical pixels. The work area already excludes desktop panels. Result 0 rejects unavailable dimensions. Results 1, 2 and 3 omit the artwork, show the compact sidebar or show the standard sidebar. The [display tests](../tests/installer-ui.py) exercise the actual widgets, keyboard traversal and disk confirmation separately.
 
 ### Installation gate
 

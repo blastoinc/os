@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps"))
 from checkpoints import Refused
 import binding
 import install
+from layout import layout
 import target
 
 
@@ -166,3 +167,16 @@ def guard(arch, scenario):
             if seen != ["candidate", "zeroed"] or saved != [holder, fd]:
                 raise AssertionError("Both policy checks and flushes must complete")
             return 0
+
+
+def display(width, height):
+    """Use the same geometry as the installer. GTK rendering is tested separately."""
+    try:
+        window = layout(width, height)
+    except ValueError:
+        return 0
+    assert 0 < window.width <= min(780, max(1, width - 40))
+    assert 0 < window.height <= min(620, max(1, height - 64))
+    if window.side:
+        assert window.width - 2 * window.margin - window.side >= 500
+    return {0: 1, 152: 2, 218: 3}[window.side]
