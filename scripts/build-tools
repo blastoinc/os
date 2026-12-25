@@ -43,11 +43,11 @@ for arch in amd64 arm64; do
     ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-6
+Version: 0.2.0-1
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
 Depends: libc6 (>= 2.39), libgcc-s1, coreutils, mawk | awk
-Description: Read-only hardware, resource and recovery reports for Blasto OS
+Description: Hardware, resource, recovery and installation reports for Blasto OS
 CONTROL
     SOURCE_DATE_EPOCH=1735689600 dpkg-deb --root-owner-group -Zxz --build "$stage" "out/blasto-hw-$arch.deb"
     rm -rf "$stage"

@@ -1,5 +1,6 @@
 """Read only the storage and boot media modules needed by the live initramfs."""
 from pathlib import Path
+import lzma
 import subprocess
 import sys
 
@@ -38,7 +39,8 @@ def visit(module):
     ordered[module] = files[module]
 
 
-for entry in ("loop squashfs overlay isofs ext4 virtio_pci virtio_blk virtio_scsi "
+# ext4 and jbd2 request crypto-crc32c via modules.softdep, outside modules.dep.
+for entry in ("loop squashfs overlay isofs crc32c_generic ext4 virtio_pci virtio_blk virtio_scsi "
               "scsi_mod sr_mod sd_mod ahci nvme hv_vmbus hv_storvsc "
               "xhci_pci usbhid hid_generic usb_storage uas").split():
     visit(entry)
@@ -46,12 +48,12 @@ for entry in ("vmw_pvscsi", "mptspi", "mpt3sas", "ata_piix", "ehci_pci", "ohci_p
     if entry in files:
         visit(entry)
 
-extract([f"dump {base}/{path} {out}/{module}.zst" for module, path in ordered.items()])
+extract([f"dump {base}/{path} {out}/{module}.xz" for module, path in ordered.items()])
 with (out / "load").open("w") as load:
     for module in ordered:
-        source = out / (module + ".zst")
+        source = out / (module + ".xz")
         target = out / (module + ".ko")
-        subprocess.run(["zstd", "-q", "-d", str(source), "-o", str(target)], check=True)
+        target.write_bytes(lzma.decompress(source.read_bytes()))
         source.unlink()
         print(module, file=load)
 for key in ("dep", "builtin"):

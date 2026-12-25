@@ -30,16 +30,20 @@ flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
 disk=$dir/$profile.qcow2
 args=()
 firmware="$dir/vars.fd"
-storage=(-drive "if=virtio,format=qcow2,file=$disk")
+# Stable PCI slot and boot order even when the network and setup drives disappear.
+storage=(-drive "if=none,id=os,format=qcow2,file=$disk"
+         -device "virtio-blk-pci,drive=os,addr=0x1,bootindex=1")
 memory=1024
+if [[ $profile != core ]]; then memory=2048; fi
 case "$mode" in
     provision)
         [[ ! -e $disk && ! -L $disk ]] || { echo "Move $disk aside before creating a fresh VM." >&2; exit 1; }
-        (cd out/cache && sha256sum -c ../../vm/sources.sha256)
-        scripts/seed "$arch"
+        (cd out/cache && sha512sum -c ../../vm/images.sha512 && sha256sum -c ../../vm/sources.sha256)
+        BLASTO_PROFILE="$profile" scripts/seed "$arch"
         cp "$vars" "$dir/vars.fd"
-        cp --reflink=auto "out/cache/ubuntu-24.04-minimal-cloudimg-$arch.img" "$disk"
-        args+=(-drive "if=virtio,format=raw,readonly=on,file=$dir/seed.img") ;;
+        cp --reflink=auto "out/cache/debian-13-generic-$arch-20261217-2695.qcow2" "$disk"
+        args+=(-drive "if=none,id=seed,format=raw,readonly=on,file=$dir/seed.img"
+               -device "virtio-blk-pci,drive=seed,addr=0x2") ;;
     live)
         [[ $profile == desktop || $profile == core ]]
         memory=2048
@@ -58,7 +62,8 @@ display=none
 if [[ $profile != core ]]; then
     if [[ $mode == provision ]]; then
         qemu-img resize "$disk" 8G
-        args+=(-drive "if=virtio,format=raw,readonly=on,file=out/cache/$profile-$arch/apps.img")
+        args+=(-drive "if=none,id=apps,format=raw,readonly=on,file=out/cache/$profile-$arch/apps.img"
+               -device "virtio-blk-pci,drive=apps,addr=0x3")
     elif [[ $profile == desktop ]]; then
         display=${BLASTO_DISPLAY:-gtk}
         args+=(-device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-tablet-pci)

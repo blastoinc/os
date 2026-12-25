@@ -24,7 +24,7 @@ def inventory(work):
 
 def concurrency(work, env):
     # Block before the seed and disk have been created, then start a second provision.
-    checksum = work / "sha256sum"
+    checksum = work / "sha512sum"
     checksum.write_text("#!/bin/sh\necho ready\nread -r done\nexit 1\n")
     checksum.chmod(0o755)
     args = ["scripts/vm", "amd64", "provision"]

@@ -37,7 +37,7 @@ def compare():
             assert code == "[invalid]"
         if code == "[offline]":
             assert args[0] == "absent" and args[3] == "verified-usb"
-            assert "linux-firmware" in native and args[1] != "blocked"
+            assert "Debian firmware" in native and args[1] != "blocked"
         if code == "[scanned]":
             assert args[0] == "present" and args[2:] == ("passed", "unknown")
             assert "unverified" in native and args[1] != "blocked"

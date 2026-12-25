@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/manifest amd64|arm64 core|desktop|docker|recovery}
-profile=${2:?choose core, desktop or recovery}
+profile=${2:?choose core, desktop, docker or recovery}
 [[ $arch == amd64 || $arch == arm64 ]]
 case "$profile" in
     core) dir=out/$arch ;;
@@ -18,7 +18,7 @@ tmp=$(mktemp -d "$dir/export.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 qemu-img check "$disk"
 qemu-img convert --image-opts -O raw \
-    "driver=raw,offset=1074790400,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$tmp/root"
+    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$tmp/root"
 debugfs -R "dump /var/lib/dpkg/status $tmp/status" "$tmp/root"
 test -s "$tmp/status"
 python3 vm/inventory.py "$tmp/status" >"$tmp/packages.tsv"

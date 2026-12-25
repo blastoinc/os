@@ -48,7 +48,7 @@ function advice(result: string): string {
         return "Wi-Fi scan passed. Internet access is unverified.";
     }
     if (result === "offline") {
-        return "Required firmware missing. Offer the verified linux-firmware package from USB.";
+        return "Required firmware missing. Offer the verified Debian firmware package from USB.";
     }
     if (result === "firmware") {
         return "Required firmware missing. Check the kernel log for the file and use Ethernet or USB tethering to get it.";

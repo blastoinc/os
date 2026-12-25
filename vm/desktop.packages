@@ -18,3 +18,17 @@ xdg-user-dirs
 hicolor-icon-theme
 adwaita-icon-theme
 xfonts-base
+dbus-user-session
+firefox-esr
+network-manager
+network-manager-gnome
+pipewire-audio
+wireplumber
+lxqt-powermanagement
+lxqt-policykit
+lxqt-notificationd
+wireless-regdb
+wpasupplicant
+btrfs-progs
+pavucontrol-qt
+xdg-utils

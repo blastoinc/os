@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise a disposable Blasto OS disk through its actual serial console."""
 import argparse
+import base64
+import gzip
 import json
 import os
 from pathlib import Path
@@ -13,13 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(arch, profile, sample, kernel, mode):
-    source = (ROOT / "tests/guest-check").read_text()
+    source = (ROOT / "tests/guest-check").read_bytes()
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
-    return (values + " bash -s <<'BLASTOTEST'\n" + source +
-            "BLASTOTEST\n" + "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
+    # Use short lines to stay below the serial line discipline's input limit.
+    payload = base64.encodebytes(gzip.compress(source, mtime=0)).decode()
+    return ("set -o pipefail\n"
+            "base64 -d <<'BLASTOTEST' | gzip -d | " + values + " bash -s\n" +
+            payload + "BLASTOTEST\n"
+            "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
 
 
-def poweroff(sock, screenshot=None):
+def poweroff(sock, screenshot=None, desktop_console=None):
     with sock:
         sock.settimeout(10)
         with sock.makefile("rb") as stream:
@@ -28,7 +34,8 @@ def poweroff(sock, screenshot=None):
             commands = [{"execute": "qmp_capabilities"}]
             if screenshot:
                 commands.append({"execute": "screendump", "arguments": {"filename": str(screenshot)}})
-            commands.append({"execute": "system_powerdown"})
+            if desktop_console is None:
+                commands.append({"execute": "system_powerdown"})
             for command in commands:
                 sock.sendall(json.dumps(command).encode() + b"\n")
                 while True:
@@ -37,6 +44,10 @@ def poweroff(sock, screenshot=None):
                         raise RuntimeError(reply)
                     if "return" in reply:
                         break
+    # LXQt inhibits ACPI power events while its session is active.
+    if desktop_console is not None:
+        desktop_console.write(b"DISPLAY=:0 lxqt-leave --shutdown\n")
+        desktop_console.flush()
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False):
@@ -80,6 +91,10 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     log.write(chunk)
                     log.flush()
                     data.extend(chunk)
+                    if any(marker in data for marker in (
+                            b"Kernel panic - not syncing", b"UEFI Interactive Shell",
+                            b"error: you need to load the kernel first")):
+                        raise RuntimeError(f"Boot failed before userspace, see {path}")
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode))
@@ -89,11 +104,13 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                             ready = time.monotonic() - started
                         failed = b"BLASTO_CHECK_FAILED" in data
                         if not done and (failed or b"BLASTO_OFFLINE_OK" in data):
-                            poweroff(qmp, path.with_suffix(".ppm") if profile == "desktop" else None)
+                            desktop = profile == "desktop"
+                            poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
+                                     proc.stdin if desktop and not failed else None)
                             done = True
                     else:
                         done = all(marker in data for marker in (
-                            b"BLASTO_INSTALLING", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
+                            b"BLASTO_INSTALLING", b"BLASTO_BASE Debian", b"BLASTO_DHCP", b"BLASTO_PROVISIONED"))
             if profile == "docker" and mode == "provision" and b"BLASTO_DOCKER_PASSED" not in data:
                 raise RuntimeError(f"Docker smoke test failed, see {path}")
             if b"failed schema validation" in data:

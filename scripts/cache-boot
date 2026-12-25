@@ -4,8 +4,7 @@ cd "$(dirname "$0")/.."
 while read -r digest path; do
     arch=${path##*_}
     arch=${arch%.deb}
-    mirror=https://archive.ubuntu.com/ubuntu
-    if [[ $arch == arm64 ]]; then mirror=https://ports.ubuntu.com/ubuntu-ports; fi
+    mirror=https://deb.debian.org/debian
     target="out/cache/boot-$arch"
     mkdir -p "$target"
     deb="$target/${path##*/}"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Only use packages fetched by cache-profile from verified Ubuntu repositories.
+# Only use packages fetched by cache-profile from verified Debian repositories.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?choose amd64 or arm64}
