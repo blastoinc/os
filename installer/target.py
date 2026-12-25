@@ -12,14 +12,35 @@ from checkpoints import require, run
 
 LIVE = Path("/run/live")
 POLICY = "/usr/lib/blasto/install-action"
+STORAGE = "/usr/lib/blasto/storage-action"
 DISK = re.compile(r"(?:[sv]d[a-z]+|nvme[0-9]+n[0-9]+)")
 MIB = 1024 * 1024
+
+
+def storage_driver(device, devices=Path("/sys/devices")):
+    """Return a single recognized transport from the actual sysfs ancestry."""
+    node = device.resolve(strict=True)
+    found = set()
+    while node != devices and node.is_relative_to(devices):
+        link = node / "driver"
+        if link.is_symlink():
+            driver = link.resolve(strict=True).name
+            if driver in ("nvme", "ahci", "virtio_scsi", "vmw_pvscsi"):
+                found.add(driver)
+        node = node.parent
+    return found.pop() if len(found) == 1 else "unknown"
 
 
 def supported(machine, name, model, vendor, serial):
     # Use the explicitly tagged test disk in QEMU. Unknown models fail closed.
     if machine in ("qemu", "kvm"):
-        return name.startswith("vd") and serial == "BLASTO-TARGET"
+        if name.startswith("vd"):
+            return serial == "BLASTO-TARGET"
+        if machine != "qemu" or name not in ("sda", "nvme0n1") or not serial.startswith("BST-TARGET-"):
+            return False
+        driver = storage_driver(Path("/sys/block") / name)
+        cpu = run("dpkg", "--print-architecture")
+        return run(STORAGE, machine, cpu, name, model, vendor, serial, driver) == "fixture"
     if machine == "vmware":
         return model.startswith("VMware Virtual") and "VMware" in vendor
     if machine == "microsoft":
