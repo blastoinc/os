@@ -17,6 +17,8 @@ from gi.repository import Gdk, Gtk
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
+sys.path.insert(0, str(ROOT / "apps"))
+from stack_gate import SERVICES
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
 ui["home_choice"].POLICY = (str(ROOT / "out/home-action-amd64"),)
 ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
@@ -48,7 +50,7 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
     if action == "preview":
         catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
                      "command-center": "Command Center", "core": "Core"}
-        downloads = {"services": "Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing", "bytes": 209715200, "clients": ["vibe"]} if any(
+        downloads = {"services": SERVICES, "bytes": 209715200, "clients": ["vibe"]} if any(
             action.startswith("install") for action in apps.values()) else None
         return {"warning": "", "downloads": downloads, "home_system_mib": 8192 if protected else None, "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
@@ -248,7 +250,8 @@ assert all(not field.get_text() for field in fields)
 confirm = wait(window, "Install Blasto OS")
 assert all(sample not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 assert any("Install and add trial links for Vibe" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
-assert any("Blasto Core required." in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+assert any("Blasto Core required." in w.get_text() and SERVICES in w.get_text()
+           and "asks separately" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 picture(window, "setup-confirm")
 entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()

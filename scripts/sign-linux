@@ -1,0 +1,5 @@
+#!/bin/bash
+# Sign or verify Linux release artifacts and APT metadata with the Blasto GPG key.
+set -euo pipefail
+umask 077
+exec python3 -I "$(dirname "$0")/../release/signing.py" "$@"

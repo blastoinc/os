@@ -20,15 +20,17 @@ Review the changes, control fields, payloads, notices, test evidence and both pa
 
 ## Sign outside the build
 
-The authorized release operator must use a separately protected archive key to clear-sign the approved `Release` file as `InRelease`. Use a supported modern OpenPGP signature and SHA-256 or stronger. Keep private signing material off build and download servers. Return only the signed file. Obtain the binary **public** certificate through an independent trusted channel and verify its fingerprint with the operator.
+The authorized release operator signs the approved `Release` file with the Linux GPG key described in [code signing](../docs/CODE_SIGNING.md). The same key writes clear-signed `InRelease` and detached `Release.gpg`. Use a supported modern OpenPGP signature. Obtain the **public** certificate through an independent trusted channel and verify its fingerprint with the operator.
 
 ```sh
-scripts/apt-channel assemble --inrelease out/InRelease --keyring /trusted/blasto-archive.pgp
+scripts/sign-linux apt out/Release
+scripts/apt-channel assemble --inrelease out/InRelease --release-gpg out/Release.gpg \
+    --keyring /trusted/blasto-archive.pgp
 ```
 
-The command invokes `sqv` with the explicit keyring and compares the verified text with a new calculation from the two local package files. It rejects future dates, expired metadata, a changed package, a changed origin or suite and a previous output directory. The validity window is seven days. Plan signed refreshes before expiry even when there is no package change.
+The command invokes `sqv` with the explicit keyring, checks both `InRelease` and `Release.gpg`, and compares the verified text with a new calculation from the two local package files. It rejects future dates, expired metadata, a changed package, a changed origin or suite and a previous output directory. The validity window is seven days. Plan signed refreshes before expiry even when there is no package change.
 
-A successful build produces `out/apt-channel/` containing only the pool, compressed and uncompressed indexes, by-hash paths and `dists/trixie/InRelease`. Keep existing package versions and their by-hash indexes available to clients of earlier signed releases. Promote new package data first and the signed metadata last. The tool never uploads anything or manages old releases.
+A successful build produces `out/apt-channel/` containing the pool, compressed and uncompressed indexes, by-hash paths, `dists/trixie/Release`, `dists/trixie/InRelease` and `dists/trixie/Release.gpg`. Keep existing package versions and their by-hash indexes available to clients of earlier signed releases. Promote new package data first and the signed metadata last. The tool never uploads anything or manages old releases.
 
 ## Before enabling a client
 
