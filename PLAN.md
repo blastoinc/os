@@ -26,6 +26,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] [Refuse an upgrade at low disk space and recover from power loss during APT](RESULTS.md#power-loss-during-apt) on both Core VMs. Check the restored and displaced package versions.
 - [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
 - [x] Rebuild [all four live roots](RESULTS.md#rebuilt-live-filesystems) on fresh filesystems and check the final ISOs for the original machine ID and package changes.
+- [x] [Cut power during Btrfs restore](RESULTS.md#power-loss-during-restore) before and after the root exchange and after sync. Verify the active root, independent home data, sign-in and recovery retry on each CPU.
 - [x] [Interrupt the first checkpoint](RESULTS.md#power-loss-during-setup) on amd64 and arm64. Leave EFI empty and refuse to overwrite the interrupted system on retry.
 - [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
 - [ ] Validate redistribution terms and release signing.

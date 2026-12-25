@@ -226,6 +226,20 @@ On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-a
 
 The first instrumentation attempt on each CPU missed a signal in buffered APT output. The passing runs signalled through the guest console after flushing the new payload. They cover an abrupt VM stop at that point. They do not simulate lost controller writes, metadata exhaustion or a second interruption during recovery.
 
+### Power loss during restore
+
+On December 25, 2026 UTC, [the interruption test](RECOVERY.md#power-loss-during-restore) stopped a QEMU guest during a Btrfs restore on three independent copies of each CPU's installed Core disk. Both tests used [the same generation of Core media](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974).
+
+| Point where the VM stopped | [amd64 test](https://github.com/blastoinc/os/commit/e225c7e3e8abdc44c8cbb7661c7dd538ef19a19c) | [arm64 test](https://github.com/blastoinc/os/commit/fe45b1baa54a82c58d49cebc50882c99015f2477) |
+| --- | --- | --- |
+| Before exchanging the root names | Original active | Original active |
+| After the exchange and before sync | Original active | Original active |
+| After Btrfs sync | Restored active | Restored active |
+
+**Wait for the restore command to finish.** Immediately after the exchange the running controller saw the replacement root. Read-only inspection after power loss found the original active again on both CPUs. Either whole root can survive that interval. After sync both disks had the restored root.
+
+All six inspections found an intact checkpoint, both sets of boot files, a single writable tree with the later change and the independent home data. The machines booted and accepted the local owner's password. The four with the original system still active completed a retry from Core media and booted the restored system. These results cover QEMU virtual disks. Physical controller caches and drive write ordering remain untested.
+
 ## Installed kernel recovery
 
 On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel-fallback) installed Core on a new 8 GiB virtual disk. APT added Debian Linux 6.12.117 alongside the running 6.12.122 from a read-only package disk. Both kernels appeared in GRUB with 6.12.122 first. The test saved a checkpoint with both entries.
