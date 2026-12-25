@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import network_fixture
+import mirror_fixture
 import efi_fixture
 import owner_fixture
 import kernel_fixture
@@ -186,7 +187,7 @@ RUNNERS = {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
     "apps-browser": ("os.apps.browser.v1", {
-        "scenario": span("browser-case", 22),
+        "scenario": span("browser-case", 23),
     }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
@@ -203,9 +204,12 @@ RUNNERS = {
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
+    "debian-mirror": ("os.vm.debian-mirror.v1", {
+        "scenario": span("mirror-case", 27),
+    }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
-        "scenario": span("network-case", 19),
-    }, span("network-mode", 3), lambda run, v: run("installed-network", v["scenario"])),
+        "scenario": span("network-case", 28),
+    }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
     }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
@@ -336,6 +340,8 @@ def measure(path, target):
             return channel_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
+        if tool == "debian-mirror":
+            return mirror_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":

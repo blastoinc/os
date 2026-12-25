@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "operation": "os.vm.debian-mirror.v1",
+  "revision": 1,
+  "purpose": "Verify and serve only the signed lab archive for an installed guest, with no public network access.",
+  "inputs": {
+    "scenario": {"min":0,"max":27,"unit":"mirror-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"mirror-response"},
+  "examples": [
+    {"id":"assemble","rule":"Assemble only the matching Debian archive inputs.","inputs":{"scenario":0},"expected":1},
+    {"id":"encoded-plus","rule":"Serve a Debian revision with a plus sign encoded by APT.","inputs":{"scenario":1},"expected":3},
+    {"id":"architecture","rule":"Refuse unsupported architectures.","inputs":{"scenario":2},"expected":0},
+    {"id":"signature","rule":"Stop when archive signature verification fails.","inputs":{"scenario":3},"expected":0},
+    {"id":"expired","rule":"Reject expired index metadata.","inputs":{"scenario":4},"expected":0},
+    {"id":"future","rule":"Reject future release metadata.","inputs":{"scenario":5},"expected":0},
+    {"id":"other-suite","rule":"Check the target suite of each signed index.","inputs":{"scenario":6},"expected":0},
+    {"id":"other-origin","rule":"Use Debian archives only.","inputs":{"scenario":7},"expected":0},
+    {"id":"changed-index","rule":"Require each package index to match signed metadata.","inputs":{"scenario":8},"expected":0},
+    {"id":"absent","rule":"Require the tini package.","inputs":{"scenario":9},"expected":0},
+    {"id":"wrong-cpu","rule":"Reject incompatible package records.","inputs":{"scenario":10},"expected":0},
+    {"id":"changed-payload","rule":"Verify the package against the signed index.","inputs":{"scenario":11},"expected":0},
+    {"id":"missing-file","rule":"Require the selected package file.","inputs":{"scenario":12},"expected":0},
+    {"id":"missing-expiry","rule":"Require an expiry on security indexes.","inputs":{"scenario":13},"expected":0},
+    {"id":"missing-index","rule":"Require all three indexes.","inputs":{"scenario":14},"expected":0},
+    {"id":"ambiguous-index","rule":"Reject duplicate compressed and uncompressed inputs.","inputs":{"scenario":15},"expected":0},
+    {"id":"payload-link","rule":"Refuse a symlink for the package.","inputs":{"scenario":16},"expected":0},
+    {"id":"release-link","rule":"Refuse a symlink for the signed release.","inputs":{"scenario":17},"expected":0},
+    {"id":"release","rule":"Serve exact release bytes.","inputs":{"scenario":18},"expected":4},
+    {"id":"packages","rule":"Serve the advertised binary package list.","inputs":{"scenario":19},"expected":4},
+    {"id":"by-hash","rule":"Allow the matching SHA256 address for audited packages.","inputs":{"scenario":20},"expected":4},
+    {"id":"unrelated","rule":"Do not serve another cached Debian package.","inputs":{"scenario":21},"expected":2},
+    {"id":"control","rule":"Do not serve the routing table.","inputs":{"scenario":22},"expected":2},
+    {"id":"parent","rule":"Do not serve build directories.","inputs":{"scenario":23},"expected":2},
+    {"id":"extra-query","rule":"Refuse requests beyond the exact file list.","inputs":{"scenario":24},"expected":2},
+    {"id":"file-link","rule":"Refuse a substituted symlink inside the lab.","inputs":{"scenario":25},"expected":2},
+    {"id":"method","rule":"Only GET is supported.","inputs":{"scenario":26},"expected":2},
+    {"id":"exact-deb","rule":"Serve the exact selected payload.","inputs":{"scenario":27},"expected":3}
+  ]
+}

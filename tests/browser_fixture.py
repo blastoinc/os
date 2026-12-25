@@ -13,7 +13,7 @@ def measure(arch, run, case):
     try:
         option = browser.selection(plan, profile="core" if case == 6 else "desktop",
                                    fresh=case != 7, gui=case == 8, apps=fixture,
-                                   network={10: "internet", 11: "isolated"}.get(case, "offline"))
+                                   network={10: "internet", 11: "isolated", 23: "mirror"}.get(case, "offline"))
     except ValueError:
         return 0
     if fixture:

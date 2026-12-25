@@ -10,6 +10,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [x] Verify [DHCP after installation and rollback](RESULTS.md#installed-guest-networking) with a different emulated Ethernet address on both CPUs.
 - [x] Verify five [emulated Ethernet adapters](RESULTS.md#emulated-ethernet-adapters) with isolated DHCP on both Core ISOs.
+- [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
 - [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
