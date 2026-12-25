@@ -41,6 +41,11 @@ def supported(machine, name, model, vendor, serial):
         driver = storage_driver(Path("/sys/block") / name)
         cpu = run("dpkg", "--print-architecture")
         return run(STORAGE, machine, cpu, name, model, vendor, serial, driver) == "fixture"
+    return platform_model(machine, model, vendor)
+
+
+def platform_model(machine, model, vendor):
+    """Model rule shared by the read-only live hint and the separate setup checks."""
     if machine == "vmware":
         return model.startswith("VMware Virtual") and "VMware" in vendor
     if machine == "microsoft":
