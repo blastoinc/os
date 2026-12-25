@@ -1,8 +1,8 @@
 """Check the actual Windows reservation after the disposable test VHDX is detached.
 
 A minimal read-only adapter for this test's sparse VHDX. No drives, parent
-images, logging replay or writes. Read only GPT and NTFS metadata through
-the live installer's parser. See MS-VHDX sections 2.2, 2.5 and 2.6.
+images, logging replay or writes. Check GPT and NTFS with the live installer's
+parser and inspect the backing blocks of both new partitions. See MS-VHDX sections 2.2, 2.5 and 2.6.
 """
 from pathlib import Path
 import os
@@ -31,6 +31,7 @@ def need(ok, detail):
 class Detached:
     def __init__(self, file):
         self.file = file
+        self.file_size = file.seek(0, os.SEEK_END)
         need(self.read(0, 8) == b"vhdxfile", "Not a VHDX test file")
         region = self.read(192 * 1024, 65536)
         need(region[:4] == b"regi", "Missing VHDX region table")
@@ -71,15 +72,48 @@ class Detached:
             result[key] = item[1:3]
         return result
 
+    def mapping(self, start):
+        """Interpret only standalone dynamic images from this test and QEMU."""
+        need(0 <= start < self.size, "Block outside the test image")
+        number, offset = divmod(start, self.block)
+        # Each BAT chunk also contains a sector bitmap slot, even though
+        # standalone images never use a bitmap to resolve partial payloads.
+        entry = (number + number // self.ratio) * 8
+        need(entry + 8 <= self.bat_size, "Missing block table entry")
+        value, = struct.unpack("<Q", self.read(self.bat + entry, 8))
+        state = value & (MIB - 1)
+        if value in (0, 2):  # NOT_PRESENT and ZERO, tracked separately
+            return state, None
+        base = value & -MIB
+        need(state == 6 and base >= MIB and base + self.block <= self.file_size,
+             "Expected a complete test payload block")
+        return state, base + offset
+
     def pread(self, fd, count, start):
         need(fd is self and start >= 0 and 0 < count <= 16384 and start + count <= self.size,
              "Unexpected metadata range")
-        number, offset = divmod(start, self.block)
-        entry = (number + number // self.ratio) * 8
-        need(entry + 8 <= self.bat_size and offset + count <= self.block, "Bad table offset")
-        value, = struct.unpack("<Q", self.read(self.bat + entry, 8))
-        need(value & (MIB - 1) == 6, "Missing test metadata block")
-        return self.read((value & -MIB) + offset, count)
+        state, pos = self.mapping(start)
+        need(state == 6 and start % self.block + count <= self.block, "Missing test metadata block")
+        return self.read(pos, count)
+
+    def reservation(self, start, size):
+        """Do not silently treat a missing or undefined payload as verified zero data."""
+        need(start >= 0 and size > 0 and start + size <= self.size and start % 512 == size % 512 == 0,
+             "Invalid reservation range")
+        totals = {0: 0, 2: 0, 6: 0}
+        end = start + size
+        blank = bytes(MIB)
+        while start < end:
+            state, pos = self.mapping(start)
+            length = min(end - start, self.block - start % self.block)
+            totals[state] += length
+            if state == 6:
+                for step in range(0, length, MIB):
+                    count = min(length - step, MIB)
+                    need(self.read(pos + step, count) == blank[:count], "Nonzero data in a new reservation")
+            start += length
+        need(sum(totals.values()) == size, "Incomplete reservation scan")
+        return totals
 
     def describe(self):
         # This is a synthetic disk. Print geometry to distinguish a fixture
@@ -113,12 +147,17 @@ def main(folder):
         need(disk.size == 96 * GIB, "Wrong VHDX size")
         disk.describe()
         layout = disk.inspect()
-    need(layout.code == (folder / "handoff.txt").read_text(encoding="ascii").strip(),
-         "Windows setup and the live installer computed different codes")
-    need(layout.one(gpt.DATA).size == 57 * GIB and layout.one(gpt.BOOT).start == 58 * GIB
-         and layout.capacity == 32 * GIB and layout.one(gpt.RECOVERY).start == 92 * GIB,
-         "Unexpected final Windows geometry")
-    print("Live installer accepted both GPT copies, NTFS and the Windows code after shrink.")
+        need(layout.code == (folder / "handoff.txt").read_text(encoding="ascii").strip(),
+             "Windows setup and the live installer computed different codes")
+        need(layout.one(gpt.DATA).size == 57 * GIB and layout.one(gpt.BOOT).start == 58 * GIB
+             and layout.capacity == 32 * GIB and layout.one(gpt.RECOVERY).start == 92 * GIB,
+             "Unexpected final Windows geometry")
+        print("Live installer accepted both GPT copies, NTFS and the Windows code after shrink.")
+        for name, kind in (("boot", gpt.BOOT), ("system", gpt.ROOT)):
+            part = layout.one(kind)
+            counts = disk.reservation(part.start, part.size)
+            print(f"Reservation {name}, bytes checked in payload {counts[6]}, "
+                  f"explicit zero {counts[2]}, unallocated {counts[0]}")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
 | [Docker VM](docker-preview.blastospec) | Report optional Engine access and plugin state | First bracketed code from the native tool |
 | [Dual-boot policy](windows-action.blastospec) | Limit the installer to the reviewed Windows reservation | Decision from the native Blasto policy on each CPU |
+| [Windows reservation data](windows-reserved-bytes.blastospec) | Detect stale data inside the new test partitions | Detached sparse VHDX files |
 | [Windows protective MBR](windows-mbr.blastospec) | Recognize the protective sector layout used by Windows and refuse hybrids | Sparse 256 GiB and 3 TiB GPT disks |
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
@@ -34,6 +35,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
+| [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
@@ -282,6 +284,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ## Installed VM network tests
 
+[os.vm.online-upgrade.v1](online-upgrade.blastospec) uses the [guest test](../tests/online_upgrade.py) and the [manual runner](../tests/connected-core). Cases 0–4 require an explicit Core internet test with recovery. Cases 5–18 check the simulated APT actions, package, release versions and guest CPU. Cases 19–22 require a single verified checkpoint. Cases 23–29 run the manual wrapper with stand-ins for the build and VM. Output 1 accepts a check and 0 refuses it. Run the [full guest exercise](../INSTALL.md#upgrade-one-debian-package-and-roll-back) to verify a real package upgrade.
+
 [os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. Revision 3 covers the [manual hosted check](../tests/connected-core) in cases 29–37. Test commands stand in for the real build and guest. This verifies the branch, event, architecture, fresh paths and error handling without connecting a VM. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
 
 
@@ -298,6 +302,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 [os.windows.kit.v1](windows-kit.blastospec) revision 1 tests a real compiled EXE, its media resource, the dedicated live policy, ZIP readback and build options. The [fixture](../tests/windows_kit_fixture.py) replaces the large guest and ISO inspection with temporary files. It never launches the wizard. Output 0 means refusal, 1 a valid live installer, 2 a matching Windows pair, 3 a verified ZIP and 4 a conflicting build request stopped before fetching anything. The [one-command build](../WINDOWS.md#build-one-windows-kit) exercises the real media separately.
 
 [os.windows.action.v1](windows-action.blastospec) revision 1 exercises [the native gate](../src/windows-action.blasto) on both architectures. The [trusted runner](../tests/specs.py) supplies the layout, edition, reserved MiB, validation state and consent. Results 0–3 cancel or refuse. Result 4 permits review, 5 needs confirmation, 6 permits a read of both partitions and 7 permits installation in the empty pair. Result 8 permits a new boot option after the checkpoint and loader. Result 9 rejects an unknown state. No result grants permission to write a partition table.
+
+[os.windows.reserved-bytes.v1](windows-reserved-bytes.blastospec) exercises the [detached test file reader](../tests/windows/InspectVhdx.py) with [QEMU VHDX fixtures](../tests/reserved_bytes_fixture.py). Output 0 means refusal. Outputs 1 and 2 report unallocated and explicit zero ranges separately. Output 3 includes actual payload bytes checked for zero. These host tests cover the first and last byte of an allocation, the sector bitmap slot, damaged mappings, invalid bounds and partial blocks. The live ISO still checks every byte through Linux on the actual target before either format.
 
 [os.windows.mbr.v1](windows-mbr.blastospec) revision 1 calls the live GPT reader on sparse disks with the two protective lengths, incorrect counts, damaged tables and hybrid MBRs. Output 1 means the inspected layout is valid and 0 means the reader refused it.
 
