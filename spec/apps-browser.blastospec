@@ -4,7 +4,7 @@
   "revision": 2,
   "purpose": "Exercise one selected signup launcher in a fresh desktop test with no network access.",
   "inputs": {
-    "scenario": {"min":0,"max":22,"unit":"browser-case"}
+    "scenario": {"min":0,"max":23,"unit":"browser-case"}
   },
   "output": {"min":0,"max":3,"unit":"browser-check"},
   "examples": [
@@ -30,6 +30,7 @@
     {"id":"not-https","rule":"Reject an unencrypted link.","inputs":{"scenario":19},"expected":0},
     {"id":"vibe-install","rule":"Check Vibe installation together with its selected URL.","inputs":{"scenario":20},"expected":3},
     {"id":"pulse-install","rule":"Check Pulse installation together with its selected URL.","inputs":{"scenario":21},"expected":3},
-    {"id":"no-bundle-plan","rule":"Do not imply an installable package for a general trial.","inputs":{"scenario":22},"expected":0}
+    {"id":"no-bundle-plan","rule":"Do not imply an installable package for a general trial.","inputs":{"scenario":22},"expected":0},
+    {"id":"mirror","rule":"Keep the browser exercise off the package mirror network.","inputs":{"scenario":23},"expected":0}
   ]
 }
