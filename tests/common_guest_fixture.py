@@ -1,4 +1,8 @@
 """Observe parsing, workflow selection and refusal before dispatch to a real VM."""
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
 import common_guest as guest
 import network_fixture
 
@@ -23,6 +27,21 @@ def measure(arch, case):
             log = {17: b"", 18: b"prefix " + record, 19: record * 2,
                    20: record.replace(key, b"invalid")}.get(case, record)
             guest.checkpoint(log, key if case == 16 else b"initial")
+        elif case >= 32:
+            phase = "installed" if case in (32, 33) else "install" if case == 37 else "restored"
+            query, test = guest.cache_checks(phase)
+            with TemporaryDirectory() as tmp:
+                cache = Path(tmp) / "blasto-common-test"
+                if case in (33, 34, 35):
+                    cache.mkdir()
+                if case == 35:
+                    (cache / "archives").mkdir()
+                    (cache / "archives/package.deb").write_bytes(b"test")
+                (Path(tmp) / "unrelated").touch()
+                # Execute the guest's exact find predicate unprivileged in scratch space.
+                command = query.replace(b"sudo -n find ", b"find ").replace(b"/var/cache/apt", b".")
+                assert command.startswith(b"cache=$(find . ")
+                return int(subprocess.run(["bash", "-ec", command + b" && " + test], cwd=tmp).returncode == 0)
         elif case == 31:
             guest.check(None, "core", "install", None, None)
         else:

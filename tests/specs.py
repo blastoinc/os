@@ -372,7 +372,7 @@ RUNNERS = {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
     "apps-common-vm": ("os.apps.common-vm.v1", {
-        "scenario": span("common-vm-case", 31),
+        "scenario": span("common-vm-case", 37),
     }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
     "apps-common-catalog": ("os.apps.common-catalog.v1", {
         "edition": span("common-edition", 2), "app": span("common-id", 26),

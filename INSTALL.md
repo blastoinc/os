@@ -210,7 +210,7 @@ python3 tests/install-vm.py amd64 --profile core --network-test internet --recov
 python3 tests/install-vm.py arm64 --profile desktop --gui --network-test internet --recover --test-common-apps
 ```
 
-The [test](tests/common_guest.py) uses the real terminal guide, first skips and then cancels. It approves htop on Core or Calculator on Desktop, checks the new APT checkpoint and verifies the installed files. Desktop also checks an existing Firefox shortcut, the automatic guide at sign-in and manual reopening. Recovery uses a separate Core ISO. The restored session must report the package as available again. Desktop files stay in the separate home volume. These tests use the local owner and the Debian servers. They do not authorize a Blasto service, product download or trial.
+The [test](tests/common_guest.py) uses the real terminal guide, first skips and then cancels. It approves htop on Core or Calculator on Desktop, checks the new APT checkpoint and verifies the installed files. Desktop also checks an existing Firefox shortcut, the automatic guide at sign-in and manual reopening. Recovery uses a separate Core ISO. The restored session must report the package as available again with no temporary indexes or downloaded archives in the snapshot. Desktop files stay in the separate home volume. These tests use the local owner and the Debian servers. They do not authorize a Blasto service, product download or trial.
 
 To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
 

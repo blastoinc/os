@@ -55,13 +55,23 @@ def verify(console, failure, tests):
     console.wait(b"BLASTO_COMMON_OK")
 
 
+def cache_checks(phase):
+    # A restored snapshot can contain a stub for a nested Btrfs subvolume.
+    # No files should remain below it. A successful live transaction leaves
+    # neither the subvolume nor a stub.
+    require(phase in ("installed", "restored"), "Unknown cache check")
+    path = b"blasto-common-*" if phase == "installed" else b"blasto-common-*/*"
+    return [b"cache=$(sudo -n find /var/cache/apt -path '/var/cache/apt/" + path + b"' -print -quit)",
+            b'test -z "$cache"']
+
+
 def check(console, profile, phase, failure, folder):
     require(profile in ("desktop", "core") and phase in ("installed", "restored"), "Unexpected phase")
     desktop = profile == "desktop"
     package = b"galculator" if desktop else b"htop"
     program = b"/usr/bin/" + package
     tests = [b'test "$(systemd-detect-virt --vm)" = qemu',
-             b'test "$(lsblk -dno SERIAL /dev/vda)" = BLASTO-TARGET',
+             b'test "$(lsblk -dno SERIAL /dev/disk/by-id/virtio-BLASTO-TARGET)" = BLASTO-TARGET',
              b'test "$(id -un)" = blasto', b"test -x /usr/bin/blasto-apps",
              b"test ! -e " + program, b"blasto-apps --list | grep -Fq ' | " + package + b" | available'"]
     if desktop:
@@ -73,6 +83,7 @@ def check(console, profile, phase, failure, folder):
         tests += [b'test -f "$HOME/.blasto-common-apps-seen"', b"test ! -e /usr/lib/blasto/common_gui.py"]
     verify(console, failure, tests)
     if phase == "restored":
+        verify(console, failure, cache_checks(phase))
         if desktop:
             verify(console, failure, [b'test -x "$desk/firefox-esr.desktop"', b'test -x "$desk/galculator.desktop"',
                                       b'test ! -e /usr/share/applications/galculator.desktop'])
@@ -96,8 +107,7 @@ def check(console, profile, phase, failure, folder):
     (folder / "update-checkpoint").write_bytes(key)
     tests = [b"test -x " + program, b"blasto-apps --list | grep -Fq ' | " + package + b" | installed'",
              b'audit=$(dpkg --audit)', b'test -z "$audit"',
-             b'verification=$(dpkg --verify ' + package + b')', b'test -z "$verification"',
-             b'test -z "$(sudo -n find /var/cache/apt -maxdepth 1 -name \'blasto-common-*\')"']
+             b'verification=$(dpkg --verify ' + package + b')', b'test -z "$verification"'] + cache_checks(phase)
     if desktop:
         tests += [b'test -x "$desk/galculator.desktop"', b'test -O "$desk/galculator.desktop"',
                   b'cmp "$desk/galculator.desktop" /usr/share/applications/galculator.desktop']

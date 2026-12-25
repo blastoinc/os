@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.common-vm.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Exercise the selected common app in a fresh owner VM and restore its pre-install checkpoint.",
   "inputs": {
-    "scenario": {"min":0,"max":31,"unit":"common-vm-case"}
+    "scenario": {"min":0,"max":37,"unit":"common-vm-case"}
   },
   "output": {"min":0,"max":23,"unit":"common-vm-result"},
   "examples": [
@@ -39,6 +39,12 @@
     {"id":"symlink","rule":"Refuse an existing output symlink.","inputs":{"scenario":28},"expected":0},
     {"id":"second-mode","rule":"Run just one test at a time.","inputs":{"scenario":29},"expected":0},
     {"id":"mirror","rule":"An isolated package mirror is a separate opt-in operation.","inputs":{"scenario":30},"expected":0},
-    {"id":"bad-target","rule":"Do not send a guest command for an unrelated test phase.","inputs":{"scenario":31},"expected":0}
+    {"id":"bad-target","rule":"Do not send a guest command for an unrelated test phase.","inputs":{"scenario":31},"expected":0},
+    {"id":"installed-cache-clean","rule":"Require complete removal of the temporary transaction subvolume.","inputs":{"scenario":32},"expected":1},
+    {"id":"installed-cache-remains","rule":"Catch an undeleted cache after package installation.","inputs":{"scenario":33},"expected":0},
+    {"id":"restored-cache-stub","rule":"Tolerate an empty Btrfs stub after a restore.","inputs":{"scenario":34},"expected":1},
+    {"id":"restored-cache-files","rule":"Reject any package or index data under a restored cache.","inputs":{"scenario":35},"expected":0},
+    {"id":"restored-cache-clear","rule":"An absent temporary cache also passes after recovery.","inputs":{"scenario":36},"expected":1},
+    {"id":"cache-wrong-phase","rule":"Never issue a cache check for the live installer.","inputs":{"scenario":37},"expected":0}
   ]
 }
