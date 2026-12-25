@@ -12,7 +12,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify five [emulated Ethernet adapters](RESULTS.md#emulated-ethernet-adapters) with isolated DHCP on both Core ISOs.
 - [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
 - [x] Verify [public DNS, HTTPS, signed APT indexes and an upgrade simulation](RESULTS.md#public-debian-updates) before and after rollback on both CPUs.
-- [ ] Apply a [package upgrade from Debian](INSTALL.md#upgrade-one-debian-package-and-roll-back) and restore the stable version on both CPUs.
+- [x] Apply a [package upgrade from Debian](RESULTS.md#debian-package-upgrade-and-rollback) and restore the stable version on both CPUs.
+- [x] Exercise [simulated Wi-Fi association, reconnection and cleanup](RESULTS.md#simulated-wi-fi-after-installation-and-recovery) on both Desktop CPUs before and after a Btrfs restore.
 - [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
@@ -93,7 +94,8 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
 - [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
 - [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture. Repeat with [Core and Desktop extracted from all four preview ZIPs](RESULTS.md#booting-the-extracted-isos).
-- [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
+- [x] Verify [offline setup and Btrfs recovery from emulated USB](RESULTS.md#installation-from-emulated-usb) on amd64 and arm64 with the Core CLI and Desktop GUI.
+- [ ] Make separate ARM64 and amd64 UEFI media available. Confirm storage controller support on each target hypervisor and verify offline startup on physical removable media.
 - [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
@@ -102,7 +104,10 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Check [Docker and signed test packages together](RESULTS.md#docker-and-optional-products-together) in graphical setup and after Btrfs recovery on both CPUs.
 - [x] Retest Docker with [on-demand Blasto product downloads](RESULTS.md#on-demand-setup-and-separate-consent) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
-- [ ] Confirm native KVM boots on amd64 and arm64, local libvirt sessions, graphical management and nested-host limitations.
+- [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
+- [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#native-hosts-and-acceleration). Compare compiler output with x86-64 and execute selected ARM64 policies directly.
+- [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
+- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Verify local libvirt sessions, graphical management and nested-host limitations.
 
 ## 7. Ordered AI checklist
 
@@ -116,7 +121,8 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 
 - [x] **Keep installation media free of Blasto products.** Retire private bundles. Support a local offline base and optional menu links.
 - [x] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Every product requires Blasto Core. Let people choose desktop apps individually. Show the full stack and get separate consent before [Stack Installer](https://github.com/blastoinc/stack-installer) sets up Core and AI service components. Check [cancellation, retry and recovery](RESULTS.md#on-demand-setup-and-separate-consent) using isolated HTTPS fixtures on both CPUs. Keep an offline fallback when a download fails.
-- [ ] **Check [unsigned development downloads](APPS.md#unsigned-development-only).** Require explicit approval, keep separate service consent and test the CLI and GUI in isolated VMs. Keep this path out of standard builds.
+- [x] **Check [unsigned development downloads](APPS.md#unsigned-development-only).** Require explicit approval, keep separate service consent and test the CLI and GUI in isolated VMs. Keep this path out of standard builds.
+- [x] **Verify [offline fallback](RESULTS.md#missing-or-changed-installer-downloads).** Reject unavailable or changed Stack Installer downloads before writing. Check both interfaces with signed and unsigned test packages.
 - [x] **Offer a trial through the service.** Allow individual signup links for Vibe, Bots and Pulse. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen signup links on both boots and launch each product after rollback.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.

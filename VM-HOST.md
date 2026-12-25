@@ -62,9 +62,23 @@ The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged p
 
 Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
 
-To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The runner must already expose KVM to the build account. The check stops before building the ISO if the preflight fails.
+To try the same Core check on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. The two KVM boots have no network. The hosted runner must expose a KVM device. If the ordinary account lacks access, the manual workflow can run just the preflight and two-boot command under the same non-root user with the device’s existing `kvm` group. In that case, non-interactive sudo starts only `/usr/bin/setpriv`. It sets the original user ID and verified device group, clears supplementary groups and capabilities, resets the environment and prevents privilege gains before invoking Python. If this step fails, the test stops. ISO construction and checksum checks run with the usual account. The workflow leaves group membership and device permissions intact. A failed preflight stops the test before the ISO build. Local checks never request a group change.
 
 This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
+
+### ARM64 on GitHub
+
+Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
+
+For ARM64, select `arm64` and either `tcg` or `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
+
+The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
+
+1. The runner builds [Blasto 0.8.0](https://github.com/blastoinc/blasto/tree/dab4e92e431bbdbcca9d6554e8181eace6c724bc) on ARM64 with Rust 1.90.0 and the locked dependencies. It checks the tag against the pinned commit before building and requires an ARM64 compiler executable. All generated Rust filenames and contents must match the reference digest.
+2. The runner checks executable headers and directly invokes the ARM64 programs for 15 selected BlastoSpec operations, including the common application catalog. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
+3. With `tcg`, the runner builds Core and checks two live optical boots under software emulation. With `kvm`, the runner first checks device access. When it succeeds, the runner builds Core and checks both ordinary boots plus two more boots with KVM verified through QMP. Results from the first two steps remain visible even when preflight fails.
+
+This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
 
 ## Optional graphical management
 
@@ -77,4 +91,4 @@ On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-dri
 
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. Native [BlastoSpec tests](spec/vm-host.blastospec) and synthetic collector tests cover the reports. The Linux build environment lacks `/dev/kvm`. The [QEMU results](RESULTS.md) cover Blasto OS as a guest under software emulation. Native KVM, nested acceleration, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two amd64 KVM boots, direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. ARM64 acceleration, nested hosting, graphical VM management and the required Mac and Windows hypervisors still need direct tests.

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.installed-network.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Use network access only for explicitly requested tests of fresh installed owner VMs.",
   "inputs": {
-    "scenario": {"min":0,"max":37,"unit":"network-case"}
+    "scenario": {"min":0,"max":47,"unit":"network-case"}
   },
   "output": {"min":0,"max":4,"unit":"network-mode"},
   "examples": [
@@ -45,6 +45,16 @@
     {"id":"fresh-runner","rule":"Require a fresh hosted installation target before building.","inputs":{"scenario":34},"expected":3},
     {"id":"failed-build","rule":"Skip the hosted guest when the offline build fails.","inputs":{"scenario":35},"expected":3},
     {"id":"failed-guest","rule":"Propagate a failed hosted test without announcing a pass.","inputs":{"scenario":36},"expected":3},
-    {"id":"old-build","rule":"Reject even a broken symbolic link at the hosted build destination.","inputs":{"scenario":37},"expected":3}
+    {"id":"old-build","rule":"Reject even a broken symbolic link at the hosted build destination.","inputs":{"scenario":37},"expected":3},
+    {"id":"wifi-install","rule":"Create a Desktop guest for simulated Wi-Fi without any QEMU network card.","inputs":{"scenario":38},"expected":0},
+    {"id":"wifi-installed","rule":"Keep the installed virtual Wi-Fi test disconnected from host networks.","inputs":{"scenario":39},"expected":0},
+    {"id":"wifi-recover","rule":"Attach no adapter on the recovery ISO.","inputs":{"scenario":40},"expected":0},
+    {"id":"wifi-restored","rule":"Repeat the virtual Wi-Fi test after restore with no QEMU adapter.","inputs":{"scenario":41},"expected":0},
+    {"id":"wifi-core","rule":"Decline an installation without the Desktop network tools.","inputs":{"scenario":42},"expected":3},
+    {"id":"wifi-owner","rule":"Require a temporary VM owner.","inputs":{"scenario":43},"expected":3},
+    {"id":"wifi-fresh","rule":"Decline a reused test disk.","inputs":{"scenario":44},"expected":3},
+    {"id":"wifi-apps","rule":"Decline a product fixture.","inputs":{"scenario":45},"expected":3},
+    {"id":"wifi-transaction","rule":"Decline a simultaneous package recovery test.","inputs":{"scenario":46},"expected":3},
+    {"id":"wifi-phase","rule":"Decline an unknown phase even in a VM without a network card.","inputs":{"scenario":47},"expected":3}
   ]
 }

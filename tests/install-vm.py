@@ -19,6 +19,7 @@ import time
 
 from boot import poweroff
 import guest_network
+import install_usb
 import online_upgrade
 import trial_browser
 import storage
@@ -29,7 +30,10 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False):
+           docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False):
+    if usb and (not live or windows or swap or kernel_media or docker_media or controller or
+                product_server or restore_disk or network != ["-nic", "none"]):
+        raise ValueError("USB media requires a standard isolated setup or recovery boot")
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -97,12 +101,15 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         if windows:
             images = ROOT / "out" / f"dual-{profile}-{arch}"
         iso = images / f"blasto-{profile}-{arch}.iso"
-        command += ["-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso}"]
-        if arch == "amd64":
-            command += ["-device", "ide-cd,drive=cd,bus=ide.0,bootindex=1"]
+        if usb:
+            command += install_usb.devices(iso)
         else:
-            command += ["-device", "virtio-scsi-pci,id=optical", "-device",
-                        "scsi-cd,bus=optical.0,drive=cd,bootindex=1"]
+            command += ["-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso}"]
+            if arch == "amd64":
+                command += ["-device", "ide-cd,drive=cd,bus=ide.0,bootindex=1"]
+            else:
+                command += ["-device", "virtio-scsi-pci,id=optical", "-device",
+                            "scsi-cd,bus=optical.0,drive=cd,bootindex=1"]
     if windows:
         # A QEMU bootindex rewrites BootOrder at every restart, removing the test Windows entry.
         command = [arg.removesuffix(",bootindex=1") for arg in command]
@@ -176,7 +183,7 @@ def monitor(parent):
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      windows_code=None):
+                      windows_code=None, outage=None):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -186,23 +193,29 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  (b" --install-docker" if engine else b"") +
                  (b" --development" if development else b"") +
                  (b" --windows" if windows_code else b"") +
+                 (b" --fixture-outage" if outage else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
-        warning = ("warning",) if development else ()
-        for stage in ("review", "products", *warning, "login", "confirm", "complete"):
-            console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
-            capture = folder / f"gui-{stage}.ppm"
-            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
-            if len(set(capture.read_bytes()[64:])) < 32:
-                raise RuntimeError("Installer display is blank")
-            console.send(stage.encode())
-            if stage == "login" and password:
-                console.wait(b"BLASTO_GUI_SECRET ")
-                console.send(password)
-            if stage == "confirm" and windows_code:
-                console.wait(b"BLASTO_GUI_CODE ")
-                console.send(windows_code.encode("ascii"))
+        exercise = ("missing", "changed", "complete") if outage else ("complete",)
+        for result in exercise:
+            warning = ("warning",) if development and (apps or result != "complete") else ()
+            for stage in ("review", "products", *warning, "login", "confirm", result):
+                console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
+                name = stage if result == "complete" or stage == result else f"{result}-{stage}"
+                capture = folder / f"gui-{name}.ppm"
+                execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+                if len(set(capture.read_bytes()[64:])) < 32:
+                    raise RuntimeError("Installer display is blank")
+                if stage in ("missing", "changed"):
+                    outage.refused(stage)
+                console.send(stage.encode())
+                if stage == "login" and password:
+                    console.wait(b"BLASTO_GUI_SECRET ")
+                    console.send(password)
+                if stage == "confirm" and windows_code:
+                    console.wait(b"BLASTO_GUI_CODE ")
+                    console.send(windows_code.encode("ascii"))
     key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
     (folder / "checkpoint").write_bytes(key)
 
@@ -338,7 +351,8 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        download_test=None, debian_upgrade=False):
+        download_test=None, debian_upgrade=False, usb=False):
+    requested_profile = profile
     live = phase in ("install", "recover", "repair")
     update = apt or kernel or docker or debian_upgrade
     if phase in ("recover", "repair"):
@@ -349,14 +363,15 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
     parent, channel = socket.socketpair()
     with parent, channel, path.open("wb") as log:
         options = guest_network.devices(network, phase, owner=bool(password), apps=apps,
-                                        fresh=fresh, transaction=apt or kernel or docker or engine)
+                                        fresh=fresh, transaction=apt or kernel or docker or engine,
+                                        profile=requested_profile)
         if network == "mirror" and phase == "installed":
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
         server = download_test.reader if download_test and phase in ("install", "installed", "restored") else None
         proc = launch(arch, profile, folder, live, channel, product_server=server,
                       kernel_media=kernel and phase == "installed", network=options, controller=controller,
-                      docker_media=docker and phase == "installed")
+                      docker_media=docker and phase == "installed", usb=usb and live)
         channel.close()
         try:
             private = BytesIO() if password else None
@@ -385,6 +400,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 download_test.login(console, phase, failure)
             if controller is not None and phase in ("install", "recover"):
                 storage.report(console, controller, arch, phase, failure)
+            if usb and live:
+                install_usb.report(console, phase, failure)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
@@ -406,7 +423,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.wait(b"eject the ISO and verify the restored system")
             elif gui:
                 graphical_install(console, parent, folder, failure, apps, password, engine,
-                                  bool(apps and download_test and download_test.catalog.development))
+                                  bool(download_test and download_test.catalog.development),
+                                  outage=download_test if not apps else None)
             elif phase == "install":
                 options = b""
                 if link:
@@ -546,8 +564,11 @@ def main():
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
-    parser.add_argument("--fixture-apps", action="store_true",
-                        help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--fixture-apps", action="store_true",
+                         help="Use the isolated signed product download fixture and verify consent and recovery")
+    fixture.add_argument("--fixture-outage", action="store_true",
+                         help="Reject a missing or damaged Stack Installer and finish offline on the same disk")
     parser.add_argument("--owner", action="store_true",
                         help="Set an ephemeral owner password, verify sign-in and sudo and log in on the desktop")
     parser.add_argument("--install-docker", action="store_true",
@@ -561,10 +582,12 @@ def main():
                           help="Test real kernel hooks, GRUB fallback, removal and offline restore")
     recovery.add_argument("--docker-recover", action="store_true",
                           help="Restore the OS and verify a later Docker image and volume survive")
+    parser.add_argument("--usb-media", action="store_true",
+                        help="Install and restore a new offline VM from read-only virtual USB media")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install Core and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror"), default="offline",
-                        help="Test restricted DHCP, a local Debian mirror or external HTTPS on a new owner VM")
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
+                        help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
     parser.add_argument("--test-debian-upgrade", action="store_true",
                         help="Install iotop-c, upgrade from backports and restore the pre-upgrade Core snapshot")
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
@@ -572,7 +595,11 @@ def main():
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
-    if args.fixture_apps:
+    if args.fixture_apps or args.fixture_outage:
+        if args.usb_media:
+            parser.error("Run the offline USB test separately from product downloads.")
+        if args.fixture_outage and args.install_docker:
+            parser.error("Test fallback with the base OS only.")
         if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
         args.owner = args.recover = True
@@ -594,6 +621,13 @@ def main():
         if transaction or args.efi_repair or args.test_trial_link or args.storage:
             parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
         args.owner = True
+    if args.usb_media:
+        try:
+            install_usb.validate(args)
+            digests = install_usb.media(ROOT, args.arch, args.profile)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        args.owner = args.recover = True
     if args.storage:
         try:
             storage.validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only,
@@ -615,7 +649,8 @@ def main():
         args.owner = True
         try:
             guest_network.devices(args.network_test, "installed", owner=True, apps=args.fixture_apps,
-                                  fresh=not args.boot_only, transaction=transaction or args.install_docker)
+                                  fresh=not args.boot_only, transaction=transaction or args.install_docker,
+                                  profile=args.profile)
         except ValueError as error:
             parser.error(str(error))
     if transaction:
@@ -633,7 +668,7 @@ def main():
     extra = dict(password=password, apt=args.apt_recover, kernel=args.kernel_recover,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage, efi=args.efi_repair,
-                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade)
+                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade, usb=args.usb_media)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")
     if args.gui and (args.boot_only or args.profile != "desktop"):
@@ -648,9 +683,11 @@ def main():
         if not args.boot_only:
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
-            if args.fixture_apps:
+            if args.fixture_apps or args.fixture_outage:
                 import guest_products
-                extra["download_test"] = resources.enter_context(guest_products.service(args.arch))
+                service = resources.enter_context(guest_products.service(args.arch))
+                extra["download_test"] = (guest_products.Outage(service, password, args.gui)
+                                          if args.fixture_outage else service)
             if args.network_test == "mirror":
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
@@ -668,6 +705,8 @@ def main():
             run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
+        if args.usb_media and digests != install_usb.media(ROOT, args.arch, args.profile):
+            raise RuntimeError("The USB installation media changed")
 
 
 if __name__ == "__main__":

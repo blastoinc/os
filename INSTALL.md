@@ -11,7 +11,7 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 ## Prepare a virtual machine
 
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
-2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. Start offline.
+2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
 
@@ -27,14 +27,15 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
-Check the guest CPU, hypervisor type, UEFI boot, optical media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
+Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
 | Observation | What to check |
 | --- | --- |
 | No disk | Shut down and check that a controller and a new virtual disk are connected. Try NVMe for ARM64 if available. |
 | Multiple disks or removable storage | Shut down, detach extra disks and boot from the read-only virtual optical drive. |
 | Partitions found | Keep the disk intact. For a fresh installation use a new disk. See [recovery](#restore-a-checkpoint) for an existing Blasto system. |
-| No partitions seen | Run `blasto-install --preview`. Only the installer checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
+| Model unconfirmed | Check the virtual disk type. For example, an NVMe controller may omit the vendor field the VMware rule needs. Use `blasto-install --preview` for the final read-only check. If it refuses the disk, stop. Never change a disk label or attach a physical disk to pass setup. |
+| No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
 For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
@@ -157,6 +158,21 @@ python3 tests/interrupted-install.py arm64
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
 
+## Test installation from virtual USB
+
+Build fresh standard Core and Desktop ISOs from the same revision. Use separate output directories for each test. Run the Core command for terminal setup or the Desktop command for GTK setup. Replace `amd64` with `arm64` for an ARM guest.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --usb-media
+python3 tests/install-vm.py amd64 --profile desktop --gui --usb-media
+```
+
+The test attaches the matching ISO as read-only USB mass storage on an emulated xHCI controller. It creates a separate blank VirtIO disk and a temporary owner. Setup, the first installed boot, recovery from the Core USB image and the restored boot all run offline. The runner checks ISO digests before and after the exercise.
+
+The [installer](installer/target.py) can exclude one device from its target count when the mounted ISO uses that whole device. The mount must be read-only and its major and minor device numbers must match sysfs. The device must also be read-only, removable and attached through `usb-storage` or `uas`. Every other disk still counts. Setup requires exactly one eligible fixed virtual disk and verifies that the whole target is blank before installation.
+
+These commands attach no host USB devices. They do not qualify physical flash drives, personal disks, Windows dual boot or another hypervisor.
+
 ## Test a storage controller
 
 On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first. Keep its verified GRUB package in the cache. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
@@ -196,6 +212,19 @@ python3 tests/install-vm.py amd64 --profile core --network-test internet --recov
 The guest installs Debian’s `iotop-c` from Trixie, then upgrades only that utility to a newer version from Trixie backports. The test checks both APT plans, pins each proposed version and requires the Btrfs hook to verify a distinct checkpoint for each transaction. It stops if either version is unavailable, if the plan includes another package or if the installed binary stays the same. This leaves the default APT release preference unchanged.
 
 The recovery ISO restores the checkpoint immediately before the upgrade. After reboot, the test checks the stable version, the executable and the entire dpkg status file against their previous hashes. It also checks the retained home marker and runs `dpkg --audit`. A successful run covers one utility. A complete distribution upgrade needs separate testing.
+
+### Test simulated Wi-Fi
+
+Build the standard Desktop and Core ISOs for the guest CPU. Use a fresh test disk for each run. This test uses NetworkManager on the installed Desktop and the matching Core ISO for Btrfs recovery.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --network-test virtual-wifi --recover
+python3 tests/install-vm.py arm64 --profile desktop --network-test virtual-wifi --recover
+```
+
+QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
+
+This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
 
 ### Run the internet test on GitHub
 

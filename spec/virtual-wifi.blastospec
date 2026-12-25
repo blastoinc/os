@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.vm.virtual-wifi.v1",
+  "revision": 1,
+  "purpose": "Check the isolated test VM, two simulated radios and active NetworkManager peer without touching a real adapter.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"wifi-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"wifi-result"},
+  "examples": [
+    {"id":"offline","rule":"Accept a new installed QEMU guest with loopback alone.","inputs":{"scenario":0},"expected":1},
+    {"id":"other-guest","rule":"Decline any unqualified guest environment.","inputs":{"scenario":1},"expected":0},
+    {"id":"live","rule":"Decline an overlay root.","inputs":{"scenario":2},"expected":0},
+    {"id":"disk","rule":"Require the designated test disk.","inputs":{"scenario":3},"expected":0},
+    {"id":"adapter","rule":"Refuse a guest that already has an adapter.","inputs":{"scenario":4},"expected":0},
+    {"id":"phy","rule":"Refuse pre-existing physical radios even when down.","inputs":{"scenario":5},"expected":0},
+    {"id":"loaded","rule":"Refuse to reuse a simulator loaded by another test.","inputs":{"scenario":6},"expected":0},
+    {"id":"user","rule":"Require the freshly created test account.","inputs":{"scenario":7},"expected":0},
+    {"id":"pair","rule":"Recognize two separate, simulated network devices.","inputs":{"scenario":8},"expected":1},
+    {"id":"same-radio","rule":"Reject two interfaces pointing at one radio.","inputs":{"scenario":9},"expected":0},
+    {"id":"foreign","rule":"Reject a foreign radio driver.","inputs":{"scenario":10},"expected":0},
+    {"id":"incomplete","rule":"Reject a single device.","inputs":{"scenario":11},"expected":0},
+    {"id":"excess","rule":"Reject any third device.","inputs":{"scenario":12},"expected":0},
+    {"id":"active","rule":"Recognize the expected simulated access point and WPA2 capabilities.","inputs":{"scenario":13},"expected":1},
+    {"id":"inactive","rule":"Require an active connection.","inputs":{"scenario":14},"expected":0},
+    {"id":"other-radio","rule":"Check the active peer address.","inputs":{"scenario":15},"expected":0},
+    {"id":"other-network","rule":"Check the active network name.","inputs":{"scenario":16},"expected":0},
+    {"id":"mode","rule":"Require an infrastructure network.","inputs":{"scenario":17},"expected":0},
+    {"id":"open","rule":"Decline a network without RSN.","inputs":{"scenario":18},"expected":0},
+    {"id":"cipher","rule":"Require the configured CCMP cipher capability.","inputs":{"scenario":19},"expected":0},
+    {"id":"psk","rule":"Require the configured PSK key management capability.","inputs":{"scenario":20},"expected":0},
+    {"id":"address","rule":"Reject a malformed address even if both reports repeat it.","inputs":{"scenario":21},"expected":0},
+    {"id":"missing","rule":"Reject an incomplete active peer report.","inputs":{"scenario":22},"expected":0}
+  ]
+}
