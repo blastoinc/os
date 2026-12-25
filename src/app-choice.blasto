@@ -1,0 +1,51 @@
+// Local installer choices only. Eligibility and trial terms belong to the service.
+function choose(product: string, action: string, profile: string, cpu: string, bundle: string): string {
+    if (product !== "vibe" && product !== "pulse" && product !== "bots" &&
+        product !== "node" && product !== "command-center" && product !== "core") {
+        return "unknown-product";
+    }
+    if (action === "skip") {
+        return "skip";
+    }
+    if (profile !== "desktop") {
+        return "desktop-required";
+    }
+    if (cpu !== "amd64" && cpu !== "arm64") {
+        return "unknown-cpu";
+    }
+    if (action === "link") {
+        if (product === "node") {
+            return "https://blasto.dev/node/";
+        }
+        if (product === "core") {
+            return "https://blasto.dev/core/";
+        }
+        if (product === "command-center") {
+            return "https://blasto.dev/#command-center";
+        }
+        return `https://blasto.dev/trial/?plan=${product}`;
+    }
+    if (action !== "install") {
+        return "unknown-action";
+    }
+    if (product === "core" || bundle === "absent") {
+        return "no-package";
+    }
+    if (bundle !== cpu) {
+        return "wrong-package-cpu";
+    }
+    return `${product}-desktop`;
+}
+
+function main(product: string, action: string, profile: string, cpu: string, bundle: string): void {
+    console.log(choose(product, action, profile, cpu, bundle));
+}
+
+test(choose("vibe", "skip", "desktop", "amd64", "amd64") === "skip");
+test(choose("vibe", "link", "desktop", "arm64", "absent") === "https://blasto.dev/trial/?plan=vibe");
+test(choose("bots", "install", "desktop", "amd64", "amd64") === "bots-desktop");
+test(choose("node", "install", "desktop", "arm64", "amd64") === "wrong-package-cpu");
+test(choose("core", "install", "desktop", "amd64", "amd64") === "no-package");
+test(choose("pulse", "install", "desktop", "arm64", "absent") === "no-package");
+test(choose("vibe", "link", "core", "amd64", "absent") === "desktop-required");
+test(choose("unknown", "link", "desktop", "amd64", "absent") === "unknown-product");

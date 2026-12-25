@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-for tool in adviser budget recovery snapshot install plan-fixture download; do
+for tool in adviser budget recovery snapshot install plan-fixture download app-choice; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
     blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
@@ -20,7 +20,7 @@ for arch in amd64 arm64; do
         flags+=(-C "link-arg=--sysroot=$ARM_SYSROOT")
     fi
     # Build host-only commands and test fixtures separately from the guest package.
-    for tool in plan-fixture download; do
+    for tool in plan-fixture download app-choice; do
         rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
             "${flags[@]}" "out/$tool.rs" -o "out/$tool-$arch"
     done

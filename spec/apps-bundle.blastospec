@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "operation": "os.apps.bundle.v1",
+  "revision": 1,
+  "purpose": "Accept only signed, matching packages from a separate approved publisher keyring and stage them without overwrites.",
+  "inputs": {
+    "scenario": {"min":0,"max":12,"unit":"bundle-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"bundle-result"},
+  "examples": [
+    {"id":"signed","rule":"Stage two data-only packages from a signed test index.","inputs":{"scenario":0},"expected":0},
+    {"id":"modified","rule":"A changed payload fails its signed digest.","inputs":{"scenario":1},"expected":1},
+    {"id":"signature","rule":"A changed package list fails verification.","inputs":{"scenario":2},"expected":1},
+    {"id":"arch","rule":"A different CPU cannot use this bundle.","inputs":{"scenario":3},"expected":1},
+    {"id":"symlink","rule":"A payload cannot be a symbolic link.","inputs":{"scenario":4},"expected":1},
+    {"id":"trust","rule":"Do not accept a keyring embedded in the download.","inputs":{"scenario":5},"expected":1},
+    {"id":"existing","rule":"Preserve an existing output directory.","inputs":{"scenario":6},"expected":1},
+    {"id":"missing","rule":"A missing product blocks publication.","inputs":{"scenario":7},"expected":1},
+    {"id":"unlisted","rule":"Ignore unrelated packages that are absent from the signed index.","inputs":{"scenario":8},"expected":0},
+    {"id":"detached","rule":"Allow a verified detached signature per package from a trusted publisher.","inputs":{"scenario":9},"expected":0},
+    {"id":"unsigned","rule":"An app without a detached signature cannot join the trusted set.","inputs":{"scenario":10},"expected":1},
+    {"id":"changed","rule":"Reject a package changed after signing.","inputs":{"scenario":11},"expected":1},
+    {"id":"unknown-signer","rule":"Reject signatures from a publisher outside the trusted keyring.","inputs":{"scenario":12},"expected":1}
+  ]
+}

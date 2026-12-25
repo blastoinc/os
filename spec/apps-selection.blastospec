@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.apps.selection.v1",
+  "revision": 1,
+  "purpose": "Honor each explicit desktop app selection and never turn a missing package into a signup or an install.",
+  "inputs": {
+    "product": {"min":0,"max":6,"unit":"app"},
+    "choice": {"min":0,"max":3,"unit":"app-choice"},
+    "edition": {"min":0,"max":2,"unit":"edition"},
+    "cpu": {"min":0,"max":2,"unit":"cpu"},
+    "bundle": {"min":0,"max":3,"unit":"package-cpu"}
+  },
+  "output": {"min":0,"max":8,"unit":"app-action"},
+  "examples": [
+    {"id":"none","rule":"All products are optional even when native packages are available.","inputs":{"product":0,"choice":0,"edition":1,"cpu":0,"bundle":1},"expected":0},
+    {"id":"vibe","rule":"A selected Vibe package requires the correct CPU.","inputs":{"product":0,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
+    {"id":"pulse","rule":"A matching ARM64 Pulse package can be preinstalled.","inputs":{"product":1,"choice":2,"edition":1,"cpu":1,"bundle":2},"expected":2},
+    {"id":"bots","rule":"Install only the selected Bots desktop package.","inputs":{"product":2,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
+    {"id":"node","rule":"Select the matching Node application.","inputs":{"product":3,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
+    {"id":"center","rule":"Select the matching Command Center application.","inputs":{"product":4,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":2},
+    {"id":"vibe-trial","rule":"A Vibe trial choice links to the service without local terms.","inputs":{"product":0,"choice":1,"edition":1,"cpu":0,"bundle":0},"expected":1},
+    {"id":"pulse-trial","rule":"Allow a Pulse trial link alone.","inputs":{"product":1,"choice":1,"edition":1,"cpu":1,"bundle":0},"expected":1},
+    {"id":"bots-trial","rule":"A Bots trial link does not install an available binary.","inputs":{"product":2,"choice":1,"edition":1,"cpu":0,"bundle":1},"expected":1},
+    {"id":"node-link","rule":"Node links to product information.","inputs":{"product":3,"choice":1,"edition":1,"cpu":0,"bundle":0},"expected":1},
+    {"id":"center-link","rule":"Command Center links to its product page.","inputs":{"product":4,"choice":1,"edition":1,"cpu":1,"bundle":0},"expected":1},
+    {"id":"core-link","rule":"Core links to setup information.","inputs":{"product":5,"choice":1,"edition":1,"cpu":0,"bundle":0},"expected":1},
+    {"id":"no-server","rule":"Installing the Core service is outside desktop app setup.","inputs":{"product":5,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":7},
+    {"id":"absent","rule":"Refuse installation without the selected package.","inputs":{"product":0,"choice":2,"edition":1,"cpu":0,"bundle":0},"expected":7},
+    {"id":"wrong","rule":"Reject the wrong CPU.","inputs":{"product":1,"choice":2,"edition":1,"cpu":1,"bundle":1},"expected":8},
+    {"id":"unknown-package","rule":"Reject an unrecognized package architecture.","inputs":{"product":1,"choice":2,"edition":1,"cpu":0,"bundle":3},"expected":8},
+    {"id":"core-edition","rule":"Keep app choices off Core.","inputs":{"product":0,"choice":1,"edition":0,"cpu":1,"bundle":0},"expected":4},
+    {"id":"other-edition","rule":"Reject unknown editions.","inputs":{"product":2,"choice":2,"edition":2,"cpu":1,"bundle":2},"expected":4},
+    {"id":"cpu","rule":"Reject an unknown target.","inputs":{"product":0,"choice":2,"edition":1,"cpu":2,"bundle":0},"expected":5},
+    {"id":"unlisted","rule":"Reject arbitrary product names.","inputs":{"product":6,"choice":2,"edition":1,"cpu":0,"bundle":1},"expected":3},
+    {"id":"unknown","rule":"Reject unrecognized actions.","inputs":{"product":0,"choice":3,"edition":1,"cpu":0,"bundle":1},"expected":6}
+  ]
+}
