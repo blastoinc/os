@@ -1,5 +1,6 @@
 # This file is fed to an unprivileged bash over the guest serial console.
 set -eo pipefail
+trap 'printf "Guest check stopped at line %s\n" "$LINENO"' ERR
 test "$(id -un)" = blasto
 test "$(id -u)" != 0
 test "$(dpkg --print-architecture)" = "$arch"

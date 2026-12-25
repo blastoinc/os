@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
   "inputs": {
-    "scenario": {"min":0,"max":27,"unit":"clean-case"}
+    "scenario": {"min":0,"max":33,"unit":"clean-case"}
   },
   "output": {"min":0,"max":1,"unit":"clean-result"},
   "examples": [
@@ -35,6 +35,12 @@
     {"id":"clean-scan","rule":"Accept a rebuilt filesystem without the previous machine identity.","inputs":{"scenario":24},"expected":0},
     {"id":"old-id","rule":"Reject the old identity in a new image even when it is outside an ordinary file.","inputs":{"scenario":25},"expected":1},
     {"id":"boundary","rule":"Find a retained identity split across two sequential reads.","inputs":{"scenario":26},"expected":1},
-    {"id":"invalid-id","rule":"Reject a missing or malformed original build identity.","inputs":{"scenario":27},"expected":1}
+    {"id":"invalid-id","rule":"Reject a missing or malformed original build identity.","inputs":{"scenario":27},"expected":1},
+    {"id":"branded-core","rule":"Allow the expected Core identity and tool revision.","inputs":{"scenario":28},"expected":0},
+    {"id":"branded-desktop","rule":"Require the Desktop icon and the matching tool version.","inputs":{"scenario":29},"expected":0},
+    {"id":"old-guest","rule":"Refuse a stale, unbranded Debian build.","inputs":{"scenario":30},"expected":1},
+    {"id":"tool-version","rule":"Refuse a base containing an earlier tool revision.","inputs":{"scenario":31},"expected":1},
+    {"id":"desktop-logo","rule":"Reject a Desktop guest without the branded icon setting.","inputs":{"scenario":32},"expected":1},
+    {"id":"tool-target","rule":"Require the tool for the requested architecture.","inputs":{"scenario":33},"expected":1}
   ]
 }

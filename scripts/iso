@@ -46,7 +46,7 @@ test -x "$cache/usr/bin/busybox"
 # Both pinned Debian generic images use an ext4 root at sector 262144.
 qemu-img convert --image-opts -O raw \
     "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$raw/root.img"
-python3 -I live/audit.py before "$raw/root.img" "$work/state"
+python3 -I live/audit.py before "$raw/root.img" "$work/state" "$profile" "$arch" "$dir/packages.tsv"
 debugfs -R "dump /boot/vmlinuz-$version $work/iso/blasto/vmlinuz" "$raw/root.img"
 # GRUB's ARM64 loader requires an uncompressed kernel with a UEFI stub.
 if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then

@@ -21,13 +21,29 @@ def read(image, path):
     result = subprocess.run(["debugfs", "-R", f"cat {path}", image], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, check=True, timeout=60)
     if not result.stdout:
-        raise ValueError("Missing required build metadata")
+        raise ValueError(f"Missing {path}. Rebuild the guest from the current sources")
     return result.stdout
 
 
-def audit(mode, image, state):
+def verify_source(text, profile, arch, packages, version):
+    identity = {"ID=debian", "VERSION_CODENAME=trixie", "IMAGE_ID=blasto-os",
+                'PRETTY_NAME="Blasto OS (Debian 13, development)"'}
+    if profile == "desktop":
+        identity.add("LOGO=blasto-os")
+    rows = [line for line in packages.splitlines() if line.startswith("blasto-hw\t")]
+    if (profile not in ("core", "desktop") or arch not in ("amd64", "arm64")
+            or not identity <= set(text.splitlines())
+            or not version or rows != [f"blasto-hw\t{version}\t{arch}"]):
+        raise ValueError("Rebuild the guest with the current Blasto OS identity and tool package")
+
+
+def audit(mode, image, state, *args):
     fingerprint = hashlib.sha256(read(image, "/var/lib/dpkg/status")).digest()
     if mode == "before":
+        profile, arch, listing = args
+        version = subprocess.check_output(["dpkg-deb", "-f", f"out/blasto-hw-{arch}.deb", "Version"],
+                                          text=True, timeout=30).strip()
+        verify_source(read(image, "/etc/os-release").decode(), profile, arch, Path(listing).read_text(), version)
         marker = read(image, "/etc/machine-id").strip()
         with state.open("xb") as stream:
             stream.write(fingerprint + marker)
@@ -42,6 +58,6 @@ def audit(mode, image, state):
 
 if __name__ == "__main__":
     try:
-        audit(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+        audit(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), *sys.argv[4:])
     except (OSError, ValueError, subprocess.SubprocessError) as failure:
         sys.exit(f"Build-state check stopped. {failure}")

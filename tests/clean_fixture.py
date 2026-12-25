@@ -58,6 +58,21 @@ def accounts(folder, case):
 def measure(arch, case):
     profile = "desktop" if case == 1 else "bad" if case == 22 else "core"
     with TemporaryDirectory() as work:
+        if case >= 28:
+            identity = ('ID=debian\nVERSION_CODENAME=trixie\nIMAGE_ID=blasto-os\n'
+                        'PRETTY_NAME="Blasto OS (Debian 13, development)"\n')
+            profile = "desktop" if case in (29, 32) else "core"
+            if case == 29:
+                identity += "LOGO=blasto-os\n"
+            if case == 30:
+                identity = "ID=debian\nVERSION_CODENAME=trixie\n"
+            cpu = "all" if case == 33 else arch
+            version = "2" if case == 31 else "1"
+            try:
+                audit.verify_source(identity, profile, arch, f"blasto-hw\t1\t{cpu}\n", version)
+            except ValueError:
+                return 1
+            return 0
         if case >= 24:
             disk = Path(work) / "test.img"
             original = b"abcdef0123456789" * 2
