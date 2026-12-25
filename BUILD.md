@@ -166,3 +166,18 @@ For Core, Desktop, Docker or recovery, use a standalone disk and its matching se
 The two published reports are `packages.tsv` and `SHA256SUMS`. The checksum list is replaced last. Check all three hashes against the disk, seed and package list before using them. If an export is interrupted, run it again on the shut-down disk before continuing.
 
 For a five-boot sample, run `python3 tests/measure.py amd64` or add `--profile desktop`. The harness waits 120 seconds after a checked session with applications closed, then reports memory, disk, swap and guest CPU. CPU covers the final ten seconds and excludes idle and I/O wait. The raw logs and `measurements.json` stay beside the disk. A failed boot stops the series. Compare timings only on an otherwise idle host with identical settings. See [test results](RESULTS.md) for what passed.
+
+### Measure an installed Btrfs guest
+
+Use a standard [live ISO](#live-iso) in a private build tree. The [installed measurement tool](tests/measure-installed.py) creates a fresh offline QEMU guest and a temporary local owner. Allow space in `out/` for a 4 GiB Core or 8 GiB Desktop sparse disk. Keep earlier reports safe. The tool refuses to overwrite them.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core
+python3 tests/measure-installed.py arm64 --profile desktop
+```
+
+Repeat for the other profile on each CPU. The test checks the ISO checksum, installs from the terminal, boots the system once to verify the account and initial installation, then measures five more cold starts of the same disk. It uses two virtual CPUs and 2,560 MiB RAM. The elapsed time starts at QEMU launch and includes firmware and a local console login. Desktop also requires a keyboard sign-in, the LXQt panel, Openbox, the file manager and an X11 window manager check. Software emulation and host load affect the times.
+
+Each sample waits 120 seconds after the ready signal and measures CPU activity over the last ten seconds. Memory is MemTotal minus MemAvailable. `blasto-status` counts the shared Btrfs filesystem once plus EFI. The first checkpoint, user data and logs contribute to the used blocks. This differs from the uninstalled ext4 development disks. Above-target readings stay in the report.
+
+After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.

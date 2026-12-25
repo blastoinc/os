@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import installed_metrics_fixture
 import network_fixture
 import mirror_fixture
 import efi_fixture
@@ -292,6 +293,9 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-installed": ("os.resources.installed.v1", {
+        "scenario": span("measurement-case", 25),
+    }, span("measurement-result", 5), lambda run, v: run("installed-metrics", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -319,6 +323,8 @@ def measure(path, target):
             return kernel_fixture.exercise(target, *args)
         if tool == "owner":
             return owner_fixture.exercise(target, *args)
+        if tool == "installed-metrics":
+            return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "guard":
             return installer_fixture.guard(target, *args)
         if tool == "restore":

@@ -1,0 +1,28 @@
+#!/bin/bash
+# Invoked only inside an installed, isolated guest. Never emit profile or machine IDs.
+set -euo pipefail
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(ls /sys/class/net) == lo && $(dpkg --print-architecture) == "$1" ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+[[ $(findmnt -nro FSTYPE -M /boot/efi) == vfat ]]
+[[ -x /usr/sbin/blasto-checkpoint && ! -e /usr/bin/blasto-install ]]
+ready() {
+    if [[ $2 == desktop ]]; then
+        pgrep -x lxqt-panel >/dev/null && pgrep -x pcmanfm-qt >/dev/null &&
+        pgrep -x openbox >/dev/null &&
+        DISPLAY=:0 xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
+    else
+        [[ $2 == core && ! -e /usr/bin/startlxqt ]]
+    fi
+}
+for i in {1..240}; do ready "$@" && break; sleep 1; done
+ready "$@"
+echo BLASTO_SAMPLE_READY
+sleep 110
+awk '/^cpu /{print "CPU_START", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+sleep 10
+awk '/^cpu /{print "CPU_END", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "SWAP_KIB", t-$2}' /proc/meminfo
+blasto-status
+ready "$@"
+echo BLASTO_SAMPLE_DONE

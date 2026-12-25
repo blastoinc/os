@@ -30,6 +30,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
@@ -219,3 +220,7 @@ Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU
 unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
 copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
+
+### Installed resource measurements
+
+[os.resources.installed.v1](resources-installed.blastospec) checks the [report parser](../tests/installed_metrics.py) using a native Blasto budget reading on each target and controlled counter records. Cases 0–4 retain valid samples, including results above target. Cases 5–17 and 21–25 check guest identity, invalid counters, ambiguous rows, missing measurements and unrelated console text. Cases 18–20 require exactly five readings and verify the reported range and median. Outputs 0–5 mean refused, within target, above the memory target, above the disk target, above both and a complete summary. Actual measurements require [cold boots of a Btrfs installation](../BUILD.md#measure-an-installed-btrfs-guest).

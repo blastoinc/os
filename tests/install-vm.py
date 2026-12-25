@@ -185,7 +185,7 @@ def product_checks(arch, apps):
     return (" && ".join(command) + " && ").encode()
 
 
-def desktop_login(console, parent, password, failure, capture):
+def type_owner(console, execute, password, failure):
     # The serial console is a separate session. Type on the VM keyboard
     # only when tty1 is actually waiting for each response.
     def wait_for(prompt):
@@ -194,14 +194,18 @@ def desktop_login(console, parent, password, failure, capture):
                      b"' /dev/vcs1 && printf 'BLASTO_%s_READY\\n' TTY" + failure)
         console.wait(b"BLASTO_TTY_READY")
 
+    for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
+        wait_for(prompt)
+        for code in [*reply, "ret"]:
+            key = {"type": "qcode", "data": code}
+            events = [{"type": "key", "data": {"down": down, "key": key}}
+                      for down in (True, False)]
+            execute({"execute": "input-send-event", "arguments": {"events": events}})
+
+
+def desktop_login(console, parent, password, failure, capture):
     with monitor(parent) as execute:
-        for prompt, reply in ((b"blasto login:", "blasto"), (b"Password:", password.decode("ascii"))):
-            wait_for(prompt)
-            for code in [*reply, "ret"]:
-                key = {"type": "qcode", "data": code}
-                events = [{"type": "key", "data": {"down": down, "key": key}}
-                          for down in (True, False)]
-                execute({"execute": "input-send-event", "arguments": {"events": events}})
+        type_owner(console, execute, password, failure)
         desktop_ready(console, failure)
         execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")

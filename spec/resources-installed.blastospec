@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.resources.installed.v1",
+  "revision": 1,
+  "purpose": "Read exactly one sample from a cold Btrfs boot and summarize five completed samples.",
+  "inputs": {
+    "scenario": {"min":0,"max":25,"unit":"measurement-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"measurement-result"},
+  "examples": [
+    {"id":"core-window","rule":"Count idle and I/O wait separately from busy time on Core.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop-window","rule":"Read the matching LXQt machine report.","inputs":{"scenario":1},"expected":1},
+    {"id":"ram","rule":"Keep an above-target memory result.","inputs":{"scenario":2},"expected":2},
+    {"id":"disk","rule":"Keep an above-target disk result.","inputs":{"scenario":3},"expected":3},
+    {"id":"both","rule":"Keep both above-target measurements.","inputs":{"scenario":4},"expected":4},
+    {"id":"live","rule":"Reject a live-session report.","inputs":{"scenario":5},"expected":0},
+    {"id":"cpu","rule":"Reject the wrong guest architecture.","inputs":{"scenario":6},"expected":0},
+    {"id":"edition","rule":"Require the requested profile.","inputs":{"scenario":7},"expected":0},
+    {"id":"swap","rule":"Require a swap sample even when usage is zero.","inputs":{"scenario":8},"expected":0},
+    {"id":"cpu-line","rule":"Require the second CPU counter row.","inputs":{"scenario":9},"expected":0},
+    {"id":"backwards","rule":"Reject a counter that decreases.","inputs":{"scenario":10},"expected":0},
+    {"id":"unchanged","rule":"Reject a sample without elapsed CPU time.","inputs":{"scenario":11},"expected":0},
+    {"id":"ambiguous","rule":"Refuse duplicate memory records.","inputs":{"scenario":12},"expected":0},
+    {"id":"missing-budget","rule":"Require the native decision.","inputs":{"scenario":13},"expected":0},
+    {"id":"unknown-budget","rule":"Refuse an invalid native decision.","inputs":{"scenario":14},"expected":0},
+    {"id":"zero-time","rule":"Require a positive startup time.","inputs":{"scenario":15},"expected":0},
+    {"id":"nonfinite","rule":"Reject nonfinite startup time.","inputs":{"scenario":16},"expected":0},
+    {"id":"empty-disk","rule":"Require nonzero disk use.","inputs":{"scenario":17},"expected":0},
+    {"id":"five","rule":"Summarize five complete starts with medians and ranges.","inputs":{"scenario":18},"expected":5},
+    {"id":"partial","rule":"Do not publish a four-boot set.","inputs":{"scenario":19},"expected":0},
+    {"id":"surplus","rule":"Do not mix in a sixth boot.","inputs":{"scenario":20},"expected":0},
+    {"id":"partial-record","rule":"Reject a malformed swap record.","inputs":{"scenario":21},"expected":0},
+    {"id":"noisy","rule":"Do not take numbers from unrelated lines.","inputs":{"scenario":22},"expected":1},
+    {"id":"unknown-profile","rule":"Refuse an unknown guest edition.","inputs":{"scenario":23},"expected":0},
+    {"id":"unknown-cpu","rule":"Refuse an unsupported CPU.","inputs":{"scenario":24},"expected":0},
+    {"id":"duplicate-header","rule":"Reject an ambiguous guest identity.","inputs":{"scenario":25},"expected":0}
+  ]
+}
