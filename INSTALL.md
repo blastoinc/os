@@ -2,7 +2,7 @@
 
 Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use a mouse or keyboard, or Core for the console. Both include the same terminal installer and offline recovery. A live session is temporary. Setup starts only when you open it.
 
-**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The local preview account signs in automatically with a locked password. These builds have no disk encryption or Secure Boot support. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
+**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. These builds have no disk encryption or Secure Boot support. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
@@ -35,6 +35,20 @@ blasto-install --preview --link vibe --link command-center --trial
 blasto-install --link vibe --link command-center --trial
 ```
 
+### Local sign-in
+
+![Local sign-in in the amd64 QEMU graphical installer, before entering a password](evidence/amd64/local-login.png)
+
+The installed username is `blasto`. Choose a local password for sign-in and `sudo`. Use 15 to 128 printable characters within 255 UTF-8 bytes. Spaces are allowed. Choose a password you can enter with the guest's keyboard layout. No online account is involved.
+
+After ejecting the ISO and booting the installed disk, enter `blasto` at the text login prompt, then your password. The password stays hidden while you type. On Desktop, signing in at the VM display starts LXQt. A serial console opens a shell. Use `sudo` and your local password for system updates.
+
+On Desktop, complete **Local sign-in** after optional products. Review your choices and type the disk phrase. In the terminal, type the disk phrase and then enter the password twice at the hidden prompts. An empty first password cancels installation. Never put passwords on the command line.
+
+For a disposable VM, **Use automatic login for a disposable VM** or `blasto-install --preview-account` keeps the password locked and leaves the account without administrator rights. Anyone at the console can use the session and read the account's files. Keep personal data off these machines.
+
+### Confirm and install
+
 The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes.
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
@@ -52,7 +66,7 @@ blasto-install --checkpoints
 blasto-install --restore CHECKPOINT_ID
 ```
 
-Check the disk identity again and enter the full restore phrase. An empty answer cancels. The [offline recovery routine](RECOVERY.md#checkpoint-behavior) verifies the checkpoint on a read-only mount first. It switches to a writable copy and keeps the displaced root for inspection. Home, logs, Docker and containerd data stay on separate subvolumes. The EFI partition is outside the checkpoint. Shut down, eject the ISO and verify the restored boot.
+Check the disk identity again and enter the full restore phrase. An empty answer cancels. The [offline recovery routine](RECOVERY.md#checkpoint-behavior) verifies the checkpoint on a read-only mount first. It switches to a writable copy and keeps the displaced root for inspection. Home, logs, Docker and containerd data stay on separate subvolumes. Local account settings and passwords return to their earlier state. The EFI partition is outside the checkpoint. Shut down, eject the ISO and verify the restored boot.
 
 ## Reproduce the checks
 
@@ -64,7 +78,17 @@ desktop-file-validate installer/blasto-installer.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
+python3 tests/check-owner.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-Repeat the commands with the other architecture. Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.
+Repeat the commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
+
+```sh
+python3 tests/install-vm.py amd64 --apt-recover
+python3 tests/install-vm.py arm64 --profile desktop --gui --owner --recover
+```
+
+The owner tests generate a temporary password and verify console login and `sudo`. The Core test deliberately fails a package upgrade and restores the pre-upgrade checkpoint. The Desktop test also enters the password in GTK, signs in at the VM keyboard and checks LXQt after each installed boot. To include the signed data-only [app fixtures](APPS.md#tests), build the matching test ISO and add `--fixture-apps` to the Desktop command. The harness discards the password. Use only disposable test disks.
+
+Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.

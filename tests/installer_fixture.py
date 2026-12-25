@@ -157,7 +157,7 @@ def guard(arch, scenario):
                 with target.verified_disk(disk, answer) as view:
                     if scenario >= 18:
                         try:
-                            install.initialize(view, "6.1", arch, after_scan, None)
+                            install.initialize(view, "6.1", arch, after_scan, None, None)
                         except Formatted:
                             assert writes == ["sfdisk", "mkfs.fat", "mkfs.btrfs"]
             except (Refused, BlockingIOError):

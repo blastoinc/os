@@ -1,6 +1,6 @@
 # Optional Blasto products
 
-Choose apps individually in the graphical or terminal installer on the Desktop ISO. The base OS installs offline without an account. All products start on **Skip**. The [roadmap](PLAN.md#before-item-1--optional-product-setup) requires product and trial qualification before AI item 1.
+Choose apps individually in the graphical or terminal installer on the Desktop ISO. The base OS installs offline with a [local login](INSTALL.md#local-sign-in). No online account is required. All products start on **Skip**. The [roadmap](PLAN.md#before-item-1--optional-product-setup) requires product and trial qualification before AI item 1.
 
 **Development preview.** Standard builds contain no commercial software. They offer optional menu links. An authorized packager can include signed apps on private media. [Verified results](RESULTS.md#optional-products) distinguish installation tests from product approval. No trial rights ship in this source tree.
 

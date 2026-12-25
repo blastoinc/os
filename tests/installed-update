@@ -1,0 +1,61 @@
+#!/bin/bash
+# Invoked over the local test console in a new offline VM. Never run on a host.
+set -euo pipefail
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+[[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+sudo -n true
+work=$(mktemp -d /var/tmp/blasto-recovery-test-XXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+chmod 755 "$work"
+name=blasto-recovery-test
+state=/usr/share/blasto-recovery-test/version
+if [[ ${1:?} == restored ]]; then
+    sha256sum --check --strict "$HOME/status.before"
+    [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
+    [[ -z $(dpkg --audit) && ! -e /var/tmp/blasto-after-snapshot ]]
+    echo BLASTO_APT_RESTORED
+    exit
+fi
+[[ $1 == installed && ! -e $state ]]
+fixture() {
+    local dir="$work/package-$1"
+    mkdir -p "$dir/DEBIAN" "$dir/usr/share/blasto-recovery-test"
+    cat >"$dir/DEBIAN/control" <<CTRL
+Package: $name
+Version: $1
+Architecture: all
+Installed-Size: 1
+Maintainer: Test fixture <fixture@example.invalid>
+Description: Disposable guest test only
+CTRL
+    echo "$1" > "$dir$state"
+    if [[ $1 == 2 ]]; then
+        printf '%s\n' '#!/bin/sh' 'touch /var/tmp/blasto-after-snapshot' 'exit 1' >"$dir/DEBIAN/postinst"
+        chmod 755 "$dir/DEBIAN/postinst"
+    fi
+    dpkg-deb --root-owner-group --build "$dir" "$work/v$1.deb"
+}
+fixture 1
+fixture 2
+# Use empty sources in the offline VM. Debian 13's --no-download also
+# suppresses staging a local file under its absolute cache path.
+mkdir "$work/empty-sources"
+touch "$work/offline.list"
+apt_install() {
+    sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist="$work/offline.list" \
+        -o Dir::Etc::sourceparts="$work/empty-sources" \
+        --no-install-recommends --no-remove install "$work/v$1.deb"
+}
+apt_install 1 >"$work/first.log" 2>&1 || { cat "$work/first.log"; exit 1; }
+grep -F 'Blasto checkpoint ' "$work/first.log"
+[[ $(cat "$state") == 1 && -z $(dpkg --audit) ]]
+sha256sum /var/lib/dpkg/status > "$HOME/status.before"
+if apt_install 2 >"$work/second.log" 2>&1; then exit 1; fi
+cat "$work/second.log"
+[[ $(cat "$state") == 2 && -f /var/tmp/blasto-after-snapshot ]]
+[[ $(dpkg-query -W -f='${db:Status-Status}' "$name") == half-configured ]]
+checkpoint=$(awk '$1 == "Blasto" && $2 == "checkpoint" && $4 == "verified" {print $3}' "$work/second.log")
+[[ $checkpoint =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$ ]]
+printf 'BLASTO_APT_INTERRUPTED %s\n' "$checkpoint"

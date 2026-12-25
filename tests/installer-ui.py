@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import runpy
+import secrets
 import subprocess
 from tempfile import TemporaryDirectory
 import sys
@@ -17,11 +18,17 @@ from gi.repository import Gdk, Gtk
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
+ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
+sample = secrets.token_urlsafe(24)
 calls = []
 phrase = "INSTALL vda c8454570"
 
 
-def request(action, confirmation, progress, apps, trial):
+def request(action, confirmation, progress, apps, trial, account=None):
+    if action == "preview":
+        assert account is None
+    if action == "install":
+        assert account == {"mode": "owner", "password": sample}
     calls.append((action, confirmation, apps.copy(), trial))
     if action == "preview" and apps and len(calls) == 2:
         raise RuntimeError("Missing dependency in test media")
@@ -107,8 +114,23 @@ assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.valu
 assert not fields["Command Center"].set_active_id("install")
 assert fields["Vibe"].set_active_id("install")
 skip.clicked()
+review = wait(window, "Review setup")
+picture(window, "owner-login")
+preview, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
+assert not preview.get_active()
+fields = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+assert len(fields) == 2 and all(not w.get_visibility() for w in fields)
+fields[0].set_text(sample)
+review.clicked()
+assert button(window, "Install Blasto OS") is None
+fields[1].set_text(sample)
+preview.set_active(True)
+assert all(not w.get_text() and not w.get_sensitive() for w in fields)
+review.clicked()
 wait(window, "Install Blasto OS")
 assert window.apps == {} and not window.trial
+wait(window, "Back").clicked()
+wait(window, "Review setup")
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 fields = menus()
@@ -131,7 +153,18 @@ assert menus()["Vibe"].get_active_id() == "install"
 assert menus()["Bots"].get_active_id() == "link"
 assert window.trial
 wait(window, "Continue").clicked()
+review = wait(window, "Review setup")
+fields = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+for field in fields:
+    field.set_text("tiny")
+review.clicked()
+assert button(window, "Install Blasto OS") is None
+for field in fields:
+    field.set_text(sample)
+review.clicked()
+assert all(not field.get_text() for field in fields)
 confirm = wait(window, "Install Blasto OS")
+assert all(sample not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 picture(window, "setup-confirm")
 entry, = (widget for widget in widgets(window) if isinstance(widget, Gtk.Entry))
 assert not confirm.get_sensitive()

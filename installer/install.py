@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, require, run
+import owner
 from products import apply, catalogue, prepare
 from target import LIVE, detect, verified_disk
 
@@ -109,7 +110,7 @@ def bootloader(root, esp, uuid, kernel, arch):
 
 def preflight():
     for program in ("btrfs", "mkfs.btrfs", "mkfs.fat", "sfdisk", "grub-mkstandalone",
-                    "blockdev", "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
+                    "chpasswd", "usermod", "blockdev", "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
         require(shutil.which(program), f"Missing installer prerequisite: {program}")
     for name in REQUIRED:
         require((PAYLOAD / name).is_file(), f"Missing target component {name}")
@@ -123,17 +124,17 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial):
+def install(confirmation, progress, actions, trial, account):
     kernel, arch = preflight()
     disk = detect()
     inventory, _ = catalogue(disk.profile, arch)
     plan = prepare(actions, trial, disk, arch, inventory)
     progress("Checking every block of the virtual disk")
     with verified_disk(disk, confirmation) as view:
-        return initialize(view, kernel, arch, progress, plan)
+        return initialize(view, kernel, arch, progress, plan, account)
 
 
-def initialize(view, kernel, arch, progress, plan):
+def initialize(view, kernel, arch, progress, plan, account):
     progress("Creating the EFI partition and Btrfs filesystem")
     table = ("label: gpt\n"
              "start=2048, size=262144, type=U, name=BLASTO-EFI\n"
@@ -165,6 +166,8 @@ def initialize(view, kernel, arch, progress, plan):
             copy_system(top)
             layout(top, uuid, esp_uuid)
             apply(top / "@root", plan, progress)
+            progress("Configuring local sign-in")
+            owner.configure(top / "@root", account, arch)
             # This is the complete allowlist for the installed system. Never copy
             # the live service, its passwordless rule or the active overlay.
             for name in REQUIRED:

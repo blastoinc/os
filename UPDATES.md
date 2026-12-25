@@ -4,15 +4,15 @@ Blasto OS follows Debian 13 **Trixie** on amd64 and arm64. Keeping the Debian ke
 
 ## Updating a running system
 
-Both development disks have Debian's signed APT sources for `trixie`, `trixie-updates`, `trixie-security` and `trixie-backports`. The OS uses the Debian archive keyring. The [Btrfs APT hook](RECOVERY.md#apt-transaction-checkpoints) is tested separately from the ordinary ext4 development disks. Use backports only for a specific need and test them separately. Keep the codename fixed until a major release migration has passed on both CPUs.
+Both development disks have Debian's signed APT sources for `trixie`, `trixie-updates`, `trixie-security` and `trixie-backports`. The OS uses the Debian archive keyring. The [Btrfs APT hook](RECOVERY.md#apt-transaction-checkpoints) runs on installed systems. Both CPUs passed the [offline package recovery test](RESULTS.md#installed-upgrade-recovery). The ext4 development disks and live overlay do not have this protection. Use backports only for a specific need and test them separately. Keep the codename fixed until a major release migration has passed on both CPUs.
 
-On a disposable, networked installation use the administrator account to refresh the index, inspect the proposed changes and apply the ordinary upgrade.
+On a disposable, networked installation use the [local administrator](INSTALL.md#local-sign-in) to refresh the index, inspect the proposed changes and apply the ordinary upgrade. The optional preview account has no administrator access.
 
 ```sh
-apt update
+sudo apt update
 apt list --upgradable
-apt -s upgrade
-apt upgrade
+sudo apt -s upgrade
+sudo apt upgrade
 ```
 
 Review the proposed package list before accepting it. Reboot after kernel updates and check `uname -r` and `dpkg --audit`. Back up personal files separately and verify a [recovery point](RECOVERY.md) before updating. A live session discards changes at shutdown. The default QEMU tests intentionally restrict networking. An offline provisioning test alone cannot establish that internet or unattended updates work.
