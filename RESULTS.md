@@ -169,6 +169,14 @@ The [local sign-in page](evidence/amd64/local-login.png) was exercised inside bo
 
 On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
 
+## Encrypted home installation
+
+On December 25, 2026 UTC, both Core terminal installers created a password-protected owner and a separate LUKS2 home volume on a fresh 12 GiB QEMU disk. Each guest prompted for the unlock passphrase before the owner password, accepted a fresh administrator authentication and created a new system checkpoint. The tests verified the Btrfs mount, the mapper device and its backing partition, the volume identifiers and package state. The two credentials were generated independently and neither appeared in the serial output.
+
+The Core recovery environment restored the initial system while the home volume stayed locked. Each installed guest then accepted the original credentials, kept a file in the user's home, matched the recorded mount and unlock configuration and created another checkpoint. Both virtual disks passed an offline image check.
+
+An earlier amd64 setup stopped before formatting home because the mapper check relied on a parent name missing from the device listing. The successful runs verified the device numbers and the kernel's mapping and backing device information instead. These checks cover [encrypted home](RECOVERY.md#encrypted-home-and-rollback) in the virtual installer. The system, EFI, logs and Docker storage remain unencrypted.
+
 ## Installed upgrade recovery
 
 On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.

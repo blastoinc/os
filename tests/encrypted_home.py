@@ -23,6 +23,18 @@ def unlock(console, secret, keyboard=None):
         console.deadline = limit
 
 
+def wait_login(console):
+    """Never send an owner name to a second passphrase prompt or the rescue shell."""
+    limit = console.deadline
+    console.deadline = min(limit, time.monotonic() + 360)
+    try:
+        match = console.wait(PROMPT + rb"|blasto login: |Timed out waiting for device|emergency mode")
+        if match.group() != b"blasto login: ":
+            raise RuntimeError("Encrypted home did not reach the owner login")
+    finally:
+        console.deadline = limit
+
+
 def locked(console, failure):
     console.send(b"test ! -e /dev/mapper/blasto-home && test -d /sys/block/vda/vda3/holders && "
                  b"test -z \"$(ls -A /sys/block/vda/vda3/holders)\" && "

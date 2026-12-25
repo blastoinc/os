@@ -241,8 +241,11 @@ def desktop_login(console, execute, password, failure, capture, link, arch, prod
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
-def sign_in(console, password):
-    console.wait(rb"blasto login: ")
+def sign_in(console, password, *, unlocked=False):
+    if unlocked:
+        encrypted_home.wait_login(console)
+    else:
+        console.wait(rb"blasto login: ")
     console.send(b"blasto")
     console.wait(rb"Password: ")
     console.send(password)
@@ -363,7 +366,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                         keyboard_reply(execute, secret.decode("ascii"))
                 if unlock:
                     encrypted_home.unlock(console, unlock, keyboard)
-                sign_in(console, password)
+                sign_in(console, password, unlocked=bool(unlock))
             console.wait(b"BLASTO_CONSOLE_READY")
             console.send(b"stty -echo; export TERM=dumb")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
