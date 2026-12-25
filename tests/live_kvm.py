@@ -51,7 +51,13 @@ def hosted_command(arch, phase, env):
     if (group == 0 or info.st_uid != 0 or info.st_gid != group or
             info.st_mode & 0o060 != 0o060 or os.getuid() != os.geteuid()):
         raise ValueError("Expected a root-owned KVM device with read/write access for the KVM group.")
-    return ["/usr/bin/sudo", "-n", "-u", f"#{os.geteuid()}", "-g", "kvm", "--", *command]
+    # The hosted sudo policy supports ordinary non-interactive admin tools,
+    # but not sudo -g. Only setpriv starts privileged. Drop all extra groups
+    # and capabilities before the first instruction from the checkout runs.
+    return ["/usr/bin/sudo", "-n", "--", "/usr/bin/setpriv",
+            f"--reuid={os.geteuid()}", f"--regid={group}", "--clear-groups",
+            "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all",
+            "--no-new-privs", "--reset-env", "--", *command]
 
 
 if __name__ == "__main__":

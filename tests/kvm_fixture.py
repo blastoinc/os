@@ -202,7 +202,10 @@ def hosted(arch, case):
             group.assert_not_called()
         else:
             group.assert_called_once_with("kvm")
-            prefix = ["/usr/bin/sudo", "-n", "-u", "#1001", "-g", "kvm", "--"]
+            prefix = ["/usr/bin/sudo", "-n", "--", "/usr/bin/setpriv",
+                      "--reuid=1001", "--regid=107", "--clear-groups",
+                      "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all",
+                      "--no-new-privs", "--reset-env", "--"]
         scripts = boot.ROOT / "tests"
         launch = ([str(scripts / "boot.py"), arch, "--profile", "core", "--live-kvm"] if case == 2
                   else [str(scripts / "live_kvm.py"), arch])
