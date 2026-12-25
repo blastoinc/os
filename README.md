@@ -70,6 +70,8 @@ The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `b
 
 During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Vibe, Bots and Pulse can each include their own trial signup link with installation. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
 
+A [private x86-64 test](RESULTS.md#private-amd64-application-startup) installed Vibe, Bots, Command Center and Node in graphical setup and opened each after Btrfs recovery. ARM64 commercial builds, Pulse, online enrollment and trial expiry still need verification.
+
 ## Future ideas
 
 All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.

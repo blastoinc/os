@@ -263,6 +263,17 @@ Each application started from its installed desktop entry as an ordinary user in
 
 An earlier run had verified the packages but missed the LXQt panel after recovery. A fresh install passed the desktop and recovery checks. After the four app launches, a second restore on that disk also passed the package, link and panel checks. The cause of the earlier miss remains unknown.
 
+A later [graphical installer test with a local owner](https://github.com/blastoinc/os/commit/18e1b70419e13c9187d3d97bb4619f2823cc55df) ran on a fresh 8 GiB amd64 virtual disk. The [private package exercise](APPS.md#check-private-product-installers) used a signed test bundle with four real applications, each selected from its own row. The test chose a password, signed in, verified the packages and signup shortcuts, cancelled a restore, confirmed a restore and signed in again. The disk passed its consistency check. Each launch then used a new temporary copy of the same restored disk.
+
+| Product | During setup | First boot and restored boot | Window after restore |
+| --- | --- | --- | --- |
+| Vibe | Install app and Vibe trial signup link | Package and link verified | Passed |
+| Bots | Install app and Bots trial signup link | Package and link verified | Passed |
+| Command Center | Install app | Package verified | Passed |
+| Node | Install app | Package verified | Passed |
+
+The separate general signup link was selected and checked on both boots. No individual Command Center or Node plan was assumed. The test matched the exact link commands and checked that no other optional package or setup link appeared. All four windows belonged to the local owner and to executables from the corresponding package. The guest had only loopback, so no signup or billing request was made.
+
 This covers offline startup only. Pulse, commercial ARM64 builds, product functionality, production publisher signatures, service signup and trial expiry still require qualification. No private packages, account data or test keys are distributed here.
 
 ## Developer VM
