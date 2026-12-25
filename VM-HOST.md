@@ -91,4 +91,4 @@ On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-dri
 
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two verified amd64 KVM boots and direct execution of ARM64 programs. The tested ARM64 runner lacked a KVM device. ARM64 acceleration, nested hosting, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two amd64 KVM boots, direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. ARM64 acceleration, nested hosting, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
