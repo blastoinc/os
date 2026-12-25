@@ -1,0 +1,48 @@
+// Shared write gate for both live installer interfaces. The privileged backend
+// supplies all observations and rechecks them immediately before partitioning.
+import { minimumMiB } from "./plan.blasto";
+
+function decision(platform: string, profile: string, sizeMiB: u64, state: string, confirmation: string): string {
+    if (confirmation === "cancel") {
+        return "cancelled";
+    }
+    if (platform !== "live-virtual-disk") {
+        return "unsupported-machine";
+    }
+    const required = minimumMiB(profile);
+    if (required === 0) {
+        return "unknown-profile";
+    }
+    if (sizeMiB < required) {
+        return "too-small";
+    }
+    if (sizeMiB > 131072) {
+        return "too-large";
+    }
+    if (state === "occupied") {
+        return "contains-data";
+    }
+    if (state !== "candidate" && state !== "zeroed") {
+        return "unverified";
+    }
+    if (confirmation !== "matched") {
+        return "confirm-disk";
+    }
+    if (state === "candidate") {
+        return "check-entire-disk";
+    }
+    return "install-btrfs";
+}
+
+function main(platform: string, profile: string, sizeMiB: u64, state: string, confirmation: string): void {
+    console.log(decision(platform, profile, sizeMiB, state, confirmation));
+}
+
+test(decision("physical", "core", 4096, "zeroed", "matched") === "unsupported-machine");
+test(decision("live-virtual-disk", "desktop", 8191, "zeroed", "matched") === "too-small");
+test(decision("live-virtual-disk", "core", 4096, "occupied", "matched") === "contains-data");
+test(decision("live-virtual-disk", "core", 4096, "unknown", "matched") === "unverified");
+test(decision("live-virtual-disk", "core", 4096, "candidate", "matched") === "check-entire-disk");
+test(decision("live-virtual-disk", "core", 4096, "zeroed", "matched") === "install-btrfs");
+test(decision("live-virtual-disk", "desktop", 8192, "zeroed", "wrong") === "confirm-disk");
+test(decision("live-virtual-disk", "desktop", 8192, "zeroed", "cancel") === "cancelled");

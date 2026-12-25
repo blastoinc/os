@@ -1,0 +1,69 @@
+#!/usr/bin/python3 -I
+"""Command-line interface for the disposable VM live installer."""
+import argparse
+import sys
+
+sys.path.insert(0, "/usr/lib/blasto-live")
+from client import request
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    mode = args.add_mutually_exclusive_group()
+    mode.add_argument("--checkpoints", action="store_true", help="Verify and list offline checkpoints.")
+    mode.add_argument("--restore", metavar="ID", help="Restore a verified checkpoint after confirmation.")
+    mode.add_argument("--preview", action="store_true", help="Inspect the virtual disk without writing.")
+    options = args.parse_args()
+    if options.checkpoints or options.restore:
+        inventory = request("checkpoints")
+        print(f"Offline disk /dev/{inventory['disk']} | {inventory['uuid']}")
+        for row in inventory["records"]:
+            status = row.get("kernel", row.get("error"))
+            print(f"{row['id']}  {status}")
+        if not options.restore:
+            return
+        if not any(r["id"] == options.restore and "kernel" in r for r in inventory["records"]):
+            raise SystemExit("Select a verified checkpoint.")
+        message = f"RESTORE {inventory['uuid']} {options.restore}"
+        print("Restores system files, configuration, kernel and packages. Keeps home, logs and container data.")
+        print("The current root will be retained for diagnosis. EFI files are outside this snapshot.")
+        print("Type the following phrase to restore. Press Enter to cancel.")
+        print(message, flush=True)
+        try:
+            answer = input("> ")
+        except (KeyboardInterrupt, EOFError):
+            answer = ""
+        if answer != message:
+            print("Cancelled. No changes made.")
+            return
+        response = request("restore", answer)
+        print(f"Restored a writable system. The previous root is retained as {response['previous']}.")
+        print("Shut down, eject the ISO and verify the restored system.")
+        return
+    plan = request("preview")
+    print(f"Blasto OS {plan['profile'].title()}  |  /dev/{plan['disk']}  |  {plan['model']}  |  "
+          f"{plan['size'] // 1048576} MiB")
+    print("Virtual machine preview. This writes a new GPT with a 128 MiB EFI partition and a Btrfs system.")
+    print("Home, logs and container data stay outside system snapshots. Keep a separate backup.")
+    print("A disk containing any data will be refused. Use a new virtual disk with no other drives.")
+    if options.preview:
+        return
+    print("Type the following phrase to begin. Press Enter to cancel.")
+    print(plan["confirmation"], flush=True)
+    try:
+        answer = input("> ")
+    except (KeyboardInterrupt, EOFError):
+        answer = ""
+    if answer != plan["confirmation"]:
+        print("Cancelled. No changes made.")
+        return
+    result = request("install", answer)
+    print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
+    print("Shut down, eject the ISO and start the VM from its virtual disk.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, OSError, ValueError) as error:
+        raise SystemExit(str(error))

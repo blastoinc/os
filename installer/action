@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -I
+"""Fixed, argument-free, live-only backend. A request never supplies a device path."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+os.environ.clear()
+os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
+sys.path.insert(0, "/usr/lib/blasto-live")
+
+from checkpoints import Refused, require
+from install import install
+from target import detect
+from rollback import inventory, restore
+
+
+def emit(**fields):
+    print(json.dumps(fields), flush=True)
+
+
+def main():
+    require(len(sys.argv) == 1 and os.geteuid() == 0, "Run the live installer.")
+    raw = sys.stdin.buffer.readline(1025)
+    require(0 < len(raw) <= 1024, "Invalid request length.")
+    request = json.loads(raw)
+    require(type(request) is dict and set(request) == {"action", "confirmation"} and
+            all(type(v) is str for v in request.values()), "Invalid request.")
+    with open("/run/blasto-installer.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        disk = detect()
+        op = request["action"]
+        if op == "preview":
+            plan = disk.decision("")
+            require(plan == "confirm-disk", f"Disk not eligible ({plan}). Use a new blank virtual disk.")
+            emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
+                 confirmation=disk.confirmation)
+        elif op == "checkpoints":
+            emit(**inventory(disk))
+        elif op == "restore":
+            emit(previous=restore(disk, request["confirmation"]))
+        elif op == "install":
+            require(request["confirmation"] == disk.confirmation, "Confirmation did not match.")
+            key = install(request["confirmation"], lambda message: emit(progress=message))
+            emit(installed=disk.name, checkpoint=key)
+        else:
+            raise Refused("Unknown action.")
+
+
+try:
+    main()
+except (Refused, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    emit(error=str(error))
+    sys.exit(1)

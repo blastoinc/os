@@ -1,0 +1,204 @@
+#!/usr/bin/python3 -I
+"""Graphical installer using the same preview and write service as the CLI."""
+from pathlib import Path
+import sys
+from threading import Thread
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+
+sys.path.insert(0, "/usr/lib/blasto-live")
+from client import request
+
+BASE = """
+window { font-family: "Geist", "Inter", sans-serif; }
+#side { background: #141318; color: #f6f5fa; }
+#caption { color: #c9c6d8; font-size: 13px; }
+#step { font-size: 11px; letter-spacing: 1px; font-weight: 700; }
+#title { font-family: "Outfit", "Geist", sans-serif; font-size: 25px; font-weight: 700; }
+#body { font-size: 14px; }
+#code { font-size: 15px; font-family: "Geist Mono", "JetBrains Mono", monospace; font-weight: 700; }
+#card { border-radius: 10px; padding: 14px; }
+#primary { border: 0; border-radius: 8px; box-shadow: none; text-shadow: none;
+           padding: 8px 18px; font-weight: 700; }
+#primary:disabled { background-image: none; }
+entry { min-height: 34px; }
+"""
+LIGHT = """
+window { background: #f8f7fc; color: #161529; }
+#step { color: #7c3aed; }
+#title, #code { color: #161529; }
+#body { color: #5b587a; }
+#card { border: 1px solid #e3e0f2; background-color: #ffffff; }
+#primary { background-color: #7c3aed; color: #ffffff;
+           background-image: linear-gradient(135deg, #d33007 0%, #7d49f5 55%, #0676a8 100%); }
+#primary:disabled { background-color: #e3e0f2; color: #5b587a; }
+#primary:focus { outline: 2px solid #7c3aed; outline-offset: 2px; }
+entry:focus { border-color: #7c3aed; }
+"""
+DARK = """
+window { background: #1e1d24; color: #f6f5fa; }
+#step { color: #ff785a; }
+#title, #code { color: #f6f5fa; }
+#body { color: #a4a1b5; }
+#card { border: 1px solid #3f3c50; background-color: #262530; }
+#primary { background-color: #ff785a; color: #141318;
+           background-image: linear-gradient(135deg, #ff785a, #ff946e); }
+#primary:disabled { background-color: #3f3c50; color: #a4a1b5; }
+#primary:focus { outline: 2px solid #ff785a; outline-offset: 2px; }
+entry:focus { border-color: #ff785a; }
+"""
+
+
+def styles(settings):
+    dark = (settings.get_property("gtk-application-prefer-dark-theme")
+            or "dark" in (settings.get_property("gtk-theme-name") or "").lower())
+    return (BASE + (DARK if dark else LIGHT)).encode()
+
+
+def text(value, name="body", width=44):
+    label = Gtk.Label(label=value, xalign=0)
+    label.set_name(name)
+    label.set_line_wrap(True)
+    label.set_max_width_chars(width)
+    return label
+
+
+class Installer(Gtk.Window):
+    def __init__(self, artwork=Path("/usr/share/blasto")):
+        super().__init__(title="Install Blasto OS")
+        self.busy = False
+        self.set_icon_name("blasto-os")
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_default_size(754, 510)
+        self.connect("delete-event", lambda *_: self.busy)
+        self.connect("destroy", Gtk.main_quit)
+        panels = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        self.add(panels)
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        sidebar.set_name("side")
+        panels.pack_start(sidebar, False, False, 0)
+        mark = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(artwork / "lockup-dark.png"), 152, -1, True)
+        brand = Gtk.Image.new_from_pixbuf(mark)
+        brand.get_accessible().set_name("Blasto")
+        brand.set_halign(Gtk.Align.START)
+        brand.set_margin_top(32)
+        brand.set_margin_start(24)
+        sidebar.pack_start(brand, False, False, 0)
+        tag = text("OS  /  Debian 13 Desktop", "caption")
+        tag.set_margin_top(5)
+        tag.set_margin_start(24)
+        sidebar.pack_start(tag, False, False, 0)
+        image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(artwork / "first-light.png"), -1, 350, True)
+        thumb = image.new_subpixbuf((image.get_width()-218)//2, 0, 218, 350)
+        sidebar.pack_end(Gtk.Image.new_from_pixbuf(thumb), False, False, 0)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=13)
+        self.body.set_border_width(28)
+        panels.pack_start(self.body, True, True, 0)
+        self.start_preview()
+
+    def page(self, step, title, message):
+        for child in self.body.get_children():
+            self.body.remove(child)
+        self.body.pack_start(text(step, "step"), False, False, 0)
+        self.body.pack_start(text(title, "title"), False, False, 0)
+        self.body.pack_start(text(message), False, False, 0)
+
+    def actions(self, label, callback, secondary=None):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.body.pack_end(row, False, False, 0)
+        button = Gtk.Button.new_with_label(label)
+        button.set_name("primary")
+        button.connect("clicked", lambda _: callback())
+        row.pack_end(button, False, False, 0)
+        if secondary:
+            cancel = Gtk.Button.new_with_label(secondary)
+            cancel.connect("clicked", lambda _: self.destroy())
+            row.pack_end(cancel, False, False, 0)
+        self.show_all()
+        return button
+
+    def start_preview(self):
+        self.page("VIRTUAL MACHINE", "Checking the target", "Looking for one new virtual disk.")
+        self.show_all()
+        self.begin("preview", "", self.show_plan)
+
+    def show_plan(self, plan):
+        self.page("STEP 1 OF 2", "Review the virtual disk",
+                  "Setup writes a new partition table. Only an empty virtual disk is accepted. "
+                  "Leave the ISO attached until installation finishes.")
+        size = plan["size"] / 1073741824
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.set_name("card")
+        card.pack_start(text(f"/dev/{plan['disk']}    {plan['model']}    {size:g} GiB", "code"), False, False, 0)
+        card.pack_start(text("128 MiB EFI boot partition\nBtrfs system with read-only snapshots"), False, False, 0)
+        self.body.pack_start(card, False, False, 0)
+        self.body.pack_start(text("Home, logs and container data survive a system rollback. Keep your own backup."), False, False, 0)
+        self.actions("Continue", lambda: self.confirm(plan), "Cancel")
+
+    def confirm(self, plan):
+        self.page("STEP 2 OF 2", "Confirm installation",
+                  "Check the disk name and type the phrase below. The installer will check every "
+                  "block before it writes to the disk.")
+        challenge = text(plan["confirmation"], "code")
+        self.body.pack_start(challenge, False, False, 0)
+        entry = Gtk.Entry()
+        entry.set_placeholder_text("Enter the confirmation phrase")
+        entry.get_accessible().set_name("Disk confirmation")
+        self.body.pack_start(entry, False, False, 0)
+        self.body.pack_start(text("Cancel to leave the virtual disk unchanged."), False, False, 0)
+        button = self.actions("Install Blasto OS", lambda: self.write_disk(entry.get_text()), "Cancel")
+        button.set_sensitive(False)
+        entry.connect("changed", lambda field: button.set_sensitive(field.get_text() == plan["confirmation"]))
+        entry.grab_focus()
+
+    def write_disk(self, phrase):
+        self.busy = True
+        self.page("INSTALLING", "Setting up Blasto OS", "Keep this VM running until setup finishes.")
+        self.activity = text("Preparing the virtual disk")
+        self.body.pack_start(self.activity, False, False, 0)
+        spinner = Gtk.Spinner()
+        spinner.start()
+        self.body.pack_start(spinner, False, False, 0)
+        self.show_all()
+        self.begin("install", phrase, self.done)
+
+    def done(self, result):
+        self.busy = False
+        self.page("INSTALLATION COMPLETE", "Ready to boot",
+                  "Shut down the virtual machine. Disconnect the installer ISO, then start "
+                  "the VM from its virtual disk.")
+        self.body.pack_start(text("First read-only checkpoint"), False, False, 0)
+        self.body.pack_start(text(result["checkpoint"], "code"), False, False, 0)
+        self.actions("Close", self.destroy)
+
+    def failed(self, message):
+        writing = self.busy
+        self.busy = False
+        self.page("SETUP STOPPED", "Installation unavailable", message)
+        if writing:
+            self.body.pack_start(text("Check the virtual disk before trying again. Setup may have written a partial system."), False, False, 0)
+        self.actions("Check again", self.start_preview, "Close")
+
+    def begin(self, op, phrase, complete):
+        def worker():
+            try:
+                result = request(op, phrase, lambda line: GLib.idle_add(self.activity.set_text, line))
+                GLib.idle_add(complete, result)
+            except (ValueError, OSError, RuntimeError) as error:
+                GLib.idle_add(self.failed, str(error))
+        Thread(target=worker, daemon=True).start()
+
+
+style = Gtk.CssProvider()
+settings = Gtk.Settings.get_default()
+style.load_from_data(styles(settings))
+for name in ("gtk-theme-name", "gtk-application-prefer-dark-theme"):
+    settings.connect("notify::" + name, lambda config, *_: style.load_from_data(styles(config)))
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+if __name__ == "__main__":
+    Installer()
+    Gtk.main()

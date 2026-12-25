@@ -11,6 +11,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hardware](hardware-wifi.blastospec) | Classify one Wi-Fi observation | First bracketed advice code from the adviser |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
+| [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
+| [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
@@ -67,6 +69,20 @@ base=$(mktemp)
 git show origin/main:spec/resources-budget.blastospec > "$base"
 blasto spec check spec/resources-budget.blastospec --against "$base"
 ```
+
+### Installation gate
+
+For `os.install.action.v1`, platform is a verified live VM or a physical machine. Profile is Core, Desktop or unknown. Disk state is candidate, verified zeroed, occupied or unknown. Reply is pending, matched or cancelled. The results count from zero in this order.
+
+| Result | Meaning |
+| --- | --- |
+| 0–4 | Cancel, unsupported machine, unknown profile, too small, too large |
+| 5–7 | Contains data, unverified, needs exact confirmation |
+| 8–9 | Read every block, initialize Btrfs |
+
+`os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
+
+The privileged live service collects the disk observations itself. See the [installer test guide](../INSTALL.md) for the separate full-system tests.
 
 Exit code 3 means a decision needs review. Explain the difference in the PR, update the revision, run the new examples and obtain Codex review. Keep open questions in [QUESTIONS.md](../QUESTIONS.md). Never substitute a successful syntax check for measured results. Run system tests separately for actual boots, installations and snapshots.
 

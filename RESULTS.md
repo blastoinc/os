@@ -26,6 +26,16 @@ The live test checks the optical filesystem, read-only lower device and writable
 
 The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
 
+## Virtual disk installation
+
+Development tests on December 25, 2026 UTC installed LXQt from the read-only ISO into a new 8 GiB VirtIO disk and booted it offline with the ISO ejected. Both QEMU guests used two virtual CPUs and 2,560 MiB RAM. The amd64 run used the CLI and the arm64 run used the [graphical installer](evidence/arm64/installer.png). Both reached the desktop on the installed disk.
+
+Both guests then booted the matching Core ISO, verified a checkpoint, cancelled a restore and completed a confirmed restore. After reboot, the desktop came back, the home marker survived and the newer system marker was absent. These first Desktop runs preceded the APT hook integration. The [isolated APT tests](RECOVERY.md#apt-transaction-checkpoints) cover a failing package transaction separately. See [how to reproduce installation and recovery](INSTALL.md#reproduce-the-checks).
+
+A second run installed Core from the terminal on new 4 GiB virtual disks for amd64 and arm64. Both passed confirmation cancellation, installation, an offline boot, recovery from Core media and a second offline boot. The tests checked Btrfs mounts, the EFI partition, the APT hook configuration, a clean package audit and removal of the live installer and its sudo rule. Both mounted a writable restored system and kept changes in home. These runs used the initial checkpoint.
+
+The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
+
 ## Developer VM
 
 On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) passed on amd64 and arm64 in separate QEMU guests. Both had two virtual CPUs, 2 GiB RAM and Debian's docker.io and docker-cli 26.1.5, Compose 2.26.1, Buildx 0.13.1 and containerd 1.7.24.

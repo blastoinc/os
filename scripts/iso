@@ -54,6 +54,7 @@ if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then
 fi
 test -s "$work/iso/blasto/vmlinuz"
 python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
+installer/stage "$arch" "$work/early" "$profile"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"

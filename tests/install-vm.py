@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Install from an ISO into a new test image, eject the ISO and boot that image."""
+import argparse
+import base64
+import gzip
+import json
+import fcntl
+import os
+from pathlib import Path
+import re
+import selectors
+import shutil
+import socket
+import subprocess
+import time
+
+from boot import poweroff
+
+ROOT = Path(__file__).resolve().parents[1]
+SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
+
+
+def launch(arch, profile, folder, live, channel, *, swap=False):
+    modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
+    if "QEMU_SHARE" in os.environ and modules.is_dir():
+        os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
+    if arch == "amd64":
+        command = ["qemu-system-x86_64", "-machine", "q35"]
+        code, variables = "OVMF/OVMF_CODE_4M.fd", "OVMF/OVMF_VARS_4M.fd"
+    else:
+        command = ["qemu-system-aarch64", "-machine", "virt"]
+        code, variables = "AAVMF/AAVMF_CODE.fd", "AAVMF/AAVMF_VARS.fd"
+    if not (folder / "vars.fd").exists():
+        shutil.copyfile(SHARE / variables, folder / "vars.fd")
+    accel = "tcg,thread=single" if arch == "amd64" else "tcg"
+    command += ["-cpu", "max", "-accel", accel, "-smp", "2", "-m", "2560",
+                "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
+                "-display", "none", "-monitor", "none", "-nic", "none",
+                "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",
+                "-chardev", f"socket,id=control,fd={channel.fileno()}",
+                "-mon", "chardev=control,mode=control",
+                "-drive", f"if=pflash,format=raw,readonly=on,file={SHARE / code}",
+                "-drive", f"if=pflash,format=raw,file={folder / 'vars.fd'}",
+                "-drive", f"if=none,id=target,format=qcow2,file={folder / 'test.qcow2'}"]
+    if swap:
+        command += ["-device", "pcie-root-port,addr=0x4,chassis=1,id=diskport",
+                    "-device", "virtio-blk-pci,drive=target,id=first,bus=diskport,serial=BLASTO-TARGET,bootindex=2",
+                    "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
+    else:
+        command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+    if profile == "desktop":
+        command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
+                    "-device", "virtio-tablet-pci"]
+    if live:
+        images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
+        iso = images / f"blasto-{profile}-{arch}.iso"
+        command += ["-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso}"]
+        if arch == "amd64":
+            command += ["-device", "ide-cd,drive=cd,bus=ide.0,bootindex=1"]
+        else:
+            command += ["-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd,bootindex=1"]
+    return subprocess.Popen(command, stdout=subprocess.PIPE, stdin=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, pass_fds=(channel.fileno(),))
+
+
+class Serial:
+    def __init__(self, proc, log, timeout):
+        self.proc, self.log = proc, log
+        self.buffer = b""
+        self.deadline = time.monotonic() + timeout
+
+    def send(self, line):
+        self.proc.stdin.write(line + b"\n")
+        self.proc.stdin.flush()
+
+    def wait(self, pattern=None):
+        with selectors.DefaultSelector() as selector:
+            selector.register(self.proc.stdout, selectors.EVENT_READ)
+            while True:
+                if pattern is not None:
+                    match = re.search(pattern, self.buffer)
+                    if match:
+                        self.buffer = self.buffer[match.end():]
+                        return match
+                left = self.deadline - time.monotonic()
+                if left <= 0 or not selector.select(left):
+                    raise TimeoutError(f"Timed out waiting for {pattern!r}")
+                part = os.read(self.proc.stdout.fileno(), 65536)
+                if not part:
+                    if pattern is None:
+                        return
+                    raise RuntimeError(f"Exited while waiting for {pattern!r}")
+                self.log.write(part)
+                self.log.flush()
+                self.buffer = (self.buffer + part)[-131072:]
+                for error in (b"BLASTO_TEST_FAILED", b"Kernel panic - not syncing",
+                              b"UEFI Interactive Shell", b"BLASTO_LIVE_FAILED",
+                              b"error: you need to load the kernel first"):
+                    if error in self.buffer:
+                        raise RuntimeError(error.decode())
+
+
+def desktop_ready(console, failure):
+    console.send(b"export DISPLAY=:0; for i in {1..240}; do pgrep -x lxqt-panel >/dev/null && "
+                 b"pgrep -x pcmanfm-qt >/dev/null && xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null "
+                 b"| grep -q 'window id' && break; sleep 1; done; "
+                 b"pgrep -x lxqt-panel && pgrep -x pcmanfm-qt && pgrep -x openbox && sleep 15 && "
+                 b"printf 'BLASTO_%s_OK\\n' PANEL" + failure)
+    console.wait(b"BLASTO_PANEL_OK")
+
+
+def graphical_install(console, parent, folder, failure):
+    desktop_ready(console, failure)
+    data = (ROOT / "tests/install-gui-guest.py").read_bytes()
+    payload = base64.encodebytes(gzip.compress(data, mtime=0))
+    # Keep the failure handler on the command line. A command queued after
+    # the terminator would be consumed as the first /dev/tty reply by GTK.
+    console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
+                 failure + b"\n" + payload + b"BLASTOGUI")
+    parent.settimeout(30)
+    with parent.makefile("rb") as stream:
+        def execute(command):
+            parent.sendall(json.dumps(command).encode() + b"\n")
+            while True:
+                reply = json.loads(stream.readline())
+                if "error" in reply:
+                    raise RuntimeError(reply)
+                if "return" in reply:
+                    break
+
+        if "QMP" not in json.loads(stream.readline()):
+            raise RuntimeError("QMP handshake failed")
+        execute({"execute": "qmp_capabilities"})
+        for stage in ("review", "confirm", "complete"):
+            console.wait(b"BLASTO_GUI_SHOW " + stage.encode())
+            capture = folder / f"gui-{stage}.ppm"
+            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+            if len(set(capture.read_bytes()[64:])) < 32:
+                raise RuntimeError("Installer display is blank")
+            console.send(stage.encode())
+    key = console.wait(rb"BLASTO_GUI_CHECKPOINT ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
+    (folder / "checkpoint").write_bytes(key)
+
+
+def run(arch, profile, folder, phase, timeout, gui=False):
+    live = phase in ("install", "recover")
+    if phase == "recover":
+        # Recover both editions using the smaller, matching Core ISO.
+        profile = "core"
+    path = folder / (phase + ".log")
+    print(f"{phase} on {arch}, see {path}", flush=True)
+    parent, channel = socket.socketpair()
+    with parent, channel, path.open("wb") as log:
+        proc = launch(arch, profile, folder, live, channel)
+        channel.close()
+        try:
+            console = Serial(proc, log, timeout)
+            console.wait(b"BLASTO_CONSOLE_READY")
+            console.send(b"stty -echo; export TERM=dumb")
+            failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
+            if phase == "recover":
+                key = (folder / "checkpoint").read_bytes()
+                if not re.fullmatch(rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", key):
+                    raise ValueError("Invalid saved checkpoint")
+                console.send(b"blasto-install --checkpoints" + failure)
+                console.wait(key + rb"  [0-9]")
+                command = b"blasto-install --restore " + key + failure
+                challenge = rb"(?:^|[\r\n])(RESTORE [0-9a-f-]{36} " + key + rb")\r?\n"
+                console.send(command)
+                console.wait(challenge)
+                console.send(b"")
+                console.wait(b"Cancelled. No changes made.")
+                console.send(command)
+                answer = console.wait(challenge).group(1)
+                console.send(answer)
+                console.wait(rb"previous root is retained as @failed-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}")
+                console.wait(b"eject the ISO and verify the restored system")
+            elif gui:
+                graphical_install(console, parent, folder, failure)
+            elif phase == "install":
+                command = b"blasto-install" + failure
+                challenge = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
+                console.send(command)
+                console.wait(challenge)
+                console.send(b"")
+                console.wait(b"Cancelled. No changes made.")
+                console.send(command)
+                answer = console.wait(challenge).group(1)
+                console.send(answer)
+                key = console.wait(rb"Read-only checkpoint ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
+                (folder / "checkpoint").write_bytes(key)
+                console.wait(b"start the VM from its virtual disk")
+            else:
+                if phase == "restored":
+                    state = (b'test "$(cat "$HOME/after-snapshot")" = survived && '
+                             b'test ! -e /var/tmp/blasto-after-snapshot && ')
+                else:
+                    state = (b'printf survived >"$HOME/after-snapshot" && '
+                             b'printf changed >/var/tmp/blasto-after-snapshot && '
+                             b'test -s /var/tmp/blasto-after-snapshot && ')
+                checks = (
+                    b'test "$(findmnt -nro FSTYPE,FSROOT -M /)" = "btrfs /@root" && '
+                    b'test "$(findmnt -nro FSTYPE -M /boot/efi)" = vfat && '
+                    b'test "$(findmnt -nro FSROOT -M /home)" = /@home && '
+                    b'test "$(findmnt -nro FSROOT -M /var/log)" = /@log && '
+                    b'test "$(findmnt -nro FSROOT -M /var/lib/docker)" = /@docker && '
+                    b'test "$(findmnt -nro FSROOT -M /var/lib/containerd)" = /@containerd && '
+                    b'test ! -e /etc/sudoers.d/blasto-live && test ! -e /usr/bin/blasto-install && '
+                    b'test ! -e /usr/lib/blasto-live && test ! -e /usr/bin/blasto-installer && '
+                    b'test -x /usr/sbin/blasto-checkpoint && test -x /usr/lib/blasto/transaction && '
+                    b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
+                    b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
+                    b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
+                    b"printf 'BLASTO_%s_OK\\n' INSTALLED"
+                )
+                console.send(checks + failure)
+                console.wait(b"BLASTO_INSTALLED_OK")
+            if gui:
+                console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
+            elif profile == "desktop":
+                desktop_ready(console, failure)
+                poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
+            else:
+                poweroff(parent)
+            console.wait()
+            if proc.wait(timeout=20):
+                raise RuntimeError("Emulator failed")
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+    print(f"{phase} passed on {arch}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=("amd64", "arm64"))
+    parser.add_argument("--profile", choices=("core", "desktop"), default="core")
+    parser.add_argument("--timeout", type=int, default=3600)
+    parser.add_argument("--boot-only", action="store_true")
+    parser.add_argument("--recover", action="store_true",
+                        help="Boot Core live media, restore the initial checkpoint and boot again")
+    parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
+    args = parser.parse_args()
+    if args.gui and (args.boot_only or args.profile != "desktop"):
+        parser.error("--gui needs a new Desktop disk")
+    folder = ROOT / "out" / f"installed-{args.profile}-{args.arch}"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "vm.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        disk = folder / "test.qcow2"
+        if disk.is_symlink() or folder.is_symlink():
+            raise ValueError("Use a dedicated test directory and a local test disk.")
+        if not args.boot_only:
+            if disk.exists() or disk.is_symlink():
+                raise FileExistsError(f"Move {folder} aside before a fresh installation.")
+            size = "4G" if args.profile == "core" else "8G"
+            subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
+            run(args.arch, args.profile, folder, "install", args.timeout, args.gui)
+        run(args.arch, args.profile, folder, "installed", args.timeout)
+        if args.recover:
+            run(args.arch, args.profile, folder, "recover", args.timeout)
+            run(args.arch, args.profile, folder, "restored", args.timeout)
+        subprocess.run(["qemu-img", "check", disk], check=True)
+
+
+if __name__ == "__main__":
+    main()

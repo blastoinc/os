@@ -1,0 +1,61 @@
+# Install Blasto OS in a disposable VM
+
+Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use a mouse or keyboard, or Core for the console. Both include the same terminal installer and offline recovery. A live session is temporary. Setup starts only when you open it.
+
+**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The local preview account signs in automatically with a locked password. These builds have no disk encryption or Secure Boot support. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
+
+![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
+
+## Prepare a virtual machine
+
+1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
+2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. Start offline.
+3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU the installer also requires the VirtIO disk serial `BLASTO-TARGET`. The [test runner](tests/install-vm.py) sets this automatically.
+4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
+
+Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
+
+## Use graphical or terminal setup
+
+In LXQt open **Install Blasto OS** from System Tools or run `blasto-installer` in QTerminal. Review the disk name, model, capacity and partitions. Select **Cancel** to leave the disk alone.
+
+On either edition, run the following in the live session to review the disk, then start the interactive installer.
+
+```sh
+blasto-install --preview
+blasto-install
+```
+
+The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes.
+
+Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
+
+**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), installs a UEFI loader and creates a verified read-only checkpoint. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
+
+Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
+
+## Restore a checkpoint
+
+Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
+
+```sh
+blasto-install --checkpoints
+blasto-install --restore CHECKPOINT_ID
+```
+
+Check the disk identity again and enter the full restore phrase. An empty answer cancels. The [offline recovery routine](RECOVERY.md#checkpoint-behavior) verifies the checkpoint on a read-only mount first. It switches to a writable copy and keeps the displaced root for inspection. Home, logs, Docker and containerd data stay on separate subvolumes. The EFI partition is outside the checkpoint. Shut down, eject the ISO and verify the restored boot.
+
+## Reproduce the checks
+
+Install `python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape desktop-file-utils` for the host GUI checks. Build both ISO profiles for the target using the same checkout. Use separate fresh output directories for separate runs. The full-system tests create new QCOW2 files in `out/installed-PROFILE-ARCH/` and refuse to overwrite an existing disk.
+
+```sh
+scripts/check
+desktop-file-validate installer/blasto-installer.desktop
+xvfb-run -a /usr/bin/python3 tests/installer-ui.py
+python3 tests/install-vm.py amd64 --recover
+python3 tests/replace-vm.py amd64
+python3 tests/install-vm.py arm64 --profile desktop --gui --recover
+```
+
+Repeat the commands with the other architecture. Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.

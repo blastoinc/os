@@ -46,6 +46,7 @@ mkdir -p /newroot/etc/systemd/system/getty@tty1.service.d
 if [ ! -e /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf ]; then
     printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux' > /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf
 fi
+cp -a /install/. /newroot/ || fail "installer overlay"
 echo BLASTO_LIVE_OVERLAY
 for item in run sys proc dev; do
     mount -o move "/$item" "/newroot/$item" || fail "$item"
