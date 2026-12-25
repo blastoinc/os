@@ -39,6 +39,8 @@ blasto-install --link vibe --link command-center --trial
 
 The installed username is `blasto`. Choose a local password for sign-in and `sudo`. Use 15 to 128 printable characters within 255 UTF-8 bytes. Spaces are allowed. Choose a password you can enter with the guest's keyboard layout. No online account is involved.
 
+After ejecting the ISO and booting the installed disk, enter `blasto` at the text login prompt, then your password. The password stays hidden while you type. On Desktop, signing in at the VM display starts LXQt. A serial console opens a shell. Use `sudo` and your local password for system updates.
+
 On Desktop, complete **Local sign-in** after optional products. Review your choices and type the disk phrase. In the terminal, type the disk phrase and then enter the password twice at the hidden prompts. An empty first password cancels installation. Never put passwords on the command line.
 
 For a disposable VM, **Use automatic login for a disposable VM** or `blasto-install --preview-account` keeps the password locked and leaves the account without administrator rights. Anyone at the console can use the session and read the account's files. Keep personal data off these machines.
@@ -78,12 +80,13 @@ python3 tests/check-owner.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-Repeat the commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh Core output directory for the owner test.
+Repeat the commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
 ```sh
 python3 tests/install-vm.py amd64 --apt-recover
+python3 tests/install-vm.py arm64 --profile desktop --gui --owner --recover
 ```
 
-This test creates a random temporary VM password, checks login and sudo, performs an APT upgrade that deliberately fails and restores the pre-upgrade checkpoint. The harness discards the password. Use only its disposable test disk. Use `--owner --recover` for the login and restore test without the failed upgrade.
+The owner tests generate a temporary password and verify console login and `sudo`. The Core test deliberately fails a package upgrade and restores the pre-upgrade checkpoint. The Desktop test also enters the password in GTK, signs in at the VM keyboard and checks LXQt after each installed boot. The harness discards the password. Use only disposable test disks.
 
 Omit `--gui` for terminal setup on Desktop. The GUI harness checks real GTK widgets in a guest. The host GUI check uses a test client. The VM tests verify an installed boot, mount layout, package audit and absence of the live service. With `--recover` they write separate markers in home and the system root, cancel a restore, perform a confirmed restore and verify both markers after reboot. The separate replacement test uses the Core ISO. QEMU disconnects the checked disk as partitioning begins and attaches an occupied disk with the same guest serial. The test requires a failed install, a new kernel disk sequence for the replacement and a full image comparison against its original contents. Keep disk images, console logs and confirmation screens private.

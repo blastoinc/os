@@ -1,4 +1,5 @@
 """Activate a real GTK installer on the disposable QEMU fixture only."""
+import getpass
 import os
 import re
 import runpy
@@ -78,7 +79,13 @@ preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
 assert not preview.get_active()
 hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
-preview.set_active(True)
+if "--owner" in sys.argv:
+    password = getpass.getpass("BLASTO_GUI_SECRET ")
+    for field in hidden:
+        field.set_text(password)
+    del password
+else:
+    preview.set_active(True)
 login.clicked()
 confirm = show("Install Blasto OS", "confirm")
 entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
