@@ -1,0 +1,40 @@
+// A new GRUB menu needs a complete running image and matching boot data.
+// Removal is allowed only when the running kernel will remain available.
+function decision(event: string, count: u64, requested: string, running: string): string {
+    if (event !== "setup" && event !== "postinst" && event !== "initrd"
+        && event !== "prerm" && event !== "postrm") {
+        return "unknown-hook";
+    }
+    if (event === "prerm" && requested === "running") {
+        return "keep-running";
+    }
+    if (count === 0) {
+        return "no-pairs";
+    }
+    if (running !== "ready") {
+        return "missing-fallback";
+    }
+    if (event === "prerm" || event === "postrm") {
+        if (requested !== "excluded") {
+            return "invalid-removal";
+        }
+    } else if (requested !== "ready") {
+        return "incomplete-update";
+    }
+    return "publish-menu";
+}
+
+function main(event: string, count: u64, requested: string, running: string): void {
+    console.log(decision(event, count, requested, running));
+}
+
+test(decision("setup", 1, "ready", "ready") === "publish-menu");
+test(decision("postinst", 2, "ready", "ready") === "publish-menu");
+test(decision("initrd", 1, "missing", "ready") === "incomplete-update");
+test(decision("postinst", 1, "ready", "missing") === "missing-fallback");
+test(decision("postinst", 0, "missing", "missing") === "no-pairs");
+test(decision("prerm", 1, "running", "missing") === "keep-running");
+test(decision("prerm", 1, "excluded", "ready") === "publish-menu");
+test(decision("postrm", 1, "excluded", "ready") === "publish-menu");
+test(decision("prerm", 1, "ready", "ready") === "invalid-removal");
+test(decision("other", 2, "ready", "ready") === "unknown-hook");

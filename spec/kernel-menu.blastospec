@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.kernel.menu.v1",
+  "revision": 1,
+  "purpose": "Maintain bootable Debian kernels and their recovery records across installations, updates and removals.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"menu-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"menu-state"},
+  "examples": [
+    {"id":"initial","rule":"Publish only the first complete kernel.","inputs":{"scenario":0},"expected":1},
+    {"id":"upgrade","rule":"Order a three-digit patch after a two-digit patch and retain the running fallback.","inputs":{"scenario":1},"expected":2},
+    {"id":"regenerate","rule":"Refresh the menu after rebuilding an initramfs.","inputs":{"scenario":2},"expected":2},
+    {"id":"missing-initrd","rule":"Stop on an absent initramfs without rewriting the menu.","inputs":{"scenario":3},"expected":0},
+    {"id":"no-btrfs","rule":"Do not promote an image without Btrfs support.","inputs":{"scenario":4},"expected":0},
+    {"id":"wrong-tree","rule":"Reject a Btrfs module for the wrong kernel release.","inputs":{"scenario":5},"expected":0},
+    {"id":"missing-modules","rule":"Reject an empty module dependency index.","inputs":{"scenario":6},"expected":0},
+    {"id":"link","rule":"Reject a symlink in place of a kernel.","inputs":{"scenario":7},"expected":0},
+    {"id":"writable","rule":"Refuse a kernel that other users can modify.","inputs":{"scenario":8},"expected":0},
+    {"id":"lost-fallback","rule":"Do not promote a candidate when the running fallback is broken.","inputs":{"scenario":9},"expected":0},
+    {"id":"running","rule":"Stop removal of the active kernel.","inputs":{"scenario":10},"expected":0},
+    {"id":"prerm","rule":"Publish a validated menu without the removed image before deletion.","inputs":{"scenario":11},"expected":3},
+    {"id":"postrm","rule":"Verify the remaining image after removal.","inputs":{"scenario":12},"expected":3},
+    {"id":"cpu","rule":"Reject a hook for the other CPU.","inputs":{"scenario":13},"expected":0},
+    {"id":"name","rule":"Reject unexpected characters in a kernel version.","inputs":{"scenario":14},"expected":0},
+    {"id":"unknown","rule":"Refuse unknown hook events.","inputs":{"scenario":15},"expected":0},
+    {"id":"add-older","rule":"Keep the newest complete version first after installing an older kernel.","inputs":{"scenario":16},"expected":2},
+    {"id":"empty","rule":"Keep the existing menu if there are no valid images.","inputs":{"scenario":17},"expected":0},
+    {"id":"replace-error","rule":"Keep the old config if atomic replacement fails.","inputs":{"scenario":18},"expected":0},
+    {"id":"hash-candidate","rule":"Include the newer initramfs in the checkpoint when the older image is running.","inputs":{"scenario":19},"expected":4},
+    {"id":"menu-edited","rule":"Reject a changed default in a checkpoint.","inputs":{"scenario":20},"expected":4},
+    {"id":"uuid-changed","rule":"Reject a menu pointing to another filesystem.","inputs":{"scenario":21},"expected":4},
+    {"id":"lost-running","rule":"Do not publish after removal of the active kernel.","inputs":{"scenario":22},"expected":0}
+  ]
+}

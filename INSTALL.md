@@ -57,6 +57,8 @@ Setup keeps the verified disk open exclusively through unmount and flush. Partit
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
 
+If the newest kernel fails, use the arrow keys during the four-second GRUB menu to [boot a previous kernel](RECOVERY.md#installed-kernel-fallback) when one is available. That choice lasts for one boot. Use the recovery ISO to restore the rest of the system.
+
 ## Restore a checkpoint
 
 Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.

@@ -96,7 +96,7 @@ python3 tests/boot.py amd64 --profile recovery
 
 The recovery drill installs an older Debian kernel alongside the current one on an isolated test disk. GRUB selects the older kernel just once. The next two boots check both running versions with `uname -r` and exercise the console. Use only in disposable offline guests because older kernels may lack security updates. `--offline-only` on a previously tested disk checks only the current kernel.
 
-`blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. A kernel switch leaves userspace and the package database unchanged.
+`blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. Use the separate [Btrfs installation test](RECOVERY.md#installed-kernel-fallback) to exercise the installed GRUB menu, Debian hooks and a restore. A kernel switch leaves userspace and the package database unchanged.
 
 ### Docker Engine guest
 

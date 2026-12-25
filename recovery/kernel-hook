@@ -1,0 +1,33 @@
+#!/usr/bin/python3 -I
+"""Called by linux-run-hooks or update-initramfs inside an installed system."""
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/blasto")
+from bootmenu import HOOKS, installed
+from checkpoints import Refused, require
+
+
+def main():
+    params = os.environ.get("DEB_MAINT_PARAMS", "").split()
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8")
+    event = HOOKS.get(str(Path(sys.argv[0]).absolute()).lstrip("/"))
+    require(os.geteuid() == 0 and event and len(sys.argv) == 3, "Use a Debian kernel hook.")
+    # A same-version upgrade runs postrm for the old package too.
+    if event == "postrm" and params and params[0].strip("'") not in ("remove", "purge"):
+        return
+    with open("/run/blasto-kernel.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        names = installed(event, sys.argv[1])
+        print(f"Blasto default kernel {names[0]} ({len(names)} boot entries)")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Refused, OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Blasto kernel hook stopped. {error}")
