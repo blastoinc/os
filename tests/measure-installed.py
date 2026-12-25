@@ -7,6 +7,7 @@ import hashlib
 from io import BytesIO
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import secrets
@@ -55,6 +56,13 @@ def sample(folder, arch, profile, password, timeout):
                 raise RuntimeError("Guest shutdown or input check failed")
             body = log.getvalue().split(b"BLASTO_SAMPLE_READY")[-1].split(b"BLASTO_SAMPLE_DONE")[0]
             return installed_metrics.read(profile, arch, body.decode(errors="replace"), elapsed)
+        except RuntimeError:
+            # Never print the serial transcript or the private owner login.
+            detail = re.search(rb"BLASTO_SAMPLE_(?:ERROR line [0-9]+|TIMEOUT (?:core|lxqt-panel|pcmanfm-qt|openbox|xprop))\b",
+                               log.getvalue())
+            if detail:
+                print(detail[0].decode(), flush=True)
+            raise
         finally:
             if proc.poll() is None:
                 proc.terminate()

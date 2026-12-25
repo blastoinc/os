@@ -1,6 +1,7 @@
 #!/bin/bash
 # Invoked only inside an installed, isolated guest. Never emit profile or machine IDs.
 set -euo pipefail
+trap 'echo "BLASTO_SAMPLE_ERROR line $LINENO" >&2' ERR
 [[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
 [[ $(ls /sys/class/net) == lo && $(dpkg --print-architecture) == "$1" ]]
 [[ $(findmnt -nro FSTYPE -M /boot/efi) == vfat ]]
@@ -20,15 +21,25 @@ case "$source_os" in
 esac
 ready() {
     if [[ $2 == desktop ]]; then
-        pgrep -x lxqt-panel >/dev/null && pgrep -x pcmanfm-qt >/dev/null &&
-        pgrep -x "$wm" >/dev/null &&
-        DISPLAY=:0 xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
+        local process
+        for process in lxqt-panel pcmanfm-qt "$wm"; do
+            if ! pgrep -x "$process" >/dev/null; then
+                pending=$process
+                return 1
+            fi
+        done
+        pending=xprop
+        LC_ALL=C DISPLAY=:0 xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null |
+            grep -Eq 'window id # 0x[1-9a-fA-F][[:xdigit:]]*$'
     else
         [[ $2 == core && ! -e /usr/bin/startlxqt ]]
     fi
 }
 for i in {1..240}; do ready "$@" && break; sleep 1; done
-ready "$@"
+if ! ready "$@"; then
+    echo "BLASTO_SAMPLE_TIMEOUT ${pending:-core}" >&2
+    exit 1
+fi
 echo BLASTO_SAMPLE_READY
 sleep 110
 awk '/^cpu /{print "CPU_START", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
