@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.vm.host.v1",
+  "revision": 1,
+  "purpose": "Explain optional local VM hosting with the guest CPU, QEMU emulator, KVM device and surrounding environment.",
+  "inputs": {
+    "host": {"min":0,"max":2,"unit":"cpu"},
+    "guest": {"min":0,"max":2,"unit":"cpu"},
+    "emulator": {"min":0,"max":2,"unit":"emulator"},
+    "device": {"min":0,"max":3,"unit":"kvm-access"},
+    "inside": {"min":0,"max":2,"unit":"environment"}
+  },
+  "output": {"min":0,"max":6,"unit":"host-advice"},
+  "examples": [
+    {"id":"amd64-kvm","rule":"Suggest verification when the guest and host match and KVM access is visible.","inputs":{"host":0,"guest":0,"emulator":1,"device":0,"inside":0},"expected":1},
+    {"id":"arm64-kvm","rule":"Use the same access check on ARM64.","inputs":{"host":1,"guest":1,"emulator":1,"device":0,"inside":0},"expected":1},
+    {"id":"nested-candidate","rule":"Require a real boot even if KVM is visible inside a VM.","inputs":{"host":0,"guest":0,"emulator":1,"device":0,"inside":1},"expected":1},
+    {"id":"different-guest","rule":"Prefer software emulation for ARM guests on x86.","inputs":{"host":0,"guest":1,"emulator":1,"device":0,"inside":0},"expected":2},
+    {"id":"different-host","rule":"Prefer software emulation for x86 guests on ARM.","inputs":{"host":1,"guest":0,"emulator":1,"device":0,"inside":0},"expected":2},
+    {"id":"different-no-kvm","rule":"Guest CPU takes precedence over restricted KVM.","inputs":{"host":1,"guest":0,"emulator":1,"device":1,"inside":1},"expected":2},
+    {"id":"native-missing","rule":"Check firmware and modules on a physical host without KVM.","inputs":{"host":0,"guest":0,"emulator":1,"device":2,"inside":0},"expected":3},
+    {"id":"native-arm","rule":"Treat missing devices consistently on ARM64.","inputs":{"host":1,"guest":1,"emulator":1,"device":2,"inside":0},"expected":3},
+    {"id":"nested-missing","rule":"Suggest checking the outer hypervisor on a matching VM without KVM.","inputs":{"host":0,"guest":0,"emulator":1,"device":2,"inside":1},"expected":4},
+    {"id":"nested-arm","rule":"Mention nested virtualization in an ARM64 VM.","inputs":{"host":1,"guest":1,"emulator":1,"device":2,"inside":1},"expected":4},
+    {"id":"restricted","rule":"Do not suggest bypassing access controls.","inputs":{"host":0,"guest":0,"emulator":1,"device":1,"inside":0},"expected":5},
+    {"id":"nested-restricted","rule":"A restricted KVM device still needs administrator review inside a VM.","inputs":{"host":1,"guest":1,"emulator":1,"device":1,"inside":1},"expected":5},
+    {"id":"missing-emulator","rule":"Report a missing emulator even when KVM is accessible.","inputs":{"host":0,"guest":0,"emulator":0,"device":0,"inside":0},"expected":6},
+    {"id":"cross-missing","rule":"Check the requested emulator before recommending cross-CPU emulation.","inputs":{"host":1,"guest":0,"emulator":0,"device":2,"inside":1},"expected":6},
+    {"id":"unknown-host","rule":"Do not infer a host architecture.","inputs":{"host":2,"guest":1,"emulator":1,"device":0,"inside":0},"expected":0},
+    {"id":"unknown-guest","rule":"Do not infer a guest architecture.","inputs":{"host":0,"guest":2,"emulator":1,"device":0,"inside":0},"expected":0},
+    {"id":"unknown-device","rule":"An unexpected device type cannot prove KVM availability.","inputs":{"host":0,"guest":0,"emulator":1,"device":3,"inside":0},"expected":0},
+    {"id":"unknown-platform","rule":"Do not assume a physical machine when virtualization detection fails.","inputs":{"host":1,"guest":1,"emulator":1,"device":2,"inside":2},"expected":0},
+    {"id":"unknown-emulator","rule":"Require an observed emulator.","inputs":{"host":0,"guest":0,"emulator":2,"device":0,"inside":1},"expected":0},
+    {"id":"missing-both","rule":"Report the missing emulator when no hardware device is present.","inputs":{"host":1,"guest":1,"emulator":0,"device":2,"inside":2},"expected":6}
+  ]
+}

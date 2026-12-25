@@ -1,0 +1,43 @@
+#!/bin/bash
+# Inspect the current user and local Debian programs. Do not open a guest or a management socket.
+set -eu
+export LC_ALL=C
+usage() {
+    echo 'Usage: blasto-vm-host [amd64|arm64]' >&2
+    exit 2
+}
+[[ $# -le 1 ]] || usage
+case "$(uname -m)" in
+    x86_64) host=amd64 ;;
+    aarch64) host=arm64 ;;
+    *) host=unknown ;;
+esac
+guest=${1-$host}
+case "$guest" in
+    amd64) binary=qemu-system-x86_64 ;;
+    arm64) binary=qemu-system-aarch64 ;;
+    *) usage ;;
+esac
+emulator=missing
+if [[ -f /usr/bin/$binary && -x /usr/bin/$binary ]]; then emulator=present; fi
+kvm=unknown
+if [[ -c /dev/kvm ]] && number=$(stat -Lc '%Hr:%Lr' /dev/kvm 2>/dev/null) &&
+        [[ /sys/class/misc/kvm -ef /sys/dev/char/$number ]]; then
+    kvm=restricted
+    if [[ -r /dev/kvm && -w /dev/kvm ]]; then kvm=access; fi
+elif [[ -x /dev && ! -e /dev/kvm && ! -L /dev/kvm ]]; then
+    kvm=missing
+fi
+inside=unknown
+if detected=$(systemd-detect-virt 2>/dev/null); then
+    if systemd-detect-virt -q --vm 2>/dev/null; then inside=vm; fi
+elif [[ $? == 1 && $detected == none ]]; then
+    inside=native
+fi
+printf 'Host %s | Guest %s | %s %s | /dev/kvm %s\n' "$host" "$guest" "$binary" "$emulator" "$kvm"
+for program in virsh virt-manager; do
+    state=missing
+    if [[ -f /usr/bin/$program && -x /usr/bin/$program ]]; then state=present; fi
+    printf '%s %s\n' "$program" "$state"
+done
+exec /usr/lib/blasto/virtualization "$host" "$guest" "$emulator" "$kvm" "$inside"

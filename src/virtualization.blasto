@@ -1,0 +1,49 @@
+// Read-only advice for a Linux machine that might host another VM.
+// File permissions alone cannot prove the hypervisor will accept a guest.
+function known(cpu: string): boolean {
+    return cpu === "amd64" || cpu === "arm64";
+}
+
+function advice(host: string, guest: string, emulator: string, kvm: string, inside: string): string {
+    if (!known(host) || !known(guest)) {
+        return "[unknown] Choose a supported host and guest CPU.";
+    }
+    if (emulator === "missing") {
+        return "[emulator] The QEMU system emulator for the selected guest is missing.";
+    }
+    if (emulator !== "present") {
+        return "[unknown] Could not check the QEMU system emulator.";
+    }
+    if (host !== guest) {
+        return "[cross] Different CPU families require software emulation. Test QEMU with TCG.";
+    }
+    if (kvm === "access") {
+        return "[candidate] This account can read and write the KVM device. Verify KVM by booting a disposable guest.";
+    }
+    if (kvm === "restricted") {
+        return "[restricted] KVM device access is restricted. Ask the host administrator or use QEMU with TCG.";
+    }
+    if (kvm !== "missing") {
+        return "[unknown] Could not verify the KVM device. Try QEMU with TCG.";
+    }
+    if (inside === "vm") {
+        return "[nested] No KVM device in this VM. Check nested virtualization on the outer host or try TCG.";
+    }
+    if (inside === "native") {
+        return "[device] No KVM device. Check hardware support, firmware and Linux KVM modules or try TCG.";
+    }
+    return "[unknown] No KVM device. Could not determine the host environment. Try QEMU with TCG.";
+}
+
+function main(host: string, guest: string, emulator: string, kvm: string, inside: string): void {
+    console.log(advice(host, guest, emulator, kvm, inside));
+}
+
+test(advice("arm64", "arm64", "present", "access", "vm").includes("[candidate]") === true);
+test(advice("amd64", "arm64", "present", "access", "native").includes("[cross]") === true);
+test(advice("amd64", "amd64", "present", "missing", "vm").includes("[nested]") === true);
+test(advice("arm64", "arm64", "present", "missing", "native").includes("[device]") === true);
+test(advice("amd64", "amd64", "present", "restricted", "native").includes("[restricted]") === true);
+test(advice("arm64", "amd64", "missing", "access", "vm").includes("[emulator]") === true);
+test(advice("other", "amd64", "present", "access", "vm").includes("[unknown]") === true);
+test(advice("amd64", "amd64", "present", "unknown", "vm").includes("[unknown]") === true);

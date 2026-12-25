@@ -80,8 +80,22 @@ def packages():
     for arch in ["amd64", "arm64"]:
         package = OUT / f"blasto-hw-{arch}.deb"
         assert run("dpkg-deb", "-f", package, "Architecture").strip() == arch
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            run("dpkg-deb", "--extract", package, root)
+            # The package hook refuses a missing or invalid Installed-Size.
+            seen = set()
+            kib = 1
+            for item in root.rglob("*"):
+                stat = item.lstat()
+                key = (stat.st_dev, stat.st_ino)
+                if key not in seen:
+                    seen.add(key)
+                    kib += (stat.st_size + 1023) // 1024 if item.is_symlink() or item.is_file() else 1
+            assert int(run("dpkg-deb", "-f", package, "Installed-Size")) == kib
         contents = run("dpkg-deb", "-c", package)
         assert "plan-fixture" not in contents
+        assert "/usr/bin/blasto-vm-host" in contents and "/usr/lib/blasto/virtualization" in contents
         assert "blasto-plan -> ../lib/blasto/install" in contents
         assert "/copyright" in contents and "/NOTICE" in contents
     print("Both guest packages contain the preview and notices without test fixtures")
@@ -150,6 +164,49 @@ def status_reports(root):
     print("7 status fixtures passed")
 
 
+def vm_hosts(root):
+    # Redirect only the unpacked reporter to fixtures. Never use the host
+    # hypervisor, require group changes or start a guest to test the probe.
+    run("dpkg-deb", "-x", OUT / "blasto-hw-amd64.deb", root)
+    reporter = root / "usr/bin/blasto-vm-host"
+    device = root / "kvm"
+    reporter.write_text(reporter.read_text().replace("/usr/", f"{root}/usr/").replace(
+        "/dev/kvm", str(device)))
+    expected = (root / "usr/lib/blasto/virtualization").read_bytes()
+    assert expected == (OUT / "virtualization-amd64").read_bytes()
+    env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"])
+
+    def command(path, code):
+        path.write_text("#!/bin/sh\n" + code + "\n")
+        path.chmod(0o755)
+
+    command(root / "uname", "echo x86_64")
+    command(root / "systemd-detect-virt", "echo none; exit 1")
+    result = run(reporter, env=env)
+    assert "[emulator]" in result and "virsh missing" in result and "virt-manager missing" in result
+    for name in ("qemu-system-x86_64", "qemu-system-aarch64", "virsh", "virt-manager"):
+        command(root / "usr/bin" / name, 'touch "' + str(root / "unexpected") + '"')
+    assert "[device]" in run(reporter, env=env)
+    command(root / "systemd-detect-virt", "echo qemu")
+    text = run(reporter, env=env)
+    assert "[nested]" in text and "virsh present" in text and "virt-manager present" in text
+    assert "[cross]" in run(reporter, "arm64", env=env)
+    command(root / "uname", "echo aarch64")
+    assert "[nested]" in run(reporter, "arm64", env=env)
+    command(root / "systemd-detect-virt", "exit 127")
+    assert "[unknown]" in run(reporter, env=env)
+    device.touch()
+    assert "[unknown]" in run(reporter, env=env)
+    device.unlink()
+    device.symlink_to("/dev/null")
+    assert "[unknown]" in run(reporter, env=env)
+    for args in [("",), ("mips",), ("amd64", "arm64")]:
+        result = subprocess.run([reporter, *args], env=env, text=True, capture_output=True, timeout=10)
+        assert result.returncode == 2 and not result.stdout and "Usage:" in result.stderr
+    assert not (root / "unexpected").exists()
+    print("11 read-only VM hosting observations and input checks passed")
+
+
 def probe(root):
     env = dict(os.environ, BLASTO_SYSFS=str(root), BLASTO_ADVISER=str(OUT / "adviser-amd64"))
     lines = run("scripts/blasto-hw", env=env).splitlines()
@@ -184,3 +241,4 @@ if __name__ == "__main__":
         fixtures(pathlib.Path(folder))
         disk_states(pathlib.Path(folder) / "block")
         status_reports(pathlib.Path(folder))
+        vm_hosts(pathlib.Path(folder) / "hosting")
