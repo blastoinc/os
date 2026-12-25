@@ -12,6 +12,7 @@ Choose apps individually in the graphical or terminal installer on the Desktop I
 | --- | --- |
 | Skip | No package, link, service call or enrollment. This is the default for every product. |
 | Install app | Request one signed native desktop package matching the guest CPU. Reject missing packages, dependency problems and unknown CPU types. |
+| Install app + trial signup link | Install a verified Vibe, Bots or Pulse package and add that product’s signup page to the menu. Signup remains a separate action. |
 | Add a link | Create a clearly named menu entry for the product or trial page. Open it only when the user chooses it. This installs no app. |
 
 The package allowlist covers Vibe, Bots, Pulse, Command Center and Node. Blasto Core has a product information page. Deploying a Core server requires separate configuration and permissions. Desktop choices are unavailable on the console-only Core edition.
@@ -22,7 +23,7 @@ Installation must work without signing up. Visiting a page is separate from acce
 
 ## Choose products in setup
 
-In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Blasto products**. Choose one action per row. Use the separate trial checkbox to add a general signup link, including when you select an app to install. Review the summary, go back to change it, or cancel. The installer checks dependencies and space before changing the disk. A missing or invalid bundle leaves the base OS and links available.
+In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Blasto products**. Choose one action per row. For a verified app with an individual plan, choose **Install app + trial signup link** to add both together. The separate checkbox adds the general signup page independently. Neither action contacts the service. Review the summary, go back to change it, or cancel. The installer checks dependencies and space before changing the disk. A missing or invalid bundle leaves the base OS and links available.
 
 | Product | CLI ID | Available link |
 | --- | --- | --- |
@@ -33,12 +34,22 @@ In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Bl
 | Node | `node` | Product information |
 | Blasto Core | `core` | Product information only |
 
-Run `blasto-install --preview` to see which packages the ISO offers. The first example below works on standard Desktop media. The last two commands require signed Vibe and Bots packages. Review the preview before repeating the same choices without `--preview`. No command installs to disk until you enter the matching disk phrase.
+Run `blasto-install --preview` to see which packages the ISO offers. The first example below works on standard Desktop media. The last two commands install Vibe with its signup link, Bots without a link and a Command Center information link. They require verified Vibe and Bots packages. Review the preview before repeating the same choices without `--preview`. No command installs to disk until you enter the matching disk phrase.
 
 ```sh
 blasto-install --preview --link vibe --link command-center --trial
-blasto-install --preview --app vibe --app bots --link command-center --trial
-blasto-install --app vibe --app bots --link command-center --trial
+blasto-install --preview --app-and-trial-link vibe --app bots --link command-center
+blasto-install --app-and-trial-link vibe --app bots --link command-center
+```
+
+![Installer test with an app and a product signup link selected together](evidence/amd64/app-trial-choice.png)
+
+Choose just one action per product. If a selected package is unavailable, setup asks you to change the selection. It never silently substitutes a link. Use `--link ID` alone for a link without installing the app, or `--trial` for the general signup page.
+
+For example, on private media with Vibe, Bots and Command Center available, this preview requests all three packages. It adds individual signup links for Vibe and Bots and the general trial catalog. Check the service for Command Center coverage. Selecting a package does not establish eligibility.
+
+```sh
+blasto-install --preview --app-and-trial-link vibe --app-and-trial-link bots --app command-center --trial
 ```
 
 The [native selection policy](src/app-choice.blasto) checks the action, product, edition and CPU. The [installer](installer/products.py) simulates an offline APT transaction against the immutable base and checks available space. If an app requires an unavailable dependency, change the selection or skip it. Setup follows APT’s unpack and configuration order. It configures required pre-dependencies before unpacking the apps that need them. It installs selected packages and necessary bundled libraries into the new root before taking the first Btrfs checkpoint. A package failure after partitioning stops setup. Use another fresh disk for a retry.
@@ -92,3 +103,26 @@ python3 tests/install-vm.py amd64 --profile desktop --gui --fixture-apps --recov
 ```
 
 Repeat with `arm64` and use a separate fresh target without `--gui` for terminal setup. The guest has no network adapter. Check the expected packages, absent packages, signup and information links after installation and again after restoring the checkpoint. See the [separate private amd64 results](RESULTS.md#private-amd64-application-startup) for app startup. Production packages on each CPU and signup, eligibility and expiry with a service test account still need verification.
+
+### Verify the installed browser
+
+Rebuild the Desktop disk if it predates the LXQt `qtxdg-tools` dependency. With a Core recovery ISO and a freshly built Desktop ISO, run each example in its own build tree with a new test disk. The first uses the Vibe test bundle described above. The second uses standard Desktop media without a bundle.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --test-trial-link vibe --fixture-apps
+python3 tests/install-vm.py arm64 --profile desktop --test-trial-link bots
+```
+
+The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. Inside the disposable VM, it selects and copies the address from the foreground Firefox window and requires an exact match. The clipboard contents stay inside the VM. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.
+
+### Check public trial pages
+
+An optional check on a Linux build host reads the public catalog and the general, Vibe, Bots and Pulse signup pages. Run it as a regular user after building the native policy with `scripts/check`.
+
+```sh
+python3 tests/trial_service.py --public-pages
+```
+
+The [check](tests/trial_service.py) makes five HTTPS GET requests to `blasto.dev` with no credentials, cookies, redirects or form submissions. It compares native URLs before making requests and requires the expected product IDs and a plan selector on each page. It reports a fallback response and any service default at the time of the check. The OS never uses this observation to choose trial terms. An unavailable page makes this test incomplete. It has no effect on installation.
+
+A successful check establishes only that public links and catalog entries exist. It does not run the site's JavaScript or confirm plan preselection. Use an approved non-billable test account to check invitation handling, selection, service refusal, cancellation, eligibility and expiry before and after system recovery. Keep account details and invitation codes out of test logs.

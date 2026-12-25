@@ -24,6 +24,8 @@ def check(arch):
             return stack.decide(mapping, profile, arch, inventory, policy)
 
         for mapping, profile in (({"vibe": "install"}, "core"), ({"bots": "install"}, "desktop"),
+                                 ({"vibe": "install-link"}, "core"), ({"bots": "install-link"}, "desktop"),
+                                 ({"command-center": "install-link"}, "desktop"),
                                  ({"vibe": "activate"}, "desktop"), ({"pulse": False}, "desktop"),
                                  ({"trial_days": 365}, "desktop"), ({"../file": "link"}, "desktop"),
                                  ({"vibe": "install", "other": "link"}, "desktop")):
@@ -33,6 +35,9 @@ def check(arch):
                 pass
             else:
                 raise AssertionError(mapping)
+        chosen, links = choose({"vibe": "install-link", "pulse": "install", "node": "link"})
+        assert set(chosen) == {"vibe", "pulse"}
+        assert links == {"vibe": "https://blasto.dev/trial/?plan=vibe", "node": "https://blasto.dev/node/"}
         chosen, links = choose({"vibe": "install", "bots": "link", "command-center": "link"})
         assert set(chosen) == {"vibe"}
         assert links == {"bots": "https://blasto.dev/trial/?plan=bots",

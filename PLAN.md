@@ -99,9 +99,12 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 ### Before item 1 — optional product setup
 
 - [x] **Offer [Blasto products during CLI and graphical setup](APPS.md).** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
-- [x] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [x] **Offer a trial through the service.** Allow individual signup links with verified Vibe, Bots and Pulse installs. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** Install Vibe, Bots, Command Center and Node together and [open each after rollback](RESULTS.md#private-amd64-application-startup) in an offline Desktop VM.
-- [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
+- [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
+- [x] **Check the browser.** Open the selected trial shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
+- [x] **Check the public pages.** Compare the installer links with the [public catalog and signup forms](RESULTS.md#public-signup-pages). Record whether the service is using fallback data.
+- [ ] **Verify the products and trial service.** Record supported commercial builds on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)
 

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.clean.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
   "inputs": {
-    "scenario": {"min":0,"max":44,"unit":"clean-case"}
+    "scenario": {"min":0,"max":49,"unit":"clean-case"}
   },
   "output": {"min":0,"max":1,"unit":"clean-result"},
   "examples": [
@@ -52,6 +52,11 @@
     {"id":"cache-damaged","rule":"Reject malformed package records.","inputs":{"scenario":41},"expected":1},
     {"id":"cache-mixed","rule":"Reject a mixed CPU cache even if required packages match.","inputs":{"scenario":42},"expected":1},
     {"id":"desktop-python","rule":"Reject Desktop images with missing Python bindings.","inputs":{"scenario":43},"expected":1},
-    {"id":"desktop-gtk","rule":"Reject Desktop images with missing GTK data.","inputs":{"scenario":44},"expected":1}
+    {"id":"desktop-gtk","rule":"Reject Desktop images with missing GTK data.","inputs":{"scenario":44},"expected":1},
+    {"id":"desktop-lxqt-opener","rule":"Require the LXQt helper for xdg-open.","inputs":{"scenario":45},"expected":1},
+    {"id":"desktop-browser","rule":"Require the Firefox ESR package.","inputs":{"scenario":46},"expected":1},
+    {"id":"desktop-entry-tools","rule":"Require tools to validate application entries.","inputs":{"scenario":47},"expected":1},
+    {"id":"desktop-xdg","rule":"Require the xdg-open package.","inputs":{"scenario":48},"expected":1},
+    {"id":"desktop-wrong-opener","rule":"Reject the other CPU's LXQt link helper.","inputs":{"scenario":49},"expected":1}
   ]
 }

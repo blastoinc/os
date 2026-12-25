@@ -201,6 +201,30 @@ In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/product
 
 The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
 
+### Installing an app with a trial link
+
+On December 25, the [graphical setup test](https://github.com/blastoinc/os/commit/75ae95ae17f3b93e0cdbbb9dbdb7b8f4e9e97ed2) installed the signed Vibe fixture on amd64 and added its individual trial signup link in one selection. It skipped the Pulse package and added the Bots trial page, Command Center information page and general signup page. Both the first boot and the boot after Btrfs recovery verified the chosen package, the four links, owner sign-in, administrator access and the LXQt panel. The final disk check found no errors. This run used the earlier live filesystem build.
+
+The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67f5f7ee6943abc9d8c8028d239cbf0e6) also installed the Pulse fixture without a Pulse signup link. Both packages, the same four links, owner access and LXQt passed before and after rollback. The final disk check passed.
+
+These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
+
+### Installed trial shortcuts
+
+Rebuilt Desktop disks include Debian's `qtxdg-tools` and `desktop-file-utils` with a user-overridable Firefox ESR default. The [offline browser check](APPS.md#verify-the-installed-browser) launches the installed menu entry under the local owner. No test VM had a network interface other than loopback.
+
+The [amd64 Vibe test](https://github.com/blastoinc/os/commit/c84be81073f2509d593d1b86e3247771b59e3b90) used a signed data-only package plus its signup link. The [arm64 Bots test](https://github.com/blastoinc/os/commit/1b38eadfc6846a1c47fb0ebbca2299991c34932f) used a signup link on a standard ISO without a product bundle. Both tests confirmed the owner, the package and shortcut choices and an actual Firefox process with the exact requested URL. They repeated the checks after restoring the first Btrfs checkpoint.
+
+The first screenshots could capture the blank startup tab. The [stronger check](https://github.com/blastoinc/os/commit/d8a203b63146fe3823f7f5f273f28de15bf13bdf) selects the current address inside the active browser window and compares it within the guest. A fresh installation from the same amd64 test ISO matched `https://blasto.dev/trial/?plan=vibe` before and after rollback. A [fresh arm64 installation](https://github.com/blastoinc/os/commit/0bd2db77b540a3c853881eb00ee98cb632ad4188) from the standard Bots test ISO matched `https://blasto.dev/trial/?plan=bots` on both boots as well. Both virtual disk checks passed.
+
+The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
+
+### Public signup pages
+
+On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) at [6247325](https://github.com/blastoinc/os/commit/62473254eb49808048fcb357795ea31731681580) used the native amd64 policy on the Linux build host. All four public HTTPS signup pages returned a plan selector. The Vibe signup page also included an invitation field. The [public catalog](https://blasto.dev/api/billing/plans) included Vibe, Bots and Pulse. The service marked its response as a **fallback** and reported a 14-day default at that time. It listed no individual Command Center or Node plan.
+
+The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
+
 ### Private amd64 application startup
 
 On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
