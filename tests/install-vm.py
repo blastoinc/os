@@ -699,7 +699,7 @@ def main():
         try:
             storage.validate_options(args)
             digests = install_usb.media(ROOT, args.arch, args.profile)
-        except ValueError as error:
+        except (OSError, ValueError) as error:
             parser.error(str(error))
         args.owner = args.recover = True
     if args.efi_repair:
