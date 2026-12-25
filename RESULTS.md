@@ -13,6 +13,19 @@ Tested on **December 25, 2026 UTC** on a Linux x86-64 build host using QEMU 10.0
 | Previous kernel, one boot | 6.12.117+deb13-amd64 | 6.12.117+deb13-arm64 |
 | Current kernel on the following boot | 6.12.122+deb13-amd64 | 6.12.122+deb13-arm64 |
 
+## Live ISO
+
+On December 25, 2026 UTC, both Core and Desktop passed two successive UEFI boots on each CPU in QEMU with 2 virtual CPUs and 2 GiB of RAM. Each test used one read-only optical drive, no guest hard disk and no network interface. See the [build and test instructions](BUILD.md#live-iso).
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Core console, native tools and overlay reset | Passed twice | Passed twice |
+| Desktop panel, file manager, Openbox, GTK and overlay reset | Passed twice | Passed twice |
+
+The live test checks the optical filesystem, read-only lower device and writable overlay, then writes a marker in the user's home. The next boot must start without the marker. The status tool reports temporary storage separately from installed disk usage. Browser rendering is checked on the offline Desktop disk.
+
+The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.

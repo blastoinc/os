@@ -10,6 +10,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify DHCP, local gateway lookup, package persistence and offline diagnostics after reboot in [both QEMU guests](RESULTS.md).
 - [ ] Verify external DNS and internet access, wireless hardware and update recovery.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [ ] Exercise the common CLI and graphical installer and boot the installed disk.
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.

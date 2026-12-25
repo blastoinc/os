@@ -1,0 +1,81 @@
+#!/bin/bash
+# Build a test-only UEFI ISO without loop mounts or elevated host privileges.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+arch=${1:?usage: scripts/iso amd64|arm64 core|desktop}
+profile=${2:?choose core or desktop}
+case "$arch" in
+    amd64) efi=x86_64-efi; boot=BOOTX64.EFI; port=ttyS0 ;;
+    arm64) efi=arm64-efi; boot=BOOTAA64.EFI; port=ttyAMA0 ;;
+    *) exit 2 ;;
+esac
+case "$profile" in
+    core) dir=out/$arch ;;
+    desktop) dir=out/desktop-$arch ;;
+    *) exit 2 ;;
+esac
+[[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
+[[ -d $dir && ! -L $dir ]]
+packages="out/cache/boot-$arch"
+exec 9>"$dir/vm.lock"
+flock -n 9 || { echo "VM already in use: $dir" >&2; exit 1; }
+disk="$dir/$profile.qcow2"
+[[ -s $disk && -f $disk && ! -L $disk ]] || { echo 'Missing local VM disk.' >&2; exit 1; }
+iso="$dir/blasto-$profile-$arch.iso"
+for path in "$iso" "$iso.sha256"; do
+    [[ ! -e $path && ! -L $path ]] || { echo "Existing output: $path" >&2; exit 1; }
+done
+version=$(python3 live/source.py "$dir" "$profile" "$arch")
+qemu-img check -f qcow2 "$disk"
+work=$(mktemp -d out/live.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+# Use the system temporary directory for the sparse extraction. Keep the
+# final ISO in out/ for an atomic same-filesystem publish without overwrites.
+raw=$(mktemp -d)
+trap 'rm -rf "$raw" "$work"' EXIT
+cache="$work/boot"
+mkdir -p "$work"/{iso/blasto,boot,early/{bin,dev,proc,sys,run,newroot}}
+while read -r digest path; do
+    [[ $path == *"_$arch.deb" ]] || continue
+    deb="$packages/${path##*/}"
+    echo "$digest  $deb" | sha256sum -c -
+    dpkg-deb -x "$deb" "$cache"
+done <live/boot.sha256
+test -x "$cache/usr/bin/busybox"
+# Both pinned Debian generic images use an ext4 root at sector 262144.
+qemu-img convert --image-opts -O raw \
+    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=$disk" "$raw/root.img"
+debugfs -R "dump /boot/vmlinuz-$version $work/iso/blasto/vmlinuz" "$raw/root.img"
+# GRUB's ARM64 loader requires an uncompressed kernel with a UEFI stub.
+if [[ $arch == arm64 && $(head -c 2 "$work/iso/blasto/vmlinuz") != MZ ]]; then
+    echo "Expected a UEFI ARM64 kernel image" >&2
+    exit 1
+fi
+test -s "$work/iso/blasto/vmlinuz"
+python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
+install -m755 live/init "$work/early/init"
+install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
+ln -s busybox "$work/early/bin/sh"
+(cd "$work/early"; find . -print0 | sort -z | cpio --null -o --format=newc --owner=0:0 | gzip -1 > ../iso/blasto/initrd)
+mksquashfs "$raw" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
+# The sparse temporary copy is no longer needed while writing the second ISO copy.
+rm -- "$raw/root.img"
+cat >"$work/grub.cfg" <<GRUB
+search --no-floppy --file --set=root /blasto/system.squashfs
+echo "Starting Blasto OS $profile ($arch) in a temporary session"
+linux /blasto/vmlinuz console=tty0 console=$port,115200 systemd.gpt_auto=0
+initrd /blasto/initrd
+boot
+GRUB
+grub-mkstandalone --directory="$cache/usr/lib/grub/$efi" -O "$efi" --locales="" --fonts="" --themes="" \
+    --modules="normal linux iso9660 search search_fs_file part_gpt part_msdos" \
+    -o "$work/$boot" "boot/grub/grub.cfg=$work/grub.cfg"
+mkfs.vfat -C "$work/efi.img" 16384
+mmd -i "$work/efi.img" ::EFI ::EFI/BOOT
+mcopy -i "$work/efi.img" "$work/$boot" "::EFI/BOOT/$boot"
+xorriso -as mkisofs -quiet -V BLASTO_LIVE -R -J -iso-level 3 \
+    -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
+    -e --interval:appended_partition_2:all:: -no-emul-boot -o "$work/live.iso" "$work/iso"
+ln "$work/live.iso" "$iso"
+(cd "$dir"; set -C; sha256sum "${iso##*/}" > "${iso##*/}.sha256"; cat "${iso##*/}.sha256")

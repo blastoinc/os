@@ -3,6 +3,14 @@ set -eo pipefail
 test "$(id -un)" = blasto
 test "$(id -u)" != 0
 test "$(dpkg --print-architecture)" = "$arch"
+if [ "$mode" = live ]; then
+    test "$(findmnt -n -o FSTYPE /)" = overlay
+    test "$(findmnt -n -o FSTYPE /run/live/media)" = iso9660
+    test "$(cat /sys/block/loop1/ro)" = 1
+    test ! -e "$HOME/live-session-test"
+    touch "$HOME/live-session-test"
+    test -f "$HOME/live-session-test"
+fi
 . /etc/os-release
 test "$ID" = debian
 test "$VERSION_CODENAME" = trixie
@@ -83,6 +91,11 @@ if [ "$sample" = yes ]; then
 fi
 report=$(blasto-status)
 printf '%s\n' "$report"
-grep -Ex 'Memory [0-9]+ KiB \| Disk [1-9][0-9]* KiB' <<<"$report"
+if [ "$mode" = live ]; then
+    grep -Ex 'Memory [0-9]+ KiB \| Temporary storage [0-9]+ KiB' <<<"$report"
+    grep -Fx 'Current sample | live session, installed disk use unavailable' <<<"$report"
+else
+    grep -Ex 'Memory [0-9]+ KiB \| Disk [1-9][0-9]* KiB' <<<"$report"
+fi
 df -k --output=target,used
 printf 'BLASTO_%s_OK\n' OFFLINE

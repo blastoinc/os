@@ -12,6 +12,7 @@ from vm_fixture import connection
 import container_fixture
 import branding
 import exports
+import media_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -140,6 +141,12 @@ RUNNERS = {
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
+    "live-source": ("os.live.source.v1", {
+        "scenario": span("source-case", 10),
+    }, span("source-result", 1), lambda run, v: run("source", v["scenario"])),
+    "live-boot": ("os.live.boot.v1", {
+        "scenario": span("live-case", 8),
+    }, span("live-result", 4), lambda run, v: run("media", v["scenario"])),
     "recovery-transaction": ("os.recovery.transaction.v1", {
         "count": span("packages", 4294967295), "installed": KIB, "archives": KIB,
     }, MIB, transaction),
@@ -190,6 +197,10 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "vm":
             return connection(target, *args)
+        if tool == "source":
+            return media_fixture.source(target, *args)
+        if tool == "media":
+            return media_fixture.live(target, *args)
         if tool == "bundle":
             return stack_fixture.verify(target, *args)
         if tool == "container":

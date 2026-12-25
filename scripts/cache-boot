@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p out/cache
+exec 9>out/cache/boot.lock
+flock -n 9 || { echo 'A boot package download is already running.' >&2; exit 1; }
+while read -r digest path; do
+    arch=${path##*_}
+    arch=${arch%.deb}
+    mirror=https://deb.debian.org/debian
+    target="out/cache/boot-$arch"
+    mkdir -p "$target"
+    deb="$target/${path##*/}"
+    if [[ ! -f $deb ]]; then
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$mirror/$path" -o "$deb.part"
+        echo "$digest  $deb.part" | sha256sum -c -
+        mv "$deb.part" "$deb"
+    fi
+    echo "$digest  $deb" | sha256sum -c -
+done <live/boot.sha256

@@ -1,0 +1,36 @@
+#!/bin/bash
+# One local build from upstream Debian inputs to two offline ISO boots.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+usage() {
+    echo 'Usage: scripts/build-iso amd64|arm64 core|desktop' >&2
+    exit 2
+}
+[[ $# == 2 ]] || usage
+arch=$1
+profile=$2
+[[ $arch == amd64 || $arch == arm64 ]] || usage
+case "$profile" in
+    core) dir=out/$arch ;;
+    desktop) dir=out/desktop-$arch ;;
+    *) usage ;;
+esac
+[[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
+umask 077
+mkdir -p out
+exec 8>out/build-iso.lock
+flock -n 8 || { echo 'An ISO build is in progress.' >&2; exit 1; }
+[[ ! -e $dir && ! -L $dir ]] || {
+    echo "Move the previous $dir directory aside before a new build." >&2
+    exit 1
+}
+scripts/check
+scripts/fetch
+scripts/cache-boot
+if [[ $profile == desktop ]]; then scripts/cache-profile "$arch" desktop; fi
+python3 tests/boot.py "$arch" --profile "$profile" --timeout 4800
+scripts/manifest "$arch" "$profile"
+scripts/iso "$arch" "$profile"
+python3 tests/boot.py "$arch" --profile "$profile" --live --timeout 1800
+(cd "$dir" && sha256sum -c "blasto-$profile-$arch.iso.sha256")
+echo "Passed both live boots. Local development image: $dir/blasto-$profile-$arch.iso"

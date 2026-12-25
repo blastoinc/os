@@ -55,6 +55,7 @@ Build the native tools first. Add the following Debian packages on the Linux x86
 
 - Core VMs use `qemu-system-x86 qemu-system-arm qemu-utils ovmf qemu-efi-aarch64 dosfstools mtools util-linux sqv debian-archive-keyring`.
 - Optional profiles use `apt e2fsprogs`. Desktop also requires `inkscape`. Use `qemu-system-gui` for an interactive desktop on a graphical host.
+- ISO builds use `grub-common xorriso squashfs-tools cpio gzip e2fsprogs`.
 
 Run all scripts as an ordinary user in a checkout without spaces in its path. The host scripts use software emulation and need no loop mounts or KVM device. Set `QEMU_SHARE` if firmware and QEMU data are outside `/usr/share`. Allow several GiB per architecture and additional space for optional profiles. On a busy host run each VM one at a time and use `--timeout 4800` for package-heavy builds.
 
@@ -94,6 +95,30 @@ python3 tests/boot.py amd64 --profile recovery
 The recovery drill installs an older Debian kernel alongside the current one on an isolated test disk. GRUB selects the older kernel just once. The next two boots check both running versions with `uname -r` and exercise the console. Use only in disposable offline guests because older kernels may lack security updates. `--offline-only` on a previously tested disk checks only the current kernel.
 
 `blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. A kernel switch leaves userspace and the package database unchanged.
+
+## Live ISO
+
+**One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
+
+This command checks the native tools and specifications, verifies pinned Debian inputs, builds a new guest, boots it from disk, exports its package list, assembles the ISO and boots the ISO twice in QEMU. Keep the build directory private and allow at least 12 GiB of working space. An existing target directory stops the build. The [download guide](DOWNLOADS.md) covers planned VM support. Parallels, VMware and Windows hosts still need direct qualification.
+
+### Rebuild the ISO from a local guest
+
+Use a freshly provisioned, powered-off Core or Desktop VM. The builder captures its entire root filesystem, including files and logs. **Never use a personal disk. Keep generated images local.** Follow the [distribution checklist](LICENSING.md) before any release.
+
+```sh
+scripts/cache-boot
+scripts/manifest amd64 core
+scripts/iso amd64 core
+python3 tests/boot.py amd64 --live
+scripts/manifest amd64 desktop
+scripts/iso amd64 desktop
+python3 tests/boot.py amd64 --live --profile desktop
+```
+
+The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-desktop-amd64.iso`. Substitute `arm64` throughout for ARM. The test attaches only the ISO as removable optical media and boots twice. It checks the read-only root and writable overlay, writes a marker and confirms it disappears after restarting. A live boot uses 2 GiB RAM and unsigned UEFI media. The x86-64 live test schedules both vCPUs on one TCG thread after a repeated timer stall under host load. Legacy BIOS, Secure Boot and physical USB boot are unverified.
+
+The builder checks the shutdown disk against its local manifest. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a sparse copy in the temporary directory. This prototype is for evaluation in a new VM. No disk writer runs automatically.
 
 ## Evidence and measurements
 

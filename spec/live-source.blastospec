@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "operation": "os.live.source.v1",
+  "revision": 1,
+  "purpose": "Require complete local evidence and one installed kernel before converting a disk to removable media.",
+  "inputs": {
+    "scenario": {"min":0,"max":10,"unit":"source-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"source-result"},
+  "examples": [
+    {"id":"current","rule":"Select the exact release from a verified inventory.","inputs":{"scenario":0},"expected":0},
+    {"id":"updated","rule":"Accept a new Debian kernel ABI without editing the builder.","inputs":{"scenario":1},"expected":0},
+    {"id":"omitted","rule":"Require the exact disk record, even if a similar name matches.","inputs":{"scenario":2},"expected":1},
+    {"id":"modified","rule":"Reject an out-of-date inventory.","inputs":{"scenario":3},"expected":1},
+    {"id":"linked","rule":"Reject a redirected disk.","inputs":{"scenario":4},"expected":1},
+    {"id":"dependent","rule":"Refuse an image with a backing disk.","inputs":{"scenario":5},"expected":1},
+    {"id":"foreign","rule":"Reject the wrong CPU.","inputs":{"scenario":6},"expected":1},
+    {"id":"ambiguous","rule":"Require one matching kernel.","inputs":{"scenario":7},"expected":1},
+    {"id":"duplicate","rule":"Reject duplicate hashes.","inputs":{"scenario":8},"expected":1},
+    {"id":"absent","rule":"Reject a kernel metapackage without a kernel.","inputs":{"scenario":9},"expected":1},
+    {"id":"empty","rule":"Reject a missing hash file.","inputs":{"scenario":10},"expected":1}
+  ]
+}
