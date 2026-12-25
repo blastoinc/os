@@ -16,8 +16,12 @@ def fail(message):
     raise ValueError(message)
 
 
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
 def write_file(archive, name, value):
-    data = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    data = encode(value)
     info = tarfile.TarInfo(name)
     info.size = len(data)
     archive.addfile(info, io.BytesIO(data))
@@ -88,9 +92,19 @@ def combine(folder):
                 manifests.append({"mediaType": MANIFEST, "size": descriptor["size"],
                                   "digest": descriptor["digest"],
                                   "platform": {"os": "linux", "architecture": arch}})
-        write_file(output, "index.json", {"schemaVersion": 2, "mediaType": INDEX, "manifests": manifests})
+        # One tagged multi-platform image. Two unrelated top-level descriptors
+        # make a reader ask for a name before it can select the CPU.
+        platforms = {"schemaVersion": 2, "mediaType": INDEX, "manifests": manifests}
+        data = encode(platforms)
+        digest = hashlib.sha256(data).hexdigest()
+        write_file(output, "blobs/sha256/" + digest, platforms)
+        entry = {"mediaType": INDEX, "size": len(data), "digest": "sha256:" + digest,
+                 "annotations": {"org.opencontainers.image.ref.name": "blasto-cli"}}
+        write_file(output, "index.json", {"schemaVersion": 2, "mediaType": INDEX, "manifests": [entry]})
     with tarfile.open(target, "r:") as archive:
-        for item, arch in zip(index(archive), ("amd64", "arm64"), strict=True):
+        ref, = index(archive)
+        entries = as_json(archive, ref)["manifests"]
+        for item, arch in zip(entries, ("amd64", "arm64"), strict=True):
             if item["platform"] != {"architecture": arch, "os": "linux"}:
                 fail("Incorrect image index platform")
             inspect(archive, item, arch)

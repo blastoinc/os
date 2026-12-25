@@ -3,9 +3,8 @@
 set -eu
 read -r arch </usr/share/doc/blasto-hw/architecture
 printf 'Blasto OS | Debian 13 container | %s\n' "$arch"
-if [ -r /sys/fs/cgroup/memory.current ] && [ -r /sys/fs/cgroup/memory.max ]; then
-    read -r current </sys/fs/cgroup/memory.current
-    read -r limit </sys/fs/cgroup/memory.max
+if read -r current 2>/dev/null </sys/fs/cgroup/memory.current &&
+   read -r limit 2>/dev/null </sys/fs/cgroup/memory.max; then
     printf 'Visible cgroup memory %s bytes | Limit %s\n' "$current" "$limit"
 fi
 printf 'The host supplies the kernel. VM budgets and disk recovery do not apply.\n'

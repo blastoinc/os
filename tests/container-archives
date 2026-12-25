@@ -1,0 +1,34 @@
+#!/bin/bash
+# Exercise the files themselves in empty stores, with no Docker daemon or network pulls.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+files=$PWD/out/containers
+(cd "$files"; sha256sum -c SHA256SUMS)
+work=$(mktemp -d "$PWD/out/archive-check.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/layout"
+tar --no-same-owner -xf "$files/blasto-cli.oci.tar" -C "$work/layout"
+reader=(skopeo --tmpdir "$work" --override-os linux)
+if [[ -n ${SKOPEO_POLICY:-} ]]; then reader+=(--policy "$SKOPEO_POLICY"); fi
+for arch in amd64 arm64; do
+    for type in docker oci; do
+        store="$work/$type-$arch"
+        if [[ $type == docker ]]; then
+            source="docker-archive:$files/blasto-cli-$arch.docker.tar"
+        else
+            source="oci:$work/layout"
+        fi
+        "${reader[@]}" --override-arch "$arch" copy "$source" "oci:$store:verify"
+        umoci unpack --rootless --image "$store:verify" "$store-bundle"
+        root=$store-bundle/rootfs
+        actual=$("${reader[@]}" inspect --format '{{.Architecture}}' "oci:$store:verify")
+        [[ $actual == "$arch" ]]
+        runner=(proot -r "$root" -i 65534:65534 -w /tmp)
+        if [[ $arch == arm64 ]]; then runner+=(-q "$(command -v qemu-aarch64)"); fi
+        "${runner[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
+        "${runner[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
+        cmp "$root/usr/share/doc/blasto-hw/copyright" LICENSE
+        cmp "$root/usr/share/doc/blasto-hw/NOTICE" NOTICE
+        echo "$type $arch archive passed"
+    done
+done
