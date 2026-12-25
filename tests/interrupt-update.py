@@ -7,6 +7,7 @@ import hashlib
 from io import BytesIO
 import os
 from pathlib import Path
+import re
 import runpy
 import secrets
 import socket
@@ -38,11 +39,17 @@ def upgrade(folder, arch, timeout, password):
             with VM["monitor"](parent) as execute:
                 console.send(b"set -o pipefail; base64 -d <<'BLASTOAPT' | gzip -d | bash -s -- power-loss" +
                              failure + b"\n" + payload + b"BLASTOAPT")
-                key = power_update.interrupt(console, (folder / "checkpoint").read_bytes(), execute, proc)
+                key, free = power_update.interrupt(console, (folder / "checkpoint").read_bytes(), execute, proc)
             if password in log.getvalue():
                 raise RuntimeError("Unexpected console input echo")
             (folder / "update-checkpoint").write_bytes(key)
+            print(arch, "APT blocked at", free, "MiB free. Version 1 and read-only snapshots unchanged.")
             print(arch, "interrupted while configuring version 2", flush=True)
+        except (TimeoutError, RuntimeError):
+            stopped = re.search(rb"BLASTO_PACKAGE_CHECK_FAILED ([0-9]{1,5})", log.getvalue())
+            if stopped:
+                print(arch, "guest check failed at tests/installed-update line", int(stopped[1]), flush=True)
+            raise
         finally:
             if proc.poll() is None:
                 proc.kill()

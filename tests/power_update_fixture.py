@@ -6,7 +6,7 @@ import power_update
 
 
 def exercise(case):
-    if case >= 13:
+    if 13 <= case <= 18:
         displaced = b"BLASTO_DISPLACED_OK\r\n"
         restored = b"BLASTO_APT_RESTORED\r\n"
         sample = (displaced + restored, b"", restored, displaced,
@@ -24,6 +24,12 @@ def exercise(case):
     written = b"BLASTO_UPDATE_WRITTEN\r\n"
     data = {2: verified + written, 7: start + verified,
             8: start + written + verified, 9: verified + start + written}.get(case, start + verified + written)
+    remaining = {19: b"0", 20: b"512", 21: b"511", 22: b"1000", 23: b"1"}.get(case, b"447")
+    low = b"BLASTO_LOW_DATA_OK " + remaining + b"\r\n"
+    if case == 25:
+        data += low
+    elif case != 24:
+        data = low + data
     if case == 3:
         data = data.replace(key, initial)
     if case == 4:
@@ -67,5 +73,5 @@ def exercise(case):
         if case < 12:
             assert "killed" not in events
         return 0
-    assert events == ["stopped", "killed"] and result == key
+    assert events == ["stopped", "killed"] and result == (key, int(remaining))
     return 1

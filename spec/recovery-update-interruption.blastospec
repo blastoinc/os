@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.update-interruption.v1",
-  "revision": 1,
-  "purpose": "Require a distinct verified APT checkpoint, observed package configuration and proof of both roots after an abrupt VM stop.",
+  "revision": 2,
+  "purpose": "Require a low-space refusal, a distinct verified APT checkpoint, observed package configuration and proof of both roots after an abrupt VM stop.",
   "inputs": {
-    "scenario": {"min":0,"max":18,"unit":"power-case"}
+    "scenario": {"min":0,"max":25,"unit":"power-case"}
   },
   "output": {"min":0,"max":2,"unit":"power-result"},
   "examples": [
@@ -26,6 +26,13 @@
     {"id":"missing-old","rule":"Do not accept restored status alone.","inputs":{"scenario":15},"expected":0},
     {"id":"missing-restored","rule":"Require successful restored file and package checks.","inputs":{"scenario":16},"expected":0},
     {"id":"reversed","rule":"Require verification in order.","inputs":{"scenario":17},"expected":0},
-    {"id":"duplicate","rule":"Reject repeated proof markers.","inputs":{"scenario":18},"expected":0}
+    {"id":"duplicate","rule":"Reject repeated proof markers.","inputs":{"scenario":18},"expected":0},
+    {"id":"zero","rule":"Reject a reported zero rather than a controlled low-space test.","inputs":{"scenario":19},"expected":0},
+    {"id":"boundary","rule":"Require measured free data below the minimum reserve.","inputs":{"scenario":20},"expected":0},
+    {"id":"below","rule":"Accept one MiB below the data reserve.","inputs":{"scenario":21},"expected":1},
+    {"id":"large","rule":"Reject an unexpectedly large measurement.","inputs":{"scenario":22},"expected":0},
+    {"id":"positive","rule":"Accept a positive measured result below the reserve.","inputs":{"scenario":23},"expected":1},
+    {"id":"no-pressure","rule":"Require proof of a low-space refusal before retry.","inputs":{"scenario":24},"expected":0},
+    {"id":"stale-pressure","rule":"Require refusal evidence before the actual interruption.","inputs":{"scenario":25},"expected":0}
   ]
 }

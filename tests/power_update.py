@@ -8,6 +8,10 @@ KEY = rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
 def interrupt(console, initial, execute, proc):
     if not re.fullmatch(KEY, initial):
         raise ValueError("Missing initial checkpoint")
+    low = console.wait(rb"BLASTO_LOW_DATA_OK ([1-9][0-9]{0,2})\r?\n")
+    remaining = int(low.group(1))
+    if remaining >= 512:
+        raise ValueError("Expected less than the minimum data reserve")
     console.wait(rb"BLASTO_UPDATE_START\r?\n")
     verified = console.wait(rb"Blasto checkpoint (" + KEY + rb") verified \(estimate [1-9][0-9]* MiB\)")
     key = verified.group(1)
@@ -20,7 +24,7 @@ def interrupt(console, initial, execute, proc):
     proc.kill()
     if proc.wait(timeout=30) != -signal.SIGKILL:
         raise RuntimeError("Expected an abrupt VM stop")
-    return key
+    return key, remaining
 
 
 def confirm(log):

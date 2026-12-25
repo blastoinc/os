@@ -191,7 +191,7 @@ RUNNERS = {
         "scenario": span("setup-case", 33),
     }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
     "recovery-update-interruption": ("os.recovery.update-interruption.v1", {
-        "scenario": span("power-case", 18),
+        "scenario": span("power-case", 25),
     }, span("power-result", 2), lambda run, v: power_update_fixture.exercise(v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
