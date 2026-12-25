@@ -1,0 +1,39 @@
+# Only for a disposable, diskless Core ISO in the Ethernet test harness.
+set -euo pipefail
+trap 'printf "Ethernet check stopped at line %s\n" "$LINENO"' ERR
+export LC_ALL=C
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(dpkg --print-architecture) == "${arch:?}" ]]
+[[ $(findmnt -nro FSTYPE -M /) == overlay && $(findmnt -nro FSTYPE -M /run/live/media) == iso9660 ]]
+[[ $(lsblk -dnro TYPE | grep -c '^disk$') == 0 ]]
+cards=(virtio-net-pci e1000 e1000e vmxnet3 rtl8139)
+# Require a separate virtual link, bound driver and dynamic lease for each card.
+# A missing NIC is a failure even when another model can obtain an address.
+for n in {1..5}; do
+    card=${cards[n-1]}
+    found=no
+    for _ in {1..120}; do
+        for file in /sys/class/net/e*/address; do
+            if [[ -r $file && $(cat "$file") == "52:54:00:79:00:0$n" ]]; then
+                path=${file%/address}
+                name=${path##*/}
+                if [[ $(cat "$path/carrier" 2>/dev/null || true) == 1 ]] &&
+                        ip -4 -o addr show dev "$name" scope global |
+                        awk -v addr="10.79.$n.15/24" '$4 == addr && / dynamic / {seen=1} END {exit !seen}'; then
+                    found=yes
+                    break 2
+                fi
+            fi
+        done
+        sleep 1
+    done
+    if [[ $found != yes ]]; then
+        echo "No link with expected lease for $card"
+        exit 1
+    fi
+    driver=$(basename "$(readlink -e "$path/device/driver")")
+    echo "BLASTO_ETHERNET $card $driver dhcp"
+done
+[[ $(ls -1 /sys/class/net | wc -l) == 6 && -z $(ip -4 route show default) ]]
+printf 'BLASTO_%s_READY\n' SESSION
+printf 'BLASTO_%s_OK\n' OFFLINE
