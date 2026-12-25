@@ -1,0 +1,191 @@
+"""Prepare one standard local ISO for a private VM trial on a second computer."""
+import argparse
+import fcntl
+import gzip
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "release"))
+sys.path.insert(0, str(ROOT / "live"))
+import inventory
+from audit import audit, read
+from inventory import capture
+from source import verify, require
+
+OUT = ROOT / "out"
+FILES = {"/blasto/initrd", "/blasto/system.squashfs", "/blasto/vmlinuz"}
+EFI = {"amd64": ("BOOTX64.EFI", b"\x64\x86"), "arm64": ("BOOTAA64.EFI", b"\x64\xaa")}
+EMPTY = {"/etc/fstab", "/etc/machine-id"}
+FRESH = {"/etc/cloud/cloud-init.disabled", "/etc/netplan/90-blasto.yaml", "/home/blasto/.profile"}
+ABSENT = {"/var/lib/systemd/random-seed", "/var/log/blasto-setup.log", "/home/blasto/.cache",
+          "/home/blasto/.Xauthority", "/root/.ssh", "/etc/apt/auth.conf", "/var/lib/cloud/instance",
+          "/boot/grub/grub.cfg", "/etc/ssh/ssh_host_ed25519_key"}
+
+
+def digest(path):
+    require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0, "Expected a local file")
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def copy_iso(folder, dest, name):
+    iso = folder / name
+    proof = folder / (name + ".sha256")
+    require(proof.is_file() and not proof.is_symlink(), "Missing local checksum")
+    manifest = proof.read_bytes()
+    require(iso.is_file() and not iso.is_symlink(), "Use an ordinary ISO in the build folder")
+    target = dest / name
+    with iso.open("rb") as src, target.open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+    checksum = digest(target)
+    require(manifest == f"{checksum}  {name}\n".encode(), "Stale or incorrect ISO checksum")
+    return target, checksum
+
+
+def layout(entries, regular, metadata, size):
+    # xorriso quotes each path. Additional files, even an unused private bundle,
+    # make the entire image ineligible for a standard test kit.
+    for listing, names in ((entries, FILES | {"/", "/blasto", "/boot.catalog"}), (regular, FILES)):
+        require(sorted(listing.splitlines()) == sorted(f"'{path}'" for path in names),
+                "Use standard media with no optional bundles or extra files")
+    require(re.search(r"(?m)^Volume Id +: BLASTO_LIVE *$", metadata), "Unexpected live volume")
+    records = [line.partition(":")[2].split() for line in metadata.splitlines()
+               if line.startswith("El Torito boot img")]
+    require(len(records) == 1 and len(records[0]) == 8 and
+            records[0][:4] == ["1", "UEFI", "y", "none"] and records[0][6] == "32768",
+            "Expected a single 16 MiB UEFI boot image")
+    offset = int(records[0][7]) * 2048
+    require(0 < offset <= size - 16 * 1024 * 1024, "Invalid boot image offset")
+    return offset
+
+
+def check_loader(data, arch):
+    require(len(data) >= 64 and data[:2] == b"MZ", "Missing UEFI executable")
+    start = int.from_bytes(data[60:64], "little")
+    require(start >= 64 and data[start:start + 6] == b"PE\0\0" + EFI[arch][1],
+            "Wrong CPU for the UEFI loader")
+
+
+def check_initrd(names, profile):
+    for path in ("init", "bin/busybox", "install/usr/bin/blasto-install"):
+        require(names.count(path) == 1, "Missing or duplicate live installer file")
+    require(names.count("install/usr/bin/blasto-installer") == int(profile == "desktop"),
+            "Unexpected desktop installer for this edition")
+
+
+def extract(iso, arch, profile, scratch):
+    command = ["xorriso", "-report_about", "SORRY", "-indev", iso]
+    entries = capture(*command, "-find", "/", "-exec", "echo", "--").decode()
+    regular = capture(*command, "-find", "/", "-type", "f", "-exec", "echo", "--").decode()
+    metadata = capture(*command, "-pvd_info", "-report_el_torito", "plain").decode()
+    offset = layout(entries, regular, metadata, iso.stat().st_size)
+    drive = f"{iso}@@{offset}"
+    fallback = "::/EFI/BOOT/" + EFI[arch][0]
+    require(capture("mdir", "-b", "-i", drive, "::/EFI/BOOT").decode().splitlines() == [fallback],
+            "Unexpected EFI boot directory")
+    check_loader(capture("mtype", "-i", drive, fallback), arch)
+    media = scratch / "media"
+    capture(*command, "-osirrox", "on", "-extract", "/blasto", media)
+    with gzip.open(media / "initrd", "rb") as stream:
+        listing = capture("cpio", "-it", "--quiet", stdin=stream.read())
+    check_initrd(listing.decode().splitlines(), profile)
+    root = scratch / "base"
+    squash = media / "system.squashfs"
+    capture("unsquashfs", "-no-progress", "-processors", "2", "-d", root, squash)
+    squash.unlink()
+    image = root / "root.img"
+    require(list(root.iterdir()) == [image] and image.is_file() and not image.is_symlink(),
+            "Unexpected live filesystem contents")
+    capture("e2fsck", "-nf", image)
+    return image
+
+
+def check_fresh(records):
+    require(set(records) == EMPTY | FRESH and all(v[0] == "regular" for v in records.values())
+            and all(records[p][1] == 0 for p in EMPTY),
+            "Unexpected initial guest state. Rebuild standard media from a dedicated clean guest")
+
+
+def inspect(folder, dest, iso, arch, profile, kernel, scratch):
+    disk = folder / f"{profile}.qcow2"
+    listing = folder / "packages.tsv"
+    state = scratch / "original"
+    original = scratch / "build.img"
+    capture("qemu-img", "convert", "--image-opts", "-O", "raw",
+            "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=" +
+            str(disk).replace(",", ",,"), original)
+    audit("before", original, state, profile, arch, listing)
+    original.unlink()
+    image = extract(iso, arch, profile, scratch)
+    audit("after", image, state)
+    check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
+    require((scratch / "media/vmlinuz").read_bytes() == read(image, "/boot/vmlinuz-" + kernel),
+            "Live kernel differs from guest")
+    (scratch / "status").write_bytes(read(image, "/var/lib/dpkg/status"))
+    packages = inventory.installed(scratch, listing.read_text(), arch)
+    docs = inventory.notices(image, packages, scratch)
+    tools = inventory.boot_inputs(arch, ROOT / "live/boot.sha256", OUT / "cache" / f"boot-{arch}")
+    output = dest / "inventory"
+    output.mkdir()
+    info = inventory.report(output, arch, profile, digest(disk), packages, docs, tools)
+    require(not info["missing_notices"], "Incomplete package notices")
+    (dest / "packages.tsv").write_bytes(listing.read_bytes())
+
+
+def finish(dest, iso, checksum, arch, profile):
+    guide = (ROOT / "release/PREVIEW.txt").read_text().format(
+        arch=arch, profile=profile, iso=iso.name, checksum=checksum,
+        platform=("Intel or AMD x86-64" if arch == "amd64" else "64-bit ARM, including Apple silicon VMs"))
+    (dest / "README.txt").write_text(guide)
+    for name in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"):
+        shutil.copyfile(ROOT / name, dest / name)
+    paths = sorted(p for p in dest.rglob("*") if not p.is_dir())
+    hashes = {p: digest(p) for p in paths}
+    require(hashes[iso] == checksum, "ISO changed during inspection")
+    (dest / "SHA256SUMS").write_text("".join(f"{h}  {p.relative_to(dest)}\n" for p, h in hashes.items()))
+
+
+def build(arch, profile):
+    require(os.geteuid() != 0, "Use an unprivileged Linux build account")
+    require(arch in EFI and profile in ("desktop", "core"), "Unknown guest CPU or edition")
+    folder = OUT / (arch if profile == "core" else f"desktop-{arch}")
+    previews = OUT / "previews"
+    output = previews / f"{profile}-{arch}"
+    name = f"blasto-{profile}-{arch}.iso"
+    require(folder.is_dir() and folder.resolve() == folder, "Use the local ISO build directory")
+    previews.mkdir(exist_ok=True)
+    require(previews.is_dir() and previews.resolve() == previews, "Expected a local output directory")
+    lock = folder / "vm.lock"
+    require(lock.is_file() and not lock.is_symlink(), "Expected an idle local build")
+    with lock.open("r") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(not output.exists() and not output.is_symlink(), "Move the previous preview aside")
+        kernel = verify(folder, profile, arch)
+        with TemporaryDirectory(dir=previews) as stage, TemporaryDirectory() as temp:
+            dest = Path(stage) / "kit"
+            dest.mkdir()
+            iso, checksum = copy_iso(folder, dest, name)
+            inspect(folder, dest, iso, arch, profile, kernel, Path(temp).resolve())
+            finish(dest, iso, checksum, arch, profile)
+            require(not output.exists() and not output.is_symlink(), "Preview destination changed")
+            dest.rename(output)
+    return output, checksum
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=tuple(EFI))
+    parser.add_argument("profile", choices=("desktop", "core"))
+    args = parser.parse_args()
+    try:
+        path, checksum = build(args.arch, args.profile)
+        print(f"Private unsigned preview in {path}\nISO SHA-256 {checksum}")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        sys.exit(f"Preview stopped. {error}")

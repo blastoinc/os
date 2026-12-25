@@ -25,6 +25,7 @@ import exports
 import media_fixture
 import clean_fixture
 import inventory_fixture
+import preview_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -265,6 +266,9 @@ RUNNERS = {
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "preview-kit": ("os.release.preview.v1", {
+        "scenario": span("preview-case", 31),
+    }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 24),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
@@ -321,6 +325,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "preview-kit":
+            return preview_fixture.measure(target, run, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":
