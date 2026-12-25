@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Test a Desktop ISO in QEMU without a network, host audio or a target disk."""
+import argparse
+import base64
+import gzip
+import hashlib
+import os
+from pathlib import Path
+import runpy
+import secrets
+import socket
+import subprocess
+import time
+
+import desktop_devices as devices
+
+ROOT = Path(__file__).resolve().parents[1]
+VM = runpy.run_path(str(ROOT / "tests/install-vm.py"))
+
+
+def medium(folder, arch):
+    name = f"blasto-desktop-{arch}.iso"
+    image = folder / name
+    if not image.is_file() or image.is_symlink():
+        raise ValueError("Use a regular local Desktop ISO")
+    with image.open("rb") as stream:
+        expected = hashlib.file_digest(stream, "sha256").hexdigest()
+    if (folder / (name + ".sha256")).read_text() != f"{expected}  {name}\n":
+        raise ValueError("Wrong local Desktop ISO digest")
+    return expected
+
+
+def exercise(console, execute, arch):
+    console.wait(b"BLASTO_CONSOLE_READY")
+    console.send(b"stty -echo; export TERM=dumb; printf 'BLASTO_%s_READY\\n' SILENT")
+    console.wait(b"BLASTO_SILENT_READY")
+    failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
+    VM["desktop_ready"](console, failure)
+    print("LXQt ready", flush=True)
+    guest = (ROOT / "tests/desktop_devices_guest.py").read_bytes()
+    payload = base64.encodebytes(gzip.compress(guest, mtime=0))
+    console.send(b"set -o pipefail; base64 -d <<'BLASTOIO' | gzip -d | python3 -I - " +
+                 arch.encode() + failure + b"\n" + payload + b"BLASTOIO")
+    target = console.wait(rb"BLASTO_POINTER (\d+) (\d+) (\d+) (\d+)\r?\n")
+    width, height, x, y = map(int, target.groups())
+
+    def send(events):
+        execute({"execute": "input-send-event", "arguments": {"events": events}})
+
+    def press(key):
+        # USB HID polls the device state. Preserve the down state across
+        # polls so an entire press cannot collapse into one empty report.
+        for event in devices.press(key):
+            send([event])
+            time.sleep(0.12 if key == "left" else 0.08)
+
+    send(devices.pointer(width, height, x, y))
+    time.sleep(0.5)
+    press("left")
+    console.wait(b"BLASTO_USB_CLICK")
+    for count, key in enumerate("blasto", 1):
+        press(key)
+        console.wait(rb"BLASTO_USB_KEY " + str(count).encode() + rb"\r?\n")
+    press("ret")
+    console.wait(b"BLASTO_INPUT_OK")
+    print(f"USB click and typing passed at {width}x{height}", flush=True)
+    console.wait(b"BLASTO_HDA_READY")
+    print("PipeWire ALSA sink available", flush=True)
+    console.wait(b"BLASTO_AUDIO_SENT")
+    console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
+    console.wait()
+
+
+def run(arch, timeout):
+    folder = ROOT / "out" / f"desktop-{arch}"
+    test = "devices-" + secrets.token_hex(8)
+    path = folder / test
+    digest = medium(folder, arch)
+    print(arch, "Desktop", digest, "see", path, flush=True)
+    parent, child = socket.socketpair()
+    with parent, child:
+        env = dict(os.environ, BLASTO_QMP_FD=str(child.fileno()), BLASTO_PROFILE="desktop")
+        proc = subprocess.Popen([ROOT / "scripts/vm", arch, "live-devices", test], env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, pass_fds=(child.fileno(),))
+        child.close()
+        try:
+            # The launcher creates the private directory with the VM lock held.
+            with VM["monitor"](parent) as execute, (path / "console.log").open("xb") as log:
+                console = VM["Serial"](proc, log, timeout)
+                exercise(console, execute, arch)
+            if proc.wait(timeout=60) != 0:
+                raise RuntimeError("QEMU did not shut down cleanly")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+    if medium(folder, arch) != digest:
+        raise ValueError("ISO changed during the run")
+    matched = devices.verify_recording(path / "playback.wav")
+    print(arch, "verified stereo HDA output", *matched, "Hz")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=["amd64", "arm64"])
+    parser.add_argument("--timeout", type=int, default=1800)
+    options = parser.parse_args()
+    if os.geteuid() == 0 or not 60 <= options.timeout <= 7200:
+        parser.error("Use an ordinary account and a 60–7200 second timeout")
+    os.umask(0o077)
+    run(options.arch, options.timeout)
