@@ -80,6 +80,8 @@ Before distribution, complete the [license, attribution and source review](LICEN
 ## 6. Mac and Windows VM release gate
 
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
+- [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
+- [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture.
 - [ ] Make separate ARM64 and amd64 UEFI media available. Include storage controller modules for the target hypervisors and test offline startup from removable media.
 - [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
 - [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
@@ -100,7 +102,8 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 - [x] **Offer a trial through the service.** Allow individual signup links with verified Vibe, Bots and Pulse installs. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** Install Vibe, Bots, Command Center and Node together and [open each after rollback](RESULTS.md#private-amd64-application-startup) in an offline Desktop VM.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
-- [ ] **Check the browser.** Open the selected trial shortcut in the installed Desktop on each CPU before and after recovery.
+- [x] **Check the browser.** Open the selected trial shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
+- [x] **Check the public pages.** Compare the installer links with the [public catalog and signup forms](RESULTS.md#public-signup-pages). Record whether the service is using fallback data.
 - [ ] **Verify the products and trial service.** Record supported commercial builds on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)

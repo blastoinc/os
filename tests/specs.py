@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import storage_fixture
 import network_fixture
 import mirror_fixture
 import efi_fixture
@@ -16,6 +17,7 @@ import channel_fixture
 import stack_fixture
 import setup_fixture
 import app_media_fixture
+import trial_service_fixture
 import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
@@ -29,8 +31,10 @@ import media_fixture
 import manifest_fixture
 import clean_fixture
 import inventory_fixture
+import cli_inventory_fixture
 import download_fixture
 import preview_fixture
+import removable_fixture
 import browser_fixture
 import qualification_fixture
 
@@ -184,6 +188,9 @@ RUNNERS = {
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
+    "apps-public-signup": ("os.apps.public-signup.v1", {
+        "scenario": span("public-signup-case", 33),
+    }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
@@ -223,8 +230,11 @@ RUNNERS = {
     "install-layout": ("os.install.layout.v1", {
         "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
     }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
+    "install-storage": ("os.vm.install-storage.v1", {
+        "scenario": span("storage-case", 19),
+    }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 22),
+        "scenario": span("guard-case", 55),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
@@ -297,6 +307,12 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "release-cli-inventory": ("os.release.cli-inventory.v1", {
+        "scenario": span("cli-report-case", 26),
+    }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
+    "live-removable": ("os.live.removable.v1", {
+        "scenario": span("removable-case", 22),
+    }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
@@ -320,6 +336,8 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "public-signup":
+            return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "qualification":
@@ -334,7 +352,11 @@ def measure(path, target):
             return kernel_fixture.exercise(target, *args)
         if tool == "owner":
             return owner_fixture.exercise(target, *args)
+        if tool == "storage":
+            return storage_fixture.launch(target, *args)
         if tool == "guard":
+            if args[0] >= 23:
+                return storage_fixture.guard(target, *args)
             return installer_fixture.guard(target, *args)
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
@@ -368,10 +390,14 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "removable":
+            return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
             return download_fixture.measure(target, run, *args)
+        if tool == "cli-inventory":
+            return cli_inventory_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Compare the two trusted local archive formats and inventory the matching layers.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec python3 -I release/cli_inventory.py "$@"

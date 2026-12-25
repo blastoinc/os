@@ -115,6 +115,18 @@ python3 tests/install-vm.py arm64 --profile desktop --test-trial-link bots
 
 The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. Inside the disposable VM, it selects and copies the address from the foreground Firefox window and requires an exact match. The clipboard contents stay inside the VM. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.
 
+### Check public trial pages
+
+An optional check on a Linux build host reads the public catalog and the general, Vibe, Bots and Pulse signup pages. Run it as a regular user after building the native policy with `scripts/check`.
+
+```sh
+python3 tests/trial_service.py --public-pages
+```
+
+The [check](tests/trial_service.py) makes five HTTPS GET requests to `blasto.dev` with no credentials, cookies, redirects or form submissions. It compares native URLs before making requests and requires the expected product IDs and a plan selector on each page. It reports a fallback response and any service default at the time of the check. The OS never uses this observation to choose trial terms. An unavailable page makes this test incomplete. It has no effect on installation.
+
+A successful check establishes only that public links and catalog entries exist. It does not run the site's JavaScript or confirm plan preselection. Use an approved non-billable test account to check invitation handling, selection, service refusal, cancellation, eligibility and expiry before and after system recovery. Keep account details and invitation codes out of test logs.
+
 ### Check private product installers
 
 Use only builds you are authorized to test. Start in a private checkout with a standard Core recovery ISO and a [private Desktop ISO](#prepare-a-trusted-private-package-bundle) for the same CPU. Keep the images, screenshots, console logs and signing material private. The test uses the actual packages and runs their code. The data-only test fixtures have no application window and cannot pass this test.
