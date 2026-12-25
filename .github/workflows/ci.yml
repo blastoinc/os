@@ -19,6 +19,21 @@ jobs:
       - name: Build Windows setup and exercise a disposable VHDX
         shell: powershell
         run: tests/windows/test.ps1
+      - name: Keep pull request and CI builds unsigned
+        shell: powershell
+        run: |
+          $exe = & .\scripts\windows-setup.ps1 | Select-Object -Last 1
+          $signature = Get-AuthenticodeSignature -LiteralPath $exe
+          if ($signature.Status -ne 'NotSigned') {
+            throw "CI must leave BlastoSetup.exe unsigned. Status: $($signature.Status)"
+          }
+          $failed = $false
+          try {
+            & .\packaging\signing\verify-windows.ps1 -Path $exe
+          } catch {
+            $failed = $true
+          }
+          if (!$failed) { throw 'The verifier accepted an unsigned CI executable.' }
   check:
     runs-on: ubuntu-24.04
     steps:
