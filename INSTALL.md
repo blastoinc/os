@@ -185,6 +185,19 @@ Both modes require a fresh local owner install and keep the live installer and r
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. It makes no package upgrade and does not change trust settings. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
 
+### Test simulated Wi-Fi
+
+Build the standard Desktop and Core ISOs for the guest CPU. Use a fresh test disk for each run. This test uses NetworkManager on the installed Desktop and the matching Core ISO for Btrfs recovery.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --network-test virtual-wifi --recover
+python3 tests/install-vm.py arm64 --profile desktop --network-test virtual-wifi --recover
+```
+
+QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
+
+This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
+
 ### Run the internet test on GitHub
 
 Under **Actions → Test Blasto OS → Run workflow**, select `main` and one guest CPU. Repeat for the other CPU. The runner downloads and verifies Debian build inputs, makes a fresh Core ISO, boots the installer offline and allows the installed system to reach the internet. It repeats the DNS, HTTPS, signed APT refresh and upgrade simulation after an offline restore with a different virtual adapter. Allow time for software emulation. A failed build stops before the connected test.

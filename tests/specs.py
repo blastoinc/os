@@ -9,6 +9,7 @@ import installer_fixture
 import guest_report_fixture
 import storage_fixture
 import network_fixture
+import virtual_wifi_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
@@ -296,8 +297,11 @@ RUNNERS = {
     "debian-mirror": ("os.vm.debian-mirror.v1", {
         "scenario": span("mirror-case", 27),
     }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
+    "virtual-wifi": ("os.vm.virtual-wifi.v1", {
+        "scenario": span("wifi-case", 22),
+    }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
-        "scenario": span("network-case", 37),
+        "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
     "vm-connection": ("os.vm.connection.v1", {
         "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
@@ -508,6 +512,8 @@ def measure(path, target):
             return upstream_fixture.inputs(target, *args)
         if tool == "debian-mirror":
             return mirror_fixture.measure(target, *args)
+        if tool == "virtual-wifi":
+            return virtual_wifi_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
