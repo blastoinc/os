@@ -12,6 +12,8 @@ Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core
 
 Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to check exact source versions and obtain signed index references for the files to preserve. Use the [source archive check](release/INVENTORY.md#preserve-debian-source-files) to collect and verify Debian files against those indexes. A current mirror may retire a package. Keep a verified copy of all required source, including local code, instead of relying on future mirror availability.
 
+[Rebuild the local guest packages](release/INVENTORY.md#reproduce-the-blasto-guest-tools) from committed sources and retain the verified input archive with the inventory. Record the Git revision, compiler versions, build host and package hashes.
+
 ## Before distributing an image
 
 1. Inventory every binary and source package with its version, architecture and origin. Include static tools, bootloader modules, the initramfs, firmware, installer assets and support files outside the installed package database.

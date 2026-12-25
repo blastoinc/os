@@ -46,6 +46,7 @@ import clean_fixture
 import inventory_fixture
 import source_review_fixture
 import source_archive_fixture
+import guest_sources_fixture
 import cli_inventory_fixture
 import download_fixture
 import signing_fixture
@@ -83,13 +84,13 @@ def span(unit, maximum):
 def wifi(run, values):
     args = (
         ("present", "absent", "unknown")[values["device"]],
-        ("open", "blocked", "unknown")[values["radio"]],
+        ("open", "blocked", "unknown", "disabled")[values["radio"]],
         ("passed", "failed", "untested")[values["scan"]],
         ("verified-usb", "missing", "unknown")[values["firmware"]],
     )
     code = run("adviser", *args).split()[0]
     return ("[absent]", "[switch]", "[unavailable]", "[untested]", "[failed]",
-            "[scanned]", "[conflict]", "[firmware]", "[offline]").index(code)
+            "[scanned]", "[conflict]", "[firmware]", "[offline]", "[disabled]").index(code)
 
 
 def vm_host(run, values):
@@ -352,9 +353,9 @@ RUNNERS = {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
-        "device": span("device-state", 2), "radio": span("radio-state", 2),
+        "device": span("device-state", 2), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
-    }, span("advice", 8), wifi),
+    }, span("advice", 9), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
         "scenario": span("bundle-case", 14),
     }, span("bundle-result", 1), lambda run, v: run("bundle", v["scenario"])),
@@ -439,6 +440,9 @@ RUNNERS = {
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
+    "release-guest-sources": ("os.release.guest-sources.v1", {
+        "scenario": span("guest-source-case", 34),
+    }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -568,6 +572,8 @@ def measure(path, target):
             return windows_signing_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
+        if tool == "guest-sources":
+            return guest_sources_fixture.measure(target, *args)
         if tool == "source-archive":
             return source_archive_fixture.measure(target, *args)
         if tool == "source-review":
