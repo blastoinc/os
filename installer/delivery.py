@@ -104,7 +104,8 @@ def install_followup(root, plan):
     if not plan.followup:
         return
     require(set(plan.apps) == {"core"}, "Missing Stack Installer.")
-    regular(root / "usr/bin/blasto-stack")
+    require(regular(root / "usr/bin/blasto-stack").stat().st_mode & 0o001,
+            "Missing Stack Installer executable.")
     directory = root / "usr/lib/blasto-products"
     directory.mkdir(mode=0o755)
     for name in ("stack.py", "stack_gate.py", "product_feed.py", "product-test-ca.pem"):

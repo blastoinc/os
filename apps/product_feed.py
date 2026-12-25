@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from urllib.parse import urlsplit
 
 from stack import ARCHES, PRODUCTS, Package, checksum, control, package_name, regular, require
@@ -68,9 +69,21 @@ def inspect(file, name, arch, expected):
                     libs.add(dep)
     value = Pin(arch, control(file, "Version"), int(control(file, "Installed-Size")),
                 file.stat().st_size, expected, tuple(sorted(libs))).check(name, arch)
-    probe = subprocess.run(["dpkg-deb", "--contents", file], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
-    require(probe.returncode == 0, "Unreadable package data.")
+    with tempfile.TemporaryFile() as listing:
+        probe = subprocess.run(["dpkg-deb", "--contents", file], stdin=subprocess.DEVNULL,
+                               stdout=listing if name == "core" else subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=300)
+        require(probe.returncode == 0, "Unreadable package data.")
+        if name == "core":
+            listing.seek(0)
+            commands = []
+            for line in listing:
+                fields = line.split(None, 5)
+                if len(fields) == 6 and fields[-1].split(b" -> ", 1)[0].strip() in (
+                        b"./usr/bin/blasto-stack", b"usr/bin/blasto-stack"):
+                    commands.append(fields[:2])
+            require(commands == [[b"-rwxr-xr-x", b"root/root"]],
+                    "Expected one root-owned executable at /usr/bin/blasto-stack.")
     return value
 
 

@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "operation": "os.apps.stack-action.v1",
+  "revision": 1,
+  "purpose": "Separate selection, verified downloads, interactive service consent and client installation.",
+  "inputs": {
+    "step": {"min":0,"max":3,"unit":"stack-step"},
+    "count": {"min":0,"max":7,"unit":"selected-products"},
+    "core": {"min":0,"max":2,"unit":"stack-verification"},
+    "login": {"min":0,"max":2,"unit":"stack-login"},
+    "consent": {"min":0,"max":3,"unit":"stack-consent"}
+  },
+  "output": {"min":0,"max":9,"unit":"stack-action"},
+  "examples": [
+    {"id":"skip","rule":"Skip without any network or Core requirement.","inputs":{"step":0,"count":0,"core":0,"login":0,"consent":0},"expected":0},
+    {"id":"unselected","rule":"An available publisher alone never triggers a download.","inputs":{"step":0,"count":0,"core":1,"login":2,"consent":0},"expected":0},
+    {"id":"missing","rule":"A single app needs Core.","inputs":{"step":0,"count":1,"core":0,"login":2,"consent":0},"expected":1},
+    {"id":"wrong-cpu","rule":"Require matching signed Core metadata.","inputs":{"step":0,"count":2,"core":2,"login":2,"consent":0},"expected":1},
+    {"id":"review","rule":"Reviewing one product only displays the plan.","inputs":{"step":0,"count":1,"core":1,"login":1,"consent":0},"expected":2},
+    {"id":"review-all","rule":"Show the plan without fetching any of six choices.","inputs":{"step":0,"count":6,"core":1,"login":1,"consent":0},"expected":2},
+    {"id":"owner","rule":"Require a local owner even for one app.","inputs":{"step":0,"count":1,"core":1,"login":0,"consent":0},"expected":3},
+    {"id":"one","rule":"Fetch Stack Installer for a confirmed selection.","inputs":{"step":0,"count":1,"core":1,"login":2,"consent":0},"expected":4},
+    {"id":"all","rule":"Support all five apps with Core.","inputs":{"step":0,"count":6,"core":1,"login":2,"consent":0},"expected":4},
+    {"id":"limit","rule":"Reject a seventh product.","inputs":{"step":0,"count":7,"core":1,"login":2,"consent":0},"expected":8},
+    {"id":"independent","rule":"Confirming the OS never authorizes services.","inputs":{"step":1,"count":1,"core":1,"login":2,"consent":0},"expected":5},
+    {"id":"declined","rule":"An unrecognized consent leaves setup pending.","inputs":{"step":1,"count":2,"core":1,"login":2,"consent":3},"expected":5},
+    {"id":"explicit","rule":"Start the interactive installer only with full stack consent.","inputs":{"step":1,"count":1,"core":1,"login":2,"consent":1},"expected":6},
+    {"id":"owner-only","rule":"A preview session cannot start services.","inputs":{"step":1,"count":1,"core":1,"login":0,"consent":1},"expected":3},
+    {"id":"missing-at-login","rule":"Services require verified downloads even after sign-in.","inputs":{"step":1,"count":2,"core":0,"login":2,"consent":1},"expected":1},
+    {"id":"no-selection","rule":"Do not start a service for an empty selection.","inputs":{"step":1,"count":0,"core":1,"login":2,"consent":1},"expected":1},
+    {"id":"no-repeat","rule":"A past success cannot request another service installation.","inputs":{"step":1,"count":2,"core":1,"login":2,"consent":2},"expected":5},
+    {"id":"before","rule":"Wait to fetch clients until Stack Installer succeeds.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":1},"expected":5},
+    {"id":"completed","rule":"Allow clients after successful setup.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":2},"expected":7},
+    {"id":"all-completed","rule":"Allow the full selection of clients after service success.","inputs":{"step":2,"count":6,"core":1,"login":2,"consent":2},"expected":7},
+    {"id":"no-owner","rule":"Only the signed-in owner may resume.","inputs":{"step":2,"count":2,"core":1,"login":1,"consent":2},"expected":3},
+    {"id":"no-core","rule":"A completion marker cannot replace the verified Core dependency.","inputs":{"step":2,"count":2,"core":0,"login":2,"consent":2},"expected":1},
+    {"id":"trial","rule":"The OS cannot authorize a service trial.","inputs":{"step":3,"count":1,"core":1,"login":2,"consent":0},"expected":9}
+  ]
+}

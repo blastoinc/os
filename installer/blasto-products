@@ -46,7 +46,8 @@ def describe(catalog, complete):
         print("Stack Installer already completed. This run only checks the selected desktop apps.")
     else:
         print("All these services are set up together, even when you select one desktop app.")
-        print("Stack Installer handles sign-in, destination and costs. Review any proposed changes there.")
+        print("Stack Installer can deploy locally or to your cloud account. Services may incur costs.")
+        print("Review the destination, sign-in and proposed changes inside Stack Installer.")
         print("The service controls trial terms. Desktop apps wait until setup succeeds.")
     print("Press Enter to stop and keep using the OS.")
 
@@ -61,7 +62,8 @@ def run_stack(owner):
         user_env["DISPLAY"] = os.environ["DISPLAY"]
         user_env["XAUTHORITY"] = os.path.join(owner.pw_dir, ".Xauthority")
     require(owner.pw_uid != 0 and owner.pw_name == "blasto", "Sign in as the local owner.")
-    return subprocess.run([regular(STACK), "install"], cwd=owner.pw_dir, user=owner.pw_uid,
+    require(regular(STACK).stat().st_mode & 0o001, "Missing Stack Installer executable.")
+    return subprocess.run([STACK, "install"], cwd=owner.pw_dir, user=owner.pw_uid,
                           group=owner.pw_gid, extra_groups=os.getgrouplist(owner.pw_name, owner.pw_gid),
                           env=user_env, umask=0o077).returncode
 

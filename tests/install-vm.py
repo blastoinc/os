@@ -20,7 +20,6 @@ import time
 
 from boot import poweroff
 import guest_network
-import guest_products
 import trial_browser
 import qualify_products
 import storage
@@ -57,6 +56,7 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
     if product_server is not None:
         if profile != "desktop" or swap or controller or kernel_media or docker_media or network != ["-nic", "none"]:
             raise ValueError("Use only the isolated product adapter.")
+        import guest_products
         command += guest_products.devices(product_server)
     elif live or swap or kernel_media or docker_media or network is None:
         command += ["-nic", "none"]
@@ -526,7 +526,7 @@ def main():
     parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
                         help="Check a signup shortcut in Firefox after offline installation and rollback")
     parser.add_argument("--test-product", choices=qualify_products.PRODUCTS, action="append", default=[],
-                        help="Install this private package in GTK, verify signup links and open it offline after restore")
+                        help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
     products = ()
     if args.fixture_apps:
@@ -534,13 +534,7 @@ def main():
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
         args.owner = args.recover = True
     if args.test_product:
-        try:
-            products = qualify_products.selection(
-                args.test_product, profile=args.profile, gui=args.gui, fresh=not args.boot_only,
-                network=args.network_test, other=args.fixture_apps or args.test_trial_link or args.install_docker)
-        except ValueError as error:
-            parser.error(str(error))
-        args.owner = args.recover = True
+        parser.error("Private package media are retired. Use --fixture-apps. Never automate service consent.")
     if args.test_trial_link:
         try:
             trial_browser.selection(args.test_trial_link, profile=args.profile, fresh=not args.boot_only,
@@ -607,6 +601,7 @@ def main():
             if disk.exists() or disk.is_symlink():
                 raise FileExistsError(f"Move {folder} aside before a fresh installation.")
             if args.fixture_apps:
+                import guest_products
                 extra["download_test"] = resources.enter_context(guest_products.service(args.arch))
             if args.network_test == "mirror":
                 import guest_mirror

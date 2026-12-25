@@ -25,6 +25,7 @@ def main():
     require(re.fullmatch(r"out/live\.[a-zA-Z0-9]{6}", folder), "Unexpected metadata destination.")
     target = Path(folder) / "early/install/usr/lib/blasto-live"
     require(target.is_dir() and target.resolve() == ROOT / target, "Use a new installer folder.")
+    require(url != TEST_URL or cert is not None, "The isolated fixture requires a test certificate.")
     pins = catalog(arch, url, Path(key), ROOT / "out" / ("apps-" + arch))
     if cert is not None:
         require(url == TEST_URL, "Test certificates are restricted to the isolated QEMU fixture.")

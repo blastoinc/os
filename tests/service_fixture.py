@@ -1,0 +1,178 @@
+"""Measure the installed product handoff. Never contact or provision a service."""
+from contextlib import redirect_stdout
+from io import StringIO
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from delivery_fixture import CLIENTS, ROOT, feed, native, populate
+
+
+def completion(program, catalog, root, case):
+    receipt, digest = root / "receipt", "5" * 64
+    names = {1: [], 8: ["vibe", "pulse"], 9: [], 10: CLIENTS, 19: []}.get(case, ["vibe"])
+    selected = catalog.subset(["core", *names])
+    if case in (11, 12, 13, 14, 15, 16, 19, 39):
+        receipt.write_text(("a" if case == 14 else "5") * (63 if case == 15 else 64) + "\n")
+        if case == 16:
+            receipt.rename(root / "real")
+            receipt.symlink_to("real")
+    owner = object()
+    events = []
+    output = StringIO()
+
+    def approve(prompt):
+        assert "Full service stack" in output.getvalue()
+        for label in ("Core", "Admin", "Bots", "Pulse", "Vibe", "Command Center", "billing"):
+            assert label in output.getvalue()
+        if "INSTALL APPS" in prompt:
+            assert receipt.is_file()
+            return {12: "", 13: "SET UP SERVICES"}.get(case, "INSTALL APPS")
+        assert "SET UP SERVICES" in prompt and not receipt.exists()
+        return {0: "no", 1: "", 2: "yes", 3: "SET UP SERVICES "}.get(case, "SET UP SERVICES")
+
+    def start(user):
+        assert not receipt.exists() and user is owner
+        events.append("stack")
+        return {4: 1, 5: 2, 6: 130}.get(case, 0)
+
+    def receive(plan):
+        assert receipt.read_text() == digest + "\n" and plan == selected
+        events.append("clients")
+        if case == 18 and events.count("clients") == 1:
+            raise OSError("client unavailable")
+
+    def installed(name, pin):
+        assert name == "stack-installer" and pin == selected.entries["core"]
+        return case not in (17, 39)
+
+    def finish():
+        program["finish"](selected, owner, digest, policy=native(catalog.arch, "stack-action"), receipt=receipt)
+
+    with patch.dict(program, installed=installed, run_stack=start, clients=receive), \
+            patch("builtins.input", approve), redirect_stdout(output):
+        try:
+            finish()
+        except ValueError as exc:
+            if events == ["stack"] and "No clients downloaded" in str(exc):
+                assert not receipt.exists()
+                return 2
+            assert not events
+            raise
+        except OSError as exc:
+            assert str(exc) == "client unavailable"
+            finish()
+    if not events:
+        assert "Cancelled" in output.getvalue()
+        return 1
+    if events == ["stack", "clients"]:
+        return 3
+    assert events in (["clients"], ["stack", "clients", "clients"])
+    return 4
+
+
+def launch(program, root, case):
+    cli = root / "blasto-stack"
+    if case != 23:
+        cli.touch()
+        cli.chmod(0o644 if case == 38 else 0o755)
+    owner = SimpleNamespace(pw_name="other" if case == 22 else "blasto", pw_uid=0 if case == 21 else 1000,
+                            pw_gid=1000, pw_dir="/home/blasto")
+    env = {"NOT_FOR_INSTALLER": "test"}
+    if case == 37:
+        env["DISPLAY"] = ":0"
+    with patch.dict(program, STACK=cli), patch.dict(os.environ, env, clear=True), \
+            patch.object(os, "getgrouplist", return_value=[1000]), \
+            patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+        assert program["run_stack"](owner) == 0
+    argv, kwargs = run.call_args
+    assert argv == ([cli, "install"],) and kwargs["user"] == kwargs["group"] == 1000
+    assert kwargs["extra_groups"] == [1000] and kwargs["umask"] == 0o077
+    assert kwargs["cwd"] == kwargs["env"]["HOME"] == owner.pw_dir and "NOT_FOR_INSTALLER" not in kwargs["env"]
+    assert kwargs["env"].get("DISPLAY") == env.get("DISPLAY") and "stdin" not in kwargs
+    return 5
+
+
+def status(program, catalog, case):
+    pin = catalog.entries["vibe"]
+    package = "libnss3" if case == 27 else "vibe-desktop"
+    cpu = pin.arch if case != 28 else "i386"
+    state = {25: "config-files", 29: "half-installed"}.get(case, "installed")
+    version = "99" if case in (26, 27) else pin.version
+    record = SimpleNamespace(returncode=0, stdout=f"{state} {version} {cpu}")
+    with patch.object(subprocess, "run", return_value=record):
+        return 6 if program["installed"](package, pin) else 7
+
+
+def clients(program, catalog, root, case):
+    names = ["vibe"] if case != 32 else CLIENTS
+    chosen = catalog.subset(["core", *names])
+    already = {"vibe-desktop"} if case in (31, 32) else set()
+    if case != 32:
+        already.update(feed.LIBRARIES)
+    outstanding = {n for n in names if feed.package_id(n) not in already}
+    libs = {lib for n in outstanding for lib in chosen.entries[n].libraries if lib not in already}
+    requested = []
+
+    def download(plan, items, folder, progress, *, ca):
+        assert plan == chosen and ca is None and folder.is_relative_to(root)
+        requested.extend(items)
+        return {feed.package_id(n): chosen.entries[n] for n in items}
+
+    def apt(files, folder, arch):
+        assert arch == catalog.arch and files and set(files) == {feed.package_id(n) for n in requested}
+        if case != 33:
+            already.update(files)
+
+    def staging(**kwargs):
+        return TemporaryDirectory(dir=root)
+
+    with patch.dict(program, SERVICE=root, installed=lambda n, p: n in already, apt=apt, download=download), \
+            patch.object(program["tempfile"], "TemporaryDirectory", staging):
+        program["clients"](chosen)
+    assert len(requested) == len(set(requested)) and set(requested) == outstanding | libs
+    return 8 if requested else 9
+
+
+def offline_apt(program, root, arch, case):
+    file = root / "vibe.deb"
+    rows = "Inst vibe-desktop\nConf vibe-desktop\n"
+    if case == 34:
+        rows += "Remv extra\n"
+    response = SimpleNamespace(returncode=1 if case == 36 else 0, stdout=rows)
+    with patch.object(subprocess, "run", return_value=response) as run:
+        try:
+            program["apt"]({"vibe-desktop": SimpleNamespace(file=file)}, root, arch)
+        except ValueError:
+            assert run.call_count == 1 and "--simulate" in run.call_args.args[0]
+            raise
+    prepare, commit = run.call_args_list
+    first, second = prepare.args[0], commit.args[0]
+    assert first[1] == "--simulate" and second[1] == "--yes" and first[2:] == second[2:]
+    assert "--no-download" in first and "--no-remove" in first and first[-1] == file
+    assert (root / "empty.list").read_bytes() == b"" and not list((root / "sources").iterdir())
+    return 10
+
+
+def exercise(arch, case):
+    with TemporaryDirectory() as tmp, patch.object(sys, "path", sys.path.copy()):
+        program = runpy.run_path(str(ROOT / "installer/blasto-products"))["finish"].__globals__
+        root = Path(tmp)
+        catalog = populate(root, arch)
+        try:
+            if case <= 19 or case == 39:
+                return completion(program, catalog, root, case)
+            if case <= 23 or case in (37, 38):
+                return launch(program, root, case)
+            if case <= 29:
+                return status(program, catalog, case)
+            if case <= 33:
+                return clients(program, catalog, root, case)
+            return offline_apt(program, root, arch, case)
+        except (OSError, ValueError):
+            return 0

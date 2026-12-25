@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.preview.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Check that a private VM transfer folder contains one reviewed standard build and its checksums.",
   "inputs": {
-    "scenario": {"min":0,"max":37,"unit":"preview-case"}
+    "scenario": {"min":0,"max":38,"unit":"preview-case"}
   },
   "output": {"min":0,"max":2,"unit":"preview-state"},
   "examples": [
@@ -45,6 +45,7 @@
     {"id":"guest-native","rule":"Require the native guest policy.","inputs":{"scenario":34},"expected":0},
     {"id":"guest-menu","rule":"Require the Desktop entry for the VM check.","inputs":{"scenario":35},"expected":0},
     {"id":"guest-duplicate","rule":"Reject duplicate menu files.","inputs":{"scenario":36},"expected":0},
-    {"id":"guest-edition","rule":"Reject a graphical VM check entry on Core.","inputs":{"scenario":37},"expected":0}
+    {"id":"guest-edition","rule":"Reject a graphical VM check entry on Core.","inputs":{"scenario":37},"expected":0},
+    {"id":"no-local-ca","rule":"Do not export a VM with the isolated product test certificate.","inputs":{"scenario":38},"expected":0}
   ]
 }
