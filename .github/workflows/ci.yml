@@ -8,6 +8,12 @@ on:
         required: true
         type: choice
         options: [amd64, arm64]
+      package_check:
+        description: Optionally upgrade one Debian package in the temporary VM and restore its previous version
+        required: false
+        type: choice
+        default: simulate
+        options: [simulate, upgrade]
   pull_request:
   push:
     branches: [main]
@@ -92,6 +98,7 @@ jobs:
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
+          PACKAGE_CHECK: ${{ inputs.package_check || 'simulate' }}
         run: |
           export PATH="/usr/sbin:$PATH"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -104,4 +111,4 @@ jobs:
           dpkg-deb -x "$RUNNER_TEMP/archive.deb" "$RUNNER_TEMP/archive"
           keyring=/usr/share/keyrings/debian-archive-keyring.pgp
           sudo install -m644 "$RUNNER_TEMP/archive$keyring" "$keyring"
-          tests/connected-core "$GUEST_CPU"
+          tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
