@@ -107,6 +107,11 @@ def guide(target, policy, case, tmp):
         return 2
     if case == 38:
         return len(apps.choices(items, "unknown"))
+    if case == 39:
+        picks = {a.key for a in apps.choices(items, "all") if a.package not in present}
+        plan = apps.review(items, present, picks, set())
+        assert not plan.shortcuts and len({a.key for a in plan.install}) == len(picks)
+        return len(plan.install)
     user = SimpleNamespace(pw_name="other" if case == 31 else "blasto", pw_dir=str(tmp))
     marker = tmp / ".blasto-common-apps-seen"
     with patch.object(pwd, "getpwuid", return_value=user):
