@@ -97,6 +97,26 @@ On December 25, 2026 UTC, both CPUs used `blasto-hw` 0.4.0-1. The updated Deskto
 
 Across these six inventories, 533 distinct Debian name and version pairs matched signed source indexes. One local pair requires the Blasto source. The 1,800 distinct archive paths total 2,551,734,616 bytes. The SHA-256 of `source-files.tsv` was `6b6a16ae8e649df54dc02e2c6391e4dcded18a7bdd9afae09d61e9fc27c31182`. This measurement covers index references. It does not demonstrate file availability, source completeness or permission to redistribute an image.
 
+## Reproduce the Blasto guest tools
+
+The Debian index review labels `blasto-hw` as local. Preserve its inputs separately from the upstream sources. In a trusted checkout, use an ordinary account and the [native toolchain](../BUILD.md#native-tools). Start with a fresh `out/` directory.
+
+```sh
+scripts/build-tools
+scripts/guest-sources prepare
+scripts/guest-sources verify
+```
+
+Both commands rebuild the guest tools in a new private directory using the committed Blasto files, packaging scripts and notices. The [source checker](guest_sources.py) compares the generated Rust and the amd64 and arm64 packages byte for byte with the original build. It also reads the control fields and checks both package versions and CPU labels.
+
+- `prepare` creates `out/blasto-hw-sources.tar` without replacing existing files. Save the reported SHA-256 and Git revision with the package inventory.
+- `verify` reconstructs the expected archive from the same trusted revision and compares every byte. It runs the build scripts from that checkout. It never runs files from the supplied archive.
+- To reproduce the build independently, check the archive against the trusted digest, review the file list and extract it in an empty directory. Follow `blasto-hw-sources/SOURCE.txt`. Verify `SOURCES.sha256` before building and `REBUILD.sha256` afterwards.
+
+A mismatch can indicate different compilers, linkers or host libraries. Record the build environment and investigate the first difference. Do not replace the expected hashes to make a comparison pass.
+
+The archive includes no binary packages, compiler, guest image, user files or installation kits. Its scope is the first-party guest package. Preserve the other OS sources, modifications, toolchain materials and license notices separately. A matching build cannot establish publisher identity or permission to distribute an image.
+
 ## Preserve Debian source files
 
 Use the [source archive tool](source_archive.py) on Linux as the same unprivileged account that prepared the inventories. Supply the saved signed indexes and the same inventory directories for every run. The tool checks those inputs again, including expiration, and derives download locations from the signed records. A missing version stops collection. Use a private output directory on the same filesystem as the cache in `out/source-cache`.

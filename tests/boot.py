@@ -14,11 +14,12 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False):
+def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False, kvm=False):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
     values += " media=" + ("usb" if usb else "default")
+    values += " accelerator=" + ("kvm" if kvm else "tcg")
     # Use short lines to stay below the serial line discipline's input limit.
     payload = base64.encodebytes(gzip.compress(source, mtime=0)).decode()
     return ("set -o pipefail\n"
@@ -27,13 +28,15 @@ def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=Fals
             "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
 
 
-def poweroff(sock, screenshot=None, desktop_console=None):
+def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
     with sock:
         sock.settimeout(10)
         with sock.makefile("rb") as stream:
             if "QMP" not in json.loads(stream.readline()):
                 raise RuntimeError("QMP handshake failed")
             commands = [{"execute": "qmp_capabilities"}]
+            if require_kvm:
+                commands.append({"execute": "query-kvm"})
             if screenshot:
                 commands.append({"execute": "screendump", "arguments": {"filename": str(screenshot)}})
             if desktop_console is None:
@@ -45,6 +48,11 @@ def poweroff(sock, screenshot=None, desktop_console=None):
                     if "error" in reply:
                         raise RuntimeError(reply)
                     if "return" in reply:
+                        if command["execute"] == "query-kvm":
+                            info = reply["return"]
+                            if (not isinstance(info, dict) or info.get("present") is not True or
+                                    info.get("enabled") is not True):
+                                raise RuntimeError("QEMU did not confirm active KVM acceleration")
                         break
     # LXQt inhibits ACPI power events while its session is active.
     if desktop_console is not None:
@@ -60,13 +68,16 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False):
+         probe=None, ethernet=False, usb=False, kvm=False):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
     if usb and (mode != "live" or profile not in ("core", "desktop") or probe is not None or sample or kernel != "none"):
         raise ValueError("Use USB with a standard live ISO")
-    launch = "live-usb" if usb else mode
+    if kvm and (mode != "live" or profile not in ("core", "desktop") or probe is not None or
+                sample or kernel != "none" or usb or ethernet):
+        raise ValueError("Use KVM only with a standard live optical ISO")
+    launch = "live-kvm" if kvm else "live-usb" if usb else mode
     name = f"sample-{sample}" if sample else launch
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
@@ -117,7 +128,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         raise RuntimeError(f"Boot failed before userspace, see {path}")
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None, ethernet, usb))
+                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None, ethernet, usb, kvm))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -126,7 +137,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         if not done and (failed or b"BLASTO_OFFLINE_OK" in data):
                             desktop = profile == "desktop"
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
-                                     proc.stdin if desktop and not failed else None)
+                                     proc.stdin if desktop and not failed else None, require_kvm=kvm)
                             done = True
                     else:
                         done = all(marker in data for marker in (
@@ -149,6 +160,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+        if kvm:
+            print(f"{arch} {profile} live boot verified active KVM via QMP", flush=True)
         print(f"{arch} {mode} passed in {time.monotonic()-started:.1f}s", flush=True)
     return path, ready
 
@@ -160,14 +173,15 @@ if __name__ == "__main__":
     media = parser.add_mutually_exclusive_group()
     media.add_argument("--live", action="store_true", help="Boot the generated ISO as an optical disc")
     media.add_argument("--live-usb", action="store_true", help="Boot the ISO as read-only emulated USB storage")
+    media.add_argument("--live-kvm", action="store_true", help="Require native KVM on both live optical boots")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
-    if args.live or args.live_usb:
+    if args.live or args.live_usb or args.live_kvm:
         if args.profile not in ("core", "desktop") or args.offline_only:
-            parser.error("Use --live or --live-usb with core or desktop and no --offline-only")
-        boot(args.arch, "live", args.timeout, args.profile, usb=args.live_usb)
-        boot(args.arch, "live", args.timeout, args.profile, repeat=True, usb=args.live_usb)
+            parser.error("Choose a Core or Desktop live test without --offline-only")
+        for repeat in (False, True):
+            boot(args.arch, "live", args.timeout, args.profile, repeat=repeat, usb=args.live_usb, kvm=args.live_kvm)
         raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
