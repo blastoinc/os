@@ -91,6 +91,23 @@ The recovery drill installs an older Debian kernel alongside the current one on 
 
 `blasto-recovery` reads kernel and initramfs filenames and available space. It warns under 512 MiB free on root or 128 MiB on boot. On a single filesystem the two readings refer to the same available storage. An alternate pair of files cannot establish bootability. A kernel switch leaves userspace and the package database unchanged.
 
+### Docker Engine guest
+
+This optional developer VM uses Debian Docker Engine, the CLI, Compose, Buildx and Btrfs tools. It can be tested without a registry login. Use either `amd64` or `arm64` after the [host setup](#host-prerequisites).
+
+```sh
+scripts/check
+scripts/fetch
+scripts/cache-profile amd64 docker
+python3 tests/boot.py amd64 --profile docker --timeout 4800
+scripts/manifest amd64 docker
+BLASTO_PROFILE=docker scripts/vm amd64 offline
+```
+
+Run `blasto-docker` in that VM. This read-only report inspects the local account, socket, systemd service and plugins. It does not start containers. Membership in the system Docker group or permission to write to its socket would give the account substantial control over the VM. The locked preview account intentionally has neither. The [setup test](vm/docker-test) runs as root during provisioning. It creates a disposable local image from the native adviser and runtime libraries, starts it through Compose with a read-only filesystem, no network and UID 65534, then removes it. Reboot checks run as the preview user.
+
+To run the *Blasto CLI as a container* on your own Docker host, use the [separate container instructions](CONTAINERS.md). A full VM uses its own Linux kernel. Neither test requires Docker Hub publication.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.

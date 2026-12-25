@@ -1,0 +1,27 @@
+#!/bin/bash
+# Inspect the local preview profile. Do not use the daemon socket or pull an image.
+set -eu
+export LC_ALL=C
+account=unknown
+if uid=$(id -u) && groups=$(id -nG); then
+    account=ordinary
+    if [[ $uid == 0 || " $groups " == *" docker "* ]]; then account=privileged; fi
+fi
+socket=missing
+if [[ -S /run/docker.sock ]]; then
+    socket=restricted
+    if [[ -w /run/docker.sock ]]; then socket=writable; fi
+elif [[ -e /run/docker.sock || -L /run/docker.sock ]]; then
+    socket=unknown
+fi
+service=unknown
+observed=$(systemctl is-active docker.service 2>/dev/null || true)
+case "$observed" in
+    active) service=active ;;
+    inactive|failed) service=inactive ;;
+esac
+compose=missing
+buildx=missing
+if docker compose version >/dev/null 2>&1; then compose=present; fi
+if docker buildx version >/dev/null 2>&1; then buildx=present; fi
+exec /usr/local/lib/blasto/engine "$account" "$socket" "$service" "$compose" "$buildx"

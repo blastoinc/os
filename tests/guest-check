@@ -12,7 +12,28 @@ if [ "$mode" = offline ]; then
 fi
 test ! -e /dev/disk/by-label/CIDATA
 test ! -e /dev/disk/by-label/BLASTOAPPS
-test "$(ls /sys/class/net)" = lo
+if [ "$profile" = docker ]; then
+    for interface in /sys/class/net/*; do
+        case "${interface##*/}" in
+            lo|docker0) ;;
+            *) echo "Unexpected interface $interface" >&2; exit 1 ;;
+        esac
+    done
+    # The login prompt can appear while the daemon is still starting.
+    for attempt in {1..120}; do
+        if systemctl is-active --quiet docker; then break; fi
+        if systemctl is-failed --quiet docker; then break; fi
+        sleep 1
+    done
+    systemctl is-active docker
+    docker compose version
+    docker buildx version
+    test -S /run/docker.sock
+    test ! -w /run/docker.sock
+    blasto-docker | grep -F '[restricted]'
+else
+    test "$(ls /sys/class/net)" = lo
+fi
 test "$(dpkg-query -W -f='${Status}' btrfs-progs)" = 'install ok installed'
 test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'

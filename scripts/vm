@@ -20,7 +20,7 @@ case "$arch" in
 esac
 dir=out/$arch
 profile=${BLASTO_PROFILE:-core}
-[[ $profile == core || $profile == desktop || $profile == recovery ]]
+[[ $profile == core || $profile == desktop || $profile == recovery || $profile == docker ]]
 if [[ $profile != core ]]; then dir=out/$profile-$arch; fi
 if [[ $profile == recovery ]]; then dir=out/vm-recovery-$arch; fi
 mkdir -p "$dir"
