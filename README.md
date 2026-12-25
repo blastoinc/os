@@ -60,6 +60,10 @@ Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native ad
 
 The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and a read-only installation preview. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
+### Optional Blasto products
+
+[Planned for setup](PLAN.md#before-item-1--optional-product-setup) before any AI work. Choose individual products such as Vibe, Bots, Pulse and Command Center or skip all of them. The service will offer available trials and set their terms. The OS will work without signup.
+
 ## Future ideas
 
 All [20 AI features](PLAN.md#7-ordered-ai-checklist) are planned in order, starting after all non-AI work is complete. The [feature notes](docs/ai/README.md) describe each idea and its acceptance test. No AI service is required to use Blasto OS.
