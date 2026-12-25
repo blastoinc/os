@@ -99,7 +99,7 @@ For a disposable VM, **Use automatic login for a disposable VM** or `blasto-inst
 
 ### Confirm and install
 
-The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes.
+The [native policy](src/install-action.blasto) and privileged live service are shared by both interfaces. The installer accepts no device path from the user. It checks the read-only live mounts, virtual machine, disk identity, size, sector size and state. Enter the exact displayed confirmation phrase to continue. An empty answer cancels. The service then opens the disk exclusively and checks every byte. Any data or incomplete read stops the operation. This scan can take several minutes. Both installers show what percentage of the disk has been checked. At 100% the read check is complete. Wait for setup to finish copying the system and installing the bootloader before restarting.
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
 

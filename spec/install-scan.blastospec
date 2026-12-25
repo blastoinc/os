@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "operation": "os.install.scan.v1",
+  "revision": 1,
+  "purpose": "Check each byte in the confirmed sector range and report progress for verified reads only.",
+  "inputs": {
+    "scenario": {"min":0,"max":28,"unit":"disk-scan-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"disk-scan-result"},
+  "examples": [
+    {"id":"sector","rule":"Read one complete 512-byte sector.","inputs":{"scenario":0},"expected":1},
+    {"id":"chunk","rule":"Read one MiB at offset zero.","inputs":{"scenario":1},"expected":1},
+    {"id":"tail","rule":"Read a final partial chunk without going outside the region.","inputs":{"scenario":2},"expected":1},
+    {"id":"start","rule":"Reject a nonzero first byte.","inputs":{"scenario":3},"expected":2},
+    {"id":"end","rule":"Reject a nonzero last byte.","inputs":{"scenario":4},"expected":2},
+    {"id":"join-left","rule":"Check the byte immediately before the first chunk boundary.","inputs":{"scenario":5},"expected":2},
+    {"id":"join-right","rule":"Check the byte immediately after the first chunk.","inputs":{"scenario":6},"expected":2},
+    {"id":"before","rule":"Exclude data in the preceding partition.","inputs":{"scenario":7},"expected":1},
+    {"id":"after","rule":"Exclude data in the following partition.","inputs":{"scenario":8},"expected":1},
+    {"id":"offset","rule":"Use the declared start even if the file cursor is elsewhere.","inputs":{"scenario":9},"expected":1},
+    {"id":"short-last","rule":"Refuse a truncated last sector.","inputs":{"scenario":10},"expected":0},
+    {"id":"short-first","rule":"Refuse a short first read.","inputs":{"scenario":11},"expected":0},
+    {"id":"failure","rule":"An initial input error leaves the contents unknown.","inputs":{"scenario":12},"expected":0},
+    {"id":"failure-later","rule":"Never report completion after a later input error.","inputs":{"scenario":13},"expected":0},
+    {"id":"empty","rule":"An empty region cannot be verified.","inputs":{"scenario":14},"expected":0},
+    {"id":"negative","rule":"Refuse a negative length.","inputs":{"scenario":15},"expected":0},
+    {"id":"before-start","rule":"Refuse a negative position.","inputs":{"scenario":16},"expected":0},
+    {"id":"misaligned","rule":"Refuse an offset not aligned to the sector size.","inputs":{"scenario":17},"expected":0},
+    {"id":"bad-length","rule":"Refuse a partial sector.","inputs":{"scenario":18},"expected":0},
+    {"id":"overflow","rule":"Refuse an end beyond the signed file offset limit.","inputs":{"scenario":19},"expected":0},
+    {"id":"fraction","rule":"A fractional length cannot represent a sector range.","inputs":{"scenario":20},"expected":0},
+    {"id":"progress","rule":"Report a bounded increasing sequence up to 100 percent only after all reads.","inputs":{"scenario":21},"expected":1},
+    {"id":"quiet","rule":"The same scan must work without a progress callback.","inputs":{"scenario":22},"expected":1},
+    {"id":"stop-early","rule":"Stop after the first nonzero chunk without completing the meter.","inputs":{"scenario":23},"expected":2},
+    {"id":"failed-callback","rule":"A progress error must abort before formatting.","inputs":{"scenario":24},"expected":0},
+    {"id":"reserved-start","rule":"Check the first byte within an offset reservation.","inputs":{"scenario":25},"expected":2},
+    {"id":"reserved-end","rule":"Check the last byte before unrelated data begins.","inputs":{"scenario":26},"expected":2},
+    {"id":"large-offset","rule":"Respect partition offsets above four GiB.","inputs":{"scenario":27},"expected":1},
+    {"id":"cursor","rule":"Keep the caller's current file position unchanged.","inputs":{"scenario":28},"expected":1}
+  ]
+}

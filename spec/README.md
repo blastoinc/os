@@ -53,6 +53,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [VM power defaults](desktop-vm-power.blastospec) | Keep first sign-in clear on VMs without batteries or lids | Session settings search path or unchanged LXQt detection |
 | [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
+| [Installer scan](install-scan.blastospec) | Check only the selected disk or partition range and report progress | Positioned reads, exact bounds, read failures and nonzero data |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
@@ -142,6 +143,8 @@ For `os.install.action.v1`, platform is a verified live VM or a physical machine
 | 0–4 | Cancel, unsupported machine, unknown profile, too small, too large |
 | 5–7 | Contains data, unverified, needs exact confirmation |
 | 8–9 | Read every block, initialize Btrfs |
+
+`os.install.scan.v1` measures [the installer reader](../installer/target.py) on temporary files. The [tests](../tests/installer_fixture.py) check byte offsets and lengths, partial reads, I/O errors, data just inside and outside the selected region, the final chunk and progress. The result is 0 for an unverified range, 1 for all zero bytes and 2 for data. A failed check never authorizes a write. Both the ordinary installer and Windows handoff use this reader.
 
 `os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Revision 3 adds cases 23–43 for explicitly tagged QEMU disks. The native storage decision checks the guest type, CPU, first disk name, exact model, vendor, serial and transport reported by a mock sysfs tree. Revision 4 restricts tagged SATA to amd64, rejects PVSCSI on both CPUs and adds cases 44–55. These cover ARM64 SATA and offline recovery while partition metadata is settling. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
 

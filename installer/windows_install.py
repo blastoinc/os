@@ -2,11 +2,9 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
-import os
 from pathlib import Path
 import re
 import struct
-import subprocess
 import tempfile
 
 from binding import exclusive, mapped
@@ -88,10 +86,8 @@ def preview(disk, arch):
                         "capacity": plan.layout.capacity // MIB, "start": boot.start // MIB}}
 
 
-def empty(fd, part):
-    require(os.lseek(fd, part.start, os.SEEK_SET) == part.start, "Cannot locate reserved space.")
-    result = subprocess.run(["/usr/bin/cmp", "-s", "-n", str(part.size), "-", "/dev/zero"], stdin=fd)
-    return result.returncode == 0
+def empty(fd, part, report=None):
+    return target.scan_region(fd, part.start, part.size, report) == "zeroed"
 
 
 @dataclass(frozen=True)
@@ -119,7 +115,9 @@ def install(disk, confirmation, progress, actions, trial, account, docker, **opt
             require(review(disk, fd, arch) == plan, "Check the Windows disk and firmware again.")
             boot, system = (plan.layout.one(kind) for kind in (gpt.BOOT, gpt.ROOT))
             progress("Checking every block of both Blasto partitions")
-            state = "empty-pair" if empty(fd, boot) and empty(fd, system) else "occupied"
+            verified = (empty(fd, boot, lambda n: progress(f"Checking the Blasto boot partition · {n}%")) and
+                        empty(fd, system, lambda n: progress(f"Checking the Blasto system partition · {n}%")))
+            state = "empty-pair" if verified else "occupied"
             plan.guard(disk, state, confirmation, "install-in-pair")
             require(gpt.inspect(fd, disk.size, arch) == plan.layout and
                     firmware.inspect(plan.layout) == plan.firmware, "Reservation or firmware changed.")

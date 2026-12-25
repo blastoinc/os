@@ -168,14 +168,42 @@ def detect(*, windows=False):
     return Disk(name, identity, size, model or "VirtIO", profile, dev, state, machine, int(seq))
 
 
+def scan_region(fd, start, length, report=None):
+    """Read an entire confirmed range through the held device, without moving its offset."""
+    if (type(start) is not int or type(length) is not int or start < 0 or length <= 0 or
+            start % 512 or length % 512 or start + length > 2**63 - 1):
+        return "unknown"
+    zeros = bytes(min(length, MIB))
+    done = last = 0
+    while done < length:
+        size = min(len(zeros), length - done)
+        try:
+            block = os.pread(fd, size, start + done)
+        except OSError:
+            return "unknown"
+        if len(block) != size:
+            return "unknown"
+        if block != zeros[:size]:
+            return "occupied"
+        done += size
+        # Only complete verified reads advance the meter. Keep CLI output bounded.
+        percent = done * 20 // length * 5
+        if report is not None and percent > last:
+            report(percent)
+            last = percent
+    return "zeroed"
+
+
 @contextmanager
-def verified_disk(disk, confirmation):
+def verified_disk(disk, confirmation, progress=None):
     require(disk.decision(confirmation) == "check-entire-disk",
             "This disk is ineligible or confirmation did not match.")
     with exclusive(disk, write=True) as descriptor:
-        result = subprocess.run(["/usr/bin/cmp", "-s", "-n", str(disk.size), "-", "/dev/zero"],
-                                stdin=descriptor)
-        state = {0: "zeroed", 1: "occupied"}.get(result.returncode, "unknown")
+        def report(percent):
+            if progress is not None:
+                progress(f"Checking the virtual disk · {percent}%")
+
+        state = scan_region(descriptor, 0, disk.size, report)
         require(disk.decision(confirmation, state) == "install-btrfs",
                 "The disk contains data or could not be read. Attach a new blank disk.")
         require(detect() == disk, "The virtual disk changed during inspection.")
