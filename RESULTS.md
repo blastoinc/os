@@ -126,6 +126,19 @@ On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup
 
 The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
 
+### Virtual disk model checks
+
+The [updated live report](https://github.com/blastoinc/os/commit/184a886ac18a78a1007679a15dd0a957960a387a) checks the virtual disk model on Parallels, VMware, Hyper-V and VirtualBox. The [36 model cases](spec/install-guest-model.blastospec) use simulated sysfs data and include absent fields, conflicting observations, malformed strings and comparisons with the installer’s existing model rules. The [40 guest report cases](spec/install-guest-check.blastospec) also ran on both CPU targets. Missing attributes now produce a model warning when a platform requires them. No raw model, vendor or serial is printed.
+
+Two fresh Core builds from the pinned Debian inputs used `blasto-hw` 0.5.0-1. Each booted once for provisioning and once offline. After two diskless optical boots, the test attached one blank emulated 4 GiB NVMe disk for setup and recovery.
+
+| Core | Disk before setup | Recovery report | Installed and restored boots | ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| amd64 | Preview | Occupied | Passed | `25daf91ec7a743fdf9dc78058060af610b35eac506b7e2fc3508ec025be6c6a6` |
+| arm64 | Preview | Occupied | Passed | `fa26cf262bc33d458e1231592876f11d11abb7ce914f0d1cef42b9ca99d5c216` |
+
+Both runs checked the mounted root, separate home subvolume, EFI partition and NVMe driver before and after rollback. The final disk checks and media checksums passed. QEMU uses its own test disk rules. The commercial VM checks above still need direct testing on each host product.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
