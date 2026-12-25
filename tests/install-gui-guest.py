@@ -9,8 +9,10 @@ import sys
 
 assert os.geteuid() != 0
 assert subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() in (b"qemu", b"kvm")
-assert subprocess.check_output(["lsblk", "-ndo", "SERIAL", "/dev/vda"]).strip() == b"BLASTO-TARGET"
-assert subprocess.check_output(["lsblk", "-bdno", "SIZE", "/dev/vda"]).strip() == b"8589934592"
+windows = "--windows" in sys.argv
+serial, size = ((b"BLASTO-WINDOWS", 256 << 30) if windows else (b"BLASTO-TARGET", 8 << 30))
+assert subprocess.check_output(["lsblk", "-ndo", "SERIAL", "/dev/vda"]).strip() == serial
+assert int(subprocess.check_output(["lsblk", "-bdno", "SIZE", "/dev/vda"])) == size
 ui = runpy.run_path("/usr/bin/blasto-installer", run_name="blasto_ui")
 Gtk = ui["Gtk"]
 window = ui["Installer"]()
@@ -55,7 +57,10 @@ def show(button, stage):
 
 
 first = show("Continue", "review")
-assert any("/dev/vda" in label and "8 GiB" in label for label in labels())
+assert any("/dev/vda" in label and f"{size >> 30} GiB" in label for label in labels())
+if windows:
+    assert "UNSIGNED DEVELOPMENT BUILD" in labels() and "Install alongside Windows" in labels()
+    assert any("Format only /dev/vda5" in label and "/dev/vda6" in label for label in labels())
 engine = "--install-docker" in sys.argv
 if engine:
     option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
@@ -92,7 +97,7 @@ if "--development" in sys.argv:
     proceed.clicked()
 login = show("Review setup", "login")
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert not preview.get_active() and preview.get_sensitive() != (engine or "--fixture-apps" in sys.argv)
+assert not preview.get_active() and preview.get_sensitive() != (windows or engine or "--fixture-apps" in sys.argv)
 hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
 if "--owner" in sys.argv:
@@ -104,7 +109,7 @@ else:
     preview.set_active(True)
 login.clicked()
 confirm = show("Install Blasto OS", "confirm")
-assert ("UNSIGNED DEVELOPMENT BUILD" in labels()) == ("--development" in sys.argv)
+assert ("UNSIGNED DEVELOPMENT BUILD" in labels()) == (windows or "--development" in sys.argv)
 if "--fixture-apps" in sys.argv:
     assert any("Blasto Core required." in label and "Command Center" in label for label in labels())
 assert any("Start Docker at boot" in label for label in labels()) == engine
@@ -114,6 +119,10 @@ assert not confirm.get_sensitive()
 entry.set_text("INSTALL vda WRONG")
 assert not confirm.get_sensitive()
 entry.set_text(phrase)
+if windows:
+    assert not confirm.get_sensitive()
+    code = getpass.getpass("BLASTO_GUI_CODE ")
+    entry.set_text(phrase + " " + code)
 assert confirm.get_sensitive()
 confirm.clicked()
 assert window.busy

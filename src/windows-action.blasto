@@ -1,0 +1,50 @@
+// Dual boot has a separate write policy. No outcome authorizes rewriting GPT.
+import { minimumMiB } from "./plan.blasto";
+
+function decide(platform: string, profile: string, capacityMiB: u64, state: string, reply: string): string {
+    if (reply === "cancel") {
+        return "cancelled";
+    }
+    if (platform !== "windows-uefi-reserved") {
+        return "unsupported-layout";
+    }
+    const minimum = minimumMiB(profile);
+    if (minimum === 0 || capacityMiB < minimum + 128) {
+        return "unsupported-size";
+    }
+    if (capacityMiB !== 16384 && capacityMiB !== 32768 && capacityMiB !== 65536 && capacityMiB !== 131072) {
+        return "unsupported-size";
+    }
+    if (state === "occupied") {
+        return "preserve-existing";
+    }
+    if (state === "reserved" && reply === "inspect") {
+        return "review-reservation";
+    }
+    if (reply !== "matched") {
+        return "require-windows-code";
+    }
+    if (state === "reserved") {
+        return "inspect-both-partitions";
+    }
+    if (state === "empty-pair") {
+        return "install-in-pair";
+    }
+    if (state === "checkpoint-and-loader") {
+        return "add-boot-choice";
+    }
+    return "unknown-state";
+}
+
+function main(platform: string, profile: string, capacityMiB: u64, state: string, reply: string): void {
+    console.log(decide(platform, profile, capacityMiB, state, reply));
+}
+
+test(decide("blank", "core", 32768, "reserved", "matched") === "unsupported-layout");
+test(decide("windows-uefi-reserved", "desktop", 16384, "reserved", "inspect") === "review-reservation");
+test(decide("windows-uefi-reserved", "desktop", 32768, "reserved", "matched") === "inspect-both-partitions");
+test(decide("windows-uefi-reserved", "core", 65536, "empty-pair", "matched") === "install-in-pair");
+test(decide("windows-uefi-reserved", "core", 131072, "occupied", "matched") === "preserve-existing");
+test(decide("windows-uefi-reserved", "desktop", 32768, "empty-pair", "cancel") === "cancelled");
+test(decide("windows-uefi-reserved", "desktop", 32768, "checkpoint-and-loader", "matched") === "add-boot-choice");
+test(decide("windows-uefi-reserved", "desktop", 32768, "checkpoint-and-loader", "pending") === "require-windows-code");
