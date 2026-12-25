@@ -51,6 +51,12 @@ docker image load --input blasto-cli-amd64.docker.tar
 
 Run `scripts/container-inventory` as a regular user in the same checkout, with the original tool packages in `out/`. It compares both saved image formats and prepares separate [review folders](release/INVENTORY.md#cli-containers) under `out/inventory-cli/`. These include Debian source versions, copied Blasto file checksums, package notices and common license files. They are for local review. Keep the original images and build inputs until release review is complete.
 
+### CLI image test results
+
+On December 25, 2026 UTC, the local images built with `blasto-hw` 0.5.0-1 passed on both CPUs. The test host ran amd64 directly and arm64 through QEMU user emulation. Both Docker saves and both targets of the combined OCI archive passed the same three Wi-Fi checks after import. The adviser and both scripts matched the build in all six runs. The earlier images with 0.4.0-1 reported an invalid observation for a software block.
+
+Each new archive inventory listed 78 Debian packages and six copied files. No package notice was missing. These local checks cover file content and CLI behavior. Distribution review, signing and Docker Hub publication remain open.
+
 ## Choose Docker in setup
 
 Use this option to run containers **inside a Core or Desktop VM**. The standard ISO leaves Docker off. A developer build adds an unchecked option to [graphical and terminal setup](INSTALL.md#optional-docker-engine). The local owner can manage the daemon through sudo. No Docker Hub login, Blasto plan or trial is required. The system service starts on boot only if selected.
