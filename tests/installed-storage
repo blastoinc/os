@@ -12,7 +12,7 @@ if [[ $target == /dev/nvme0n1 ]];then prefix+=p;fi
 [[ $(findmnt -nro SOURCE -M /boot/efi) == "${prefix}1" ]]
 [[ $(findmnt -nro SOURCE -M /) == "${prefix}2[/@root]" ]]
 [[ $(findmnt -nro SOURCE -M /home) == "${prefix}2[/@home]" ]]
-[[ $(findmnt -nro UUID -M /) == "$(cat /etc/blasto-root)" ]]
+[[ $(findmnt -nro UUID -M /) == "$(sudo -n cat /etc/blasto-root)" ]]
 node=$(readlink -e "/sys/block/$1")
 while [[ $node == /sys/devices/* ]]; do
     if [[ -L $node/driver && $(basename "$(readlink -e "$node/driver")") == "${3:?}" ]]; then

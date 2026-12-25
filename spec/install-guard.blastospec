@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guard.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Check the fixed virtual device, full byte scan and identity through partitioning and formatting.",
   "inputs": {
-    "scenario": {"min":0,"max":22,"unit":"guard-case"}
+    "scenario": {"min":0,"max":43,"unit":"guard-case"}
   },
   "output": {"min":0,"max":1,"unit":"guard-result"},
   "examples": [
@@ -30,6 +30,27 @@
     {"id":"removed-after-gpt","rule":"Stop before formatting if the disk changes after partitioning.","inputs":{"scenario":19},"expected":1},
     {"id":"removed-after-fat","rule":"Refuse Btrfs creation if the disk changes after FAT setup.","inputs":{"scenario":20},"expected":1},
     {"id":"mapping-changed","rule":"Reject a replacement of the temporary mapping.","inputs":{"scenario":21},"expected":1},
-    {"id":"held-open","rule":"Use the scanned descriptor through both formats and flushes.","inputs":{"scenario":22},"expected":0}
+    {"id":"held-open","rule":"Use the scanned descriptor through both formats and flushes.","inputs":{"scenario":22},"expected":0},
+    {"id":"qemu-nvme","rule":"Accept the tagged first QEMU NVMe namespace.","inputs":{"scenario":23},"expected":0},
+    {"id":"qemu-sata","rule":"Accept the tagged QEMU disk on AHCI.","inputs":{"scenario":24},"expected":0},
+    {"id":"qemu-scsi","rule":"Accept tagged VirtIO SCSI.","inputs":{"scenario":25},"expected":0},
+    {"id":"qemu-pvscsi","rule":"Accept tagged emulated PVSCSI on amd64.","inputs":{"scenario":26},"expected":0},
+    {"id":"arm-pvscsi","rule":"Reject PVSCSI on arm64.","inputs":{"scenario":27},"expected":1},
+    {"id":"bare-device","rule":"Refuse a tag without virtualization.","inputs":{"scenario":28},"expected":1},
+    {"id":"untagged-nvme","rule":"Reject a missing NVMe serial.","inputs":{"scenario":29},"expected":1},
+    {"id":"nvme-vendor","rule":"Reject an unexpected NVMe vendor.","inputs":{"scenario":30},"expected":1},
+    {"id":"nvme-other","rule":"Reject a second NVMe controller.","inputs":{"scenario":31},"expected":1},
+    {"id":"nvme-driver","rule":"Require the NVMe transport.","inputs":{"scenario":32},"expected":1},
+    {"id":"nvme-model","rule":"Require the exact NVMe model.","inputs":{"scenario":33},"expected":1},
+    {"id":"unknown-cpu","rule":"Reject an unsupported CPU.","inputs":{"scenario":34},"expected":1},
+    {"id":"ahci-vendor","rule":"Require the ATA vendor for SATA.","inputs":{"scenario":35},"expected":1},
+    {"id":"tag-conflict","rule":"Refuse a SCSI tag on SATA.","inputs":{"scenario":36},"expected":1},
+    {"id":"kvm-extra","rule":"Keep new test tags restricted to QEMU.","inputs":{"scenario":37},"expected":1},
+    {"id":"second-scsi","rule":"Reject a second SCSI device name.","inputs":{"scenario":38},"expected":1},
+    {"id":"suffix","rule":"Check the complete tag.","inputs":{"scenario":39},"expected":1},
+    {"id":"no-transport","rule":"Reject missing transport evidence.","inputs":{"scenario":40},"expected":1},
+    {"id":"two-transports","rule":"Reject ambiguous transport evidence.","inputs":{"scenario":41},"expected":1},
+    {"id":"model-suffix","rule":"Check the complete SATA model.","inputs":{"scenario":42},"expected":1},
+    {"id":"unknown-machine","rule":"Refuse unrecognized virtualization.","inputs":{"scenario":43},"expected":1}
   ]
 }

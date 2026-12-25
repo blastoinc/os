@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "operation": "os.vm.install-storage.v1",
+  "revision": 1,
+  "purpose": "Select a tagged disk controller and an isolated boot path for a fresh Core VM.",
+  "inputs": {
+    "scenario": {"min":0,"max":17,"unit":"storage-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"storage-mode"},
+  "examples": [
+    {"id":"virtio","rule":"Use a tagged VirtIO block device.","inputs":{"scenario":0},"expected":1},
+    {"id":"nvme","rule":"Attach the test disk to emulated NVMe.","inputs":{"scenario":1},"expected":2},
+    {"id":"sata","rule":"Attach the test disk to AHCI.","inputs":{"scenario":2},"expected":3},
+    {"id":"scsi","rule":"Use a separate VirtIO SCSI controller for storage.","inputs":{"scenario":3},"expected":4},
+    {"id":"pvscsi","rule":"Allow PVSCSI emulation on amd64.","inputs":{"scenario":4},"expected":5},
+    {"id":"unsupported-arm","rule":"Refuse PVSCSI emulation on arm64.","inputs":{"scenario":5},"expected":0},
+    {"id":"unknown-storage","rule":"Reject an unknown controller.","inputs":{"scenario":6},"expected":0},
+    {"id":"unknown-cpu","rule":"Reject an unsupported CPU.","inputs":{"scenario":7},"expected":0},
+    {"id":"desktop","rule":"Limit controller exercises to Core.","inputs":{"scenario":8},"expected":0},
+    {"id":"existing","rule":"Reject an existing installation.","inputs":{"scenario":9},"expected":0},
+    {"id":"gui","rule":"Reject a graphical exercise.","inputs":{"scenario":10},"expected":0},
+    {"id":"apps","rule":"Do not mix in application provisioning.","inputs":{"scenario":11},"expected":0},
+    {"id":"transaction","rule":"Refuse another simultaneous recovery test.","inputs":{"scenario":12},"expected":0},
+    {"id":"network","rule":"Keep controller tests offline.","inputs":{"scenario":13},"expected":0},
+    {"id":"replace","rule":"Do not switch the target mid-install.","inputs":{"scenario":14},"expected":0},
+    {"id":"kernel","rule":"Do not attach additional kernel media.","inputs":{"scenario":15},"expected":0},
+    {"id":"connected","rule":"Reject a connected QEMU launch.","inputs":{"scenario":16},"expected":0},
+    {"id":"disk-only","rule":"Boot the installed NVMe disk without installation media.","inputs":{"scenario":17},"expected":2}
+  ]
+}
