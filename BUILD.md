@@ -183,6 +183,19 @@ Each command runs two offline UEFI boots with a fresh firmware state. It attache
 
 This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
 
+### Test Desktop input and sound
+
+Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.
+
+```sh
+python3 tests/desktop-devices.py amd64
+python3 tests/desktop-devices.py arm64
+```
+
+The [runner](tests/desktop-devices.py) checks the local ISO checksum before and after the run. It waits for LXQt and a [temporary GTK window](tests/desktop_devices_guest.py) before sending a pointer movement and a left click. The guest verifies a short test word one character at a time. It then selects a PipeWire ALSA output and plays two generated tones. QEMU sends this output only to a local WAV file. No host microphone or sound server is used.
+
+Keep `out/desktop-ARCH/devices-*/` private. Each run uses a new directory with the guest console and the emulated playback. The [signal check](tests/desktop_devices.py) requires at least four 50 ms blocks at 440 Hz followed by four at 880 Hz, with both stereo channels matching each block. This tolerates scheduling pauses during software emulation. It does not measure dropout rate, latency, physical sound quality or microphone support.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.

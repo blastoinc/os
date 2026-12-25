@@ -40,6 +40,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Power interruption during restore](recovery-restore-interruption.blastospec) | Check both root trees and home after a stop | QEMU controls, checkpoint identity and data markers |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
@@ -180,6 +181,10 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Removable live media
 
 [os.live.removable.v1](live-removable.blastospec) checks the [QEMU launcher](../scripts/vm) with synthetic ISO paths and a temporary argument recorder. Cases 0–10 check USB and optical attachment, missing media, directories, symlinks and unsupported modes. Cases 11–22 check serial evidence. Revision 2 recognizes a carriage return after a terminal mode change. The [host runner](../tests/removable_fixture.py) reports 0 for refusal, 1 for USB and 2 for optical. Use [the guest exercise](../BUILD.md#boot-the-iso-from-emulated-usb-storage) for full boot coverage.
+
+### Desktop input and sound
+
+[os.live.devices.v1](live-devices.blastospec) covers the [QEMU wrapper](../scripts/vm) and the [input and stereo recording checks](../tests/desktop_devices.py). The [fixture](../tests/desktop_devices_fixture.py) records launcher arguments in a temporary tree for cases 0–7. Cases 8–19 exercise pointer bounds and button and key transitions. Cases 20–33 check stereo PCM waveforms, including silence, phase changes, missing channels and incomplete signals. Cases 34–40 exercise the actual [guest input check](../tests/desktop_devices_guest.py) as each letter arrives. Output 0 means refusal, 1 means the device check passed and 2 means an ordinary Desktop boot with its usual input devices. Run the [full guest test](../tests/desktop-devices.py) separately to demonstrate actual interaction in QEMU.
 
 ### Fresh live filesystem
 

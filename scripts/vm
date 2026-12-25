@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb}
-mode=${2:?choose provision, offline, isolated, live or live-usb}
+arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb|live-devices}
+mode=${2:?choose provision, offline, isolated, live, live-usb or live-devices}
 share=${QEMU_SHARE:-/usr/share}
 if [[ -n ${QEMU_SHARE:-} && -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
     export QEMU_MODULE_DIR=${QEMU_MODULE_DIR:-$share/../lib/x86_64-linux-gnu/qemu}
@@ -46,8 +46,9 @@ case "$mode" in
         cp --reflink=auto "out/cache/$base" "$disk"
         args+=(-drive "if=none,id=seed,format=raw,readonly=on,file=$dir/seed.img"
                -device "virtio-blk-pci,drive=seed,addr=0x2") ;;
-    live|live-usb)
+    live|live-usb|live-devices)
         [[ $profile == desktop || $profile == core ]]
+        [[ $mode != live-devices || $profile == desktop ]]
         memory=2048
         medium=$dir/blasto-$profile-$arch.iso
         if [[ ! -s $medium || ! -f $medium || -L $medium ]]; then
@@ -85,7 +86,21 @@ if [[ $profile != core ]]; then
                -device "virtio-blk-pci,drive=apps,addr=0x3")
     elif [[ $profile == desktop ]]; then
         display=${BLASTO_DISPLAY:-gtk}
-        args+=(-device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-tablet-pci)
+        args+=(-device virtio-gpu-pci)
+        if [[ $mode == live-devices ]]; then
+            # No audio input or host sound service. The test reads the guest
+            # output from a private WAV file after QEMU has closed it.
+            display=none
+            accel=tcg,thread=single
+            [[ ${BLASTO_QMP_FD:-} =~ ^[0-9]+$ && ${3:-} =~ ^devices-[a-f0-9]{16}$ ]]
+            mkdir -m 700 "$dir/$3"
+            args+=(-device qemu-xhci,id=usb
+                   -device usb-kbd,bus=usb.0 -device usb-tablet,bus=usb.0
+                   -audiodev "wav,id=output,path=$dir/$3/playback.wav"
+                   -device intel-hda,id=sound -device hda-output,bus=sound.0,audiodev=output)
+        else
+            args+=(-device virtio-keyboard-pci -device virtio-tablet-pci)
+        fi
     fi
 fi
 if [[ $mode == isolated || $mode == provision ]]; then
