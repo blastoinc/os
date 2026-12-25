@@ -5,7 +5,6 @@ import base64
 import gzip
 import json
 import os
-import re
 from pathlib import Path
 import selectors
 import socket
@@ -54,7 +53,9 @@ def poweroff(sock, screenshot=None, desktop_console=None):
 
 
 def removable_boot(data):
-    marks = re.findall(rb"^(BLASTO_MEDIA [^\r\n]+|BLASTO_USB_READY)\r?$", data, re.M)
+    # A login shell may send a carriage return after resetting terminal
+    # modes just before the first line printed by the guest check.
+    marks = [line for line in data.splitlines() if line.startswith((b"BLASTO_MEDIA ", b"BLASTO_USB_READY"))]
     return marks == [b"BLASTO_MEDIA /dev/sda", b"BLASTO_USB_READY"]
 
 

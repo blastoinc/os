@@ -292,7 +292,7 @@ RUNNERS = {
         "scenario": span("preview-case", 31),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
-        "scenario": span("removable-case", 20),
+        "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),

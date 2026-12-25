@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.removable.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Exercise a read-only emulated USB boot from the existing hybrid ISO without attaching a physical device.",
   "inputs": {
-    "scenario": {"min":0,"max":20,"unit":"removable-case"}
+    "scenario": {"min":0,"max":22,"unit":"removable-case"}
   },
   "output": {"min":0,"max":2,"unit":"removable-result"},
   "examples": [
@@ -28,6 +28,8 @@
     {"id":"optical","rule":"Refuse evidence from the optical path.","inputs":{"scenario":17},"expected":0},
     {"id":"partition","rule":"Refuse a partition in place of the exact whole disk.","inputs":{"scenario":18},"expected":0},
     {"id":"duplicate","rule":"Reject duplicate guest markers.","inputs":{"scenario":19},"expected":0},
-    {"id":"partial","rule":"Require an exact guest result.","inputs":{"scenario":20},"expected":0}
+    {"id":"partial","rule":"Require an exact guest result.","inputs":{"scenario":20},"expected":0},
+    {"id":"terminal","rule":"Read the first guest line after a shell terminal-mode reset and carriage return.","inputs":{"scenario":21},"expected":1},
+    {"id":"prefix","rule":"Reject a marker embedded in ordinary text.","inputs":{"scenario":22},"expected":0}
   ]
 }

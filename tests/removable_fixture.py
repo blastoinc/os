@@ -15,7 +15,8 @@ def measure(arch, case):
         evidence = (device + proof, b"", device, proof, proof + device,
                     device + device + proof, device.replace(b"sda", b"sr0") + proof,
                     device.replace(b"sda", b"sda1") + proof, device + proof + proof,
-                    device + proof.replace(b"READY", b"READY_EXTRA"))[case - 11]
+                    device + proof.replace(b"READY", b"READY_EXTRA"),
+                    device + b"\x1b[?2004l\r" + proof, device + b"prefix " + proof)[case - 11]
         return int(boot.removable_boot(evidence))
     with TemporaryDirectory() as temp:
         folder = Path(temp)
