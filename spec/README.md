@@ -92,9 +92,17 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.desktop.branding.v1` verifies the official files using the host staging script for each guest build. Cases 0 through 5 cover original artwork, a missing wordmark, changed icon, missing checksum, symbolic link and occupied destination. Results 0 and 1 indicate accepted and refused. This check needs no display. Run `python3 tests/branding.py` with Inkscape to check the rendered desktop as well.
 
+### Blasto package updates
+
+[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.
+
 ### Offline recovery
 
 `os.recovery.restore.v1` runs the actual restore routine against two fixture sets. Linux exchanges real temporary directories. The test substitutes Btrfs observations and clone creation. Cases 0 through 10 exercise the normal path, cancellation, wrong disk, wrong ID, an active mount before or during recovery, invalid source, read-only or changed clone, failed sync and lock contention. Results 0 through 6 mean switched, unconfirmed, mounted, invalid source, invalid clone, interrupted and busy. Every refusal must leave the current root in place. Run the [real Btrfs guest tests](../RECOVERY.md) separately.
+
+### Optional VM hosting
+
+[os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
 
 ### Disk exports
 
@@ -117,11 +125,3 @@ The final three [upstream input cases](upstream-inputs.blastospec) run the refre
 [os.apps.selection.v1](apps-selection.blastospec) measures the native Blasto decision for each product. Products 0 through 6 are Vibe, Pulse, Bots, Node, Command Center, Core and unknown. Choices 0 through 3 mean skip, create a link, install a matching package and unknown. Edition 0 is Core, 1 Desktop, 2 unknown. Bundle values are absent, amd64, arm64 and unknown. Output 0 through 8 means skip, exact service URL, exact package name, unknown product, Desktop required, unknown CPU, unknown action, unavailable package and wrong package CPU.
 
 [os.apps.bundle.v1](apps-bundle.blastospec) runs the staging code with two data-only Debian packages built from [test fixtures](../tests/stack_fixture.py) for each target. Both the signed package list and individual detached signatures use test certificates. Only public test certificates and test signatures are in Git. Result 0 requires the exact file set after verification. Result 1 must leave no staged output or preserve the prior one. Never use test keys or these data-only packages in product media.
-
-## Optional VM hosting
-
-[os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
-
-## Blasto package updates
-
-[os.updates.channel.v1](updates-channel.blastospec) exercises the [archive builder](../release/channel.py) on the two actual Debian guest packages. The [cases](../tests/channel_fixture.py) measure binary selection, matching versions, exact metadata, expiry, index checksums, bypass attempts with other filenames and installed size limits. Output 1 means complete indexes for both CPU targets and a matching release. Output 0 means rejected input. Run the [independent signing and APT tests](../release/README.md#reproduce-offline-tests) to verify the publisher, download and checkpoint paths.

@@ -51,10 +51,14 @@ test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
 if command -v rustc || command -v blasto; then exit 1; fi
 blasto-hw | grep -F '[absent]'
-# Fresh test profiles intentionally omit a nested hypervisor.
-blasto-vm-host | grep -F '[emulator]'
-blasto-vm-host arm64 | grep -F '[emulator]'
-blasto-vm-host amd64 | grep -F '[emulator]'
+# Fresh test profiles omit a nested hypervisor. A previous development
+# disk can still run the rest of the offline and live checks.
+tools=$(dpkg-query -W -f='${Version}' blasto-hw)
+if dpkg --compare-versions "$tools" ge 0.4.0-1; then
+    blasto-vm-host | grep -F '[emulator]'
+    blasto-vm-host arm64 | grep -F '[emulator]'
+    blasto-vm-host amd64 | grep -F '[emulator]'
+fi
 /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
