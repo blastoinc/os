@@ -1,5 +1,6 @@
 """Offline, explicit desktop product choices. No account or service credentials."""
 from dataclasses import dataclass, field
+from itertools import groupby
 import os
 import re
 from pathlib import Path
@@ -25,6 +26,7 @@ class Plan:
     links: dict
     trial: bool
     files: dict = field(default_factory=dict)
+    steps: tuple = ()
 
 
 def catalogue(profile, arch):
@@ -58,7 +60,8 @@ def dependencies(apps, arch, base, runtime):
     """Only add selected dependencies absent from the immutable base."""
     needed = set()
     for app in apps.values():
-        for dep in control(app.file, "Depends").split(","):
+        requirements = ",".join(control(app.file, field) for field in ("Pre-Depends", "Depends"))
+        for dep in requirements.split(","):
             name = re.split(r"[\s:(]", dep.strip(), maxsplit=1)[0]
             if name in LIBRARIES:
                 needed.add(name)
@@ -103,14 +106,41 @@ def simulate(files, arch, base):
         result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 stdin=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C"), timeout=120)
 
-    def actions(action):
-        return [row.split()[1].split(":")[0] for row in result.stdout.splitlines()
-                if row.startswith(action + " ")]
-    order = actions("Inst")
-    require(result.returncode == 0 and not actions("Remv") and len(order) == len(wanted)
-            and set(order) == wanted == set(actions("Conf")),
+    require(result.returncode == 0,
             "These apps cannot be installed together offline. Check dependencies or skip the apps.")
-    return order
+    return operations(result.stdout, wanted, arch)
+
+
+def operations(output, wanted, arch):
+    """Keep APT's early configuration steps, including Pre-Depends barriers."""
+    unpacked, configured, steps = set(), set(), []
+    for line in output.splitlines():
+        row = line.split()
+        if not row or row[0] not in ("Inst", "Conf", "Remv", "Purg"):
+            continue
+        require(row[0] in ("Inst", "Conf") and len(row) >= 2,
+                "Unexpected package operation.")
+        name, sep, cpu = row[1].partition(":")
+        require(name in wanted and (not sep or cpu == arch), "Unexpected package in the offline plan.")
+        if row[0] == "Inst":
+            require(name not in unpacked, "Duplicate package unpack.")
+            unpacked.add(name)
+        else:
+            require(name in unpacked and name not in configured, "Unexpected package configuration.")
+            configured.add(name)
+        steps.append((row[0], name))
+    require(wanted and unpacked == configured == wanted, "Incomplete offline package plan.")
+    return tuple(steps)
+
+
+def batches(plan):
+    for action, items in groupby(plan.steps, key=lambda step: step[0]):
+        names = [name for _, name in items]
+        if action == "Inst":
+            yield ["--unpack", *(plan.files[name].file for name in names)]
+        else:
+            require(action == "Conf", "Unexpected package operation.")
+            yield ["--configure", *names]
 
 
 def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,)):
@@ -128,14 +158,13 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
     # Leave room for EFI, filesystem overhead and a later system checkpoint.
     require(estimate > 0 and used + (estimate + 128 + 1024) * MIB <= disk.size,
             "Use a larger disk or select fewer apps.")
-    order = simulate(files, arch, BASE)
-    return Plan(plan.apps, plan.links, plan.trial, {name: files[name] for name in order})
+    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE))
 
 
 def apply(root, plan, progress):
     """Install authenticated packages into the new root before the first checkpoint."""
     if plan.apps:
-        require(set(plan.files) - LIBRARIES == {name + "-desktop" for name in plan.apps},
+        require(plan.steps and set(plan.files) - LIBRARIES == {name + "-desktop" for name in plan.apps},
                 "The product plan has not passed dependency checks.")
         progress("Installing " + ", ".join(PRODUCTS[name] for name in plan.apps))
         # Only trusted publishers can supply maintainer scripts. Isolate their
@@ -149,10 +178,10 @@ def apply(root, plan, progress):
             # An isolated procfs lets standard maintainer scripts observe the
             # guest kernel without binding the live system's processes or devices.
             args = ["unshare", "--net", "--pid", "--fork", "--kill-child",
-                    f"--mount-proc={root}/proc", "--", "dpkg", f"--root={root}", "--install",
-                    *(item.file for item in plan.files.values())]
-            subprocess.run(args, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"),
-                           check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=900)
+                    f"--mount-proc={root}/proc", "--", "dpkg", f"--root={root}"]
+            for batch in batches(plan):
+                subprocess.run([*args, *batch], env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"),
+                               check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=900)
         finally:
             policy.unlink()
         for name, item in plan.files.items():

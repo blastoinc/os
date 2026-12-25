@@ -151,8 +151,8 @@ RUNNERS = {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
-        "scenario": span("setup-case", 24),
-    }, span("setup-result", 8), lambda run, v: run("setup", v["scenario"])),
+        "scenario": span("setup-case", 33),
+    }, span("setup-result", 9), lambda run, v: run("setup", v["scenario"])),
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),

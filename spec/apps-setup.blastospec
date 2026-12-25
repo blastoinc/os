@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.apps.setup.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify offline package resolution, service-controlled signup links, opt-out and independence of recovery.",
   "inputs": {
-    "scenario": {"min":0,"max":24,"unit":"setup-case"}
+    "scenario": {"min":0,"max":33,"unit":"setup-case"}
   },
-  "output": {"min":0,"max":8,"unit":"setup-result"},
+  "output": {"min":0,"max":9,"unit":"setup-result"},
   "examples": [
     {"id":"skip","rule":"Default Desktop installation needs no app files.","inputs":{"scenario":0},"expected":0},
     {"id":"links","rule":"Product information and service signup links remain distinct.","inputs":{"scenario":1},"expected":2},
@@ -32,6 +32,15 @@
     {"id":"arbitrary","rule":"Reject a package path in place of a product ID.","inputs":{"scenario":21},"expected":1},
     {"id":"tampered-link","rule":"Reject user-supplied web addresses.","inputs":{"scenario":22},"expected":1},
     {"id":"conflict","rule":"Stop an invalid action on an otherwise valid product.","inputs":{"scenario":23},"expected":1},
-    {"id":"empty-core","rule":"An offline console installation can skip all products.","inputs":{"scenario":24},"expected":0}
+    {"id":"empty-core","rule":"An offline console installation can skip all products.","inputs":{"scenario":24},"expected":0},
+    {"id":"app-pre-depends","rule":"Configure the first app before unpacking a dependent app.","inputs":{"scenario":25},"expected":9},
+    {"id":"pre-depends-missing","rule":"Refuse a missing pre-dependency without changing a disk.","inputs":{"scenario":26},"expected":1},
+    {"id":"library-pre-depends","rule":"Configure a required bundled library before unpacking its app.","inputs":{"scenario":27},"expected":9},
+    {"id":"early-conf","rule":"Reject configuration before unpacking.","inputs":{"scenario":28},"expected":1},
+    {"id":"duplicate-conf","rule":"Reject repeated configuration.","inputs":{"scenario":29},"expected":1},
+    {"id":"incomplete-conf","rule":"Reject incomplete configuration.","inputs":{"scenario":30},"expected":1},
+    {"id":"removal","rule":"Refuse package removal in the simulated plan.","inputs":{"scenario":31},"expected":1},
+    {"id":"foreign-operation","rule":"Refuse package steps for another CPU.","inputs":{"scenario":32},"expected":1},
+    {"id":"unplanned-package","rule":"Never run dpkg for an unselected package.","inputs":{"scenario":33},"expected":1}
   ]
 }
