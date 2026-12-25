@@ -60,6 +60,21 @@ Repeat with `arm64`. The cache step needs network access. The exporter works off
 
 The local checksum file checks for accidental changes during handling. Keep it with the reviewed package set on trusted media. It cannot authenticate a third-party download. The base installation already supplies Btrfs tools. These package files contain no container image or Docker Hub credentials.
 
+## Check container data after rollback
+
+Blasto installs the system, Docker data and containerd data on separate Btrfs subvolumes. Restoring a system checkpoint leaves images and named volumes at their **current** state. Back up databases and other stateful workloads separately. An older engine or application may not understand newer on-disk data.
+
+Use a fresh [Core test disk](INSTALL.md#reproduce-the-checks), a matching ISO and the trusted Docker profile cache. The cache needs a network connection during preparation. The test VM runs offline.
+
+```sh
+scripts/cache-profile amd64 docker
+python3 tests/install-vm.py amd64 --docker-recover --timeout 4800
+```
+
+Repeat with `arm64`. The [test](tests/installed-docker) installs seven Debian packages from read-only media into the guest with APT, checks the automatic checkpoint, then takes a new checkpoint with Docker installed. It makes a new image and named volume **after** that checkpoint. The live ISO restores the root. On reboot the harness compares the package database hash and image ID, starts Compose without pulling, reads the volume and checks that the ordinary account cannot write to the daemon socket. It keeps the test disk for local inspection. Use a new test directory for a repeat run.
+
+This test covers the same Engine version on both sides of a restore. It does not exercise database consistency during a crash, an engine downgrade, external volume drivers or a registry.
+
 ## Docker Hub release procedure
 
 **No public image is advertised yet.** Keep Docker Hub downloads alongside the platform-specific VM downloads. Publish immutable version tags after the [distribution review](LICENSING.md), with source, component notices, signed checksums, package inventories and test evidence for the exact files. Confirm the project controls the destination namespace and repository. Keep registry credentials out of Git and build contexts.
