@@ -22,6 +22,7 @@ import app_media_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
+import home_setup_fixture
 import recovery_fixture
 from vm_fixture import connection
 import container_fixture
@@ -298,6 +299,9 @@ RUNNERS = {
     "docker-recovery": ("os.docker.recovery.v1", {
         "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
+    "install-encrypted-home": ("os.install.encrypted-home.v1", {
+        "scenario": span("home-case", 43),
+    }, span("home-result", 4), lambda run, v: run("encrypted-home", v["scenario"])),
     "install-home-packages": ("os.install.home-packages.v1", {
         "scenario": span("home-package-case", 22),
     }, span("home-package-result", 1), lambda run, v: run("home-packages", v["scenario"])),
@@ -342,6 +346,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "encrypted-home":
+            return home_setup_fixture.exercise(target, *args)
         if tool == "home-packages":
             return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":

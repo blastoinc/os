@@ -32,7 +32,7 @@ def example(work, source, arch, case):
         (tree / "DEBIAN").mkdir(parents=True)
         (tree / "DEBIAN").chmod(0o755)
         (tree / "DEBIAN/control").write_text(
-            f"Package: {label}\nVersion: {version}\nArchitecture: {cpu}\n"
+            f"Package: {label}\nVersion: {version}\nArchitecture: {cpu}\nInstalled-Size: 1\n"
             "Maintainer: Test <example@example.invalid>\nDescription: Test data only\n")
         (tree / "sample").write_text(name)
         file = source / filename
