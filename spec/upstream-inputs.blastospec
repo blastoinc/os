@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "operation": "os.upstream.inputs.v1",
+  "revision": 1,
+  "purpose": "Only build a Debian 13 seed from one complete set of reviewed cloud and package inputs.",
+  "inputs": {
+    "scenario": {"min":0,"max":13,"unit":"input-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"input-result"},
+  "examples": [
+    {"id":"current","rule":"Copy only reviewed packages even when the cache also contains obsolete versions.","inputs":{"scenario":0},"expected":0},
+    {"id":"upgrade","rule":"Read a new cloud revision and package versions without changing scripts.","inputs":{"scenario":1},"expected":0},
+    {"id":"cross-release","rule":"Reject cloud revisions mixed across CPUs.","inputs":{"scenario":2},"expected":1},
+    {"id":"duplicate-image","rule":"Reject ambiguous cloud images.","inputs":{"scenario":3},"expected":1},
+    {"id":"missing-package","rule":"Require the complete package list for each target.","inputs":{"scenario":4},"expected":1},
+    {"id":"duplicate-package","rule":"Reject an additional package version.","inputs":{"scenario":5},"expected":1},
+    {"id":"traversal","rule":"Keep package names inside the expected Debian pool directory.","inputs":{"scenario":6},"expected":1},
+    {"id":"stale","rule":"Fail when a cached package changed.","inputs":{"scenario":7},"expected":1},
+    {"id":"wrong-suite","rule":"Require Debian Trixie metadata.","inputs":{"scenario":8},"expected":1},
+    {"id":"expired","rule":"Refuse expired release metadata.","inputs":{"scenario":9},"expected":1},
+    {"id":"future","rule":"Reject a release date too far in the future.","inputs":{"scenario":10},"expected":1},
+    {"id":"hash","rule":"Verify the package index before parsing.","inputs":{"scenario":11},"expected":1},
+    {"id":"arch","rule":"Reject a package for another CPU.","inputs":{"scenario":12},"expected":1},
+    {"id":"index","rule":"Require both signed archive index entries.","inputs":{"scenario":13},"expected":1}
+  ]
+}

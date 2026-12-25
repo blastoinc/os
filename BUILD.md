@@ -41,6 +41,8 @@ The [BlastoSpec runner](spec/README.md) uses a separate test program with synthe
 
 ## Debian guest migration
 
+To propose a new base image or package set, follow the [upstream update guide](UPDATES.md#refreshing-build-inputs).
+
 These builds use the [Debian 13 generic images from 20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/) for amd64 and arm64. Keep the original upstream images read-only. Move old prototype output directories aside before using this checkout. The standard Debian kernels have matching initramfs images. Installing Btrfs tools enables the next round of recovery tests. The generic images have an ext4 root at sector 262144. The [Btrfs layout](RECOVERY.md) is a separate installer requirement.
 
 **Use disposable VMs only.** The console signs in a local preview user automatically. The password is locked. Do not expose the console, store sensitive files on these disks or copy initialized images to physical devices.
