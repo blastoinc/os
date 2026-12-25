@@ -227,7 +227,7 @@ RUNNERS = {
         "consent": span("stack-consent", 3),
     }, span("stack-action", 9), stack_action),
     "apps-setup-download": ("os.apps.setup-download.v1", {
-        "scenario": span("setup-download-case", 37),
+        "scenario": span("setup-download-case", 39),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
         "scenario": span("services-case", 41),

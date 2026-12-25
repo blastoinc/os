@@ -10,6 +10,12 @@ class BeforeWrite(RuntimeError):
     """Setup stopped before acquiring the disk for writing."""
 
 
+def edit_products(plan):
+    # Keep the disk and catalog, but invalidate consent-dependent review data
+    # before the owner can skip or choose a different set of products.
+    return dict(plan, downloads=None)
+
+
 def download_review(plan):
     order = plan.get("downloads")
     if not order:
