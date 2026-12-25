@@ -133,6 +133,8 @@ def status_reports(root):
     for rows, code, expected in [
         ("/ 1024\n/boot 144\n/boot/efi 32", 0, "Disk 1200 KiB"),
         ("/ 400\n/run/live/media 2048\n/run/live/base 8192", 0, "Temporary storage 400 KiB"),
+        ("/ 400\n/run/live/medium 2048", 0, "Temporary storage 400 KiB"),
+        ("/ 400\n/run/live/medium-backup 2048", 0, "Disk 400 KiB"),
         ("/ 1024", 1, None), ("/boot 100", 0, None), ("/ bad", 0, None),
     ]:
         df.write_text(f"#!/bin/sh\necho '{rows}'\nexit {code}\n")
@@ -145,7 +147,7 @@ def status_reports(root):
                 assert "within target" not in result.stdout
         else:
             assert result.returncode != 0 and "within target" not in result.stdout
-    print("5 status fixtures passed")
+    print("7 status fixtures passed")
 
 
 def probe(root):
