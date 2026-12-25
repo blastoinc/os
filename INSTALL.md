@@ -136,7 +136,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
-Allow extra space for package indexes, temporary downloads, application data and future updates. These are APT estimates from Debian 13.8. Your package versions and the security updates available at install time can change the totals.
+Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
 
 ### Downloads and recovery
 
