@@ -11,6 +11,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
+| [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
 | [Stack decisions](apps-stack-action.blastospec) | Separate preview, service consent and completion | Native Blasto action |
 | [Product metadata](apps-metadata.blastospec) | Keep payloads out of the image and isolate the test VM | Generated files and rejection paths |
 | [Download setup](apps-setup-download.blastospec) | Require Core for every app and delay the clients | Review, APT simulation and installed menu |
@@ -220,7 +221,9 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 ### Products during installation
 
-[os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients and an unsupported trial operation. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed and unknown. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action.
+[os.apps.development.v1](apps-development.blastospec) exercises [unsigned development](../tests/development_fixture.py) on both target CPUs. Results 0–5 mean rejection, staged digests, marked development catalog, compatible signed catalog, warning at build time and numeric root ownership. Results 6–13 mean warning in preview, approved download, offline skip, links only, saved handoff, service warning, signed review and refusal to launch services.
+
+[os.apps.stack-action.v1](apps-stack-action.blastospec) runs the [native policy](../src/stack-action.blasto). Steps are setup, services, clients, an unsupported trial operation and unsigned development. Verification states are missing, verified and wrong CPU. Login modes are preview, review and owner. Consent values are none, explicit full stack, completed, unknown and explicit development approval. Results 0–9 mean offline, Core required, review, owner required, download Stack Installer, keep pending, run installer, download clients, too many choices and unknown action. Result 10 allows unsigned development downloads only.
 
 [os.apps.metadata.v1](apps-metadata.blastospec) tests the [media builder and isolated QEMU options](../tests/metadata_fixture.py). Outputs 0–5 mean refusal, no metadata, verified pins, test pins with public test certificate, isolated adapter and refused VM command respectively.
 

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 sys.path.insert(0, str(ROOT / "apps"))
 from stack_gate import SERVICES
+from product_feed import UNSIGNED, WARNING
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
 ui["owner"].POLICY = (str(ROOT / "out/account-action-amd64"),)
 settings = Gtk.Settings.get_default()
@@ -29,10 +30,14 @@ sample = secrets.token_urlsafe(24)
 calls = []
 engine = False
 docker_calls = []
+unsigned = False
+development_calls = []
 phrase = "INSTALL vda c8454570"
 
 
-def request(action, confirmation, progress, apps, trial, account=None, docker=False):
+def request(action, confirmation, progress, apps, trial, account=None, docker=False, development=False):
+    development_calls.append(development)
+    assert development == (unsigned and action == "install" and bool(apps))
     docker_calls.append(docker)
     if action == "preview":
         assert account is None
@@ -46,7 +51,9 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
                      "command-center": "Command Center", "core": "Core"}
         downloads = {"services": SERVICES, "bytes": 209715200, "clients": ["vibe"]} if any(
             action.startswith("install") for action in apps.values()) else None
-        return {"warning": "", "downloads": downloads, "docker": "26" if engine else None, "products": {
+        if downloads and unsigned:
+            downloads["development"] = True
+        return {"warning": UNSIGNED if unsigned else "", "downloads": downloads, "docker": "26" if engine else None, "products": {
             key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
                   "version": "1" if key in ("vibe", "pulse", "node", "core") else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
@@ -297,3 +304,58 @@ wait(window, "Close")
 assert docker_calls[-3:] == [False, True, True]
 assert calls[-1] == ("install", phrase, {}, False)
 print("Independent GTK Docker opt-in, local owner, selection review and confirmation passed")
+
+assert not any(development_calls)
+engine, unsigned = False, True
+window.start_preview()
+wait(window, "Continue").clicked()
+wait(window, "Skip all")
+assert menus()["Vibe"].set_active_id("install")
+for attempt in range(3):
+    wait(window, "Continue").clicked()
+    allow = wait(window, "Allow unsigned build")
+    labels = [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
+    assert UNSIGNED in labels and WARNING in labels
+    risk, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+    assert not risk.get_active() and not allow.get_sensitive() and not window.development
+    if attempt == 0:
+        picture(window, "unsigned-development")
+        settings.set_property("gtk-application-prefer-dark-theme", True)
+        wait(window, "Allow unsigned build")
+        picture(window, "unsigned-development-dark")
+        settings.set_property("gtk-application-prefer-dark-theme", False)
+        wait(window, "Back").clicked()
+        wait(window, "Skip all")
+        assert menus()["Vibe"].get_active_id() == "install"
+        continue
+    risk.set_active(True)
+    assert allow.get_sensitive()
+    risk.set_active(False)
+    assert not allow.get_sensitive()
+    risk.set_active(True)
+    tab_through(window, [risk, allow, button(window, "Back"), button(window, "Cancel")])
+    allow.clicked()
+    review = wait(window, "Review setup")
+    assert window.development
+    if attempt == 1:
+        wait(window, "Back").clicked()
+        wait(window, "Skip all").clicked()
+        wait(window, "Review setup")
+        assert not window.development
+        assert next(w for w in widgets(window) if isinstance(w, Gtk.CheckButton)).get_sensitive()
+        wait(window, "Back").clicked()
+        wait(window, "Skip all")
+        assert menus()["Vibe"].set_active_id("install")
+
+for field in widgets(window):
+    if isinstance(field, Gtk.Entry):
+        field.set_text(sample)
+review.clicked()
+confirm = wait(window, "Install Blasto OS")
+assert UNSIGNED in [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
+entry, = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
+entry.set_text(phrase)
+confirm.clicked()
+wait(window, "Close")
+assert development_calls.count(True) == 1 and development_calls[-1]
+print("Unsigned development warning, explicit consent, Back, offline skip and confirmation passed")

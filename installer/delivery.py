@@ -32,7 +32,8 @@ class Review:
         if self.catalog is None:
             return None
         stack = self.catalog.subset(["core"])
-        return {"services": SERVICES, "bytes": sum(p.size for p in stack.entries.values()),
+        return {"services": SERVICES, "development": self.catalog.development,
+                "bytes": sum(p.size for p in stack.entries.values()),
                 "clients": [p for p in PRODUCTS if p in self.catalog.entries and p != "core"]}
 
 
@@ -41,7 +42,9 @@ def catalogue(profile, arch):
     if profile != "desktop" or (not file.exists() and not file.is_symlink()):
         return None, ""
     try:
-        return feed.Catalog.load(file, arch), ""
+        catalog = feed.Catalog.load(file, arch)
+        warning = feed.UNSIGNED + " • Blasto downloads are for disposable VMs only."
+        return catalog, warning if catalog.development else ""
     except (ValueError, OSError):
         return None, "The product catalog could not be verified. You can install offline or add links."
 
@@ -65,12 +68,20 @@ def review(actions, trial, disk, arch, catalog, docker, login="review", *,
     return Review(order, requested, engine, decision)
 
 
-def resolve(order, arch, folder, progress):
+def resolve(order, arch, folder, progress, *, development=False):
     requested = order.catalog
+    require(type(development) is bool and (not development or (requested and requested.development)),
+            "Development approval does not match the selected downloads.")
     files = dict(order.engine)
     apps = {}
     if requested:
         require(order.decision == "download-stack", "Review cannot download products.")
+        if requested.development:
+            # Only a reviewed owner plan can reach this decision.
+            decision = route(GATE, "development", len(order.selection.apps), "core" in requested.entries,
+                             "owner", "allow-dev" if development else "none")
+            require(decision == "allow-development", "Unsigned packages require explicit development approval.")
+            progress(feed.UNSIGNED + " • Temporary test use only.")
         pin = requested.entries["core"]
         ca = SERVICE / "product-test-ca.pem"
         if not ca.exists():
@@ -88,12 +99,12 @@ def resolve(order, arch, folder, progress):
 
 
 @contextmanager
-def confirmed(actions, trial, disk, arch, docker, login, progress):
+def confirmed(actions, trial, disk, arch, docker, login, progress, *, development=False):
     with tempfile.TemporaryDirectory(dir="/run", prefix="blasto-download-") as work:
         try:
             catalog, _ = catalogue(disk.profile, arch)
             order = review(actions, trial, disk, arch, catalog, docker, login)
-            plan = resolve(order, arch, Path(work), progress)
+            plan = resolve(order, arch, Path(work), progress, development=development)
         except (Refused, ValueError, OSError, subprocess.SubprocessError) as error:
             raise BeforeWrite(f"{error} Disk unchanged. Retry or skip products.") from error
         # Errors after this point must never be reported as a safe preflight failure.

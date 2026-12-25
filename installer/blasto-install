@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, "/usr/lib/blasto-live")
 from client import download_review, request
+from product_feed import development_banner
 import owner
 
 
@@ -154,8 +155,19 @@ def main():
         print("Disposable VM. The blasto user signs in automatically without administrator access.")
     else:
         print("Set a local password for blasto to sign in and use sudo. " + owner.PROMPT)
+    development = (plan.get("downloads") or {}).get("development", False)
+    if development:
+        print(development_banner())
     if options.preview:
         return
+    if development:
+        try:
+            approved = input("Type DEV to allow unsigned development packages or Enter to cancel > ")
+        except (EOFError, KeyboardInterrupt):
+            approved = ""
+        if approved != "DEV":
+            print("Cancelled. No changes made. Omit --app and --app-and-trial-link to install offline.")
+            return
     print("Type the following phrase to begin. Press Enter to cancel.")
     print(plan["confirmation"], flush=True)
     try:
@@ -169,7 +181,8 @@ def main():
     if account is None:
         print("Cancelled. No changes made.")
         return
-    result = request("install", answer, apps=apps, trial=options.trial, account=account, docker=options.docker)
+    result = request("install", answer, apps=apps, trial=options.trial, account=account, docker=options.docker,
+                     development=development)
     print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
     print("Shut down, eject the ISO and start the VM from its virtual disk.")
     if plan.get("downloads"):

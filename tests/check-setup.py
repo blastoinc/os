@@ -13,7 +13,7 @@ from unittest.mock import patch
 from setup_fixture import products, ROOT
 
 
-def cli(argv, reply=""):
+def cli(argv, reply="", *, unsigned=False):
     calls = []
     phrase = "INSTALL vda sample"
     installing = "--app" in argv or "--app-and-trial-link" in argv
@@ -22,7 +22,11 @@ def cli(argv, reply=""):
             "products": products.choices("desktop", inventory), "warning": "", "confirmation": phrase,
             "downloads": {"services": "Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing", "bytes": 1048577, "clients": ["vibe"]} if installing else None}
 
-    def call(action, confirmation="", *, apps, trial, account=None, docker=False):
+    if unsigned and view["downloads"]:
+        view["downloads"]["development"] = True
+
+    def call(action, confirmation="", *, apps, trial, account=None, docker=False, development=False):
+        assert development == (unsigned and installing and action == "install")
         assert docker == ("--docker" in argv)
         calls.append((action, apps, trial))
         if action == "preview":
@@ -33,7 +37,7 @@ def cli(argv, reply=""):
 
     run = runpy.run_path(str(ROOT / "installer/blasto-install"))["main"]
     out = StringIO()
-    with patch.dict(run.__globals__, {"request": call, "local_account": lambda preview: {"mode": "owner", "password": "test"}}), patch("builtins.input", return_value=reply), \
+    with patch.dict(run.__globals__, {"request": call, "local_account": lambda preview: {"mode": "owner", "password": "test"}}), patch("builtins.input", side_effect=iter(reply if isinstance(reply, tuple) else (reply,))), \
             patch.object(sys, "argv", ["blasto-install"] + argv), redirect_stdout(out), redirect_stderr(out):
         try:
             run()
@@ -53,6 +57,17 @@ assert cli(args + ["--preview-account"]) == ([], "rejected")
 calls, output = cli(args, "INSTALL vda sample")
 assert calls == [("preview", choices, True), ("install", choices, True)]
 assert "install app" in output and "trial signup link" in output and "product information link" in output
+assert "UNSIGNED" not in output
+for reply in ("", "dev", " DEV ", "SET UP SERVICES", "INSTALL vda sample"):
+    calls, output = cli(args, reply, unsigned=True)
+    assert calls == [("preview", choices, True)] and "Cancelled" in output
+    assert "UNSIGNED DEVELOPMENT BUILD" in output and "administrator" in output
+calls, output = cli(args + ["--preview"], (), unsigned=True)
+assert len(calls) == 1 and "UNSIGNED DEVELOPMENT BUILD" in output
+calls, output = cli(args, ("DEV", "INSTALL vda sample"), unsigned=True)
+assert calls == [("preview", choices, True), ("install", choices, True)]
+calls, output = cli(args, ("DEV", ""), unsigned=True)
+assert calls == [("preview", choices, True)] and "Cancelled" in output
 combo = ["--app-and-trial-link", "vibe", "--app", "pulse", "--link", "node"]
 choices = {"vibe": "install-link", "pulse": "install", "node": "link"}
 assert cli(combo + ["--preview-account"]) == ([], "rejected")

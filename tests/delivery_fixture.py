@@ -1,4 +1,5 @@
 """Exercise selection and the same package planning used by a live installer."""
+from dataclasses import replace
 from pathlib import Path
 import os
 import shutil
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from feed_fixture import CLIENTS, ROOT, feed, inputs
 from setup_fixture import products, Refused
 import delivery
-from stack_gate import SERVICES
+from stack_gate import SERVICES, route
 
 
 def native(arch, name):
@@ -25,8 +26,8 @@ def populate(root, arch):
     return feed.Catalog.load(root / "delivery/products.json", arch)
 
 
-def live(root, arch, case):
-    catalog = populate(root, arch)
+def live(root, arch, case, *, development=False, approval=False):
+    catalog = replace(populate(root, arch), development=development)
     service, base = root / "service", root / "base"
     service.mkdir()
     for name in ("stack.py", "stack_gate.py", "product_feed.py"):
@@ -66,6 +67,7 @@ def live(root, arch, case):
 
     with patch.object(delivery, "SERVICE", service), patch.object(products, "BASE", base), \
             patch.object(delivery, "GATE", (service / "absent" if case == 20 else gate[-1],)), \
+            patch.object(delivery, "route", lambda command, *args: route(gate, *args)), \
             patch.object(feed, "transfer", fetch), \
             patch.object(products.os, "statvfs", return_value=SimpleNamespace(
                 f_blocks=100, f_bavail=10**7, f_bfree=80, f_frsize=4096)):
@@ -80,6 +82,8 @@ def live(root, arch, case):
                    15: {"vibe": "install-link", "bots": "link"}, 16: {"core": "install"},
                    27: {"core": "link"}, 29: {"/tmp/other.deb": "install"},
                    32: {"vibe": "install", "core": "install"}, 37: {"bots": "link"}}
+        if development:
+            assert feed.UNSIGNED in warning
         actions = choices.get(case, {"vibe": "install"})
         login = "review" if case in (4, 5, 6, 17) else ("preview" if case == 11 else "owner")
         review = delivery.review(actions, 14 if case == 30 else case == 15, disk, arch, available,
@@ -91,12 +95,20 @@ def live(root, arch, case):
         assert review.selection.apps.keys() == selected and review.selection.links.keys() == links
         if review.decision == "review-stack" and case != 17:
             summary = review.summary()
+            assert summary["development"] is development
             assert summary["services"] == SERVICES and set(summary["clients"]) == selected - {"core"}
             assert summary["bytes"] == sum(p.size for p in catalog.subset(["core"]).entries.values())
             return 3
         if case in (33, 34):
             return boundary(root, arch, disk, review, case)
-        plan = delivery.resolve(review, arch, root, lambda msg: None)
+        messages = []
+        try:
+            plan = delivery.resolve(review, arch, root, messages.append, development=approval)
+        finally:
+            if approval is not bool(development and selected):
+                assert not transfers
+        if development and selected:
+            assert feed.UNSIGNED in messages[0]
         assert plan.links == review.selection.links and plan.trial == (case == 15)
         if not selected:
             assert not (plan.apps or plan.files or plan.followup or transfers or review.summary())
