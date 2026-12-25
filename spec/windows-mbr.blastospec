@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "operation": "os.windows.mbr.v1",
+  "revision": 1,
+  "purpose": "Recognize the Windows protective MBR while keeping both GPT copies authoritative.",
+  "inputs": {
+    "scenario": {"min":0,"max":14,"unit":"windows-mbr-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"windows-mbr-result"},
+  "examples": [
+    {"id":"exact-length","rule":"Allow the exact protective span on a small GPT.","inputs":{"scenario":0},"expected":1},
+    {"id":"windows-span","rule":"Accept the full 32-bit protective length written by Windows on a disk smaller than 2 TiB.","inputs":{"scenario":1},"expected":1},
+    {"id":"short-span","rule":"A protective span one sector short is not valid.","inputs":{"scenario":2},"expected":0},
+    {"id":"long-span","rule":"Reject an oversized protective span unless it is the Windows sentinel.","inputs":{"scenario":3},"expected":0},
+    {"id":"windows-start","rule":"The sentinel cannot change the start of the protective entry.","inputs":{"scenario":4},"expected":0},
+    {"id":"windows-hybrid","rule":"The sentinel cannot excuse a second MBR entry.","inputs":{"scenario":5},"expected":0},
+    {"id":"windows-primary","rule":"The sentinel still requires a valid primary GPT.","inputs":{"scenario":6},"expected":0},
+    {"id":"windows-backup","rule":"The sentinel still requires a matching backup table.","inputs":{"scenario":7},"expected":0},
+    {"id":"windows-active","rule":"Refuse a legacy active flag on the protective MBR.","inputs":{"scenario":8},"expected":0},
+    {"id":"windows-type","rule":"The sentinel is valid only for the protective partition type.","inputs":{"scenario":9},"expected":0},
+    {"id":"zero-span","rule":"Reject an empty protective span.","inputs":{"scenario":10},"expected":0},
+    {"id":"large-disk","rule":"Accept the saturated protective length on a 3 TiB GPT.","inputs":{"scenario":11},"expected":1},
+    {"id":"large-underflow","rule":"Reject an undersized protective marker on a 3 TiB disk.","inputs":{"scenario":12},"expected":0},
+    {"id":"missing-magic","rule":"Require the MBR end signature even when the protective length is all ones.","inputs":{"scenario":13},"expected":0},
+    {"id":"off-by-one","rule":"Reject a protective entry that starts in sector zero.","inputs":{"scenario":14},"expected":0}
+  ]
+}

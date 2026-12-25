@@ -74,7 +74,8 @@ If the menu fails, use the VM's one-time boot picker to start the original **Win
 Install the [build prerequisites](BUILD.md). `scripts/windows-setup` creates the unpaired Windows executable and the offline planner test program in `out/windows/`. On Windows, `scripts/windows-setup.ps1` builds `BlastoSetup.exe` with the Microsoft compiler. Local and CI builds stay unsigned. The [release workflow](docs/CODE_SIGNING.md) signs `BlastoSetup.exe` with Azure Artifact Signing. The GUI uses .NET Framework Windows Forms and the built-in [Windows Storage provider](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/createpartition-msft-disk). No third-party disk driver is required.
 
 - `scripts/check` exercises [the Windows planner](spec/windows-setup.blastospec) under Mono with in-memory storage for each kit architecture. The screenshot uses that same fixture.
-- [Windows CI](tests/windows/test.ps1) builds with the Microsoft compiler. It attaches a newly created temporary VHDX, creates synthetic partition entries, and uses the same Storage provider calls to reserve and re-read both new partitions. The test binary can select only a non-system file-backed virtual disk matching its generated ID and size.
+- [Windows CI](tests/windows/test.ps1) builds with the Microsoft compiler. It attaches a new 96 GiB VHDX with a 91 GiB NTFS test volume and a recovery partition. Setup must refuse a 32 GiB request. The test harness models the owner's separate Disk Management step by shrinking this **temporary volume** to 57 GiB. Only then may the wizard's Storage provider reserve the pair. A marker file, NTFS health, existing partition records and the Windows installation code are checked.
+- The test binary accepts only a non-system file-backed virtual disk matching its generated ID and size. The [read-only test adapter](tests/windows/InspectVhdx.py) opens the detached VHDX as a file. It passes the real GPT and NTFS metadata through the live installer's parser. No test on this file proves that Windows itself can boot or that a shrink on another disk will leave zero-filled space.
 - [The live tests](spec/windows-live.blastospec) compare the actual Windows planner with Linux inspection of a synthetic disk. [The native policy](src/windows-action.blasto) checks whether the installer may inspect, format or add a boot choice.
 
 ### Reproduce the offline VM exercise
@@ -97,6 +98,8 @@ The optional Core interruption check uses a separate fresh test disk. It seeds a
 Before claiming Windows support, record an actual Windows installation, both boot choices, cancellation, interruption and recovery on each target. See [the outstanding test](PLAN.md).
 
 ## Handoff format
+
+The protective MBR must have one inactive type `0xEE` entry starting at sector 1. Windows can write `0xFFFFFFFF` in the sector count even on small disks. The live installer accepts this value or the exact count after sector zero. It rejects other counts and extra entries. Both GPT copies must still agree and pass their checksums. Only the GPT records and measured device size define the partition boundaries.
 
 The type GUIDs are `d8225ec9-1512-4826-9104-05a9376faf34` for Blasto boot files and `622e59a7-8331-4eea-97a4-c3cdb76e9bf5` for the system. Both must be new, adjacent and aligned to 1 MiB. The code covers the disk and **every** partition, sorted by byte offset. Windows and Linux exchange no file on C:.
 

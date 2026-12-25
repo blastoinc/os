@@ -402,8 +402,11 @@ RUNNERS = {
     "windows-kit": ("os.windows.kit.v1", {
         "scenario": span("windows-kit-case", 30),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-mbr": ("os.windows.mbr.v1", {
+        "scenario": span("windows-mbr-case", 14),
+    }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
-        "scenario": span("windows-live-case", 57),
+        "scenario": span("windows-live-case", 58),
     }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
     "windows-action": ("os.windows.action.v1", {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
@@ -529,6 +532,8 @@ def measure(path, target):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":
             return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-mbr":
+            return windows_live_fixture.protective(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
