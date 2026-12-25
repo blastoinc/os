@@ -395,8 +395,8 @@ RUNNERS = {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
-        "scenario": span("measurement-case", 25),
-    }, span("measurement-result", 5), lambda run, v: run("installed-metrics", v["scenario"])),
+        "scenario": span("measurement-case", 36),
+    }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),

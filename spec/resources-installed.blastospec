@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.resources.installed.v1",
-  "revision": 1,
-  "purpose": "Read exactly one sample from a cold Btrfs boot and summarize five completed samples.",
+  "revision": 2,
+  "purpose": "Measure one installed Blasto or stock Debian boot and summarize five starts of the same system.",
   "inputs": {
-    "scenario": {"min":0,"max":25,"unit":"measurement-case"}
+    "scenario": {"min":0,"max":36,"unit":"measurement-case"}
   },
-  "output": {"min":0,"max":5,"unit":"measurement-result"},
+  "output": {"min":0,"max":6,"unit":"measurement-result"},
   "examples": [
     {"id":"core-window","rule":"Count idle and I/O wait separately from busy time on Core.","inputs":{"scenario":0},"expected":1},
     {"id":"desktop-window","rule":"Read the matching LXQt machine report.","inputs":{"scenario":1},"expected":1},
@@ -33,6 +33,17 @@
     {"id":"noisy","rule":"Do not take numbers from unrelated lines.","inputs":{"scenario":22},"expected":1},
     {"id":"unknown-profile","rule":"Refuse an unknown guest edition.","inputs":{"scenario":23},"expected":0},
     {"id":"unknown-cpu","rule":"Refuse an unsupported CPU.","inputs":{"scenario":24},"expected":0},
-    {"id":"duplicate-header","rule":"Reject an ambiguous guest identity.","inputs":{"scenario":25},"expected":0}
+    {"id":"duplicate-header","rule":"Reject an ambiguous guest identity.","inputs":{"scenario":25},"expected":0},
+    {"id":"debian-core","rule":"Read one offline Debian 13 console measurement with no Blasto budget verdict.","inputs":{"scenario":26},"expected":6},
+    {"id":"debian-desktop","rule":"Read one offline Debian 13 LXQt sample.","inputs":{"scenario":27},"expected":6},
+    {"id":"debian-foreign","rule":"Reject a reference with an unexpected machine architecture.","inputs":{"scenario":28},"expected":0},
+    {"id":"debian-version","rule":"Require the matching Debian major release.","inputs":{"scenario":29},"expected":0},
+    {"id":"reference-as-os","rule":"Do not treat a Debian reference as an installed Blasto system.","inputs":{"scenario":30},"expected":0},
+    {"id":"os-as-reference","rule":"Do not treat the product as a Debian reference.","inputs":{"scenario":31},"expected":0},
+    {"id":"extra-verdict","rule":"A stock Debian report cannot assert a Blasto budget verdict.","inputs":{"scenario":32},"expected":0},
+    {"id":"mixed-header","rule":"Reject samples containing two different operating system headers.","inputs":{"scenario":33},"expected":0},
+    {"id":"mixed-set","rule":"A five-boot summary cannot mix Debian reference and product records.","inputs":{"scenario":34},"expected":0},
+    {"id":"debian-five","rule":"Compute the stock reference range using five complete boots.","inputs":{"scenario":35},"expected":5},
+    {"id":"unknown-source","rule":"Reject an unsupported measurement source.","inputs":{"scenario":36},"expected":0}
   ]
 }

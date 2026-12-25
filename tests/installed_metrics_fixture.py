@@ -3,7 +3,7 @@ import installed_metrics as measured
 
 
 def exercise(arch, run, case):
-    profile = "desktop" if case == 1 else "core"
+    profile = "desktop" if case in (1, 27) else "core"
     machine = "x86_64" if arch == "amd64" else "aarch64"
     total = 2097152
     used = 786432 if profile == "desktop" else 262144
@@ -47,19 +47,37 @@ def exercise(arch, run, case):
         arch = "other"
     if case == 25:
         title += "\n" + title
+    source = "blasto"
+    if case >= 26:
+        if case != 31:
+            title = title.replace("Blasto OS", "Debian 13")
+        if case != 32:
+            report = report.splitlines()[0]
+        if case == 28:
+            title = title.replace(machine, "other")
+        if case == 29:
+            title = title.replace("13 |", "12 |")
+        if case == 33:
+            title += "\n" + title.replace("Debian 13", "Blasto OS")
+        if case != 30:
+            source = "other" if case == 36 else "debian"
     data = "\r\n".join((first, last, swap, title, report))
     elapsed = {15: 0, 16: float("nan")}.get(case, 65.558)
     try:
-        sample = measured.read(profile, arch, data, elapsed)
+        sample = measured.read(profile, arch, data, elapsed, source=source)
         assert sample["memory_KiB"] == used and sample["disk_KiB"] == disk
         assert sample["swap_KiB"] == 1024 and sample["busy_percent"] == 25.0
         assert sample["ready_seconds"] == 65.56
-        if case in (18, 19, 20):
-            count = {18: 5, 19: 4, 20: 6}[case]
+        if case in (18, 19, 20, 34, 35):
+            count = {19: 4, 20: 6}.get(case, 5)
             samples = [sample | {"ready_seconds": t} for t in (30, 12, 100, 70, 25, 4)[:count]]
+            if case == 34:
+                samples[1]["budget"] = "within target"
             result = measured.summarize(samples)
             assert [result[k]["ready_seconds"] for k in ("min", "median", "max")] == [12, 30, 100]
             return 5
+        if "budget" not in sample:
+            return 6
         return measured.OUTCOMES.index(sample["budget"]) + 1
     except ValueError:
         return 0

@@ -292,7 +292,7 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 
 ### Installed resource measurements
 
-[os.resources.installed.v1](resources-installed.blastospec) checks the [report parser](../tests/installed_metrics.py) using a native Blasto budget reading on each target and controlled counter records. Cases 0–4 retain valid samples, including results above target. Cases 5–17 and 21–25 check guest identity, invalid counters, ambiguous rows, missing measurements and unrelated console text. Cases 18–20 require exactly five readings and verify the reported range and median. Outputs 0–5 mean refused, within target, above the memory target, above the disk target, above both and a complete summary. Actual measurements require [cold boots of a Btrfs installation](../BUILD.md#measure-an-installed-btrfs-guest).
+[os.resources.installed.v1](resources-installed.blastospec) checks the [report parser](../tests/installed_metrics.py) using a native Blasto budget reading on each target and controlled counter records. Cases 0–4 retain valid samples, including results above target. Cases 5–17 and 21–25 check guest identity, invalid counters, ambiguous rows, missing measurements and unrelated console text. Cases 18–20 require exactly five readings and verify the reported range and median. Outputs 0–5 mean refused, within target, above the memory target, above the disk target, above both and a complete summary. Revision 2 adds cases 26–36 for stock Debian 13 and rejects mixed sources. Result 6 means a valid Debian reference reading without a Blasto budget decision. Actual measurements require [cold boots of a Btrfs installation](../BUILD.md#measure-an-installed-btrfs-guest).
 
 ### Offline browser handoff
 
