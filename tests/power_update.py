@@ -18,13 +18,17 @@ def interrupt(console, initial, execute, proc):
     if key == initial:
         raise ValueError("The package update needs its own checkpoint")
     console.wait(rb"(?:^|[\r\n])BLASTO_UPDATE_WRITTEN\r?\n")
+    cut_power(execute, proc)
+    return key, remaining
+
+
+def cut_power(execute, proc):
     execute({"execute": "stop"})
     if proc.poll() is not None:
         raise RuntimeError("The guest shut down before the simulated interruption")
     proc.kill()
     if proc.wait(timeout=30) != -signal.SIGKILL:
         raise RuntimeError("Expected an abrupt VM stop")
-    return key, remaining
 
 
 def confirm(log):

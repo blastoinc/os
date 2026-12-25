@@ -2,6 +2,8 @@
 
 Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
 
+The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages.
+
 ## Native tools
 
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux release signing is described in [code signing](docs/CODE_SIGNING.md).
@@ -134,7 +136,9 @@ To run the *Blasto CLI as a container* on your own Docker host, use the [separat
 
 ## Live ISO
 
-All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. The optional [product feed](APPS.md#prepare-a-download-feed) uses a separate host folder to check signatures and generate download metadata. Only the HTTPS location and verified package descriptions enter the live installer. A standard build omits that metadata. Leave `BLASTO_PRODUCT_URL`, `BLASTO_PRODUCT_TRUST` and `BLASTO_PRODUCT_TEST_CA` unset for standard images.
+All builds exclude Blasto products and Stack Installer. Remove the retired `BLASTO_APP_KEYRING` setting before building. The optional [product feed](APPS.md#prepare-a-download-feed) uses a separate host folder to check signatures and generate download metadata. Only the HTTPS location and verified package descriptions enter the live installer. A standard build omits that metadata. Leave `BLASTO_PRODUCT_URL`, `BLASTO_PRODUCT_TRUST`, `BLASTO_PRODUCT_DEV_PINS` and `BLASTO_PRODUCT_TEST_CA` unset for standard images.
+
+**Unsigned development packages are for disposable test VMs only.** Use [separate development checksums](APPS.md#unsigned-development-only) for this explicit build mode. Both installers warn and require approval before the first transfer. Release signing policy stays in effect.
 
 **One-command build.** Install the [host prerequisites](#host-prerequisites), Rust targets and Blasto compiler first. Start in a clean checkout. For an Apple silicon development VM use `scripts/build-iso arm64 desktop`. For an Intel Mac or Windows x86-64 PC use `scripts/build-iso amd64 desktop`. Substitute `core` for console media.
 
@@ -182,6 +186,36 @@ python3 tests/boot.py arm64 --live-usb
 Each command runs two offline UEFI boots with a fresh firmware state. It attaches only the matching ISO as a read-only removable drive on an emulated xHCI controller. The guest requires the whole USB device as its ISO source, checks the read-only and removable flags and repeats the standard live session tests. Add `--profile desktop` for the corresponding Desktop image. The launcher passes no physical USB device or writable system disk to QEMU.
 
 This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
+
+#### Test a private ZIP after transfer
+
+Verify the [ZIP from the builder](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) against its original SHA-256 before opening it. In a separate checkout of the same revision, put the verified local ZIP in `out/previews`. The commands below take only the ISO and its checksum from the archive, then use the test scripts from Git. Run them on Linux with the [host tools](#host-prerequisites) and `unzip`. Change `arch` to `amd64` for Intel or AMD and `profile` to `core` for the console edition.
+
+```bash
+set -euo pipefail
+arch=arm64
+profile=desktop
+name=blasto-$profile-$arch
+folder=$name-preview
+zip=$PWD/out/previews/$folder.zip
+testdir=$(mktemp -d)
+git archive HEAD scripts tests vm | tar -xf - -C "$testdir"
+dir=$testdir/out/$arch
+if [[ $profile == desktop ]]; then
+    dir=$testdir/out/desktop-$arch
+fi
+mkdir -p "$dir"
+unzip -p "$zip" "$folder/$name.iso" > "$dir/$name.iso"
+digest=$(unzip -p "$zip" "$folder/SHA256SUMS" | awk -v iso="$name.iso" '$2 == iso {print $1}')
+[[ $digest =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "$digest" "$name.iso" > "$dir/iso.sha256"
+(cd "$dir" && sha256sum --check --strict iso.sha256)
+(cd "$testdir" && python3 tests/boot.py "$arch" --profile "$profile" --live-usb --timeout 2700)
+(cd "$dir" && sha256sum --check --strict iso.sha256)
+printf 'Private test evidence in %s\n' "$dir"
+```
+
+Check `live-usb.log` and `live-usb-repeat.log` for `BLASTO_USB_READY`, `BLASTO_SESSION_READY` and `BLASTO_OFFLINE_OK`. Keep raw logs and captures private. See the [boot results](RESULTS.md#booting-the-extracted-isos).
 
 ### Test Desktop input and sound
 

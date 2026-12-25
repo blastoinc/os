@@ -9,21 +9,28 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "vm"))
 from product_catalog import ARCHES, publish
+from product_feed import development_banner
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=ARCHES)
     parser.add_argument("--url", required=True, help="versioned HTTPS directory for these downloads")
-    parser.add_argument("--keyring", type=Path, required=True, help="trusted publisher certificate")
+    trust = parser.add_mutually_exclusive_group(required=True)
+    trust.add_argument("--keyring", type=Path, help="trusted publisher certificate")
+    trust.add_argument("--development-pins", type=Path,
+                       help="UNSIGNED development only. Absolute path to reviewed SHA256SUMS")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an unprivileged build user.")
     os.umask(0o077)
-    source = ROOT / "out" / ("apps-" + args.arch)
+    if args.development_pins:
+        print(development_banner(), file=sys.stderr, flush=True)
+    prefix = "development-apps-" if args.development_pins else "apps-"
+    source = ROOT / "out" / (prefix + args.arch)
     target = ROOT / "out" / ("delivery-" + args.arch)
-    result = publish(args.arch, args.url, args.keyring, source, target)
-    print(f"Verified {len(result.entries)} downloads for {args.arch} in {target / 'downloads'}.")
+    result = publish(args.arch, args.url, args.keyring, source, target, development=args.development_pins)
+    print(f"Staged {len(result.entries)} downloads for {args.arch} in {target / 'downloads'}.")
     print("Nothing uploaded. Check licensing, notice and source obligations before distribution.")
 
 
