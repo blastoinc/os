@@ -13,6 +13,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Refresh three [signed Debian indexes](RESULTS.md#signed-debian-packages-on-an-isolated-network), simulate an upgrade, install a package over a restricted network and restore the original package state on each CPU.
 - [ ] Verify external DNS, HTTPS, online updates and wireless hardware on both CPUs.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
+- [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
@@ -92,12 +93,16 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM.
 - [x] Test [Docker Engine, Compose and Buildx](RESULTS.md#developer-vm) in the optional developer VM with a local image. Exercise missing service and permission reports.
 - [x] Select [optional Docker packages](RESULTS.md#docker-selected-during-setup) in the Core terminal installer and check the restricted daemon, Compose and Buildx before and after rollback on both CPUs.
+- [x] Check [Docker and signed test packages together](RESULTS.md#docker-and-optional-products-together) in graphical setup and after Btrfs recovery on both CPUs.
+- [ ] Retest Docker with [on-demand Blasto product downloads](QUESTIONS.md) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
 - [ ] Confirm native KVM boots on amd64 and arm64, local libvirt sessions, graphical management and nested-host limitations.
 
 ## 7. Ordered AI checklist
 
 **All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
+
+Every feature in items 1–20 must use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`) for AI requests. Verify each integration against Core before marking its item complete. Boot, setup, updates and recovery must continue to work without Core.
 
 Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
 

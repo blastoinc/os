@@ -42,9 +42,12 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Power interruption during APT](recovery-update-interruption.blastospec) | Confirm a durable package write and interrupt a test VM | Separate verification of displaced and restored versions |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
+| [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
+| [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
@@ -181,6 +184,10 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.removable.v1](live-removable.blastospec) checks the [QEMU launcher](../scripts/vm) with synthetic ISO paths and a temporary argument recorder. Cases 0–10 check USB and optical attachment, missing media, directories, symlinks and unsupported modes. Cases 11–22 check serial evidence. Revision 2 recognizes a carriage return after a terminal mode change. The [host runner](../tests/removable_fixture.py) reports 0 for refusal, 1 for USB and 2 for optical. Use [the guest exercise](../BUILD.md#boot-the-iso-from-emulated-usb-storage) for full boot coverage.
 
+### Desktop input and sound
+
+[os.live.devices.v1](live-devices.blastospec) covers the [QEMU wrapper](../scripts/vm) and the [input and stereo recording checks](../tests/desktop_devices.py). The [fixture](../tests/desktop_devices_fixture.py) records launcher arguments in a temporary tree for cases 0–7. Cases 8–19 exercise pointer bounds and button and key transitions. Cases 20–33 check stereo PCM waveforms, including silence, phase changes, missing channels and incomplete signals. Cases 34–40 exercise the actual [guest input check](../tests/desktop_devices_guest.py) as each letter arrives. Output 0 means refusal, 1 means the device check passed and 2 means an ordinary Desktop boot with its usual input devices. Run the [full guest test](../tests/desktop-devices.py) separately to demonstrate actual interaction in QEMU.
+
 ### Fresh live filesystem
 
 [os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Revision 3 adds cases 45–49 for the installed LXQt URL helper, Firefox ESR, desktop entry tools, XDG utilities and a mismatched helper CPU. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
@@ -291,3 +298,11 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Encrypted home recovery
 
 [os.recovery.encrypted-home.v1](recovery-encrypted-home.blastospec) checks the [recovery fixture](../tests/home_recovery_fixture.py) against the checkpoint configuration, locked partition, temporary mapping and running system. Cases 0–42 cover both layouts, changed files, ambiguous or mismatched kernel device mappings and incompatible VM tests. Result 0 refuses the operation, 1 accepts the original layout, 2 accepts protected configuration, 3 verifies a matching locked partition, 4 confirms the temporary mapping was closed and 5 accepts the active home mount or a compatible test request. [Guest checks](../tests/encrypted_home.py) independently verify a real LUKS2 volume and the mount after boot and recovery.
+
+### Debian source review
+
+[os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 requires the Debian keyring and a successful signed fixture check before measuring the real verifier's rejection of an unsigned release. A missing verifier stops the test. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
+
+### Debian source archive
+
+[os.release.source-archive.v1](release-source-archive.blastospec) tests [source selection, collection and verification](../release/source_archive.py). The [fixture](../tests/source_archive_fixture.py) substitutes small reports and memory-backed transfers for authenticated index reads and network requests. Cases 0–12 check source names, versions, a shared file and archive paths. Cases 13–21 and 30 cover failed transfers, publication and cache state. The other cases verify exact file contents, manifests, offline replay, selection and cache reuse. Output is the number of distinct verified files. A refusal returns 0. The [real file exercise](../release/INVENTORY.md#preserve-debian-source-files) checks signed records and mirror availability separately.

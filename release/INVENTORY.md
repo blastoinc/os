@@ -62,3 +62,71 @@ On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://git
 | arm64 | 78 | 70 | 120 | 56 | 26 | 0 |
 
 These records do not establish publisher identity, verify every base package against a signed Debian index or supply corresponding source. Keep the reports marked **review required**. Recheck the final archives, license obligations, linked code and distribution rights before publishing to a registry.
+
+## Match Debian sources
+
+After creating the inventories, use the [source review tool](source_review.py) with one or more of their directories. Run it as an ordinary user with Debian's archive keyring, `sqv`, `curl` and Python. Use a new output directory for every review. These examples assume both Core and Desktop editions and both CLI images were built in this checkout.
+
+```sh
+scripts/source-review --online out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64}
+scripts/source-review --indexes out/source-review/indexes --output out/source-replay \
+  out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64}
+diff -qr out/source-review out/source-replay
+```
+
+The first command retrieves Debian metadata for Trixie, updates and security. The second verifies the saved metadata offline. Both check suite signatures and dates, the compressed and expanded source index digests, and the exact versions in the binary and linked-source tables. Expired metadata stops the review. Use trusted local inventories from the actual artifacts. A report cannot prove which archive originally supplied an installed file.
+
+| Output | Use |
+| --- | --- |
+| `summary.json` | Match each disk or CLI archive, platform manifest and signed release digest. Estimate storage for the source files. |
+| `requirements.tsv` | Check each source name and version, including epochs, and every image that needs it. Handle `blasto-hw` as a local source. |
+| `source-files.tsv` | Find the exact Debian source description, archives and related files with HTTPS URL, size, suite and SHA-256. |
+| `indexes/` | Keep the authenticated metadata with the evidence. It cannot replace the actual source archives. |
+
+Exit code 3 preserves a report with unresolved Debian source versions. A newer version cannot substitute for a missing one. Locate trustworthy archived sources or rebuild and retest affected images before distribution. An exit code of 0 only establishes index coverage. Review local sources, including the Blasto compiler and Rust dependencies, separately.
+
+### Six local inventories
+
+On December 25, 2026 UTC, both CPUs used `blasto-hw` 0.4.0-1. The updated Desktop builds included the setup browser dependencies. The online report and offline replay were byte-identical, including the metadata used to verify the indexes.
+
+| Edition | amd64 source versions | arm64 source versions |
+| --- | ---: | ---: |
+| Core | 292 | 291 |
+| Desktop | 531 | 530 |
+| CLI | 121 | 120 |
+
+Across these six inventories, 533 distinct Debian name and version pairs matched signed source indexes. One local pair requires the Blasto source. The 1,800 distinct archive paths total 2,551,734,616 bytes. The SHA-256 of `source-files.tsv` was `6b6a16ae8e649df54dc02e2c6391e4dcded18a7bdd9afae09d61e9fc27c31182`. This measurement covers index references. It does not demonstrate file availability, source completeness or permission to redistribute an image.
+
+## Preserve Debian source files
+
+Use the [source archive tool](source_archive.py) on Linux as the same unprivileged account that prepared the inventories. Supply the saved signed indexes and the same inventory directories for every run. The tool checks those inputs again, including expiration, and derives download locations from the signed records. A missing version stops collection. Use a private output directory on the same filesystem as the cache in `out/source-cache`.
+
+For example, to collect the exact versions of eight Debian source packages used by the images, run these commands in Bash.
+
+```bash
+inputs=(out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64})
+packages=(--package grub2 --package linux --package busybox --package btrfs-progs
+          --package hello --package apt --package lxqt-panel --package qtxdg-tools)
+common=(--indexes out/source-review/indexes --archive out/boot-sources)
+scripts/source-archive "${common[@]}" "${packages[@]}" --fetch "${inputs[@]}"
+scripts/source-archive "${common[@]}" "${packages[@]}" --verify "${inputs[@]}"
+(cd out/boot-sources && sha256sum --check --strict --quiet SHA256SUMS)
+```
+
+Each package selection includes **all** inventoried versions of that source name. Pass `--all` in place of the package flags to collect every indexed Debian source. Check the size in the source review summary first. A full set for the six inventories above needs about 2.55 GB, plus space for metadata and working files.
+
+Collection checks the length and SHA-256 of every object, writes the exact selected records in `source-files.tsv` and saves a sorted `SHA256SUMS` with relative archive paths. Only a complete checked tree appears at the requested location. Use a new destination for each collection. A failed download may leave verified cache objects that the next attempt rechecks. The output and cache share files through hard links. Keep them read-only and make an independent verified copy for retention. Run `--verify` offline against the original inputs and flags to check the entire file set, including both manifests. The standalone checksum command checks only the listed files.
+
+### Local Debian archive checks
+
+On December 25, 2026 UTC, all three local sets passed online collection, offline verification from the signed indexes and a separate checksum pass. Rebuilding the eight-package set entirely from cache also produced an identical directory.
+
+| Inventory scope | Distinct Debian files | Total bytes |
+| --- | ---: | ---: |
+| Eight named packages above | 26 | 172,146,510 |
+| Core and CLI on both CPUs | 909 | 886,873,339 |
+| Core, Desktop and CLI on both CPUs | 1,800 | 2,551,734,616 |
+
+For the six-inventory set, all 533 indexed source versions had files on disk. The file table was byte-identical to the [online report](#six-local-inventories). The SHA-256 of the resulting `SHA256SUMS` was `4d27d0de672f4846bfb1523c16b30333cc33a21723971ca26fbab2c4c7d177da`.
+
+The files remain private. This set covers the indexed Debian inputs of these builds. Keep local source, modifications, build tools, notices and other required materials alongside the review evidence. Rebuild the inventory for a changed image or optional package set. Do not distribute an archive until its provenance, license terms and completeness have been reviewed.

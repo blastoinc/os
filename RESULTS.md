@@ -39,6 +39,20 @@ UEFI started GRUB from the same ISO format used for optical boot. Both the initi
 
 This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
 
+## Desktop input and sound
+
+On December 25, 2026 UTC, [live device tests](BUILD.md#test-desktop-input-and-sound) in QEMU exercised both Desktop architectures. The local ISOs carried signed data-only product fixtures. These tests used a temporary session and no installation disk.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| LXQt resolution | 1280 × 800 | 1280 × 800 |
+| USB tablet click in a GTK text field | Passed | Passed |
+| USB keyboard typed the test word and submitted it | Passed | Passed |
+| PipeWire routed playback through ALSA to emulated Intel HDA | Passed | Passed |
+| 440 Hz followed by 880 Hz on both recorded channels | Passed | Passed |
+
+The first amd64 test missed the click. That run grouped button press and release in one emulated input report. A second attempt detected a click but the typed text differed. The passing reruns on both CPUs held each button across separate polls and waited for the focused field to acknowledge each letter before sending the next one. The audio check reads an output-only WAV capture after shutdown. Physical input and sound, audio quality under load, guest tools and commercial hypervisors require separate tests.
+
 ## Rebuilt live filesystems
 
 On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.
@@ -330,13 +344,19 @@ On December 25, 2026 UTC, the [Docker profile](BUILD.md#docker-engine-guest) pas
 | Docker starts after reboot without a network interface from the host | Passed | Passed |
 | The ordinary preview account cannot write to the system daemon socket | Passed | Passed |
 
-The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. Testing rootless Docker, installed Desktop integration, registry publication and the Mac and Windows VM products remains separate.
+The [test](vm/docker-test) builds a temporary guest image, disables registry pulls, checks the adviser output and removes the image. The preview user can run `blasto-docker` to inspect the local service, plugins and socket permissions. See [installed Docker checks](#docker-selected-during-setup). Rootless Docker, registry publication and the Mac and Windows VM products still need separate tests.
 
 ## Docker selected during setup
 
 On December 25, 2026 UTC the [terminal installer](INSTALL.md#optional-docker-engine) installed the seven optional Debian packages from developer media in fresh offline Core VMs on [amd64](https://github.com/blastoinc/os/commit/9451a1fa0dd9fdace2a21968ca5342f1bee7157a) and [arm64](https://github.com/blastoinc/os/commit/25c109a8f368b93b4432789202d8df41a8232936). Both guests used a password-protected owner. The first installed boot and the boot after a confirmed Btrfs restore passed the package audit, local sign-in, administrator and Docker checks. Both disk image checks passed.
 
 The Docker service was enabled. The local user had no write access to the daemon socket and no Docker group membership. `blasto-docker` reported restricted access, `sudo docker version` reached the daemon and the Compose and Buildx plugins reported their versions. These tests used no registry. The [separate rollback exercise](#docker-data-after-an-installed-rollback) checks a real container, image and volume.
+
+### Docker and optional products together
+
+This earlier fixture run predates on-demand distribution. The graphical installer on an 8 GiB QEMU disk kept Docker separate from the product list. Both architectures installed Docker Engine, Compose, Buildx and a signed data-only Vibe package in the same offline transaction. The ARM64 selection also installed a Pulse test package. Both tests added Vibe and Bots trial links, Command Center information and the general signup page. No account was registered or trial started.
+
+The guests signed in with a local password, reached LXQt, passed the package and link checks and verified restricted access to Docker. They repeated those checks after restoring the initial Btrfs checkpoint. These are setup tests with [test packages](APPS.md#tests). The [private application startup checks](#private-amd64-application-startup) use actual desktop applications separately.
 
 ## Docker data after an installed rollback
 

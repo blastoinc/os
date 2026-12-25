@@ -1,0 +1,4 @@
+#!/bin/bash
+# Read existing inventories. Only --online retrieves Debian metadata.
+set -euo pipefail
+exec python3 -I "$(dirname "$0")/../release/source_review.py" "$@"

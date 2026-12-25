@@ -38,10 +38,13 @@ import media_fixture
 import manifest_fixture
 import clean_fixture
 import inventory_fixture
+import source_review_fixture
+import source_archive_fixture
 import cli_inventory_fixture
 import download_fixture
 import preview_fixture
 import removable_fixture
+import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
 
@@ -338,12 +341,21 @@ RUNNERS = {
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
+    "live-devices": ("os.live.devices.v1", {
+        "scenario": span("device-case", 40),
+    }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
+    "release-source-archive": ("os.release.source-archive.v1", {
+        "scenario": span("source-archive-case", 35),
+    }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
+    "release-sources": ("os.release.sources.v1", {
+        "scenario": span("source-review-case", 44),
+    }, span("source-review-result", 2), lambda run, v: run("source-review", v["scenario"])),
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
@@ -429,6 +441,8 @@ def measure(path, target):
             return stack_fixture.verify(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
+        if tool == "desktop-devices":
+            return desktop_devices_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "preview-kit":
@@ -437,6 +451,10 @@ def measure(path, target):
             return download_fixture.measure(target, run, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
+        if tool == "source-archive":
+            return source_archive_fixture.measure(target, *args)
+        if tool == "source-review":
+            return source_review_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
         if tool == "artwork":
