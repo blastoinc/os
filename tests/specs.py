@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from vm_fixture import connection
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
 TARGETS = {
@@ -73,6 +75,9 @@ def target_plan(run, values):
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "vm-connection": ("os.vm.connection.v1", {
+        "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
+    }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
     "install-target": ("os.install.target.v1", {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
@@ -98,6 +103,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "vm":
+            return connection(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)
 
     results = []

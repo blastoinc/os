@@ -15,11 +15,16 @@ cloud_final_modules: [scripts_user]
 runcmd:
   - |
     set -eu
-    trap 'echo BLASTO_SETUP_FAILED >/dev/console; systemctl --no-block poweroff' EXIT
+    case "$(uname -m)" in
+        x86_64) console=/dev/ttyS0 ;;
+        aarch64) console=/dev/ttyAMA0 ;;
+        *) exit 1 ;;
+    esac
+    trap 'echo BLASTO_SETUP_FAILED >"$console"; systemctl --no-block poweroff' EXIT
     mkdir -p /mnt/seed
     mount -o ro,nosuid,nodev,noexec /dev/disk/by-label/CIDATA /mnt/seed
     bash /mnt/seed/provision
     umount /mnt/seed
     trap - EXIT
-    echo 'BLASTO_PROVISIONED' >/dev/console
+    echo 'BLASTO_PROVISIONED' >"$console"
     systemctl --no-block poweroff

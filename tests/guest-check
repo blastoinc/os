@@ -3,15 +3,24 @@ set -eo pipefail
 test "$(id -un)" = blasto
 test "$(id -u)" != 0
 test "$(dpkg --print-architecture)" = "$arch"
+. /etc/os-release
+test "$ID" = debian
+test "$VERSION_CODENAME" = trixie
+echo "BLASTO_BASE $PRETTY_NAME"
+if [ "$mode" = offline ]; then
+    blasto-plan core vda | grep -F "Existing partitions detected"
+fi
 test ! -e /dev/disk/by-label/CIDATA
 test ! -e /dev/disk/by-label/BLASTOAPPS
 test "$(ls /sys/class/net)" = lo
+test "$(dpkg-query -W -f='${Status}' btrfs-progs)" = 'install ok installed'
 test "$(hello)" = 'Hello, world!'
 test "$(dpkg-query -W -f='${Status}' blasto-hw)" = 'install ok installed'
 if command -v rustc || command -v blasto; then exit 1; fi
 blasto-hw | grep -F '[absent]'
 /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
-test ! -e /usr/lib/snapd/snapd
+test -r /usr/share/doc/blasto-hw/copyright
+test -r /usr/share/doc/blasto-hw/NOTICE
 test ! -e /usr/sbin/sshd
 if [ "$profile" = recovery ]; then
     printf 'Running kernel %s, expecting %s\n' "$(uname -r)" "$(cat "/etc/blasto-$kernel")"
@@ -34,6 +43,21 @@ if [ "$profile" = desktop ]; then
     fi
     xprop -root _NET_SUPPORTING_WM_CHECK | grep 'window id'
     xrandr --current
+    python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; assert Gtk.get_major_version() == 3'
+    systemctl is-active NetworkManager
+    nmcli -t general status
+    systemctl --user is-active pipewire.socket
+    if [ "$mode" = offline ] && [ "$sample" = no ]; then
+        # Render a local page with a temporary browser profile, without a NIC.
+        browser=$(mktemp -d)
+        printf '%s\n' '<!doctype html><title>Blasto OS</title><h1>Offline browser test</h1>' >"$browser/test.html"
+        mkdir "$browser/profile"
+        timeout 300 firefox-esr --no-remote --headless --profile "$browser/profile" \
+            --window-size 800,600 --screenshot "$browser/test.png" "file://$browser/test.html"
+        test -s "$browser/test.png"
+        echo BLASTO_BROWSER_RENDERED
+        rm -rf "$browser"
+    fi
     sleep 5
 fi
 printf 'BLASTO_%s_READY\n' SESSION
@@ -44,6 +68,8 @@ if [ "$sample" = yes ]; then
     awk '/^cpu /{print "CPU_END", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
     awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "SWAP_KIB", t-$2}' /proc/meminfo
 fi
-blasto-status
+report=$(blasto-status)
+printf '%s\n' "$report"
+grep -Ex 'Memory [0-9]+ KiB \| Disk [1-9][0-9]* KiB' <<<"$report"
 df -k --output=target,used
 printf 'BLASTO_%s_OK\n' OFFLINE
