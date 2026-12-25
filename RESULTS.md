@@ -40,6 +40,8 @@ The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB
 
 The [Desktop setup tests](APPS.md#tests) cover an empty catalog, multiple signed test packages, per-product opt-out and trial links. Both CPU builds rejected damaged packages, wrong architectures and missing offline dependencies. The CLI and GTK checks exercised cancellation and changes before confirmation. A local substitute verified the browser handoff and a failed launch without contacting the service.
 
+In offline QEMU Desktop guests, the [graphical installer](evidence/arm64/products.png) started with all six rows set to Skip. The amd64 run selected a signed Vibe fixture and the arm64 run selected signed Vibe and Pulse fixtures. Both added the Bots signup, Command Center information and general trial links. The installed guests verified those choices and the absence of other packages after reboot and again after restoring the checkpoint. These early runs preceded the disk binding change. The ARM64 run used a rebuilt Core ISO to correct a checkpoint listing error. The amd64 run used the corrected code on both ISOs.
+
 The fixtures contain test data. They cannot qualify commercial builds, product startup, invitations, entitlement or billing. The service determines whether a trial is available and for how long.
 
 ## Developer VM
