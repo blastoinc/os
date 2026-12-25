@@ -12,6 +12,7 @@ Choose apps individually in the graphical or terminal installer on the Desktop I
 | --- | --- |
 | Skip | No package, link, service call or enrollment. This is the default for every product. |
 | Install app | Request one signed native desktop package matching the guest CPU. Reject missing packages, dependency problems and unknown CPU types. |
+| Install app + trial signup link | Install a verified Vibe, Bots or Pulse package and add that product’s signup page to the menu. Signup remains a separate action. |
 | Add a link | Create a clearly named menu entry for the product or trial page. Open it only when the user chooses it. This installs no app. |
 
 The package allowlist covers Vibe, Bots, Pulse, Command Center and Node. Blasto Core has a product information page. Deploying a Core server requires separate configuration and permissions. Desktop choices are unavailable on the console-only Core edition.
@@ -22,7 +23,7 @@ Installation must work without signing up. Visiting a page is separate from acce
 
 ## Choose products in setup
 
-In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Blasto products**. Choose one action per row. Use the separate trial checkbox to add a general signup link, including when you select an app to install. Review the summary, go back to change it, or cancel. The installer checks dependencies and space before changing the disk. A missing or invalid bundle leaves the base OS and links available.
+In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Blasto products**. Choose one action per row. For a verified app with an individual plan, choose **Install app + trial signup link** to add both together. The separate checkbox adds the general signup page independently. Neither action contacts the service. Review the summary, go back to change it, or cancel. The installer checks dependencies and space before changing the disk. A missing or invalid bundle leaves the base OS and links available.
 
 | Product | CLI ID | Available link |
 | --- | --- | --- |
@@ -33,13 +34,17 @@ In [Desktop setup](INSTALL.md), review the virtual disk, then open **Optional Bl
 | Node | `node` | Product information |
 | Blasto Core | `core` | Product information only |
 
-Run `blasto-install --preview` to see which packages the ISO offers. The first example below works on standard Desktop media. The last two commands require signed Vibe and Bots packages. Review the preview before repeating the same choices without `--preview`. No command installs to disk until you enter the matching disk phrase.
+Run `blasto-install --preview` to see which packages the ISO offers. The first example below works on standard Desktop media. The last two commands install Vibe with its signup link, Bots without a link and a Command Center information link. They require verified Vibe and Bots packages. Review the preview before repeating the same choices without `--preview`. No command installs to disk until you enter the matching disk phrase.
 
 ```sh
 blasto-install --preview --link vibe --link command-center --trial
-blasto-install --preview --app vibe --app bots --link command-center --trial
-blasto-install --app vibe --app bots --link command-center --trial
+blasto-install --preview --app-and-trial-link vibe --app bots --link command-center
+blasto-install --app-and-trial-link vibe --app bots --link command-center
 ```
+
+![Installer test with an app and a product signup link selected together](evidence/amd64/app-trial-choice.png)
+
+Choose just one action per product. If a selected package is unavailable, setup asks you to change the selection. It never silently substitutes a link. Use `--link ID` alone for a link without installing the app, or `--trial` for the general signup page.
 
 The [native selection policy](src/app-choice.blasto) checks the action, product, edition and CPU. The [installer](installer/products.py) simulates an offline APT transaction against the immutable base and checks available space. If an app requires an unavailable dependency, change the selection or skip it. Setup follows APT’s unpack and configuration order. It configures required pre-dependencies before unpacking the apps that need them. It installs selected packages and necessary bundled libraries into the new root before taking the first Btrfs checkpoint. A package failure after partitioning stops setup. Use another fresh disk for a retry.
 

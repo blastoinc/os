@@ -92,7 +92,7 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 ### Before item 1 — optional product setup
 
 - [x] **Offer [Blasto products during CLI and graphical setup](APPS.md).** Let people choose Vibe, Bots, Pulse, Command Center and other available products separately. Start with nothing selected. Install only the chosen, verified packages for the target CPU. Label setup links separately so people know when an app cannot be installed.
-- [x] **Offer a trial through the service.** Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
+- [x] **Offer a trial through the service.** Allow individual signup links with verified Vibe, Bots and Pulse installs. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
 - [x] **Check private amd64 startup.** Install Vibe, Bots, Command Center and Node together and [open each after rollback](RESULTS.md#private-amd64-application-startup) in an offline Desktop VM.
 - [ ] **Verify the choices.** Test skipping everything, selecting one or several apps, unavailable packages, cancellation, offline use and failed signup. Confirm choices after reboot on amd64 and arm64. Record the actual supported app builds and service results before starting item 1.
 
