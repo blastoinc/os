@@ -61,6 +61,19 @@ blasto-install --preview --link vibe --link command-center --trial
 blasto-install --link vibe --link command-center --trial
 ```
 
+### Optional Docker Engine
+
+![Docker starts unchecked in the graphical installer test on developer media](evidence/amd64/optional-docker.png)
+
+On [developer media](CONTAINERS.md#choose-docker-in-setup) the first page offers **Install Docker Engine, Compose and Buildx**. Leave it unchecked to keep the system small. This choice is independent of Blasto apps, signup links and subscriptions. If you skip the Blasto apps step, the installer still reviews your Docker choice. Go back to the virtual disk page to change it.
+
+```sh
+blasto-install --preview --docker
+blasto-install --docker
+```
+
+Docker needs a local owner password. Setup verifies the packages, dependencies and storage before writing. The system service starts at boot. Use `blasto-docker` for a local status report and `sudo docker version` to check the daemon. The owner stays out of the privileged docker group.
+
 ### Local sign-in
 
 ![Local sign-in in the amd64 QEMU graphical installer, before entering a password](evidence/amd64/local-login.png)

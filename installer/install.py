@@ -151,11 +151,11 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial, account):
+def install(confirmation, progress, actions, trial, account, docker=False):
     kernel, arch = preflight()
     disk = detect()
     inventory, _ = catalogue(disk.profile, arch)
-    plan = prepare(actions, trial, disk, arch, inventory)
+    plan = prepare(actions, trial, disk, arch, inventory, docker=docker, login=account.mode)
     progress("Checking every block of the virtual disk")
     with verified_disk(disk, confirmation) as view:
         return initialize(view, kernel, arch, progress, plan, account)

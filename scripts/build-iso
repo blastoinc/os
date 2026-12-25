@@ -31,6 +31,10 @@ if [[ -v BLASTO_APP_KEYRING ]]; then
     [[ $profile == desktop && -n $BLASTO_APP_KEYRING ]] || usage
     scripts/cache-app-runtime "$arch"
 fi
+if [[ -v BLASTO_INCLUDE_DOCKER ]]; then
+    [[ $BLASTO_INCLUDE_DOCKER == 1 ]] || usage
+    scripts/cache-profile "$arch" docker
+fi
 if [[ $profile == desktop ]]; then scripts/cache-profile "$arch" desktop; fi
 python3 tests/boot.py "$arch" --profile "$profile" --timeout 4800
 scripts/manifest "$arch" "$profile"

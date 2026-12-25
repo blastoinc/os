@@ -49,16 +49,20 @@ def main():
                       help="Add the product or trial page to the app menu. Repeat for more links.")
     args.add_argument("--trial", action="store_true",
                       help="Add a general service signup link. This never starts a trial.")
+    args.add_argument("--docker", action="store_true",
+                      help="Install Docker Engine, Compose and Buildx from developer media. Requires a local owner.")
     args.add_argument("--preview-account", action="store_true",
                       help="Disposable VM only. Automatic login with a locked password and no admin rights.")
     options = args.parse_args()
+    if options.docker and options.preview_account:
+        args.error("--docker requires a password-protected owner")
     selected = options.app + options.link + options.app_and_trial_link
     if len(set(selected)) != len(selected):
         args.error("Choose only one action for each product.")
     apps = (dict.fromkeys(options.app, "install") | dict.fromkeys(options.link, "link") |
             dict.fromkeys(options.app_and_trial_link, "install-link"))
     offline = options.checkpoints or options.restore is not None or options.check_efi or options.repair_efi
-    if offline and (apps or options.trial or options.preview_account):
+    if offline and (apps or options.trial or options.preview_account or options.docker):
         args.error("Product and account choices apply only to installation.")
     if options.check_efi or options.repair_efi:
         details = request("check-efi")
@@ -107,12 +111,16 @@ def main():
         print(f"Restored a writable system. The previous root is retained as {response['previous']}.")
         print("Shut down, eject the ISO and verify the restored system.")
         return
-    plan = request("preview", apps=apps, trial=options.trial)
+    plan = request("preview", apps=apps, trial=options.trial, docker=options.docker)
     print(f"Blasto OS {plan['profile'].title()}  |  /dev/{plan['disk']}  |  {plan['model']}  |  "
           f"{plan['size'] // 1048576} MiB")
     print("Virtual machine preview. This writes a new GPT with a 128 MiB EFI partition and a Btrfs system.")
     print("Home, logs and container data stay outside system snapshots. Keep a separate backup.")
     print("A disk containing any data will be refused. Use a new virtual disk with no other drives.")
+    if options.docker:
+        print("Install Docker Engine, Compose and Buildx. The daemon starts at boot. Use sudo for access.")
+    elif plan.get("docker"):
+        print("Skip Docker Engine. Use --docker to install it with Compose and Buildx.")
     if plan["products"]:
         print("Optional products on this Desktop ISO")
         if plan["warning"]:
@@ -155,7 +163,7 @@ def main():
     if account is None:
         print("Cancelled. No changes made.")
         return
-    result = request("install", answer, apps=apps, trial=options.trial, account=account)
+    result = request("install", answer, apps=apps, trial=options.trial, account=account, docker=options.docker)
     print(f"Installed on /dev/{result['installed']}. Read-only checkpoint {result['checkpoint']}.")
     print("Shut down, eject the ISO and start the VM from its virtual disk.")
 

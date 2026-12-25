@@ -2,7 +2,7 @@
 
 Build the diagnostic CLI for **linux/amd64** and **linux/arm64** from the [native tools](BUILD.md). The image uses a pinned Debian 13 slim manifest, the Blasto hardware adviser, a shell and a report for the current container. Its default user is UID and GID 65534. It shares the host kernel. Desktop startup, disk installation, Btrfs recovery and the Docker daemon belong in a VM or on a host.
 
-To run Docker Engine **inside** Blasto OS, build the [developer VM](BUILD.md#docker-engine-guest). It includes Compose and Buildx. The [local guest checks](RESULTS.md#developer-vm) require no registry or account.
+To run Docker Engine **inside** Blasto OS, [choose it in setup](#choose-docker-in-setup) or build the [developer VM](BUILD.md#docker-engine-guest). It includes Compose and Buildx. The [local guest checks](RESULTS.md#developer-vm) require no registry or account.
 
 ## Local build and test
 
@@ -48,6 +48,32 @@ docker image load --input blasto-cli-amd64.docker.tar
 ## Check package sources and notices
 
 Run `scripts/container-inventory` as a regular user in the same checkout, with the original tool packages in `out/`. It compares both saved image formats and prepares separate [review folders](release/INVENTORY.md#cli-containers) under `out/inventory-cli/`. These include Debian source versions, copied Blasto file checksums, package notices and common license files. They are for local review. Keep the original images and build inputs until release review is complete.
+
+## Choose Docker in setup
+
+Use this option to run containers **inside a Core or Desktop VM**. The standard ISO leaves Docker off. A developer build adds an unchecked option to [graphical and terminal setup](INSTALL.md#optional-docker-engine). The local owner can manage the daemon through sudo. No Docker Hub login, Blasto plan or trial is required. The system service starts on boot only if selected.
+
+Build on the [Linux host](BUILD.md#host-prerequisites) in a fresh checkout. The following example creates a Core ISO, runs a fresh installation on a disposable disk, cancels a recovery and then restores the first checkpoint.
+
+```sh
+BLASTO_INCLUDE_DOCKER=1 scripts/build-iso amd64 core
+python3 tests/install-vm.py amd64 --install-docker --recover
+```
+
+Repeat with `arm64`. To exercise the graphical path, build the matching Core ISO for recovery, then run the following on a separate fresh Desktop target.
+
+```sh
+BLASTO_INCLUDE_DOCKER=1 scripts/build-iso arm64 desktop
+python3 tests/install-vm.py arm64 --profile desktop --gui --install-docker --recover
+```
+
+Choosing Docker never selects a Blasto product. Adding a signup link never selects Docker. Inspect the final summary before confirming.
+
+The build rechecks the signed Debian archives and embeds a package list in the live initramfs. Setup verifies package files against that list, simulates the combined selection without network access and installs the packages before the initial checkpoint. Verify the ISO itself from a trusted source. An inventory on untrusted media cannot establish authenticity.
+
+See the [installed results](RESULTS.md#docker-selected-during-setup).
+
+The seven package files checked on December 25, 2026 total 88.6 MiB for amd64 and 63.4 MiB for arm64. Debian's Installed-Size fields add up to about 374 MiB and 307 MiB respectively. Allow extra space for images, volumes, caches and snapshots. Container data has [separate Btrfs subvolumes](RECOVERY.md#disk-layout) and needs separate backups.
 
 ## Offline Docker packages
 

@@ -56,8 +56,13 @@ def show(button, stage):
 
 first = show("Continue", "review")
 assert any("/dev/vda" in label and "8 GiB" in label for label in labels())
+engine = "--install-docker" in sys.argv
+if engine:
+    option, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
+    assert not option.get_active() and "Docker Engine" in option.get_label()
+    option.set_active(True)
 first.clicked()
-skip = show("Skip all", "products")
+skip = show("Skip Blasto apps" if engine else "Skip all", "products")
 fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
 signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
 assert len(fields) == 6 and not signup.get_active()
@@ -85,7 +90,7 @@ else:
     skip.clicked()
 login = show("Review setup", "login")
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert not preview.get_active()
+assert not preview.get_active() and preview.get_sensitive() != engine
 hidden = [w for w in widgets(window) if isinstance(w, Gtk.Entry)]
 assert len(hidden) == 2 and all(not w.get_visibility() for w in hidden)
 if "--owner" in sys.argv:
@@ -97,6 +102,7 @@ else:
     preview.set_active(True)
 login.clicked()
 confirm = show("Install Blasto OS", "confirm")
+assert any("Start Docker at boot" in label for label in labels()) == engine
 entry, = (w for w in widgets(window) if isinstance(w, Gtk.Entry))
 phrase, = (value for value in labels() if re.fullmatch(r"INSTALL vda [0-9a-f]{8}", value))
 assert not confirm.get_sensitive()
