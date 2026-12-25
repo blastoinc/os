@@ -212,6 +212,28 @@ Two fresh Core builds from the pinned Debian inputs used `blasto-hw` 0.5.0-1. Ea
 
 Both runs checked the mounted root, separate home subvolume, EFI partition and NVMe driver before and after rollback. The final disk checks and media checksums passed. QEMU uses its own test disk rules. The commercial VM checks above still need direct testing on each host product.
 
+## Kernel driver files
+
+The [four private previews](#private-previews-with-common-apps) used Debian kernel package version `6.12.122-1`. On each architecture the Core and Desktop lists matched. The [file check](DOWNLOADS.md#inspect-a-local-kernel) compared each live kernel with its root copy and examined 50 driver names per ISO. For loadable modules it checked the CPU, kernel version and module name, then compared the early copy where present.
+
+| Selected driver names | amd64 | arm64 |
+| --- | --- | --- |
+| NVMe and SATA (`nvme`, `ahci`) | Early | Early |
+| VirtIO PCI | Built in | Built in |
+| VirtIO block and SCSI | Early | Early |
+| Hyper-V bus and storage | Early | Early |
+| VMware PVSCSI | Early | Absent |
+| VMware VMXNET3 and SVGA, Hyper-V network, DRM and keyboard | Module | Module |
+| Intel `i915` | Module | Absent |
+| `amdgpu`, `nouveau`, `xe` | Module | Module |
+| `iwlwifi`, `ath10k_pci`, `ath11k_pci`, `brcmfmac`, `mt7921e`, `rtw88_pci`, `rtw89_pci` | Module | Module |
+
+Read the full inventories for [Core amd64](evidence/drivers/core-amd64.json), [Core arm64](evidence/drivers/core-arm64.json), [Desktop amd64](evidence/drivers/desktop-amd64.json) and [Desktop arm64](evidence/drivers/desktop-arm64.json).
+
+**Try NVMe first on ARM64.** This kernel lacks VMware PVSCSI. Even an early driver cannot guarantee firmware will boot a particular disk. See the separate [QEMU controller trials](#guest-storage-controllers).
+
+**Physical Wi-Fi is unverified.** All four reports had an empty list of installed packages named `firmware-*`. Record the adapter model, required firmware, association and reconnection on each real computer. No device, physical GPU or commercial hypervisor passed a test just by appearing in the file inventory.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.

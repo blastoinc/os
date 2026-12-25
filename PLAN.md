@@ -14,7 +14,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify [public DNS, HTTPS, signed APT indexes and an upgrade simulation](RESULTS.md#public-debian-updates) before and after rollback on both CPUs.
 - [x] Apply a [package upgrade from Debian](RESULTS.md#debian-package-upgrade-and-rollback) and restore the stable version on both CPUs.
 - [x] Exercise [simulated Wi-Fi association, reconnection and cleanup](RESULTS.md#simulated-wi-fi-after-installation-and-recovery) on both Desktop CPUs before and after a Btrfs restore.
-- [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines.
+- [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines. The [kernel file inventory](RESULTS.md#kernel-driver-files) is available for selecting adapters to test.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.

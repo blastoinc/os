@@ -109,6 +109,28 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
+## Inspect a local kernel
+
+The [kernel inventory](tests/kernel_inventory.py) checks 50 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
+
+```sh
+python3 -I tests/kernel_inventory.py amd64 core
+python3 -I tests/kernel_inventory.py amd64 desktop
+python3 -I tests/kernel_inventory.py arm64 core
+python3 -I tests/kernel_inventory.py arm64 desktop
+```
+
+For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller on an ARM64 guest. The [measured files](RESULTS.md#kernel-driver-files) explain why NVMe is the better first test on that kernel.
+
+| JSON value | What was verified |
+| --- | --- |
+| `built-in` | The matching kernel lists the driver in `modules.builtin`. |
+| `early` | The live initial RAM filesystem lists the module for early loading. Its bytes match the module on the root filesystem. |
+| `module` | The root filesystem has the module. The live early loader does not list it. |
+| `absent` | Neither kernel index lists this name. |
+
+An unreadable or inconsistent indexed file stops the command. The report includes the ISO digest, kernel version and installed package names starting with `firmware-`. Device tests are a separate step. An empty firmware package list does not establish which firmware files a device needs or whether they are available.
+
 ## Storage controller tests
 
 After building the two [Core ISOs](BUILD.md#live-iso), run the following checks as an ordinary user on the Linux build machine. The fixture creator uses `mkfs.ext4` on new regular files. The host checks require `blkid` from util-linux.
