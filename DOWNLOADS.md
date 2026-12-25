@@ -22,6 +22,12 @@ Use `core` in place of `desktop` for the console edition. Also offer both ISO ar
 
 For Docker, see [CLI containers](CONTAINERS.md). A release should include the two Docker saves, a multi-platform OCI archive, an immutable Docker Hub tag and the published digest. A container uses the host kernel.
 
+## Verify a signed download
+
+The [download index](release/DOWNLOADS.md) supports a separate publisher signature over the file checksums. When a qualified version is available, obtain its version and trusted release keyring independently. Download `downloads.json`, `SHA256SUMS`, `SHA256SUMS.asc` and the file you want. You can verify just one ISO without downloading the other VM or container images.
+
+There is no official signed release yet. The local [private VM test folder](#make-a-private-vm-test-folder) below is unsigned. A local hash alone cannot establish who built the image.
+
 ## Make a private VM test folder
 
 Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.
