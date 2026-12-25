@@ -43,6 +43,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
+| [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
@@ -281,3 +282,8 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Debian source review
 
 [os.release.sources.v1](release-sources.blastospec) tests the [inventory and source index reader](../release/source_review.py). The [fixture](../tests/source_review_fixture.py) supplies synthetic release fields, compressed indexes and temporary disk and CLI inventories. Cases 0–4 exercise exact, duplicate, security, missing and local versions. Cases 5–22 check provenance, dates, lengths, hashes and records. Cases 23–44 cover incomplete inventories and source descriptions, archive paths, output preservation and container identity. Case 32 sends unsigned text to the real Debian verifier. Result 0 is a refused review, 1 is an indexed set with local sources identified and 2 is a report that still needs an exact Debian version. The [online exercise](../release/INVENTORY.md#match-debian-sources) verifies real Debian signatures separately.
+
+
+### Debian source archive
+
+[os.release.source-archive.v1](release-source-archive.blastospec) tests [source selection, collection and verification](../release/source_archive.py). The [fixture](../tests/source_archive_fixture.py) substitutes small reports and memory-backed transfers for authenticated index reads and network requests. Cases 0–12 check source names, versions, a shared file and archive paths. Cases 13–21 and 30 cover failed transfers, publication and cache state. The other cases verify exact file contents, manifests, offline replay, selection and cache reuse. Output is the number of distinct verified files. A refusal returns 0. The [real file exercise](../release/INVENTORY.md#preserve-debian-source-files) checks signed records and mirror availability separately.

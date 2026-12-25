@@ -96,3 +96,25 @@ On December 25, 2026 UTC, both CPUs used `blasto-hw` 0.4.0-1. The updated Deskto
 | CLI | 121 | 120 |
 
 Across these six inventories, 533 distinct Debian name and version pairs matched signed source indexes. One local pair requires the Blasto source. The 1,800 distinct archive paths total 2,551,734,616 bytes. The SHA-256 of `source-files.tsv` was `6b6a16ae8e649df54dc02e2c6391e4dcded18a7bdd9afae09d61e9fc27c31182`. This measurement covers index references. It does not demonstrate file availability, source completeness or permission to redistribute an image.
+
+## Preserve Debian source files
+
+Use the [source archive tool](source_archive.py) on Linux as the same unprivileged account that prepared the inventories. Supply the saved signed indexes and the same inventory directories for every run. The tool checks those inputs again, including expiration, and derives download locations from the signed records. A missing version stops collection. Use a private output directory on the same filesystem as the cache in `out/source-cache`.
+
+For example, to collect the exact versions of eight Debian source packages used by the images, run these commands in Bash.
+
+```bash
+inputs=(out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64})
+packages=(--package grub2 --package linux --package busybox --package btrfs-progs
+          --package hello --package apt --package lxqt-panel --package qtxdg-tools)
+common=(--indexes out/source-review/indexes --archive out/boot-sources)
+scripts/source-archive "${common[@]}" "${packages[@]}" --fetch "${inputs[@]}"
+scripts/source-archive "${common[@]}" "${packages[@]}" --verify "${inputs[@]}"
+(cd out/boot-sources && sha256sum --check --strict --quiet SHA256SUMS)
+```
+
+Each package selection includes **all** inventoried versions of that source name. Pass `--all` in place of the package flags to collect every indexed Debian source. Check the size in the source review summary first. A full set for the six inventories above needs about 2.55 GB, plus space for metadata and working files.
+
+Collection checks the length and SHA-256 of every object, writes the exact selected records in `source-files.tsv` and saves a sorted `SHA256SUMS` with relative archive paths. Only a complete checked tree appears at the requested location. Use a new destination for each collection. A failed download may leave verified cache objects that the next attempt rechecks. The output and cache share files through hard links. Keep them read-only and make an independent verified copy for retention. Run `--verify` offline against the original inputs and flags to check the entire file set, including both manifests. The standalone checksum command checks only the listed files.
+
+On December 25, 2026 UTC, the eight named packages above yielded 26 files totaling 172,146,510 bytes. Online collection, an offline cache rebuild, an independent checksum pass and offline replay agreed. This exercise covers only the selected Debian files. Keep local source, modifications, build tools, notices and other required materials alongside the review evidence. Do not distribute an archive until its provenance, license terms and completeness have been reviewed.
