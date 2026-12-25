@@ -66,6 +66,18 @@ To try the same Core check on a disposable GitHub runner, choose **Actions → T
 
 This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
 
+### ARM64 on GitHub
+
+For ARM64, select `arm64` and `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
+
+The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
+
+1. Blasto 0.8.0 provides a Linux x64 compiler. QEMU runs that compiler and its spec checker. Rust runs on ARM64. All generated Rust filenames and contents must match the reference digest.
+2. The runner checks executable headers and directly invokes the ARM64 programs for 14 selected BlastoSpec operations. Look for `Native ARM64 checks passed`. This covers application decisions, including VM advice. It cannot establish KVM access.
+3. Only after a successful device preflight does the runner build Core media, check ordinary optical startup, then require two boots with active KVM through QMP. If no usable KVM device is available, the job fails before the media build. Results from the first two steps remain visible.
+
+This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
+
 ## Optional graphical management
 
 On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-driver-qemu libvirt-clients virt-manager` first. Installing these packages can enable local services and virtual networks. Use a trusted host, approve the packages explicitly and start with a per-user connection. Access to the system hypervisor can grant powerful control over the host.
