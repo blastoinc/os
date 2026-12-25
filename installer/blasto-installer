@@ -81,6 +81,7 @@ class Installer(Gtk.Window):
     def __init__(self, artwork=Path("/usr/share/blasto")):
         super().__init__(title="Install Blasto OS")
         self.busy = False
+        self.offer_common = False
         self.set_icon_name("blasto-os")
         self.set_position(Gtk.WindowPosition.CENTER)
         display = self.get_display()
@@ -464,6 +465,7 @@ class Installer(Gtk.Window):
         entry.grab_focus()
 
     def write_disk(self, phrase, account, unlock):
+        self.offer_common = account["mode"] == "owner"
         self.busy = True
         self.page("INSTALLING", "Setting up Blasto OS", "Keep this VM running until setup finishes.")
         self.activity = text("Preparing the virtual disk")
@@ -481,6 +483,11 @@ class Installer(Gtk.Window):
                    "Shut down the virtual machine. Disconnect the installer ISO, then start "
                    "the VM from its virtual disk.")
         self.page("INSTALLATION COMPLETE", "Ready to boot", message)
+        if self.offer_common:
+            self.body.pack_start(text("Last step at first sign-in", "code"), False, False, 0)
+            self.body.pack_start(text("Choose browsers and everyday apps, then decide which shortcuts to put "
+                                      "on your desktop. Skip or reopen Common Apps from the menu any time."),
+                                 False, False, 0)
         if any(action in ("install", "install-link") for action in self.apps.values()):
             self.body.pack_start(text("After sign-in, open Finish Blasto setup to review the service stack."),
                                  False, False, 0)

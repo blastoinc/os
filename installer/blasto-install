@@ -226,6 +226,12 @@ def main():
         print("Eject the ISO. Choose Blasto OS at startup or wait 10 seconds for Windows.")
     else:
         print("Shut down, eject the ISO and start the VM from its virtual disk.")
+    if account["mode"] == "owner":
+        if plan["profile"] == "desktop":
+            print("At first sign-in, choose everyday apps and optional desktop shortcuts. "
+                  "You can also open Common Apps from the menu or run blasto-apps.")
+        else:
+            print("After sign-in, run blasto-apps for an optional guided choice of terminal tools.")
     if plan.get("downloads"):
         print("After login, run blasto-products to review the full service stack and finish setup.")
 

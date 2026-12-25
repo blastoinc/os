@@ -1,0 +1,114 @@
+#!/usr/bin/python3 -I
+"""Walk through common apps after sign-in or reopen the guide later."""
+import argparse
+import os
+from pathlib import Path
+import pwd
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/blasto")
+import common_apps as common
+
+
+def prompt(items, question):
+    for index, label in enumerate(items, 1):
+        print(f"  {index}. {label}")
+    raw = input(question).strip()
+    fields = raw.replace(",", " ").split()
+    common.require(all(v in {str(i) for i in range(1, len(items) + 1)} for v in fields),
+                   "Use the numbers in the list.")
+    return {int(v) - 1 for v in fields}
+
+
+def terminal(apps):
+    goals = common.activities(apps)
+    print("\nWhat would you like to do first?")
+    answer = prompt([common.GOALS[g][0] for g in goals], "Choose one number, or press Enter to skip > ")
+    if not answer:
+        return
+    common.require(len(answer) == 1, "Choose one activity or See all apps.")
+    group = common.choices(apps, goals[answer.pop()])
+    present = common.installed()
+    available = [a for a in group if a.package not in present]
+    for app in group:
+        if app.package in present:
+            print(f"  {app.title} is already installed.")
+    picks = set()
+    if available:
+        print("\nChoose apps to install")
+        indexes = prompt([f"{a.title} ({a.package}) · {a.description}" for a in available],
+                         "App numbers, separated by spaces, or Enter for none > ")
+        picks = {available[i].key for i in indexes}
+    pinnable = [a for a in group if a.launcher and (a.package in present or a.key in picks)]
+    pins = set()
+    if pinnable:
+        print("\nWhich shortcuts would you like on your desktop?")
+        indexes = prompt([a.title for a in pinnable], "Shortcut numbers, or Enter for none > ")
+        pins = {pinnable[i].key for i in indexes}
+    if not picks and not pins:
+        return
+    plan = common.review(apps, present, picks, pins)
+    print("\n" + common.describe(plan))
+    if input("\nApply these choices? [y/N] ").strip().lower() not in ("y", "yes"):
+        return
+    common.apply(plan, False, print)
+    print("Your apps are ready.")
+
+
+def first_visit():
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    try:
+        with (home / ".blasto-common-apps-seen").open("x"):
+            pass
+        return True
+    except FileExistsError:
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--gui", action="store_true", help="Open the graphical guide on Desktop.")
+    mode.add_argument("--cli", action="store_true", help="Choose apps in this terminal (default).")
+    mode.add_argument("--list", action="store_true", help="Show the catalog and local package status.")
+    mode.add_argument("--first-login", action="store_true", help=argparse.SUPPRESS)
+    mode.add_argument("--hint", action="store_true", help=argparse.SUPPRESS)
+    opts = parser.parse_args()
+    uid = os.getuid()
+    common.require(uid == os.geteuid() != 0, "Run blasto-apps as your regular user.")
+    if opts.hint or opts.first_login:
+        if pwd.getpwuid(uid).pw_name != "blasto":
+            return
+    if opts.hint:
+        if sys.stdin.isatty() and first_visit():
+            print("One last step · Run blasto-apps to choose common applications, or skip for now.")
+        return
+    gui = opts.gui or opts.first_login
+    if gui:
+        common.require(common.profile() == "desktop", "Run blasto-apps --cli on Core.")
+        if opts.first_login and (not os.getenv("DISPLAY") or not first_visit()):
+            return
+        import common_gui
+        common_gui.start(opts.first_login)
+        return
+    apps = common.catalog(common.profile())
+    if opts.list:
+        present = common.installed()
+        for a in apps:
+            state = "installed" if a.package in present else "available"
+            print(f"{a.title} | {a.package} | {state}")
+        return
+    common.require(sys.stdin.isatty() and sys.stdout.isatty(), "Use a terminal or blasto-apps --list.")
+    try:
+        terminal(apps)
+    except (EOFError, KeyboardInterrupt):
+        print("\nSetup closed.")
+    print("Run blasto-apps any time to choose more apps.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (common.Problem, OSError, ValueError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))

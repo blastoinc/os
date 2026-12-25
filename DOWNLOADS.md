@@ -24,6 +24,8 @@ Use `core` in place of `desktop` for the console edition. Also offer both ISO ar
 
 For Docker, see [CLI containers](CONTAINERS.md). A release should include the two Docker saves, a multi-platform OCI archive, an immutable Docker Hub tag and the published digest. A container uses the host kernel.
 
+After local owner sign-in, [Common Apps](INSTALL.md#choose-common-apps) offers optional Debian software and desktop shortcuts. You can skip it, keep the VM offline and reopen it from the Desktop menu or with `blasto-apps`.
+
 ## Verify a signed download
 
 The [download index](release/DOWNLOADS.md) supports a separate publisher signature over the file checksums. Each ISO and VM image also carries a detached signature named `<file>.asc`. When a qualified version is available, obtain its version and trusted release keyring independently. Download `downloads.json`, `SHA256SUMS`, `SHA256SUMS.asc`, `blasto-release-key.asc` and the file you want. You can verify just one ISO without downloading the other VM or container images. See [code signing](docs/CODE_SIGNING.md).

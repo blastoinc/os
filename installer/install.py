@@ -23,6 +23,18 @@ REQUIRED = ("usr/sbin/blasto-checkpoint", "usr/lib/blasto/checkpoints.py",
             "usr/lib/blasto/kernel-action", *HOOKS)
 
 
+def installed_files(mode):
+    if mode == "preview":
+        return REQUIRED
+    require(mode == "owner", "Choose a local owner or preview account.")
+    common = ("usr/bin/blasto-apps", "usr/lib/blasto/common_apps.py", "usr/lib/blasto/common-app",
+              "usr/lib/blasto/install-common", "usr/lib/blasto/common.list")
+    if (LIVE / "base/usr/bin/startlxqt").is_file():
+        return (*REQUIRED, *common, "usr/lib/blasto/common_gui.py", "usr/lib/blasto/common_desktop.py",
+                "usr/local/share/applications/blasto-apps.desktop", "etc/xdg/autostart/blasto-welcome.desktop")
+    return (*REQUIRED, *common, "etc/profile.d/blasto-apps.sh")
+
+
 @contextmanager
 def mounted(device, path, options):
     path.mkdir(exist_ok=True, parents=True)
@@ -172,7 +184,7 @@ def preflight():
     for program in ("btrfs", "mkfs.btrfs", "mkfs.fat", "sfdisk", "grub-mkstandalone",
                     "chpasswd", "usermod", "blockdev", "tar", "lsinitramfs", "udevadm", "mount", "umount", "blkid", "cmp"):
         require(shutil.which(program), f"Missing installer prerequisite: {program}")
-    for name in REQUIRED:
+    for name in installed_files("owner"):
         require((PAYLOAD / name).is_file(), f"Missing target component {name}")
     kernel = os.uname().release
     arch = run("dpkg", "--print-architecture")
@@ -265,7 +277,7 @@ def populate(view, efi, system, kernel, arch, progress, plan, account, *, window
             owner.configure(top / "@root", account, arch)
             # This is the complete allowlist for the installed system. Never copy
             # the live service, its passwordless rule or the active overlay.
-            for name in REQUIRED:
+            for name in installed_files(account.mode):
                 run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
                     PAYLOAD / name, top / "@root" / name)
             return finish(view, top, Path(work), efi, uuid, kernel, arch, progress,

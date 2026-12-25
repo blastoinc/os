@@ -124,6 +124,45 @@ Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `fin
 
 If the newest kernel fails, use the arrow keys during the four-second GRUB menu to [boot a previous kernel](RECOVERY.md#installed-kernel-fallback) when one is available. That choice lasts for one boot. Use the recovery ISO to restore the rest of the system.
 
+## Choose common apps
+
+The last step runs after you sign in as the local owner. You can finish setup offline. Every optional app and shortcut starts unchecked. **Skip for now** closes the guide. Reopen **Common Apps** in the LXQt menu whenever you like.
+
+1. **What would you like to do first?** Choose an activity or **See all apps**. The guide reads the installed packages on this computer.
+2. Choose any apps to install. Use **All apps** to add choices across activities. Items marked **Installed** need no download.
+3. Choose **Continue**. Tick **Add to desktop** separately for each shortcut you want. You can do this for an existing app such as Firefox without an internet connection or an administrator prompt. An unchecked graphical app stays in the menu.
+4. Check both lists. Use **Back** to change them. Only **Install apps** or **Add shortcuts** applies the choices. For a download, connect to the internet and approve the system prompt with the local administrator password.
+
+| Activity | Desktop choices |
+| --- | --- |
+| Browse the web | Firefox ESR, Chromium, GNOME Web |
+| Work and study | LibreOffice Writer, Calc and Impress, Thunderbird, Atril PDF reader, Calculator |
+| Play music and video | VLC, Audacity |
+| Edit photos and draw | GIMP, Inkscape |
+| Code and use the terminal | Geany, QTerminal, Git, tmux, htop |
+
+Firefox ESR and QTerminal come with Desktop. Git, tmux and htop run in a terminal. On Core, the first interactive login gives a one-time hint. Run `blasto-apps` for w3m, Nano, Mutt, Git, tmux or htop. On either edition, `blasto-apps --list` shows local status and `blasto-apps --cli` starts the terminal guide. Press Enter at the activity question to skip. Press Enter at the final confirmation to cancel. The disposable preview account does not include this step.
+
+### How much space to allow
+
+These estimates are for a fresh installation, rounded to the nearest MiB. Each row includes the required dependencies of the selected apps. Shared libraries count only once in the combined rows.
+
+| Selection | x86-64 download | x86-64 installed | ARM64 download | ARM64 installed |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop · Firefox ESR | Already installed | Included | Already installed | Included |
+| Desktop · Chromium | 120 MiB | 389 MiB | 113 MiB | 386 MiB |
+| Desktop · GNOME Web | 73 MiB | 283 MiB | 67 MiB | 283 MiB |
+| Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
+| Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
+
+Allow extra space for package indexes, temporary downloads, application data and future updates. These are APT estimates from Debian 13.8. Your package versions and the security updates available at install time can change the totals.
+
+### Downloads and recovery
+
+The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and trial links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and a temporary Btrfs subvolume for the APT cache. The checkpoint leaves out downloaded archives and indexes. An empty cache directory may remain after a restore. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg.
+
+If a download fails, check the connection and free space, then reopen Common Apps. If installation stopped partway through, run `dpkg --audit` and check the current list before trying again. The tool only adds shortcuts after it verifies that the requested apps are installed. Existing files are preserved. Shortcuts use your configured desktop folder and can survive a system restore because home is separate. Remove any unwanted shortcut there or reinstall its app.
+
 ## Restore a checkpoint
 
 Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
@@ -141,17 +180,19 @@ Install `python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape desktop-file-utils` for t
 
 ```sh
 scripts/check
-desktop-file-validate installer/blasto-installer.desktop
+desktop-file-validate installer/blasto-installer.desktop installer/blasto-apps.desktop installer/blasto-welcome.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 xvfb-run -a -s '-screen 0 800x568x24' /usr/bin/python3 tests/installer-ui.py
 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24' /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
 python3 tests/check-owner.py
+xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
+BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
 
 Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
@@ -219,6 +260,19 @@ python3 tests/install-vm.py arm64 --network-test internet --recover
 Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+
+### Install a common app and restore the previous system
+
+Use a fresh owner VM with the [common app guide](#choose-common-apps). This test permits Debian internet access after installation. Run one command per clean test directory.
+
+```sh
+python3 tests/install-vm.py amd64 --profile core --network-test internet --recover --test-common-apps
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test internet --recover --test-common-apps
+```
+
+The [test](tests/common_guest.py) uses the real terminal guide, first skips and then cancels. It approves htop on Core or Calculator on Desktop, checks the new APT checkpoint and verifies the installed files. Desktop also checks an existing Firefox shortcut, the automatic guide at sign-in and manual reopening. Recovery uses a separate Core ISO. The restored session must report the package as available again with no temporary indexes or downloaded archives in the snapshot. Desktop files stay in the separate home volume. These tests use the local owner and the Debian servers. They do not authorize a Blasto service, product download or trial.
+
+To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
 
 ### Upgrade one Debian package and roll back
 

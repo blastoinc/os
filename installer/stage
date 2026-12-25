@@ -21,7 +21,19 @@ install -m755 installer/blasto-install installer/blasto-guest "$root/install/usr
 installed="$root/install/usr/lib/blasto-live/installed"
 mkdir "$installed"
 recovery/stage "$arch" "$installed"
+# Only copied to an installed system with a password-protected administrator.
+lib="$installed/usr/lib/blasto"
+install -D -m755 installer/blasto-apps "$installed/usr/bin/blasto-apps"
+install -m755 installer/install-common "$lib/"
+install -m755 "out/common-app-$arch" "$lib/common-app"
+install -m644 installer/{common_apps.py,common.list} "$lib/"
+if [[ $3 == core ]]; then
+    install -D -m644 installer/blasto-apps.sh "$installed/etc/profile.d/blasto-apps.sh"
+fi
 if [[ $3 == desktop ]]; then
+    install -m644 installer/{common_gui,common_desktop}.py "$lib/"
+    install -D -m644 installer/blasto-apps.desktop "$installed/usr/local/share/applications/blasto-apps.desktop"
+    install -D -m644 installer/blasto-welcome.desktop "$installed/etc/xdg/autostart/blasto-welcome.desktop"
     install -D -m644 installer/blasto-guest.desktop "$root/install/usr/local/share/applications/blasto-guest.desktop"
     install -m755 installer/blasto-products "$root/install/usr/lib/blasto-live/"
     install -m644 installer/layout.py "$root/install/usr/lib/blasto-live/"
