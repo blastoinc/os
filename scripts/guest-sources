@@ -1,0 +1,5 @@
+#!/bin/bash
+# Rebuild only committed inputs in the current trusted checkout.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec python3 -I release/guest_sources.py "$@"
