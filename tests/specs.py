@@ -54,6 +54,7 @@ import removable_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import reserved_bytes_fixture
 import desktop_devices_fixture
 import browser_fixture
 import qualification_fixture
@@ -402,6 +403,9 @@ RUNNERS = {
     "windows-kit": ("os.windows.kit.v1", {
         "scenario": span("windows-kit-case", 30),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
+    "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
+        "scenario": span("reserved-bytes-case", 21),
+    }, span("reserved-bytes-result", 3), lambda run, v: reserved_bytes_fixture.measure(v["scenario"])),
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
