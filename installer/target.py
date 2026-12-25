@@ -17,7 +17,7 @@ DISK = re.compile(r"(?:[sv]d[a-z]+|nvme[0-9]+n[0-9]+)")
 MIB = 1024 * 1024
 
 
-def storage_driver(device, devices=Path("/sys/devices")):
+def storage_driver(device, devices=Path("/sys/devices"), allowed=("nvme", "ahci", "virtio_scsi", "vmw_pvscsi")):
     """Return a single recognized transport from the actual sysfs ancestry."""
     node = device.resolve(strict=True)
     found = set()
@@ -25,10 +25,41 @@ def storage_driver(device, devices=Path("/sys/devices")):
         link = node / "driver"
         if link.is_symlink():
             driver = link.resolve(strict=True).name
-            if driver in ("nvme", "ahci", "virtio_scsi", "vmw_pvscsi"):
+            if driver in allowed:
                 found.add(driver)
         node = node.parent
     return found.pop() if len(found) == 1 else "unknown"
+
+
+def boot_device(mount, sysfs=Path("/sys")):
+    """Return the boot kind and, only for a proven removable ISO, its whole device."""
+    fields = mount.split()
+    if len(fields) != 4 or fields[0] != "iso9660" or fields[2].split(",")[0] != "ro":
+        return "unknown", None
+    if re.fullmatch(r"/dev/sr[0-9]+", fields[1]):
+        return "optical", None
+    source = re.fullmatch(r"/dev/(sd[a-z]+)", fields[1])
+    if not source or not re.fullmatch(r"[0-9]+:[0-9]+", fields[3]):
+        return "other", None
+    disk = sysfs / "block" / source[1]
+    try:
+        if ((disk / "dev").read_text().strip() == fields[3] and
+                (disk / "ro").read_text().strip() == "1" and
+                (disk / "removable").read_text().strip() == "1" and
+                storage_driver(disk, sysfs / "devices", ("usb-storage", "uas")) != "unknown"):
+            return "usb", disk.name
+    except (OSError, RuntimeError, UnicodeError):
+        return "unknown", None
+    return "other", None
+
+
+def candidates(disks, mount, sysfs=Path("/sys")):
+    medium, source = boot_device(mount, sysfs)
+    require(medium in ("optical", "usb"), "Use a read-only virtual CD or a read-only removable USB image.")
+    if source:
+        require(any(d.name == source for d in disks), "Boot media changed. Restart the live session.")
+        return [d for d in disks if d.name != source]
+    return disks
 
 
 def supported(machine, name, model, vendor, serial):
@@ -102,6 +133,9 @@ def detect(*, windows=False):
         medium = run("findmnt", "-nro", "SOURCE", "-M", LIVE / "media")
         disks = [d for d in disks if not (medium == f"/dev/{d.name}" and
                                         (d / "removable").read_text().strip() == "1")]
+    else:
+        mount = run("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", LIVE / "media")
+        disks = candidates(disks, mount)
     require(len(disks) == 1, "Attach exactly one target disk.")
     root, = disks
     name = root.name

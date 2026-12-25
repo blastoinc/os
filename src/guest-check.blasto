@@ -14,8 +14,8 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     if (vm !== "qemu" && vm !== "kvm" && vm !== "parallels" && vm !== "vmware" && vm !== "microsoft" && vm !== "oracle") {
         return "[platform] This virtual machine type is unrecognized.";
     }
-    if (media !== "optical") {
-        return "[media] Attach the matching ISO as a read-only optical disc and boot from it.";
+    if (media !== "optical" && media !== "usb") {
+        return "[media] Use a read-only virtual CD or a read-only removable USB image.";
     }
     const minimum = minimumMiB(profile);
     if (minimum === 0) {
@@ -59,4 +59,6 @@ test(nextStep("arm64", "parallels", "uefi", "optical", "desktop", "candidate", 8
 test(nextStep("amd64", "microsoft", "uefi", "optical", "desktop", "candidate", 8191, 512) === "[small] This edition requires at least 8192 MiB.");
 test(nextStep("amd64", "vmware", "uefi", "optical", "core", "occupied", 16384, 512) === "[occupied] Partitions found. Use another blank virtual disk for setup.");
 test(nextStep("amd64", "none", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[physical] Installation on a physical disk is unavailable.");
-test(nextStep("arm64", "qemu", "uefi", "usb", "core", "absent", 0, 0) === "[media] Attach the matching ISO as a read-only optical disc and boot from it.");
+test(nextStep("arm64", "qemu", "uefi", "usb", "core", "absent", 0, 0) === "[absent] No virtual disk detected. Check the controller and disk attachment.");
+test(nextStep("amd64", "qemu", "uefi", "usb", "core", "candidate", 4096, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
+test(nextStep("amd64", "qemu", "uefi", "unknown", "core", "candidate", 4096, 512) === "[media] Use a read-only virtual CD or a read-only removable USB image.");

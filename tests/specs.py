@@ -51,6 +51,7 @@ import windows_signing_fixture
 import preview_fixture
 import portable_fixture
 import removable_fixture
+import install_usb_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -238,7 +239,7 @@ RUNNERS = {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
-        "scenario": span("vm-observation", 39),
+        "scenario": span("vm-observation", 55),
     }, span("vm-advice", 15), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),
@@ -419,6 +420,9 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-usb": ("os.install.usb.v1", {
+        "scenario": span("install-usb-case", 33),
+    }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 22),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -542,6 +546,8 @@ def measure(path, target):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "install-usb":
+            return install_usb_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":
