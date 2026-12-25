@@ -17,6 +17,7 @@ import channel_fixture
 import stack_fixture
 import setup_fixture
 import app_media_fixture
+import trial_service_fixture
 import docker_bundle_fixture
 import recovery_fixture
 from vm_fixture import connection
@@ -185,6 +186,9 @@ RUNNERS = {
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
+    "apps-public-signup": ("os.apps.public-signup.v1", {
+        "scenario": span("public-signup-case", 33),
+    }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "apps-media": ("os.apps.media.v1", {
         "scenario": span("app-media-case", 15),
     }, span("app-media-result", 2), lambda run, v: run("app-media", v["scenario"])),
@@ -321,6 +325,8 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
+        if tool == "public-signup":
+            return trial_service_fixture.measure(target, run, *args)
         if tool == "app-media":
             return app_media_fixture.exercise(target, *args)
         if tool == "apps-browser":

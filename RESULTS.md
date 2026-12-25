@@ -206,6 +206,12 @@ The first screenshots could capture the blank startup tab. The [stronger check](
 
 The browser could not reach the service in these disconnected guests. No account was created, trial started or service response verified.
 
+### Public signup pages
+
+On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) at [6247325](https://github.com/blastoinc/os/commit/62473254eb49808048fcb357795ea31731681580) used the native amd64 policy on the Linux build host. All four public HTTPS signup pages returned a plan selector. The Vibe signup page also included an invitation field. The [public catalog](https://blasto.dev/api/billing/plans) included Vibe, Bots and Pulse. The service marked its response as a **fallback** and reported a 14-day default at that time. It listed no individual Command Center or Node plan.
+
+The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
+
 ### Private amd64 application startup
 
 On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
