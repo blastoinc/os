@@ -253,7 +253,7 @@ RUNNERS = {
         "scenario": span("storage-case", 19),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 55),
+        "scenario": span("guard-case", 61),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
