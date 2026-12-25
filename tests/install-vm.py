@@ -540,7 +540,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
                 desktop_login(console, parent, password, failure, path.with_suffix(".ppm"), link,
-                              phase if common_apps else None)
+                              phase if common_apps or controller is not None else None)
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)

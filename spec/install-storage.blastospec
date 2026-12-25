@@ -33,7 +33,7 @@
     {"id":"gui-scsi","rule":"Use VirtIO SCSI for a graphical Desktop install.","inputs":{"scenario":22},"expected":4},
     {"id":"gui-virtio","rule":"Use a tagged VirtIO block disk with the graphical installer.","inputs":{"scenario":23},"expected":1},
     {"id":"rescue","rule":"Keep the 24 GiB NVMe disk and 4 GiB RAM while booting Core for recovery.","inputs":{"scenario":24},"expected":2},
-    {"id":"installed-desktop","rule":"Use no optical media when verifying Desktop after installation.","inputs":{"scenario":25},"expected":2},
+    {"id":"installed-desktop","rule":"Boot the installed Desktop without optical media to check the owner session.","inputs":{"scenario":25},"expected":2},
     {"id":"desktop-arm-sata","rule":"Refuse AHCI with the reference ARM64 firmware.","inputs":{"scenario":26},"expected":0},
     {"id":"desktop-pvscsi","rule":"Refuse an unbootable VMware PVSCSI test disk.","inputs":{"scenario":27},"expected":0},
     {"id":"desktop-existing","rule":"Never reuse a Desktop test disk.","inputs":{"scenario":28},"expected":0},
