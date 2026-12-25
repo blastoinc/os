@@ -9,6 +9,7 @@ from unittest.mock import patch
 import zipfile
 
 import portable_fixture
+import preview_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
@@ -33,7 +34,18 @@ def installer(case):
     if case in (18, 19, 20):
         names.append("install/usr/lib/blasto-live/" +
                      ("products.json", "vibe.deb", "product-test-ca.pem")[case - 18])
-    preview.check_initrd(names, "core", windows=True, kind=b"blank\n" if case == 14 else b"windows\n")
+    desktop = case in (32, 34)
+    if desktop:
+        names += ["install/usr/bin/blasto-installer", "install/usr/local/share/applications/blasto-guest.desktop"]
+    owner = preview_fixture.owner_files(desktop)
+    if case == 33:
+        del owner[1]
+    if case == 34:
+        owner.pop()
+    if case == 35:
+        owner.append(preview_fixture.owner_files(True)[-1])
+    preview.check_initrd(names + owner, "desktop" if desktop else "core", windows=True,
+                         kind=b"blank\n" if case == 14 else b"windows\n")
     return 1
 
 
@@ -137,7 +149,7 @@ def measure(arch, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         try:
-            if 9 <= case <= 20:
+            if 9 <= case <= 20 or case >= 31:
                 return installer(case)
             if 21 <= case <= 26:
                 return resource(root, arch, case)
