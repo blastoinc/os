@@ -15,6 +15,7 @@ FLAGS = [
     ["--network-test", "internet"], ["--install-docker"], ["--kernel-recover"],
     ["--test-product", "vibe"], ["--network-test", "mirror"], ["--network-test", "isolated"],
     ["--efi-repair"], ["--storage", "nvme"], ["--apt-recover"], ["--docker-recover"], [], [],
+    ["--usb-media"], ["--network-test", "virtual-wifi"],
 ]
 
 

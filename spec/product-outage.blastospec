@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.product-outage.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify an optional product failure on one fresh, isolated Desktop VM, then start and restore the offline system.",
   "inputs": {
-    "scenario": {"min":0,"max":17,"unit":"outage-case"}
+    "scenario": {"min":0,"max":19,"unit":"outage-case"}
   },
   "output": {"min":0,"max":2,"unit":"outage-result"},
   "examples": [
@@ -25,6 +25,8 @@
     {"id":"apt","rule":"Do not combine package transactions with a product outage test.","inputs":{"scenario":14},"expected":0},
     {"id":"container","rule":"Refuse Docker rollback during this exercise.","inputs":{"scenario":15},"expected":0},
     {"id":"occupied","rule":"Refuse an existing test image before starting a fixture.","inputs":{"scenario":16},"expected":0},
-    {"id":"link-disk","rule":"Never follow a link to a test image.","inputs":{"scenario":17},"expected":0}
+    {"id":"link-disk","rule":"Never follow a link to a test image.","inputs":{"scenario":17},"expected":0},
+    {"id":"usb","rule":"Keep an offline virtual USB check separate from any product download.","inputs":{"scenario":18},"expected":0},
+    {"id":"wifi","rule":"Refuse the simulated wireless test before opening an outage fixture.","inputs":{"scenario":19},"expected":0}
   ]
 }

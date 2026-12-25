@@ -185,7 +185,7 @@ python3 tests/boot.py arm64 --live-usb
 
 Each command runs two offline UEFI boots with a fresh firmware state. It attaches only the matching ISO as a read-only removable drive on an emulated xHCI controller. The guest requires the whole USB device as its ISO source, checks the read-only and removable flags and repeats the standard live session tests. Add `--profile desktop` for the corresponding Desktop image. The launcher passes no physical USB device or writable system disk to QEMU.
 
-This tests a temporary session. Use [optical media](INSTALL.md#prepare-a-virtual-machine) for virtual disk installation and recovery. The installer rejects extra disks. Physical USB drives and firmware on real machines need separate testing.
+This tests a temporary session. Use the [USB installation and recovery exercise](INSTALL.md#test-installation-from-virtual-usb) to attach a separate virtual target disk. Earlier media with the optical-only check require a fresh build. Physical USB drives and firmware on real machines need separate testing.
 
 #### Test a private ZIP after transfer
 

@@ -42,9 +42,15 @@ def connected(arch, scenario, *choice):
                  f"guest {arch} --profile core --network-test internet --recover --timeout 4800"]
         if choice == ("upgrade",):
             steps[1] += " --test-debian-upgrade"
+        elif choice == ("tcg",):
+            steps = steps[:1]
         elif choice not in ((), ("simulate",)):
             assert run.returncode == 2 and not run.stdout
             return 3
+        if scenario == 29 and choice == ("tcg",):
+            assert run.returncode == 0 and run.stdout.splitlines() == steps + [
+                f"{arch} Core passed the two offline TCG boots."]
+            return 2
         if scenario == 29:
             assert run.returncode == 0 and run.stdout.splitlines()[:2] == steps
             assert len(run.stdout.splitlines()) == 3 and "before and after restore" in run.stdout
@@ -57,9 +63,10 @@ def connected(arch, scenario, *choice):
 
 
 def measure(arch, scenario):
-    if scenario >= 29:
+    if 29 <= scenario <= 37:
         return connected(arch, scenario)
     mode = "isolated"
+    profile = "core"
     phase = "installed"
     owner = fresh = True
     apps = transaction = False
@@ -90,9 +97,17 @@ def measure(arch, scenario):
         if scenario <= 23:
             phase = ("install", "installed", "recover", "restored")[scenario - 20]
         owner, fresh, apps, transaction = scenario != 24, scenario != 25, scenario == 26, scenario == 27
+    elif 38 <= scenario <= 47:
+        mode = "virtual-wifi"
+        profile = "core" if scenario == 42 else "desktop"
+        if scenario <= 41:
+            phase = ("install", "installed", "recover", "restored")[scenario - 38]
+        if scenario == 47:
+            phase = "unknown"
+        owner, fresh, apps, transaction = scenario != 43, scenario != 44, scenario == 45, scenario == 46
     try:
         options = guest_network.devices(mode, phase, owner=owner, apps=apps, fresh=fresh,
-                                        transaction=transaction)
+                                        transaction=transaction, profile=profile)
         if mode == "mirror" and phase == "installed":
             reader = "/tmp/blasto-mirror-fixture/serve.py"
             options = guest_mirror.attach(options, reader if scenario != 28 else "/tmp/unknown.py")
@@ -103,7 +118,7 @@ def measure(arch, scenario):
         variables = folder / "vars.fd"
         variables.touch()
         with variables.open("rb") as control:
-            LAUNCH(arch, "core", folder, phase in ("install", "recover") or scenario == 17,
+            LAUNCH(arch, "core" if phase == "recover" else profile, folder, phase in ("install", "recover") or scenario == 17,
                    control, swap=scenario == 18, kernel_media=scenario == 19, network=options)
         args = start.call_args.args[0]
         assert not any("hostfwd" in arg for arg in args)

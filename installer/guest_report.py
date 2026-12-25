@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from target import DISK, LIVE
+from target import DISK, LIVE, boot_device, platform_model
 
 POLICY = ("/usr/lib/blasto/guest-check",)
 ARCHES = {"amd64", "arm64"}
@@ -24,15 +24,6 @@ def query(*args):
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
         pass
     return ""
-
-
-def medium(mount):
-    fields = mount.split()
-    if len(fields) != 3 or fields[0] != "iso9660" or fields[2].split(",")[0] != "ro":
-        return "unknown"
-    if re.fullmatch("/dev/sr[0-9]+", fields[1]):
-        return "optical"
-    return "other"
 
 
 def driver(path, devices, allowed):
@@ -76,9 +67,36 @@ def number(path):
     return int(raw)
 
 
-def storage(sysfs):
+def observed_model(disk, devices, machine):
+    # Sysfs attributes can be absent, especially with NVMe. Never substitute
+    # serial numbers or pass observed strings to a subprocess or the terminal.
+    if machine not in ("parallels", "vmware", "microsoft", "oracle"):
+        return True
     try:
-        disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name)]
+        node = (disk / "device").resolve(strict=True)
+        if not node.is_relative_to(devices):
+            return False
+
+        def field(name):
+            path = node / name
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("Unavailable virtual disk attribute")
+            with path.open("rb") as stream:
+                raw = stream.read(257)
+            value = raw.removesuffix(b"\n").strip(b" ").decode("ascii")
+            if not value or len(raw) > 256 or not value.isprintable():
+                raise ValueError("Invalid virtual disk attribute")
+            return value
+
+        vendor = field("vendor") if machine in ("vmware", "microsoft") else ""
+        return platform_model(machine, field("model"), vendor)
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def storage(sysfs, source=None, machine="unknown"):
+    try:
+        disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name) and p.name != source]
         if len(disks) != 1:
             return Storage("multiple" if disks else "absent")
         disk, = disks
@@ -95,6 +113,8 @@ def storage(sysfs):
             state = "readonly"
         elif removable:
             state = "removable"
+        elif not observed_model(disk, sysfs / "devices", machine):
+            state = "model"
         else:
             state = "candidate"
         return Storage(state, bus, blocks // 2048, sector)
@@ -109,14 +129,15 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
     vm = vm if vm in MACHINES else "unknown"
     profile = "desktop" if (live / "base/usr/bin/startlxqt").is_file() else "core"
     firmware = "uefi" if (sysfs / "firmware/efi").is_dir() else "unknown"
-    media = medium(observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS", "-M", live / "media"))
-    disk = storage(sysfs)
+    mount = observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", live / "media")
+    media, source = boot_device(mount, sysfs)
+    disk = storage(sysfs, source, machine=vm)
     action = subprocess.check_output(
         [*policy, cpu, vm, firmware, media, profile, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
     capacity = f"{disk.mib} MiB" if disk.mib else "unknown size"
     sector = f"{disk.sector} byte sectors" if disk.sector else "unknown sectors"
-    state = "no partitions seen" if disk.state == "candidate" else disk.state
+    state = {"candidate": "no partitions seen", "model": "model unconfirmed"}.get(disk.state, disk.state)
     return "\n".join((
         f"Blasto OS | {profile} | {cpu} | VM {vm}",
         f"Boot | {firmware} | {media}",

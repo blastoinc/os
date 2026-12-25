@@ -28,6 +28,21 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Native hosts and acceleration
+
+On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
+
+| Core amd64 on the same runner | First boot | Second boot | Evidence |
+| --- | ---: | ---: | --- |
+| QEMU TCG | 51.8 s | 49.1 s | Both guest checks passed |
+| QEMU KVM | 10.7 s | 10.4 s | Both guest checks passed and QMP reported KVM present and enabled on each boot |
+
+These timings include the test commands and shutdown. They describe this runner only.
+
+An [ARM64 Linux runner](https://github.com/blastoinc/os/actions/runs/51833598587/job/160249959119) built Blasto 0.8.0 natively [at revision 3468a71](https://github.com/blastoinc/os/commit/3468a71f8e0f43e6590d739eb949d131db8eff94). The generated Rust files matched the x86-64 reference digest. The runner executed 251 examples across 14 operations directly on ARM64. The subsequent KVM preflight failed because the runner had no `/dev/kvm`. That run stopped before building media and gives no evidence of ARM64 acceleration.
+
+Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. Neither result qualifies an installed Blasto OS system as a nested VM host or verifies a commercial hypervisor.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
@@ -39,7 +54,33 @@ On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-
 
 UEFI started GRUB from the same ISO format used for optical boot. Both the initial RAM filesystem and the running guest identified `/dev/sda` as the source. Linux reported a removable read-only device on a USB bus. The repeated session found no marker from the first boot. An earlier amd64 run reached the live prompt but the host parser missed a marker following a terminal carriage return. The table counts only the full reruns with the corrected parser.
 
-This result covers temporary Core sessions in QEMU. Installing from USB, real flash drives, physical firmware, commercial VM products and Secure Boot need separate tests.
+The temporary sessions above cover USB boot. The [installation tests](#installation-from-emulated-usb) below add a separate target disk.
+
+### Installation from emulated USB
+
+On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
+
+| Profile and setup | CPU | USB live boots | Install, first boot, restore, second boot | Optical boots |
+| --- | --- | ---: | --- | ---: |
+| Core CLI | amd64 | 2 | Passed | 2 |
+| Core CLI | arm64 | 2 | Passed | 2 after [firmware retest](#live-iso) |
+| Desktop GUI | amd64 | 2 | Passed | 2 |
+| Desktop GUI | arm64 | 2 | Passed | 2 |
+
+The [guest check](tests/install_usb.py) verified read-only USB media, one separate installation disk, a preview before setup and occupied storage during recovery. The installer checked the mounted source independently before excluding it from the target count. All four disk checks and media checksum comparisons passed. The optical retest used the identical Core arm64 ISO. The first optical attempt stalled before Linux started.
+
+The images used the [USB installer](https://github.com/blastoinc/os/commit/27a312f8d371662839afc8faf973e2c3076c0024) and `blasto-hw` 0.4.0-1. Each Desktop run used a separate Core recovery build. These are private test media.
+
+| ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `0e3858882fe42f1f28532a669611d86b2440c911dea16f3ee15975c7f46839f1` |
+| Core arm64 | `ef6fbc648097b935ce3232c0fbbaa9bd48ff1cc79cdc526b96170fc2bd4fdc08` |
+| Desktop amd64 | `bef68550f640ff5169db57bead099f1d45570ef05b7ca4b19276d3c8d00f10a8` |
+| Core for Desktop amd64 recovery | `8265a48d7305c638c3c927b4e0df57704de7b463991ffebf11d6b2025fa2662f` |
+| Desktop arm64 | `bf8f01ae9621d61471ffe0901bb61d4d0e80b3fdfc424151533c1640a350d51b` |
+| Core for Desktop arm64 recovery | `1cc2352997dd0ec033a09f6d48f035948bb9518abab2829342d2d5977b5f96db` |
+
+These tests cover only read-only emulated storage in QEMU. Writable flash drives, physical firmware, Secure Boot and other hypervisors need separate tests.
 
 ## Desktop input and sound
 
@@ -125,6 +166,19 @@ On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup
 | Files verified in each new [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) | 232 | 232 |
 
 The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
+
+### Virtual disk model checks
+
+The [updated live report](https://github.com/blastoinc/os/commit/184a886ac18a78a1007679a15dd0a957960a387a) checks the virtual disk model on Parallels, VMware, Hyper-V and VirtualBox. The [36 model cases](spec/install-guest-model.blastospec) use simulated sysfs data and include absent fields, conflicting observations, malformed strings and comparisons with the installer’s existing model rules. The [40 guest report cases](spec/install-guest-check.blastospec) also ran on both CPU targets. Missing attributes now produce a model warning when a platform requires them. No raw model, vendor or serial is printed.
+
+Two fresh Core builds from the pinned Debian inputs used `blasto-hw` 0.5.0-1. Each booted once for provisioning and once offline. After two diskless optical boots, the test attached one blank emulated 4 GiB NVMe disk for setup and recovery.
+
+| Core | Disk before setup | Recovery report | Installed and restored boots | ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| amd64 | Preview | Occupied | Passed | `25daf91ec7a743fdf9dc78058060af610b35eac506b7e2fc3508ec025be6c6a6` |
+| arm64 | Preview | Occupied | Passed | `fa26cf262bc33d458e1231592876f11d11abb7ce914f0d1cef42b9ca99d5c216` |
+
+Both runs checked the mounted root, separate home subvolume, EFI partition and NVMe driver before and after rollback. The final disk checks and media checksums passed. QEMU uses its own test disk rules. The commercial VM checks above still need direct testing on each host product.
 
 ## Guest storage controllers
 
@@ -241,6 +295,19 @@ On December 25, 2026, the [isolated network test](INSTALL.md#test-the-installed-
 | Detect the replacement adapter and obtain a dynamic IPv4 lease | Passed | Passed |
 | Default route on the restricted network | Absent | Absent |
 
+### Simulated Wi-Fi after installation and recovery
+
+On December 25, 2026 UTC, the [offline Wi-Fi test](INSTALL.md#test-simulated-wi-fi) ran against the [preview ISOs](#booting-the-extracted-isos) in two fresh Desktop VMs. QEMU attached no Ethernet or host wireless device. Before each exercise the guest saw only loopback. Debian’s `mac80211_hwsim` module supplied two simulated radios. NetworkManager used temporary profiles for one WPA2 access point and one client.
+
+| Guest | Installed Desktop | After Core recovery | Final disk check |
+| --- | --- | --- | --- |
+| amd64 | Connected and reconnected | Connected and reconnected | Passed |
+| arm64 | Connected and reconnected | Connected and reconnected | Passed |
+
+The [test](tests/virtual_wifi.py) verified the active access point’s address, network name and advertised WPA2 capabilities through NetworkManager. It checked that neither IPv4 nor IPv6 had a default route. It removed the profiles, unloaded the module and confirmed that no radio remained. The same steps ran again after restoring the Btrfs checkpoint.
+
+The test exercises local association and reconnection. It does not measure throughput, internet access, signal quality, roaming, suspend and resume, or physical firmware support.
+
 ### Public Debian updates
 
 The [manual internet check](INSTALL.md#run-the-internet-test-on-github) passed on both Core guests on December 25, 2026. Both jobs built [the same source revision](https://github.com/blastoinc/os/commit/cd2730838185bb371bfa4037bf3b32da970d5914) on fresh Linux runners and verified two live ISO boots. The installer and recovery ISO ran offline. The installed system received a different virtual Ethernet address after Btrfs recovery.
@@ -258,6 +325,19 @@ Each connected boot obtained a DHCP lease and resolved its gateway. The [guest t
 4. Simulate an upgrade and confirm a clean package audit.
 
 An earlier local amd64 attempt resolved the mirror but failed to reach HTTPS. The hosted runs confirm the public route in that environment. They left package versions unchanged. Physical Wi-Fi and vendor hypervisors still need direct tests.
+
+### Debian package upgrade and rollback
+
+Both [manual upgrade tests](INSTALL.md#upgrade-one-debian-package-and-roll-back) ran on fresh hosted Linux runners on December 25, 2026. They built the [same source revision](https://github.com/blastoinc/os/commit/97453b49ba27f25cf89dbff77f0ea48a4e979bbc) and booted each live ISO twice. After offline setup, each Core VM used Debian's signed public indexes to install `iotop-c` from Trixie and upgrade only that package from Trixie backports. Each APT operation created a separate verified Btrfs checkpoint.
+
+| QEMU guest | Stable | Upgraded | After rollback | Core ISO SHA-256 |
+| --- | --- | --- | --- | --- |
+| [amd64](https://github.com/blastoinc/os/actions/runs/51817402005/job/160196203710) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `91b570298ec3835656b8f384e84893ba7ffb0c3c466cc1ffb7a38c155e87171f` |
+| [arm64](https://github.com/blastoinc/os/actions/runs/51817405123/job/160196213307) | `1.30-1` | `1.33-1~bpo13+1` | `1.30-1` | `dc3e60e7234c92c92799fbfc75bdbead86852d851f38f4a31e5f3f7ebfd2db72` |
+
+The recovery ISO ran offline and selected the checkpoint immediately before the upgrade. After reboot, the version matched the stable release. The [guest check](tests/online_upgrade.py) matched SHA-256 hashes for the original executable and the full dpkg status file. The home record survived and a system marker written after the checkpoint disappeared. The installed and restored guests both passed DNS, HTTPS, signed index refresh and upgrade simulation. Each virtual disk passed `qemu-img check`.
+
+This exercise covers one real package change on Core. See the separate [kernel recovery test](#installed-kernel-recovery). A major Debian release upgrade and physical hardware still need direct verification.
 
 ### Signed Debian packages on an isolated network
 
