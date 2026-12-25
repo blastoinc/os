@@ -30,7 +30,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None):
+           docker_media=False, controller=None, restore_disk=None):
     modules = SHARE.parent / "lib/x86_64-linux-gnu/qemu"
     if "QEMU_SHARE" in os.environ and modules.is_dir():
         os.environ.setdefault("QEMU_MODULE_DIR", str(modules))
@@ -67,6 +67,11 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
                     "-drive", f"if=none,id=occupied,format=raw,file={folder / 'occupied.raw'}"]
     else:
         command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-TARGET,bootindex=2"]
+    if restore_disk is not None:
+        import restore_interruption
+        if live or profile != "core" or swap or kernel_media or docker_media or controller or network is not None:
+            raise ValueError("An offline restore exercise needs its own isolated Core VM")
+        command += restore_interruption.device(folder, restore_disk)
     if docker_media:
         command += docker_recovery.command(ROOT, arch)
     if kernel_media:
@@ -399,7 +404,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 (folder / "checkpoint").write_bytes(key)
                 console.wait(b"start the VM from its virtual disk")
             else:
-                if phase == "repaired":
+                if phase in ("repaired", "unchanged"):
                     state = (b'test "$(cat "$HOME/after-snapshot")" = survived && '
                              b'test "$(cat /var/tmp/blasto-after-snapshot)" = changed && ')
                 elif phase == "restored":
