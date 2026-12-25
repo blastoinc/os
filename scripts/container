@@ -1,0 +1,29 @@
+#!/bin/bash
+# Build local CLI containers for both platforms. No registry writes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p out
+context=$(mktemp -d out/oci.XXXXXX)
+trap 'rm -rf "$context"' EXIT
+install -m644 container/Dockerfile "$context/"
+for arch in amd64 arm64; do
+    deb="out/blasto-hw-$arch.deb"
+    [[ $(dpkg-deb -f "$deb" Package) == blasto-hw ]]
+    [[ $(dpkg-deb -f "$deb" Architecture) == "$arch" ]]
+    # Only bring the unprivileged adviser into the container.
+    unpacked="$context/package-$arch"
+    dpkg-deb -x "$deb" "$unpacked"
+    cmp LICENSE "$unpacked/usr/share/doc/blasto-hw/copyright"
+    cmp NOTICE "$unpacked/usr/share/doc/blasto-hw/NOTICE"
+    root="$context/rootfs/$arch/usr"
+    install -D -m755 "$unpacked/usr/lib/blasto/adviser" "$root/lib/blasto/adviser"
+    install -D -m755 "$unpacked/usr/bin/blasto-hw" "$root/bin/blasto-hw"
+    install -D -m755 container/status "$root/bin/blasto-status"
+    install -d -m755 "$root/share/doc/blasto-hw"
+    install -m644 "$unpacked/usr/share/doc/blasto-hw/"{copyright,NOTICE} "$root/share/doc/blasto-hw/"
+    printf '%s\n' "$arch" >"$root/share/doc/blasto-hw/architecture"
+    chmod 644 "$root/share/doc/blasto-hw/architecture"
+    # A separate local tag works even with a classic single-platform Docker store.
+    docker buildx build --load --network=none --platform "linux/$arch" \
+        --provenance=false -t "blasto-os:local-$arch" "$context"
+done
