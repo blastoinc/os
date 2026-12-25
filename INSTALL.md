@@ -39,6 +39,10 @@ For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, incl
 
 ## Use graphical or terminal setup
 
+The graphical installer adjusts to the space available in the VM. At 800 × 600 it uses a smaller sidebar. On narrower displays it drops the artwork. Use Tab and Shift+Tab to move between controls. Use the arrow keys to change a product selection. If the text needs more room, scroll through the details before continuing. The action buttons stay at the bottom of the window.
+
+![Compact installer with sample product selections on a simulated 800 × 600 desktop](evidence/amd64/compact-products.png)
+
 In LXQt open **Install Blasto OS** from System Tools or run `blasto-installer` in QTerminal. Review the disk name, model, capacity and partitions. Select **Cancel** to leave the disk alone.
 
 On either edition, run the following in the live session to review the disk, then start the interactive installer.
@@ -100,13 +104,17 @@ Install `python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape desktop-file-utils` for t
 scripts/check
 desktop-file-validate installer/blasto-installer.desktop
 xvfb-run -a /usr/bin/python3 tests/installer-ui.py
+xvfb-run -a -s '-screen 0 800x568x24' /usr/bin/python3 tests/installer-ui.py
+BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24' /usr/bin/python3 tests/installer-ui.py
 python3 tests/install-vm.py amd64 --recover
 python3 tests/replace-vm.py amd64
 python3 tests/check-owner.py
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-Repeat the commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial.
+
+Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 
 ```sh
 python3 tests/install-vm.py amd64 --apt-recover
