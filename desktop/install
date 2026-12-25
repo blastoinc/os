@@ -3,6 +3,21 @@
 set -euo pipefail
 test -x /usr/bin/startlxqt
 test -x /usr/bin/firefox-esr
+test -x /usr/bin/xdg-open
+test -x /usr/bin/qtxdg-mat
+test -x /usr/bin/desktop-file-validate
+# The system default applies only until the user picks another browser.
+install -d -m755 /etc/xdg
+(
+    set -C
+    cat >/etc/xdg/lxqt-mimeapps.list <<'MIME'
+[Default Applications]
+x-scheme-handler/https=firefox-esr.desktop;
+x-scheme-handler/http=firefox-esr.desktop;
+text/html=firefox-esr.desktop;
+MIME
+)
+chmod 644 /etc/xdg/lxqt-mimeapps.list
 # Allow the desktop to manage network devices without cloud-init's VM-specific match.
 install -d -m755 /etc/netplan
 if [[ -f /etc/netplan/50-cloud-init.yaml ]]; then
