@@ -43,6 +43,8 @@ def main():
     mode.add_argument("--preview", action="store_true", help="Inspect the virtual disk without writing.")
     args.add_argument("--app", metavar="ID", action="append", default=[],
                       help="Install this verified Desktop package. Repeat for more apps.")
+    args.add_argument("--app-and-trial-link", metavar="ID", action="append", default=[],
+                      help="Install one verified app and add its trial signup link. Signup remains separate.")
     args.add_argument("--link", metavar="ID", action="append", default=[],
                       help="Add the product or trial page to the app menu. Repeat for more links.")
     args.add_argument("--trial", action="store_true",
@@ -50,10 +52,11 @@ def main():
     args.add_argument("--preview-account", action="store_true",
                       help="Disposable VM only. Automatic login with a locked password and no admin rights.")
     options = args.parse_args()
-    selected = options.app + options.link
+    selected = options.app + options.link + options.app_and_trial_link
     if len(set(selected)) != len(selected):
         args.error("Choose only one action for each product.")
-    apps = dict.fromkeys(options.app, "install") | dict.fromkeys(options.link, "link")
+    apps = (dict.fromkeys(options.app, "install") | dict.fromkeys(options.link, "link") |
+            dict.fromkeys(options.app_and_trial_link, "install-link"))
     offline = options.checkpoints or options.restore is not None or options.check_efi or options.repair_efi
     if offline and (apps or options.trial or options.preview_account):
         args.error("Product and account choices apply only to installation.")
@@ -116,13 +119,23 @@ def main():
             print(plan["warning"])
         for name, product in plan["products"].items():
             link = "trial signup" if product["trial"] else "product information"
-            action = {"install": "install app", "link": "add " + link + " link"}
-            available = "app " + product["version"] + " or link" if product["version"] else "link only"
+            action = {"install": "install app", "link": "add " + link + " link",
+                      "install-link": "install app and add trial signup link"}
+            available = "link only"
+            if product["version"]:
+                available = "app " + product["version"] + " or link"
+                if product["trial"]:
+                    available += " or both"
+            elif product["trial"]:
+                available += " (trial signup)"
             choice = action.get(apps.get(name), "skip")
             print(f"  {name:<16} {available:<24} {choice}")
         if options.trial:
             print("Also add Blasto trial signup to the app menu.")
-        print("Use --app ID, --link ID or --trial. Each trial is optional and its terms come from the service.")
+        print("Use --app ID, --link ID or --trial.")
+        if any(p["trial"] and p["version"] for p in plan["products"].values()):
+            print("Use --app-and-trial-link ID to install an available app with its trial signup link.")
+        print("Signup is separate. The service sets eligibility and trial length.")
     if options.preview_account:
         print("Disposable VM. The blasto user signs in automatically without administrator access.")
     else:

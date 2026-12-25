@@ -66,7 +66,7 @@ The [installer](INSTALL.md#local-sign-in) sets up a local administrator named `b
 
 ### Optional Blasto products
 
-During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
+During Desktop setup, choose Vibe, Bots, Pulse, Command Center and Node separately or skip all of them. **Install app** appears only for verified packages on the ISO. Vibe, Bots and Pulse can each include their own trial signup link with installation. Standard builds offer links. Signup is optional and the [trial service](https://blasto.dev/trial/) decides eligibility, duration and expiry. See [setup and package verification](APPS.md). Product and service qualification [comes before AI item 1](PLAN.md#before-item-1--optional-product-setup).
 
 ## Future ideas
 
