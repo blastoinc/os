@@ -1,0 +1,36 @@
+// Policy for read-only installation previews.
+export function minimumMiB(profile: string): u64 {
+    if (profile === "core") {
+        return 4096;
+    }
+    if (profile === "desktop") {
+        return 8192;
+    }
+    return 0;
+}
+
+export function plan(profile: string, sizeMiB: u64, state: string): string {
+    if (profile === "cancel") {
+        return "Cancelled. No changes made.";
+    }
+    const required = minimumMiB(profile);
+    if (required === 0) {
+        return "Choose core, desktop or cancel.";
+    }
+    if (state === "readonly") {
+        return "Stop. This disk is read-only.";
+    }
+    if (state === "busy") {
+        return "Stop. Another block device depends on this disk.";
+    }
+    if (state === "partitioned") {
+        return "Stop. Existing partitions detected. Keep the current layout and back up data.";
+    }
+    if (state !== "unverified" || sizeMiB === 0) {
+        return "Stop. Cannot verify this disk. Supply a whole disk name such as vda.";
+    }
+    if (sizeMiB < required) {
+        return `Stop. The ${profile} preview needs at least ${required} MiB including update space.`;
+    }
+    return "Capacity check passed. Contents and mount state remain unverified. Review the disk in an installer before any write.";
+}

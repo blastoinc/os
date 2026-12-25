@@ -1,0 +1,66 @@
+import { minimumMiB, plan } from "./plan.blasto";
+
+// Read-only preflight. This program never opens a block device or modifies a disk.
+function validName(name: string): boolean {
+    return rust(boolean) {
+        !name.is_empty() && name.len() <= 64 &&
+        name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+    };
+}
+
+function sectors(name: string): u64 {
+    if (!validName(name)) {
+        return 0;
+    }
+    return rust(u64) {
+        std::fs::read_to_string(format!("/sys/block/{name}/size"))
+            .ok().and_then(|n| n.trim().parse().ok()).unwrap_or(0)
+    };
+}
+
+function diskStateAt(directory: string, name: string): string {
+    if (!validName(name)) {
+        return "unknown";
+    }
+    return rust(string) {
+        let inspect = || -> std::io::Result<&'static str> {
+            let root = std::path::Path::new(&directory).join(&name);
+            match std::fs::read_to_string(root.join("ro"))?.trim() {
+                "1" => return Ok("readonly"),
+                "0" => (),
+                _ => return Ok("unknown"),
+            }
+            if std::fs::read_dir(root.join("holders"))?.next().is_some() {
+                return Ok("busy");
+            }
+            for entry in std::fs::read_dir(&root)? {
+                let entry = entry?;
+                if entry.file_type()?.is_dir() && entry.path().join("partition").try_exists()? {
+                    return Ok("partitioned");
+                }
+            }
+            // An unpartitioned disk may still contain a mounted filesystem or raw data.
+            Ok("unverified")
+        };
+        inspect().unwrap_or("unknown").to_string()
+    };
+}
+
+function main(profile: string, disk: string): void {
+    console.log("Blasto OS | Installation preview | Read only");
+    if (minimumMiB(profile) === 0) {
+        console.log(plan(profile, 0, "unknown"));
+    } else {
+        const sizeMiB = sectors(disk) / 2048;
+        const state = diskStateAt("/sys/block", disk);
+        if (validName(disk) && sizeMiB > 0) {
+            console.log(`Disk /dev/${disk} | ${sizeMiB} MiB`);
+        }
+        console.log(plan(profile, sizeMiB, state));
+    }
+}
+
+test(validName("vda") === true);
+test(validName("nvme0n1") === true);
+test(validName("../../etc") === false);
+test(validName("") === false);

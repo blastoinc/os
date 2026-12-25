@@ -6,6 +6,19 @@ profile=core
 if [ -e /usr/bin/startlxqt ]; then profile=desktop; fi
 total=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
 available=$(awk '$1 == "MemAvailable:" {print $2}' /proc/meminfo)
-disk=$(df -k --output=target,used | awk '$1 == "/" || $1 == "/boot" || $1 == "/boot/efi" {sum += $2} END {printf "%.0f", sum}')
+mounts=$(df -k --output=target,used)
+disk=$(printf '%s\n' "$mounts" | awk '
+    $1 == "/" || $1 == "/boot" || $1 == "/boot/efi" {
+        if ($2 !~ /^[0-9]+$/) bad=1
+        if ($1 == "/") root=1
+        sum += $2
+    }
+    END {if (bad || !root || sum <= 0) exit 1; printf "%.0f", sum}')
 printf 'Blasto OS | %s | %s | Linux %s\n' "$profile" "$(uname -m)" "$(uname -r)"
-exec "${BLASTO_BUDGET:-/usr/lib/blasto/budget}" "$profile" "$total" "$available" "$disk"
+# Debian live-boot uses medium. Blasto's early userspace uses media.
+if printf '%s\n' "$mounts" | grep -Eq '^/run/live/(medium|media)[[:space:]]'; then profile=live; fi
+sample=$("${BLASTO_BUDGET:-/usr/lib/blasto/budget}" "$profile" "$total" "$available" "$disk")
+printf '%s\n' "$sample"
+case "$sample" in
+    *"invalid sample"*|*"unknown profile"*) exit 1 ;;
+esac

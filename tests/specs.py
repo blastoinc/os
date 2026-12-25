@@ -45,9 +45,40 @@ def budget(run, values):
             "memory and disk above target", "invalid sample").index(result)
 
 
+def live(run, values):
+    args = [str(values[key]) for key in ("total", "available", "disk")]
+    lines = run("budget", "live", *args).splitlines()
+    if lines == ["Current sample | invalid sample"]:
+        return 1
+    used = values["total"] - values["available"]
+    if lines != [f"Memory {used} KiB | Temporary storage {args[2]} KiB",
+                 "Current sample | live session, installed disk use unavailable"]:
+        raise ValueError(lines)
+    return 0
+
+
+def target_plan(run, values):
+    profile = ("core", "desktop", "cancel", "unsupported")[values["profile"]]
+    state = ("unverified", "readonly", "busy", "partitioned", "unknown")[values["state"]]
+    message = run("plan-fixture", profile, str(values["size"]), state)
+    prefixes = ("Cancelled.", "Choose core,", "Stop. This disk is read-only.",
+                "Stop. Another block device depends", "Stop. Existing partitions",
+                "Stop. Cannot verify", "Stop. The ", "Capacity check passed. Contents and mount state remain unverified.")
+    for index, prefix in enumerate(prefixes):
+        if message.startswith(prefix):
+            return index
+    raise ValueError(message)
+
+
 # Keep executable selection and the accepted ranges independent of the spec data.
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "install-target": ("os.install.target.v1", {
+        "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
+    }, span("plan", 7), target_plan),
+    "resources-live": ("os.resources.live.v1", {
+        "total": KIB, "available": KIB, "disk": KIB,
+    }, span("live-status", 1), live),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 2), "radio": span("radio-state", 2),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),

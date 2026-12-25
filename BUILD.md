@@ -9,8 +9,7 @@ Install [Rust](https://rustup.rs/) and [Blasto 0.7.0](https://github.com/blastoi
 ```sh
 rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu
 export RUSTUP_TOOLCHAIN=1.90.0
-scripts/build-tools
-python3 tests/check-tools.py
+scripts/check
 ```
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
@@ -31,6 +30,14 @@ Try the fixture `out/adviser-amd64 present open failed unknown`. The final field
 ## Resource report
 
 Run `blasto-status` in the guest. The Blasto budget tool compares one sample against the [Core and Desktop targets](GOALS.md). It computes used memory from MemTotal minus MemAvailable and adds the used space on the root, boot and EFI mounts. It assumes the VM's standard partition layout. A browser session or early boot can affect the result. This command alone cannot establish a benchmark.
+
+A live session labels overlay usage as temporary. It cannot establish installed disk usage. Failed or invalid storage readings return a nonzero status.
+
+## Read-only disk preview
+
+Use `blasto-plan core vda` or `blasto-plan desktop vda` in a guest. Supply a whole disk name without `/dev/`. The preview reads Linux sysfs and refuses unknown, busy, partitioned and read-only devices. It checks for at least 4 GiB for Core or 8 GiB for Desktop. A capacity result leaves contents and mounts unverified. The preview never opens a disk or grants permission to format it.
+
+The [BlastoSpec runner](spec/README.md) uses a separate test program with synthetic observations. The Debian package ships only the read-only preview and system reports. Check the package with `dpkg-deb --contents out/blasto-hw-amd64.deb`.
 
 ## Debian guest migration
 

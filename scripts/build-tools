@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-for tool in adviser budget recovery; do
+for tool in adviser budget recovery install plan-fixture; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
     blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
@@ -19,29 +19,37 @@ for arch in amd64 arm64; do
     if [[ "$arch" == arm64 && -n ${ARM_SYSROOT:-} ]]; then
         flags+=(-C "link-arg=--sysroot=$ARM_SYSROOT")
     fi
+    rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
+        "${flags[@]}" out/plan-fixture.rs -o "out/plan-fixture-$arch"
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
     chmod 755 "$stage"
     install -d -m755 "$stage"/{DEBIAN,usr,usr/bin,usr/lib,usr/lib/blasto}
-    for tool in adviser budget recovery; do
+    for tool in adviser budget recovery install; do
         rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
             "${flags[@]}" "out/$tool.rs" -o "$stage/usr/lib/blasto/$tool"
         chmod 755 "$stage/usr/lib/blasto/$tool"
         cp "$stage/usr/lib/blasto/$tool" "out/$tool-$arch"
         readelf -d "out/$tool-$arch" | grep NEEDED
+        required=$(readelf --version-info "out/$tool-$arch" | sed -n 's/.*Name: GLIBC_\([0-9.]*\) .*/\1/p' | sort -V | tail -1)
+        if [[ -z $required ]] || ! dpkg --compare-versions "$required" le 2.39; then
+            echo "Check glibc dependency for $tool-$arch (found $required)" >&2
+            exit 1
+        fi
     done
     install -m755 scripts/blasto-hw scripts/blasto-status "$stage/usr/bin/"
     install -d -m755 "$stage/usr/share/doc/blasto-hw"
     install -m644 LICENSE "$stage/usr/share/doc/blasto-hw/copyright"
     install -m644 NOTICE "$stage/usr/share/doc/blasto-hw/NOTICE"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
+    ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.1.0-4
+Version: 0.2.0-1
 Architecture: $arch
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
-Depends: libc6 (>= 2.38), libgcc-s1, coreutils, mawk | awk
-Description: Read-only hardware, resource and recovery reports for Blasto OS
+Depends: libc6 (>= 2.39), libgcc-s1, coreutils, mawk | awk
+Description: Hardware, resource, recovery and installation reports for Blasto OS
 CONTROL
     SOURCE_DATE_EPOCH=1735689600 dpkg-deb --root-owner-group -Zxz --build "$stage" "out/blasto-hw-$arch.deb"
     rm -rf "$stage"
