@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.apps.common-debian.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Limit approval to selected catalog IDs, signed Debian packages, the installed Btrfs hook and a clean local transaction.",
   "inputs": {
-    "scenario": {"min":0,"max":34,"unit":"app-debian-case"}
+    "scenario": {"min":0,"max":39,"unit":"app-debian-case"}
   },
-  "output": {"min":0,"max":21,"unit":"app-debian-result"},
+  "output": {"min":0,"max":24,"unit":"app-debian-result"},
   "examples": [
     {"id":"one","rule":"Resolve a known Desktop ID to the correct Debian package.","inputs":{"scenario":0},"expected":1},
     {"id":"mixed","rule":"Preserve only missing apps in the requested order.","inputs":{"scenario":1},"expected":2},
@@ -42,6 +42,11 @@
     {"id":"checkpoint","rule":"Unavailable checkpoints never add shortcuts.","inputs":{"scenario":31},"expected":0},
     {"id":"false-success","rule":"Verify local state before adding a shortcut.","inputs":{"scenario":32},"expected":0},
     {"id":"root","rule":"Do not write to an administrator desktop.","inputs":{"scenario":33},"expected":0},
-    {"id":"interactive","rule":"CLI input is available only to the standard administrator prompt.","inputs":{"scenario":34},"expected":1}
+    {"id":"interactive","rule":"CLI input is available only to the standard administrator prompt.","inputs":{"scenario":34},"expected":1},
+    {"id":"cache-unavailable","rule":"Stop before downloads when a temporary Btrfs subvolume cannot be created.","inputs":{"scenario":35},"expected":23},
+    {"id":"cache-cleanup","rule":"Report cache removal failure even when the package was installed.","inputs":{"scenario":36},"expected":24},
+    {"id":"cache-exception","rule":"Retire the temporary subvolume if the package manager fails to start.","inputs":{"scenario":37},"expected":1},
+    {"id":"no-cache","rule":"Show cache creation errors without adding any shortcuts.","inputs":{"scenario":38},"expected":0},
+    {"id":"cleanup-incomplete","rule":"Ask the user to check state after a cleanup failure and keep all shortcuts pending.","inputs":{"scenario":39},"expected":0}
   ]
 }

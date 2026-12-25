@@ -153,6 +153,11 @@ def apply(plan, graphical, progress):
                           "Some packages may already be installed.")
         if proc.returncode == 22:
             raise Problem("The system checkpoint service or package setup is unavailable. Check your installation.")
+        if proc.returncode == 23:
+            raise Problem("Could not create the temporary Btrfs download cache. Check free space and try again.")
+        if proc.returncode == 24:
+            raise Problem("The download cache could not be removed. Check installed apps and free space "
+                          "before trying again. No shortcuts were added.")
         require(proc.returncode == 0, "Installation was cancelled or not authorized. No shortcuts were added.")
     present = installed()
     require(all(a.package in present for a in plan.install + plan.shortcuts),

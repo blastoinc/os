@@ -169,43 +169,74 @@ def debian(target, policy, case, tmp):
     if case == 16:
         conf = (ROOT / "recovery/10blasto-checkpoint").read_text()
         return int('DPkg::Pre-Install-Pkgs {"/usr/sbin/blasto-checkpoint --apt";};' in conf)
-    if case < 24:
+    if case < 24 or case in (35, 36, 37):
         calls = []
+        volumes = []
 
         def run(cmd):
-            assert cmd[0] == "/usr/bin/apt-get" and (tmp / "lists/partial").is_dir()
+            if cmd[:2] == ["btrfs", "subvolume"]:
+                directory = Path(cmd[3])
+                assert directory.parent == tmp and directory.name.startswith("blasto-common-")
+                if cmd[2] == "create":
+                    assert not calls and not volumes
+                    volumes.append(directory)
+                    if case == 35:
+                        return 1
+                    directory.mkdir()
+                else:
+                    assert cmd[2] == "delete" and volumes == [directory]
+                    volumes.append(directory)
+                    if case == 36:
+                        return 1
+                    shutil.rmtree(directory)
+                return 0
+            work, = volumes
+            assert cmd[0] == "/usr/bin/apt-get" and (work / "lists/partial").is_dir()
+            assert "Dir::State::lists=" + str(work / "lists") in cmd
+            assert "Dir::Cache::archives=" + str(work / "archives") in cmd
+            assert (work / "archives/partial").is_dir() and stat.S_IMODE(work.stat().st_mode) == 0o755
             calls.append(cmd[-1])
+            if case == 37:
+                raise OSError("test APT unavailable")
             return 100 if (case == 20 or (case == 21 and len(calls) == 2)) else 0
 
         main = HELPER["main"]
-        with patch.dict(main.__globals__, {"requested": lambda *a: ["galculator"], "run": run}), \
+        present = {"galculator"} if case in (23, 36) else set()
+        with patch.dict(main.__globals__, {"requested": lambda *a: ["galculator"], "run": run, "CACHE": tmp}), \
                 patch.object(os, "getuid", return_value=int(case == 19)), patch.object(os, "geteuid", return_value=0), \
                 patch.object(os, "umask"), patch.object(os, "access", return_value=True), \
                 patch.object(Path, "is_file", return_value=case != 18), \
                 patch.object(subprocess, "check_output", return_value="" if case == 17 else hook), \
-                patch.object(apps, "installed", side_effect=[set(), {"galculator"} if case == 23 else set()]), \
-                patch("tempfile.TemporaryDirectory") as work:
-            work.return_value.__enter__.return_value = str(tmp)
+                patch.object(apps, "installed", side_effect=[set(), present]):
             try:
                 result = main(["calculator"])
             except apps.Problem:
-                assert not calls
+                assert not calls and not volumes
                 raise
-        assert calls == (["update"] if case == 20 else ["update", "galculator"])
+            except OSError:
+                assert case == 37 and calls == ["update"] and len(volumes) == 2
+                return int(not volumes[0].exists())
+        if case == 35:
+            assert not calls and len(volumes) == 1
+        else:
+            assert calls == (["update"] if case == 20 else ["update", "galculator"])
+            assert len(volumes) == 2 and volumes[0].exists() == (case == 36)
         return result or 1
 
     items = catalog(policy, "desktop")
     plan = (apps.review(items, {"firefox-esr"}, set(), {"firefox"}) if case == 26 else
             apps.review(items, set(), {"calculator"}, {"calculator"}))
     gui = case not in (24, 34)
-    outcome = {27: 126, 28: 127, 29: 20, 30: 21, 31: 22}.get(case, 0)
+    outcome = {27: 126, 28: 127, 29: 20, 30: 21, 31: 22, 38: 23, 39: 24}.get(case, 0)
     state = set() if case == 32 else {"firefox-esr", "galculator"}
     with patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=outcome)) as auth, \
             patch.object(apps, "installed", return_value=state), patch.object(desktop, "add_shortcuts") as place, \
             patch.object(os, "geteuid", return_value=0 if case == 33 else os.getuid()):
         try:
             apps.apply(plan, gui, lambda _: None)
-        except apps.Problem:
+        except apps.Problem as error:
+            if case in (38, 39):
+                assert "cache" in str(error)
             assert not place.called
             raise
         if case == 26:

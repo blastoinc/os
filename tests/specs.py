@@ -375,8 +375,8 @@ RUNNERS = {
         "scenario": span("app-guide-case", 38),
     }, span("app-guide-result", 21), lambda run, v: run("common", "guide", v["scenario"])),
     "apps-common-debian": ("os.apps.common-debian.v1", {
-        "scenario": span("app-debian-case", 34),
-    }, span("app-debian-result", 21), lambda run, v: run("common", "debian", v["scenario"])),
+        "scenario": span("app-debian-case", 39),
+    }, span("app-debian-result", 24), lambda run, v: run("common", "debian", v["scenario"])),
     "apps-common-shortcuts": ("os.apps.common-shortcuts.v1", {
         "scenario": span("app-shortcuts-case", 28),
     }, span("app-shortcuts-result", 1), lambda run, v: run("common", "shortcuts", v["scenario"])),

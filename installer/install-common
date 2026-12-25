@@ -2,14 +2,15 @@
 """Administrator action for the fixed Debian catalog. Never writes to a user's home."""
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, "/usr/lib/blasto")
 import common_apps as apps
 
 SOURCE = "/usr/lib/blasto/common.list"
+CACHE = Path("/var/cache/apt")
 
 
 def requested(keys, edition, present, policy=apps.POLICY):
@@ -53,18 +54,26 @@ def main(keys):
     apps.require(Path("/etc/blasto-root").is_file() and os.access("/usr/sbin/blasto-checkpoint", os.X_OK)
                  and 'DPkg::Pre-Install-Pkgs:: "/usr/sbin/blasto-checkpoint --apt";' in config.splitlines(),
                  "Missing APT checkpoint hook.")
-    with tempfile.TemporaryDirectory(prefix="blasto-common-", dir="/var/cache/apt") as temp:
-        work = Path(temp)
-        # APT's unprivileged download user must be able to traverse the directory.
-        work.chmod(0o755)
+    # A checkpoint covers /var/cache/apt on these installations. Btrfs
+    # snapshots omit nested subvolume contents, so even a large browser
+    # download cannot be pinned by the very snapshot that protects dpkg.
+    work = CACHE / ("blasto-common-" + secrets.token_hex(16))
+    if run(["btrfs", "subvolume", "create", str(work)]):
+        return 23
+    try:
+        work.chmod(0o755)  # Allow APT's unprivileged downloader to traverse it.
         for name in ("lists", "archives"):
             (work / name / "partial").mkdir(parents=True)
         update, install = apt_commands(work, packages)
         if run(update):
-            return 20
-        if run(install) or not set(packages) <= apps.installed():
-            return 21
-    return 0
+            status = 20
+        elif run(install) or not set(packages) <= apps.installed():
+            status = 21
+        else:
+            status = 0
+    finally:
+        cleanup = run(["btrfs", "subvolume", "delete", str(work)])
+    return 24 if cleanup else status
 
 
 if __name__ == "__main__":
