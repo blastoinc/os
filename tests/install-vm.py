@@ -173,12 +173,15 @@ def graphical_install(console, parent, folder, failure, apps, password):
 def product_checks(arch, apps, link=None):
     directory = "/usr/local/share/applications/"
     command = []
+    expected = {"vibe", "pulse"} if arch == "arm64" else {"vibe"}
+    if link:
+        expected = {link}
     for name in ("vibe", "pulse", "bots", "command-center", "node"):
-        present = apps and (name == "vibe" or (name == "pulse" and arch == "arm64"))
+        present = apps and name in expected
         command.append(f'test {"-s" if present else "! -e"} /usr/share/doc/{name}-desktop/fixture')
         if present:
             command.append(f'dpkg-query -W {name}-desktop | grep -qw 1')
-    if apps:
+    if apps and not link:
         for name, path in (("vibe", "trial/?plan=vibe"), ("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
                            ("trial", "trial/")):
             command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
@@ -352,7 +355,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if link:
                     options = trial_browser.selection(link, profile=profile, fresh=fresh, gui=gui,
                                                       apps=apps, network=network)
-                if apps:
+                elif apps:
                     options = b" --app-and-trial-link vibe --link bots --link command-center --trial"
                     if arch == "arm64":
                         options += b" --app pulse"

@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.apps.browser.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Exercise one selected signup launcher in a fresh desktop test with no network access.",
   "inputs": {
-    "scenario": {"min":0,"max":19,"unit":"browser-case"}
+    "scenario": {"min":0,"max":22,"unit":"browser-case"}
   },
-  "output": {"min":0,"max":2,"unit":"browser-check"},
+  "output": {"min":0,"max":3,"unit":"browser-check"},
   "examples": [
     {"id":"vibe","rule":"Check the native Vibe URL and launcher.","inputs":{"scenario":0},"expected":1},
     {"id":"bots","rule":"Check the native Bots URL and launcher.","inputs":{"scenario":1},"expected":1},
@@ -17,7 +17,7 @@
     {"id":"core","rule":"Require the LXQt edition.","inputs":{"scenario":6},"expected":0},
     {"id":"existing","rule":"Reject a previously installed VM.","inputs":{"scenario":7},"expected":0},
     {"id":"gui","rule":"Keep this browser exercise separate from GTK setup.","inputs":{"scenario":8},"expected":0},
-    {"id":"fixture","rule":"Use standard media with no test packages.","inputs":{"scenario":9},"expected":0},
+    {"id":"fixture","rule":"Reject a combined test for the absent Bots package.","inputs":{"scenario":9},"expected":0},
     {"id":"connected","rule":"Refuse an internet test.","inputs":{"scenario":10},"expected":0},
     {"id":"restricted","rule":"Require an unplugged network even with a restricted gateway.","inputs":{"scenario":11},"expected":0},
     {"id":"adapter","rule":"Stop if another interface appears in the guest.","inputs":{"scenario":12},"expected":0},
@@ -27,6 +27,9 @@
     {"id":"duration","rule":"Do not pass a client trial duration.","inputs":{"scenario":16},"expected":0},
     {"id":"wrong-page","rule":"Require the exact selected product URL.","inputs":{"scenario":17},"expected":0},
     {"id":"opener","rule":"Require the desktop opener.","inputs":{"scenario":18},"expected":0},
-    {"id":"not-https","rule":"Reject an unencrypted link.","inputs":{"scenario":19},"expected":0}
+    {"id":"not-https","rule":"Reject an unencrypted link.","inputs":{"scenario":19},"expected":0},
+    {"id":"vibe-install","rule":"Check Vibe installation together with its selected URL.","inputs":{"scenario":20},"expected":3},
+    {"id":"pulse-install","rule":"Check Pulse installation together with its selected URL.","inputs":{"scenario":21},"expected":3},
+    {"id":"no-bundle-plan","rule":"Do not imply an installable package for a general trial.","inputs":{"scenario":22},"expected":0}
   ]
 }

@@ -97,3 +97,14 @@ python3 tests/install-vm.py amd64 --profile desktop --gui --fixture-apps --recov
 ```
 
 Repeat with `arm64` and use a separate fresh target without `--gui` for terminal setup. The guest has no network adapter. Check the expected packages, absent packages, signup and information links after installation and again after restoring the checkpoint. See the [separate private amd64 results](RESULTS.md#private-amd64-application-startup) for app startup. Production packages on each CPU and signup, eligibility and expiry with a service test account still need verification.
+
+### Verify the installed browser
+
+Rebuild the Desktop disk if it predates the LXQt `qtxdg-tools` dependency. With a Core recovery ISO and a freshly built Desktop ISO, run each example in its own build tree with a new test disk. The first uses the Vibe test bundle described above. The second uses standard Desktop media without a bundle.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --test-trial-link vibe --fixture-apps
+python3 tests/install-vm.py arm64 --profile desktop --test-trial-link bots
+```
+
+The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.

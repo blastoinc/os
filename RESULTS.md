@@ -152,7 +152,9 @@ The fixtures contain test data. They cannot qualify commercial builds, product s
 
 On December 25, the [graphical setup test](https://github.com/blastoinc/os/commit/75ae95ae17f3b93e0cdbbb9dbdb7b8f4e9e97ed2) installed the signed Vibe fixture on amd64 and added its individual trial signup link in one selection. It skipped the Pulse package and added the Bots trial page, Command Center information page and general signup page. Both the first boot and the boot after Btrfs recovery verified the chosen package, the four links, owner sign-in, administrator access and the LXQt panel. The final disk check found no errors. This run used the earlier live filesystem build.
 
-Both adding a link and installing a fixture are offline actions. This test cannot establish that a commercial account can activate a trial.
+The [ARM64 terminal setup test](https://github.com/blastoinc/os/commit/161faaa67f5f7ee6943abc9d8c8028d239cbf0e6) also installed the Pulse fixture without a Pulse signup link. Both packages, the same four links, owner access and LXQt passed before and after rollback. The final disk check passed.
+
+These tests checked the contents of the menu entries. A follow-up inspection found that both earlier Desktop images lacked the `qtxdg-mat` helper used by `xdg-open` in LXQt. Rebuild the Desktop disk with `qtxdg-tools` before testing a browser launch. Installation and adding a link work offline. Commercial activation requires a separate service test.
 
 ### Private amd64 application startup
 

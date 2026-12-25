@@ -8,13 +8,20 @@ import trial_browser as browser
 
 def measure(arch, run, case):
     plan = ("vibe", "bots", "pulse", "trial", "command-center", "other")[case] if case < 6 else "vibe"
+    fixture = case in (9, 20, 21, 22)
+    plan = {9: "bots", 20: "vibe", 21: "pulse", 22: "trial"}.get(case, plan)
     try:
         option = browser.selection(plan, profile="core" if case == 6 else "desktop",
-                                   fresh=case != 7, gui=case == 8, apps=case == 9,
+                                   fresh=case != 7, gui=case == 8, apps=fixture,
                                    network={10: "internet", 11: "isolated"}.get(case, "offline"))
     except ValueError:
         return 0
-    if plan == "trial":
+    if fixture:
+        assert option == b" --app-and-trial-link " + plan.encode()
+        result = run("app-choice", plan, "install-link", "desktop", arch, arch)
+        app, address = result.split()
+        assert app == plan + "-desktop"
+    elif plan == "trial":
         assert option == b" --trial"
         address = products.TRIAL
     else:
@@ -43,4 +50,4 @@ def measure(arch, run, case):
             browser.validate(plan, command, interfaces, links)
         except ValueError:
             return 0
-        return 1 if option.startswith(b" --link ") else 2
+        return 3 if fixture else 1 if option.startswith(b" --link ") else 2

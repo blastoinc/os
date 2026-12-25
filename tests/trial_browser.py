@@ -20,8 +20,12 @@ def url(plan):
 
 def selection(plan, *, profile, fresh, gui, apps, network):
     url(plan)
-    if profile != "desktop" or not fresh or gui or apps or network != "offline":
-        raise ValueError("The trial link test requires a new offline CLI Desktop installation without fixture apps")
+    if profile != "desktop" or not fresh or gui or network != "offline":
+        raise ValueError("The trial link test requires a new offline CLI Desktop installation")
+    if apps:
+        if plan not in ("vibe", "pulse"):
+            raise ValueError("The test bundle only contains Vibe and Pulse")
+        return b" --app-and-trial-link " + plan.encode()
     return b" --trial" if plan == "trial" else b" --link " + plan.encode()
 
 
@@ -61,7 +65,6 @@ def windows():
 
 
 def guest(plan):
-    from gi.repository import Gio
     address = url(plan).encode()
     if os.getuid() == 0 or subprocess.check_output(["id", "-un"]).strip() != b"blasto":
         raise ValueError("Use the ordinary test owner")
@@ -72,14 +75,17 @@ def guest(plan):
     if entry.is_symlink() or not entry.is_file() or entry.stat().st_uid != 0:
         raise ValueError("Missing installed menu entry")
     subprocess.run(["desktop-file-validate", entry], check=True)
+    os.environ.update(XDG_CURRENT_DESKTOP="LXQt", XDG_SESSION_TYPE="x11")
+    from gi.repository import Gio
     info = Gio.DesktopAppInfo.new_from_filename(str(entry))
+    if info is None:
+        raise ValueError("Desktop handler could not read the installed shortcut")
     validate(plan, info.get_commandline(), os.listdir("/sys/class/net"),
              [p.name for p in folder.glob("blasto-*-setup.desktop")])
     if list(windows()):
         raise ValueError("Expected a fresh test desktop with no browser window")
     # Use the installed desktop entry and default browser. Never provide a
     # substitute URL, browser command, profile or entitlement to the application.
-    os.environ.update(XDG_CURRENT_DESKTOP="LXQt", XDG_SESSION_TYPE="x11")
     if not info.launch([], None):
         raise RuntimeError("The desktop could not open the selected link")
     for _ in range(240):
