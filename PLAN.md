@@ -12,7 +12,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
 - [ ] Exercise the common CLI and graphical installer and boot the installed disk.
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
-- [ ] Measure Desktop, compare with stock Debian and publish physical device results.
+- [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
+- [ ] Compare both profiles with stock Debian and publish physical device results.
 - [x] Verify [Btrfs checkpoint and restore operations](RECOVERY.md#reproduce-the-isolated-tests) inside both QEMU guests.
 - [ ] Verify the full APT and offline rollback workflow, including a reboot, on both installed architectures.
 - [ ] Validate redistribution terms and release signing.
