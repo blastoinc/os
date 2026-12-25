@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "operation": "os.recovery.update-interruption.v1",
+  "revision": 3,
+  "purpose": "Require a low-space refusal, a distinct verified APT checkpoint, observed package configuration and proof of both roots after an abrupt VM stop.",
+  "inputs": {
+    "scenario": {"min":0,"max":30,"unit":"power-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"power-result"},
+  "examples": [
+    {"id":"cut","rule":"Freeze and terminate a running test VM after the new package writes.","inputs":{"scenario":0},"expected":1},
+    {"id":"initial","rule":"Refuse a missing initial checkpoint.","inputs":{"scenario":1},"expected":0},
+    {"id":"first","rule":"Require confirmation that the earlier install completed.","inputs":{"scenario":2},"expected":0},
+    {"id":"same","rule":"Refuse the setup checkpoint as a replacement.","inputs":{"scenario":3},"expected":0},
+    {"id":"invalid","rule":"Require the recorded checkpoint ID format.","inputs":{"scenario":4},"expected":0},
+    {"id":"unverified","rule":"Require the actual verified hook output.","inputs":{"scenario":5},"expected":0},
+    {"id":"estimate","rule":"Reject a zero space estimate.","inputs":{"scenario":6},"expected":0},
+    {"id":"no-payload","rule":"Wait for the post-installation payload marker.","inputs":{"scenario":7},"expected":0},
+    {"id":"ordering","rule":"Reject an out-of-order payload marker.","inputs":{"scenario":8},"expected":0},
+    {"id":"stale","rule":"Require a fresh mark after the second APT invocation.","inputs":{"scenario":9},"expected":0},
+    {"id":"freeze","rule":"Stop the exercise if the guest cannot be paused.","inputs":{"scenario":10},"expected":0},
+    {"id":"gone","rule":"Reject an unexpected guest exit.","inputs":{"scenario":11},"expected":0},
+    {"id":"graceful","rule":"Require signal evidence of an abrupt stop.","inputs":{"scenario":12},"expected":0},
+    {"id":"restored","rule":"Confirm displaced version 2 and restored version 1.","inputs":{"scenario":13},"expected":2},
+    {"id":"no-evidence","rule":"Reject a reboot without package evidence.","inputs":{"scenario":14},"expected":0},
+    {"id":"missing-old","rule":"Do not accept restored status alone.","inputs":{"scenario":15},"expected":0},
+    {"id":"missing-restored","rule":"Require successful restored file and package checks.","inputs":{"scenario":16},"expected":0},
+    {"id":"reversed","rule":"Require verification in order.","inputs":{"scenario":17},"expected":0},
+    {"id":"duplicate","rule":"Reject repeated proof markers.","inputs":{"scenario":18},"expected":0},
+    {"id":"zero","rule":"Reject a reported zero rather than a controlled low-space test.","inputs":{"scenario":19},"expected":0},
+    {"id":"boundary","rule":"Require measured free data below the minimum reserve.","inputs":{"scenario":20},"expected":0},
+    {"id":"below","rule":"Accept one MiB below the data reserve.","inputs":{"scenario":21},"expected":1},
+    {"id":"large","rule":"Reject an unexpectedly large measurement.","inputs":{"scenario":22},"expected":0},
+    {"id":"positive","rule":"Accept a positive measured result below the reserve.","inputs":{"scenario":23},"expected":1},
+    {"id":"no-pressure","rule":"Require proof of a low-space refusal before retry.","inputs":{"scenario":24},"expected":0},
+    {"id":"stale-pressure","rule":"Require refusal evidence before the actual interruption.","inputs":{"scenario":25},"expected":0},
+    {"id":"console","rule":"Recognize the marker written directly to the guest kernel console.","inputs":{"scenario":26},"expected":1},
+    {"id":"prefix","rule":"Require a separate payload marker line.","inputs":{"scenario":27},"expected":0},
+    {"id":"suffix","rule":"Reject a payload marker with trailing text.","inputs":{"scenario":28},"expected":0},
+    {"id":"skip-refusal","rule":"Reject embedded refusal text.","inputs":{"scenario":29},"expected":0},
+    {"id":"skip-retry","rule":"Reject embedded upgrade start text.","inputs":{"scenario":30},"expected":0}
+  ]
+}

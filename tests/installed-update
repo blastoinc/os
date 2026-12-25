@@ -1,6 +1,7 @@
 #!/bin/bash
 # Invoked over the local test console in a new offline VM. Never run on a host.
 set -euo pipefail
+trap 'echo "BLASTO_PACKAGE_CHECK_FAILED $LINENO" >&2' ERR
 [[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
 [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
 [[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
@@ -14,10 +15,27 @@ if [[ ${1:?} == restored ]]; then
     sha256sum --check --strict "$HOME/status.before"
     [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
     [[ -z $(dpkg --audit) && ! -e /var/tmp/blasto-after-snapshot ]]
+    if [[ -f $HOME/check-displaced ]]; then
+        # Inspect only the retained root on this disposable disk. Never
+        # start a program from the interrupted system.
+        [[ $(findmnt -nro SOURCE -M /) == "/dev/vda2[/@root]" ]]
+        sudo -n unshare --mount --propagation private bash -se <<'INSPECT'
+set -euo pipefail
+top=$(mktemp -d /run/blasto-verify-XXXXXX)
+mount -t btrfs -o ro,subvolid=5,nodev,nosuid,noexec /dev/vda2 "$top"
+trap 'umount "$top" && rmdir "$top"' EXIT
+roots=("$top"/@failed-*)
+[[ ${#roots[@]} == 1 && -d ${roots[0]} && ! -L ${roots[0]} ]]
+[[ $(cat "${roots[0]}/usr/share/blasto-recovery-test/version") == 2 ]]
+[[ $(cat "${roots[0]}/var/tmp/blasto-after-snapshot") == interrupted ]]
+INSPECT
+        echo BLASTO_DISPLACED_OK
+    fi
     echo BLASTO_APT_RESTORED
     exit
 fi
-[[ $1 == installed && ! -e $state ]]
+[[ ( $1 == installed || $1 == power-loss ) && ! -e $state ]]
+mode=$1
 fixture() {
     local dir="$work/package-$1"
     mkdir -p "$dir/DEBIAN" "$dir/usr/share/blasto-recovery-test"
@@ -31,7 +49,24 @@ Description: Disposable guest test only
 CTRL
     echo "$1" > "$dir$state"
     if [[ $1 == 2 ]]; then
-        printf '%s\n' '#!/bin/sh' 'touch /var/tmp/blasto-after-snapshot' 'exit 1' >"$dir/DEBIAN/postinst"
+        if [[ $mode == power-loss ]]; then
+            # Pause configuration after the real payload reaches Btrfs. The
+            # host must cut VM power here, before dpkg finishes the upgrade.
+            cat > "$dir/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -eu
+test "$(cat /usr/share/blasto-recovery-test/version)" = 2
+printf interrupted > /var/tmp/blasto-after-snapshot
+sync -f /var/tmp/blasto-after-snapshot
+# Use the guest kernel console directly. APT can buffer maintainer
+# script output until configuration returns, which is too late.
+printf '\nBLASTO_UPDATE_WRITTEN\n' >/dev/console
+sleep 300
+exit 1
+POSTINST
+        else
+            printf '%s\n' '#!/bin/sh' 'touch /var/tmp/blasto-after-snapshot' 'exit 1' >"$dir/DEBIAN/postinst"
+        fi
         chmod 755 "$dir/DEBIAN/postinst"
     fi
     dpkg-deb --root-owner-group --build "$dir" "$work/v$1.deb"
@@ -52,6 +87,37 @@ apt_install 1 >"$work/first.log" 2>&1 || { cat "$work/first.log"; exit 1; }
 grep -F 'Blasto checkpoint ' "$work/first.log"
 [[ $(cat "$state") == 1 && -z $(dpkg --audit) ]]
 sha256sum /var/lib/dpkg/status > "$HOME/status.before"
+if [[ $mode == power-loss ]]; then
+    # First try the same upgrade with too little data space. Only reserve
+    # extents on the disposable 4 GiB guest system, never write filler data.
+    [[ $(findmnt -nro SOURCE -T "$work") == "/dev/vda2[/@root]" ]]
+    [[ $(sudo -n blockdev --getsize64 /dev/vda) == 4294967296 ]]
+    before=$(sudo -n btrfs subvolume list -r /)
+    [[ -n $before ]]
+    sync -f "$work"
+    read -r blocks unit < <(stat -f -c '%a %S' "$work")
+    free=$(( blocks * unit / 1048576 ))
+    [[ $free -gt 1024 && $free -lt 4096 ]]
+    fallocate -l "$((free - 448))M" "$work/reserve"
+    if apt_install 2 >"$work/refused.log" 2>&1; then exit 1; fi
+    line=$(grep -F 'Blasto checkpoint failed. Package changes stopped. low-data ' "$work/refused.log")
+    [[ $line =~ free\ data\ ([0-9]+)\ MiB,\ metadata\ ([0-9]+)\ MiB ]]
+    remaining=${BASH_REMATCH[1]}
+    [[ $remaining -gt 0 && $remaining -lt 512 ]]
+    sha256sum --check --strict "$HOME/status.before"
+    [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
+    [[ ! -e /var/tmp/blasto-after-snapshot && -z $(dpkg --audit) ]]
+    [[ $(sudo -n btrfs subvolume list -r /) == "$before" ]]
+    rm -- "$work/reserve"
+    sync -f "$work"
+    echo BLASTO_LOW_DATA_OK "$remaining"
+    printf survived > "$HOME/after-snapshot"
+    touch "$HOME/check-displaced"
+    sync -f "$HOME"
+    echo BLASTO_UPDATE_START
+    apt_install 2 2>&1
+    exit 1
+fi
 if apt_install 2 >"$work/second.log" 2>&1; then exit 1; fi
 cat "$work/second.log"
 [[ $(cat "$state") == 2 && -f /var/tmp/blasto-after-snapshot ]]

@@ -68,6 +68,21 @@ tests/apt-vm arm64
 
 The separate [installed recovery drill](RESULTS.md#installed-upgrade-recovery) also passed on both CPUs. The live Core ISO restored the checkpoint from the failing APT transaction. The installed system rebooted from Btrfs, accepted its local password and matched the dpkg database hash from before the failure. See [how to reproduce the test](INSTALL.md#reproduce-the-checks).
 
+### Low space and power loss during APT
+
+On an unprivileged Linux build host with the [Core ISOs](BUILD.md#live-iso), exercise a fresh disposable 4 GiB QEMU disk for each architecture.
+
+```sh
+python3 tests/interrupt-update.py amd64
+python3 tests/interrupt-update.py arm64
+```
+
+The guest checks the emulator, disk serial, device, capacity and Btrfs mount before reserving space. It uses `fallocate` inside the guest to take available data space below 512 MiB. A real APT upgrade must stop with the specified low-space error. The test compares the package database, installed payload and read-only subvolume list before freeing that reservation.
+
+On retry, the harness waits for a distinct verified checkpoint. The new package script checks its payload, writes a marker, flushes the filesystem and signals the guest console. The host pauses only this VM and terminates its process during package configuration. The recovery ISO restores the pre-upgrade checkpoint. After reboot, the guest checks both the restored package and the version left in the displaced root. It checks that root through a read-only, non-executable mount and runs no files from it. The host checks the virtual disk after the interruption and again after recovery.
+
+This deliberately interrupts a temporary VM. Never reproduce it on a machine containing personal data. A successful test does not show what happens during a physical power failure with writes still in a controller cache.
+
 ## Installed kernel fallback
 
 On an installed guest with multiple kernels, press an arrow key during the four-second GRUB menu, select the previously working Linux version and press Enter. This affects one boot. Confirm the running version with `uname -r`. A kernel choice leaves the current userspace and package database in place. If the system is still broken, boot the matching Core ISO and follow [offline recovery](INSTALL.md#restore-a-checkpoint). Use media at least as new as the installed recovery tools.

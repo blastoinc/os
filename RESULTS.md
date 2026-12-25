@@ -69,6 +69,21 @@ On December 25, the [transfer tool](DOWNLOADS.md#make-a-private-vm-test-folder) 
 
 These are local transfer checks. Copying to a Mac or Windows machine, starting the images on vendor hypervisors, publisher signatures and final licensing review remain pending.
 
+## Live VM advice
+
+On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
+
+| Check | amd64 | arm64 |
+| --- | --- | --- |
+| Storage driver reported before setup | `nvme` | `virtio_scsi` |
+| No partitions seen, suggested installer preview | Passed | Passed |
+| Owner install and first boot from disk | Passed | Passed |
+| Partitions detected when booted into recovery | Occupied | Occupied |
+| Restore, owner sign-in and disk consistency check | Passed | Passed |
+| Files verified in each new [private test folder](DOWNLOADS.md#make-a-private-vm-test-folder) | 232 | 232 |
+
+The report never authorizes a write. These checks cover the terminal command on Core. They do not establish a boot or installation on Parallels, VMware or Hyper-V. Record the guest report together with the actual hardware and host results when testing a new VM product.
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
@@ -150,6 +165,10 @@ The guest-only mirror supplies one installable package. This exercise leaves the
 
 The [local sign-in page](evidence/amd64/local-login.png) was exercised inside both Desktop installers in QEMU on December 25, 2026 UTC. Each used a fresh 8 GiB virtual disk. The amd64 test used the base Desktop selection. The arm64 test included signed data-only Vibe and Pulse packages plus the Bots, Command Center and general signup links. Both guests required a password on the serial console and virtual keyboard. Each reached LXQt, authenticated with `sudo` and passed the package checks after installation and again after restoring its initial checkpoint. Neither serial log contained the generated password. No trial was activated.
 
+## Encrypted storage package checks
+
+On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
+
 ## Installed upgrade recovery
 
 On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 GiB QEMU disks. Each test used a separate temporary local password. Both guests required sign-in and fresh `sudo` authentication. The serial logs contained no echoed password.
@@ -162,7 +181,23 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 | Confirm version 1, identical pre-upgrade dpkg status checksum and clean audit | Passed | Passed |
 | Retain the home marker, discard the failing script's system marker and authenticate again | Passed | Passed |
 
-See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. Power loss, a failed boot, networked updates and Mac or Windows hosts need separate tests.
+See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. The tests below cover a separate interruption during APT. Neither test qualifies a Mac or Windows host.
+
+### Power loss during APT
+
+On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-and-power-loss-during-apt) ran offline on fresh 4 GiB Core disks using the [same ISOs as the setup interruption test](#power-loss-during-setup).
+
+| Observation | amd64 | arm64 |
+| --- | --- | --- |
+| Runner commit | `d90a6ba` | `4044733` |
+| Available data space when APT refused the upgrade | 448 MiB | 448 MiB |
+| Version 1, package database and read-only subvolume list unchanged after refusal | Passed | Passed |
+| Released reservation, verified a new checkpoint and stopped the VM during version 2 configuration | Passed | Passed |
+| Restored version 1, identical dpkg status checksum, clean audit and retained home file | Passed | Passed |
+| Found version 2 and the interruption marker only in the displaced system | Passed | Passed |
+| QCOW2 consistency checks after the stop and after the restored boot | Passed twice | Passed twice |
+
+The first instrumentation attempt on each CPU missed a signal in buffered APT output. The passing runs signalled through the guest console after flushing the new payload. They cover an abrupt VM stop at that point. They do not simulate lost controller writes, metadata exhaustion or a second interruption during recovery.
 
 ## Installed kernel recovery
 

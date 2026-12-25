@@ -74,10 +74,13 @@ def check_loader(data, arch):
 
 
 def check_initrd(names, profile):
-    for path in ("init", "bin/busybox", "install/usr/bin/blasto-install"):
+    for path in ("init", "bin/busybox", "install/usr/bin/blasto-install", "install/usr/bin/blasto-guest",
+                 "install/usr/lib/blasto-live/guest_report.py", "install/usr/lib/blasto/guest-check"):
         require(names.count(path) == 1, "Missing or duplicate live installer file")
     require(names.count("install/usr/bin/blasto-installer") == int(profile == "desktop"),
             "Unexpected desktop installer for this edition")
+    require(names.count("install/usr/local/share/applications/blasto-guest.desktop") == int(profile == "desktop"),
+            "Unexpected VM check menu entry for this edition")
 
 
 def extract(iso, arch, profile, scratch):
