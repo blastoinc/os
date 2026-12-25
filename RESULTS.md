@@ -24,7 +24,9 @@ On December 25, 2026 UTC, both Core and Desktop passed two successive UEFI boots
 
 The live test checks the optical filesystem, read-only lower device and writable overlay, then writes a marker in the user's home. The next boot must start without the marker. The status tool reports temporary storage separately from installed disk usage. Browser rendering is checked on the offline Desktop disk.
 
-The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
+The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earlier concurrent runs saw an x86 timer stall and a separate ARM64 stall in AAVMF. On December 25, 2026 UTC, the ARM64 optical run stopped in firmware for more than five minutes before GRUB. After the launcher change, two fresh boots of the same Core ISO (`ef6fbc648097b935ce3232c0fbbaa9bd48ff1cc79cdc526b96170fc2bd4fdc08`) passed the offline console, media and overlay checks. The ISO checksum still matched after both boots.
+
+These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
 ### Emulated USB boot
 
