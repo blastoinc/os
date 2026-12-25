@@ -23,6 +23,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
 | [Debian kernel menu](kernel-menu.blastospec) | Check kernel updates, removals and fallback entries | Published GRUB menu or refusal and snapshot digests |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
@@ -133,6 +134,10 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 `os.live.boot.v1` inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
+### Fresh live filesystem
+
+[os.live.clean.v1](live-clean.blastospec) exercises the [copy and reset code](../live/clean.py) and [machine identity check](../live/audit.py) using temporary trees and raw test bytes. The [cases](../tests/clean_fixture.py) cover retained files and modes, empty homes, network defaults, omitted state, invalid accounts, occupied outputs, read boundaries, stale build identities and tool versions. Revision 2 also checks the Desktop cache and the installed GTK dependencies. Result 0 means the requested operation completed. Result 1 means refusal. Test the [real media](../BUILD.md#live-iso) separately to check boot and overlay behavior.
+
 ### Live source disk
 
 [os.live.source.v1](live-source.blastospec) reads temporary QCOW2 images, checksums and package inventories for both CPUs. Result 0 requires the exact matching kernel ABI. Result 1 rejects a missing, changed, ambiguous or dependent source. These checks cover development inputs before media creation. Actual UEFI boots and overlay persistence are tested separately.
@@ -181,3 +186,14 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 ## Installed VM network tests
 
 [os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
+
+### EFI recovery
+
+`os.recovery.efi.v1` revision 1 covers the native decision, menu, root and FAT
+pairing, fallback directory contents and publication without replacement.
+Scenarios 0–8 exercise the policy, 9–15 and 28–29 use unexpected EFI layouts,
+16–24 and 30–31 change system metadata, and 25–27 exercise file publication.
+Outputs 0–8 are confirm, add, cancel, refuse, preserve, unknown CPU, wrong CPU,
+unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
+copy, existing file preserved and failed copy cleaned up. Run the separate
+`--efi-repair` drill before claiming firmware boot coverage.

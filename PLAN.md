@@ -20,6 +20,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.
 - [x] Verify a [failed APT upgrade, offline rollback and reboot](RESULTS.md#installed-upgrade-recovery) on installed amd64 and arm64 Core VMs.
 - [x] Boot an older installed kernel once, return to the default and [restore both kernels](RESULTS.md#installed-kernel-recovery) on both Core VMs.
+- [x] Rebuild [all four live roots](RESULTS.md#rebuilt-live-filesystems) on fresh filesystems and check the final ISOs for the original machine ID and package changes.
+- [x] Rebuild a [missing EFI fallback file](RESULTS.md#missing-efi-boot-file) from the live ISO and boot the recovered Core disk on both CPUs.
 - [ ] Validate redistribution terms and release signing.
 
 ## 1. Prove the Blasto toolchain on Linux

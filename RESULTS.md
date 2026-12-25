@@ -24,7 +24,24 @@ On December 25, 2026 UTC, both Core and Desktop passed two successive UEFI boots
 
 The live test checks the optical filesystem, read-only lower device and writable overlay, then writes a marker in the user's home. The next boot must start without the marker. The status tool reports temporary storage separately from installed disk usage. Browser rendering is checked on the offline Desktop disk.
 
-The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. The development images capture whole guest filesystems and must stay local.
+The x86-64 live test uses one TCG thread for the two vCPUs after a timer stall during a previous concurrent run. These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
+
+## Rebuilt live filesystems
+
+On December 25, 2026 UTC, the [offline build process](BUILD.md#how-the-live-filesystem-is-built) copied the four freshly provisioned build VMs to new filesystems at [revision 5afdcf1](https://github.com/blastoinc/os/commit/5afdcf167c410c1fec57b88fbd69006bcc4902e7). These standard media included `blasto-hw 0.4.0-1` and no optional product packages.
+
+| Image | ISO bytes | Installed packages | Filesystem check |
+| --- | ---: | ---: | --- |
+| Core amd64 | 388,382,720 | 325 | Passed |
+| Core arm64 | 407,957,504 | 324 | Passed |
+| Desktop amd64 | 793,907,200 | 688 | Passed |
+| Desktop arm64 | 800,059,392 | 686 | Passed |
+
+For each completed ISO, a separate local check extracted SquashFS and the underlying ext4 file, ran a read-only `e2fsck`, compared the dpkg status bytes and package inventory with the source VM, then scanned the entire ext4 file for that build’s machine ID. All four matched their package data and had no copy of the original literal machine ID. The check also confirmed empty machine ID and mount table files and the absence of the build log, old home cache, previous cloud-init instance, random seed and SSH host key. This does not rule out every possible identifier.
+
+Each standard image passed two offline UEFI boots in QEMU, including the new checks on the read-only base. The [package inventory](release/INVENTORY.md) covered the 2,023 installed package entries across these four builds plus two boot packages per image. It reported no missing package notices. A package used by two images counts twice here.
+
+The first attempt used an old Desktop package cache without the required GTK bindings. The new cache check rejected both outdated sets. Both fresh Desktop VMs passed offline session and browser checks with complete inputs. These are build checks only. Public distribution still requires source and license review, signature verification and tests on each advertised host.
 
 ## Guest storage controllers
 
@@ -94,6 +111,21 @@ On both amd64 and arm64, the [kernel recovery test](RECOVERY.md#installed-kernel
 | Compare checksums for the menu, both kernels, both initramfs files, both module indexes and dpkg status | Passed | Passed |
 
 The [test](tests/installed-kernel) used a previously published kernel from the pinned Debian index. This exercises a second kernel, menu ordering and rollback offline. Installing a future security update over the network, recovering from an interrupted EFI write and booting with Secure Boot still need separate evidence.
+
+## Missing EFI boot file
+
+On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missing-efi-loader) passed on two fresh offline QEMU Core VMs at [83933fd](https://github.com/blastoinc/os/commit/83933fd950c063739ed53d01074a0f0eb41cd2ef). Each installer created a 4 GiB virtual system disk with a local owner. The guest saved a copy of the fallback loader and removed it from the 128 MiB FAT partition.
+
+| Check | amd64 with OVMF | arm64 with AAVMF |
+| --- | --- | --- |
+| Missing file recognized, first repair cancelled | Passed | Passed |
+| Confirmed repair added one fallback file | `BOOTX64.EFI` | `BOOTAA64.EFI` |
+| Another repair left the file in place | Passed | Passed |
+| Boot from disk, sign in and use sudo | Passed | Passed |
+| Boot menu, fstab and package database hashes unchanged | Passed | Passed |
+| Home and root markers preserved, disk image check clean | Passed | Passed |
+
+These runs used unsigned development media and the current generated kernel menu. They cover a missing file in an intact directory on a healthy filesystem. They do not address file corruption, damaged FAT, Secure Boot or a physical firmware failure.
 
 ## Optional products
 
