@@ -1,37 +1,35 @@
 #!/bin/bash
-# Resolve optional guest packages with Ubuntu's own keyring and installed package state.
+# Resolve optional guest packages with Debian's archive keyring and installed package state.
 # Never run package maintainer scripts on the host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/cache-profile amd64|arm64 desktop|recovery}
 profile=${2:?choose desktop or recovery}
 [[ $profile == desktop || $profile == recovery ]]
-case "$arch" in
-    amd64) mirror=https://archive.ubuntu.com/ubuntu ;;
-    arm64) mirror=https://ports.ubuntu.com/ubuntu-ports ;;
-    *) exit 2 ;;
-esac
+[[ $arch == amd64 || $arch == arm64 ]]
 [[ $EUID != 0 ]] || { echo 'Use an unprivileged account.' >&2; exit 1; }
-base="ubuntu-24.04-minimal-cloudimg-$arch.img"
-(cd out/cache; grep -F "  $base" ../../vm/sources.sha256 | sha256sum -c -)
+base="debian-13-generic-$arch-20261217-2695.qcow2"
+(cd out/cache; grep -F "  $base" ../../vm/images.sha512 | sha512sum -c -)
 cache="$PWD/out/cache/$profile-$arch"
 mkdir -p "$cache"/{lists/partial,empty}
 tmp=$(mktemp -d "$cache/build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-# Both pinned images use an ext4 root at sector 2099200 (1025 MiB).
+# Both pinned images use an ext4 root at sector 262144 (128 MiB).
 qemu-img convert --image-opts -O raw \
-    "driver=raw,offset=1074790400,file.driver=qcow2,file.file.driver=file,file.file.filename=out/cache/$base" "$tmp/root"
+    "driver=raw,offset=134217728,file.driver=qcow2,file.file.driver=file,file.file.filename=out/cache/$base" "$tmp/root"
 debugfs -R "dump /var/lib/dpkg/status $tmp/status" "$tmp/root"
-debugfs -R "dump /usr/share/keyrings/ubuntu-archive-keyring.gpg $tmp/ubuntu.gpg" "$tmp/root"
 test -s "$tmp/status"
-echo "80a36b0a6de2f69f49d2df75ef473ccde121e9e190b9ea01d20a4f63778d5c31  $tmp/ubuntu.gpg" | sha256sum -c -
-for suite in noble noble-updates noble-security; do
-    echo "deb [arch=$arch signed-by=$tmp/ubuntu.gpg] $mirror $suite main universe"
-done > "$tmp/ubuntu.list"
+keyring=/usr/share/keyrings/debian-archive-keyring.pgp
+test -r "$keyring"
+cat > "$tmp/debian.list" <<SOURCES
+deb [arch=$arch signed-by=$keyring] https://deb.debian.org/debian trixie main
+deb [arch=$arch signed-by=$keyring] https://deb.debian.org/debian trixie-updates main
+deb [arch=$arch signed-by=$keyring] https://deb.debian.org/debian-security trixie-security main
+SOURCES
 cat > "$tmp/apt.conf" <<CONFIG
 Dir::Etc::main "/dev/null";
 Dir::Etc::parts "$cache/empty";
-Dir::Etc::sourcelist "$tmp/ubuntu.list";
+Dir::Etc::sourcelist "$tmp/debian.list";
 Dir::Etc::sourceparts "$cache/empty";
 Dir::Etc::preferencesparts "$cache/empty";
 Dir::State::lists "$cache/lists";
@@ -47,6 +45,6 @@ export APT_CONFIG="$tmp/apt.conf"
 export https_proxy=${https_proxy:-${HTTPS_PROXY:-}}
 mkdir -p "$tmp/archives/partial"
 /usr/bin/apt-get --error-on=any update
-mapfile -t packages <"vm/$profile.packages"
+mapfile -t packages < <(sed "s/ARCH/$arch/g" "vm/$profile.packages")
 /usr/bin/apt-get --download-only --no-install-recommends --no-remove -y install "${packages[@]}"
 scripts/pack-profile "$arch" "$tmp/archives" "$profile"

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from vm_fixture import connection
 import container_fixture
 import exports
 
@@ -91,6 +92,9 @@ RUNNERS = {
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+    "vm-connection": ("os.vm.connection.v1", {
+        "mode": span("boot-mode", 3), "disk": span("disk-entry", 2),
+    }, span("connection", 3), lambda run, v: run("vm", v["mode"], v["disk"])),
     "container-archive": ("os.container.archive.v1", {
         "scenario": span("oci-scenario", 5),
     }, span("archive-judgment", 4), lambda run, v: run("container", v["scenario"])),
@@ -124,6 +128,8 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "export":
             return exports.exercise(target, *args)
+        if tool == "vm":
+            return connection(target, *args)
         if tool == "container":
             return container_fixture.check(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)

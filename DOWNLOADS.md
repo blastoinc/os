@@ -59,7 +59,7 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 (cd out/exports && sha256sum -c blasto-desktop-amd64.vhdx.sha256)
 ```
 
-The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. These guests contain per-VM state and must stay private.
+The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
 ## Release gate
 

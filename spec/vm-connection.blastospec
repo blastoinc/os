@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.vm.connection.v1",
+  "revision": 1,
+  "purpose": "Select the virtual network and prevent replacement of an existing Core disk.",
+  "inputs": {
+    "mode": {"min":0,"max":3,"unit":"boot-mode"},
+    "disk": {"min":0,"max":2,"unit":"disk-entry"}
+  },
+  "output": {"min":0,"max":3,"unit":"connection"},
+  "examples": [
+    {"id":"offline","rule":"An offline session has no network controller.","inputs":{"mode":0,"disk":1},"expected":0},
+    {"id":"isolated","rule":"Provide restricted user networking without forwarded ports.","inputs":{"mode":1,"disk":1},"expected":1},
+    {"id":"occupied","rule":"Provisioning cannot replace an existing disk.","inputs":{"mode":2,"disk":1},"expected":2},
+    {"id":"dangling","rule":"A dangling symbolic link still occupies the requested path.","inputs":{"mode":2,"disk":2},"expected":2},
+    {"id":"unknown","rule":"An unsupported boot mode cannot start the VM.","inputs":{"mode":3,"disk":1},"expected":3}
+  ]
+}

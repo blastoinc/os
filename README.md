@@ -2,9 +2,11 @@
 
 A lightweight desktop and command-line Linux distribution based on **Debian 13 (Trixie)**. Blasto OS targets 64-bit Intel, AMD and ARM systems, including virtual machines on Mac and Windows. New system tools are written in [Blasto](https://github.com/blastoinc/blasto).
 
-**Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). The native tools run on amd64 and arm64. The first VM prototype used Ubuntu. Debian images and installer tests are pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
+**Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). The Debian Core and LXQt guests boot in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). Installer qualification is pending. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
 [Build](BUILD.md) · [VM downloads](DOWNLOADS.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+
+[![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
 
 ## Compatibility
 
@@ -15,7 +17,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 | Apple silicon Mac | arm64 | Parallels Desktop and VMware Fusion | Pending |
 | Intel Mac | amd64 | Compatible Parallels Desktop and VMware Fusion versions | Pending |
 | Windows x86-64 PC | amd64 | VMware Workstation and Hyper-V Generation 2 | Pending |
-| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | Pending |
+| Linux build host | amd64 and arm64 | QEMU with OVMF and AAVMF | [Core and LXQt booted](RESULTS.md) |
 
 Use the image matching the VM's CPU architecture. Mac and Windows are VM hosts. Windows on ARM, Raspberry Pi and direct installation on Apple silicon need separate evaluation. A boot in QEMU does not qualify a commercial hypervisor or a physical machine.
 
@@ -45,7 +47,7 @@ Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native ad
 
 ## What we write in Blasto
 
-The [source directory](src/) contains native tools for hardware advice, resource reporting and recovery checks. Installation policy and update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
+The [source directory](src/) contains native tools for hardware advice, resource reporting, recovery checks and a read-only installation preview. Update decisions also belong in `.blasto` files. Compile them through Rust for each architecture. Linux, Debian drivers, GRUB, APT and LXQt remain upstream components.
 
 ## Contributing and licensing
 
