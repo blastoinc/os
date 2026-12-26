@@ -34,12 +34,11 @@ def folder(path):
     return info
 
 
-def exercise(arch, scenario):
+def exercise(arch, scenario, *, prefix):
     root_id = "550e8400-e29b-41d4-a716-446655440000"
     new = "6.12.100+deb13-" + arch
     old = "6.12.99+deb13-" + arch
     foreign = "6.12.101+deb13-" + ("arm64" if arch == "amd64" else "amd64")
-    prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
     policy = (*prefix, ROOT / "out" / f"kernel-action-{arch}")
 
     def read(*cmd):
