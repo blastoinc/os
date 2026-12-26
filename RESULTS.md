@@ -249,6 +249,23 @@ Read the full inventories for [Core amd64](evidence/drivers/core-amd64.json), [C
 
 **Physical Wi-Fi is unverified.** All four reports had an empty list of installed packages named `firmware-*`. Record the adapter model, required firmware, association and reconnection on each real computer. No device, physical GPU or commercial hypervisor passed a test just by appearing in the file inventory.
 
+### Offline Wi-Fi firmware check
+
+On December 25, 2026 UTC the [firmware checker](docs/WIFI-FIRMWARE.md) on an amd64 Linux build host used the `non-free-firmware` indexes from the Debian 13 release dated November 21. We tried all five example filenames with **both** CPU catalogs. Ten preparations and ten offline checks succeeded. Both catalogs selected the same architecture-independent (`all`) packages, version `20250410-2`. Each offline check authenticated the indexes, matched the package digest and found the requested regular file and its package notice.
+
+| Exact file under `/usr/lib/firmware/` | Debian package | Package bytes |
+| --- | --- | ---: |
+| `iwlwifi-ma-b0-gf-a0-89.ucode` | `firmware-iwlwifi` | 16,693,476 |
+| `ath10k/QCA6174/hw3.0/firmware-6.bin` | `firmware-atheros` | 29,474,828 |
+| `brcm/brcmfmac4350-pcie.bin` | `firmware-brcm80211` | 5,379,304 |
+| `mediatek/WIFI_RAM_CODE_MT7922_1.bin` | `firmware-mediatek` | 19,598,740 |
+| `rtw89/rtw8852a_fw.bin` | `firmware-realtek` | 2,859,648 |
+
+On December 26 we installed a fresh Core build with `blasto-hw` 0.6.0-1 on a disposable Btrfs disk for each CPU. The first owner boot had no network and one extra read-only data disk containing the Realtek package and indexes. Each guest verified that copy. Both rejected a one-byte change to a private copy and a missing filename. Neither installed the package. The package audit passed, and the owner signed in again without the data disk. The two guest disks passed `qemu-img check`.
+
+This checks the offline tool in QEMU. It cannot show that a particular device loads the file, that Wi-Fi works or that we can redistribute a package. The OS images contain neither the optional firmware downloads nor the private test drive.
+
+
 ## Guest storage controllers
 
 The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.

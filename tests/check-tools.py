@@ -90,6 +90,8 @@ def packages():
             run("dpkg-deb", "--extract", package, root)
             assert (root / "usr/bin/blasto-hw").read_bytes() == pathlib.Path("scripts/blasto-hw").read_bytes()
             assert (root / "usr/lib/blasto/adviser").read_bytes() == (OUT / f"adviser-{arch}").read_bytes()
+            assert (root / "usr/bin/blasto-firmware").read_bytes() == pathlib.Path("scripts/blasto-firmware").read_bytes()
+            assert (root / "usr/lib/blasto/firmware-action").read_bytes() == (OUT / f"firmware-action-{arch}").read_bytes()
             # The package hook refuses a missing or invalid Installed-Size.
             seen = set()
             kib = 1

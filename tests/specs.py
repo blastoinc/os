@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import firmware_fixture
 import guest_report_fixture
 import storage_fixture
 import network_fixture
@@ -383,6 +384,9 @@ RUNNERS = {
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
+    "hardware-firmware": ("os.hardware.firmware.v1", {
+        "scenario": span("firmware-case", 56),
+    }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 2), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
@@ -502,7 +506,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 48),
+        "scenario": span("guest-source-case", 52),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -530,6 +534,9 @@ def measure(path, target):
     def run(tool, *args):
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
+        if tool == "firmware":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return firmware_fixture.measure(target, policy, *args)
         if tool == "encrypted-home":
             return home_setup_fixture.exercise(target, *args)
         if tool == "home-packages":

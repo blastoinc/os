@@ -14,7 +14,8 @@ sys.path.insert(0, str(ROOT / "release"))
 from channel import ARCHES, control, digest, read, require
 
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")
-SCRIPTS = ("scripts/build-tools", "scripts/blasto-hw", "scripts/blasto-status", "scripts/blasto-vm-host")
+SCRIPTS = ("scripts/build-tools", "scripts/blasto-hw", "scripts/blasto-status",
+           "scripts/blasto-vm-host", "scripts/blasto-firmware")
 # The disk planner is an imported module. Every other Blasto input builds a program.
 LIBRARIES = {"src/plan.blasto"}
 PACKAGES = tuple(f"out/blasto-hw-{arch}.deb" for arch in ARCHES)
@@ -39,7 +40,8 @@ def selection(tree):
         require(kind == "blob" and mode == ("100755" if name in SCRIPTS else "100644")
                 and re.fullmatch("[0-9a-f]{40}", oid) and name not in names, "Unexpected source entry")
         names[name] = oid
-    require(set(NOTICES + SCRIPTS + ("src/adviser.blasto", "src/plan.blasto", "src/common-app.blasto")) <= names.keys(),
+    require(set(NOTICES + SCRIPTS + ("src/adviser.blasto", "src/plan.blasto", "src/common-app.blasto",
+                                     "src/firmware-action.blasto")) <= names.keys(),
             "Missing guest source or notice")
     return names
 
