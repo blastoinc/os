@@ -80,7 +80,7 @@ The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the 
 
 The command check observes Python's `subprocess.Popen` events during each suite. It retains only the names of directly invoked build outputs and clears the set between suites. A launch event precedes completion, so every measured BlastoSpec answer must pass separately. The test records no command arguments. Firmware tests use temporary signing keys and local package fixtures. No installation or disk write on the runner's system is requested by a guest command.
 
-This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
+See the [test of all 23 programs](RESULTS.md#all-23-blasto-programs-on-arm64) for the command results and separate guest timings. This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
 
 ## Optional graphical management
 
