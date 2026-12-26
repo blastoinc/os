@@ -8,7 +8,7 @@ Build a familiar Debian 13 (Trixie) desktop that runs on modest computers. A per
 | --- | --- |
 | Keep Linux workflows familiar | An ordinary user can sign in, manage files, connect to Wi-Fi, browse the web and install applications from signed Debian repositories through APT. |
 | Stay small | Core uses at most 256 MiB idle and 3 GiB installed. Desktop uses at most 768 MiB idle and 6 GiB installed. Publish the [measurement method](PLAN.md) and results for each image. |
-| Run on Intel, AMD and ARM | Build separate amd64 and arm64 images. Demonstrate disk boot, package persistence and offline diagnostics on both. Report physical hardware separately. |
+| Run on Intel, AMD and ARM | Build separate amd64 and arm64 images. Demonstrate disk boot, package persistence and offline diagnostics on both. Report [emulated CPU models](RESULTS.md#four-emulated-cpu-models) and physical hardware separately. |
 | Use Blasto for OS features | Compile the same Blasto source into native programs for both targets. Test the same inputs and outputs without a compiler on the installed OS. Start with hardware advice and installation choices. |
 | Explain failures clearly | Identify the observation, explain what is uncertain and give one safe next step. Never infer internet access from a loaded driver. |
 | Protect data and privacy | Support offline use, local accounts and diagnostics without telemetry. Require a clear choice before modifying disks. Never include personal identifiers in shared test logs. |

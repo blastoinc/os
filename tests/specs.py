@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
 import storage_fixture
@@ -498,6 +499,9 @@ RUNNERS = {
     "install-usb": ("os.install.usb.v1", {
         "scenario": span("install-usb-case", 33),
     }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
+    "live-cpu-model": ("os.live.cpu-model.v1", {
+        "scenario": span("cpu-model-case", 36),
+    }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -656,6 +660,8 @@ def measure(path, target):
             return windows_fixture.measure(target, *args)
         if tool == "install-usb":
             return install_usb_fixture.measure(target, *args)
+        if tool == "cpu-model":
+            return live_cpu_fixture.exercise(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "removable":

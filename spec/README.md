@@ -68,6 +68,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Power interruption during restore](recovery-restore-interruption.blastospec) | Check both root trees and home after a stop | QEMU controls, checkpoint identity and data markers |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Emulated CPU models](live-cpu-model.blastospec) | Select an offline optical VM and check both guest processors | Model choice, observed CPU records or refusal |
 | [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
 | [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -242,6 +243,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Removable live media
 
 [os.install.usb.v1](install-usb.blastospec) runs a [fixture](../tests/install_usb_fixture.py) using temporary files. Cases 0–8 check the real QEMU arguments for setup. Cases 9–14 check the ISO pair and checksums. Cases 15–21 check option combinations. Output 0 means refusal, 1 a USB test and 2 the default optical path. Cases 22–33 check the privileged [candidate filter](../installer/target.py). They return 0 for a refused source or the number of disks still visible. Only one target may proceed to the model, identity and whole-disk checks. See the [full VM test](../INSTALL.md#test-installation-from-virtual-usb).
+
+[os.live.cpu-model.v1](live-cpu-model.blastospec) revision 1 exercises the [QEMU launcher](../scripts/vm), [boot test](../tests/boot.py) and [guest CPU checks](../tests/live_cpu.py). The [fixture](../tests/live_cpu_fixture.py) intercepts the emulator in cases 0–11. Cases 12–23 run the guest's field selection on synthetic records and test the host reader. Cases 24–35 check ordinary boot behavior and incompatible options. Outputs mean refusal (0), Nehalem or Cortex-A53 (1), EPYC or Neoverse N1 (2), the original `max` setting (3), two matching processors (4) or an unchanged guest script (5). Real [optical boots](../BUILD.md#test-an-emulated-cpu-model) are a separate check.
 
 [os.live.kvm.v1](live-kvm.blastospec) revision 3 checks the native host preflight, isolated optical argument list, QEMU monitor replies and incompatible launch modes. The [runner](../tests/kvm_fixture.py) uses synthetic device metadata, an argument recorder and a local socket pair. Cases 46–63 verify the hosted workflow, including the exact privilege drop before running the fixed non-root command with the KVM device group. The tests never request actual group access. Results 0, 1 and 2 mean refused, accepted for KVM and unchanged software emulation. Run [two native boots](../VM-HOST.md#verify-a-native-kvm-boot) before reporting hardware acceleration.
 
