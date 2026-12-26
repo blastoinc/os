@@ -1,6 +1,5 @@
 """Test the native account rules and offline setup on temporary files only."""
 from pathlib import Path
-import os
 import secrets
 import subprocess
 import sys
@@ -13,10 +12,8 @@ sys.path.insert(0, str(ROOT / "installer"))
 import owner
 
 
-def exercise(arch, scenario):
-    command = [str(ROOT / "out" / f"account-action-{arch}")]
-    if arch == "arm64":
-        command = ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu"), *command]
+def exercise(arch, scenario, *, prefix):
+    command = [*prefix, str(ROOT / "out" / f"account-action-{arch}")]
     sample = secrets.token_urlsafe(120)
     mode = "preview" if scenario in (1, 2) else "owner"
     values = {

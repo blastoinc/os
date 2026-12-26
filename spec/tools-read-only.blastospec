@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.tools.read-only.v1",
+  "revision": 1,
+  "purpose": "Check the read-only installation and recovery command reports on each target.",
+  "inputs": {
+    "scenario": {"min":0,"max":11,"unit":"read-only-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"read-only-report"},
+  "examples": [
+    {"id":"cancel","rule":"Cancel the installation preview without reporting a disk.","inputs":{"scenario":0},"expected":1},
+    {"id":"profile","rule":"An unknown profile must describe the allowed choices.","inputs":{"scenario":1},"expected":2},
+    {"id":"absent","rule":"Give no capacity advice for a missing disk.","inputs":{"scenario":2},"expected":3},
+    {"id":"directory","rule":"Refuse a directory above the block device tree.","inputs":{"scenario":3},"expected":3},
+    {"id":"empty","rule":"Refuse a blank disk name.","inputs":{"scenario":4},"expected":3},
+    {"id":"path","rule":"Refuse a path in place of a disk name.","inputs":{"scenario":5},"expected":3},
+    {"id":"length","rule":"Refuse a disk name longer than 64 bytes.","inputs":{"scenario":6},"expected":3},
+    {"id":"space","rule":"Refuse a name containing a space.","inputs":{"scenario":7},"expected":3},
+    {"id":"recovery","rule":"Show the space observation or its absence, and kernel advice.","inputs":{"scenario":8},"expected":4},
+    {"id":"extra","rule":"Reject an unrequested disk line added to a cancellation.","inputs":{"scenario":9},"expected":0},
+    {"id":"title-only","rule":"Reject a recovery report with only a heading.","inputs":{"scenario":10},"expected":0},
+    {"id":"no-kernel","rule":"Reject a recovery report without its last line.","inputs":{"scenario":11},"expected":0}
+  ]
+}

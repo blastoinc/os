@@ -12,7 +12,9 @@ import storage_fixture
 import network_fixture
 import online_upgrade_fixture
 import virtual_wifi_fixture
+import arm_host
 import arm_host_fixture
+import readonly_reports
 import common_catalog_fixture
 import outage_fixture
 import common_fixture
@@ -323,8 +325,14 @@ RUNNERS = {
     "online-upgrade": ("os.vm.online-upgrade.v1", {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
+    "tools-read-only": ("os.tools.read-only.v1", {
+        "scenario": span("read-only-case", 11),
+    }, span("read-only-report", 4), lambda run, v: readonly_reports.exercise(run, v["scenario"])),
+    "native-execution": ("os.build.native-execution.v1", {
+        "scenario": span("launch-case", 10),
+    }, span("launch-result", 1), lambda run, v: run("native-execution", v["scenario"])),
     "native-arm": ("os.build.native-arm.v1", {
-        "scenario": span("native-arm-case", 40),
+        "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
         "scenario": span("wifi-case", 22),
@@ -527,7 +535,9 @@ RUNNERS = {
 }
 
 
-def measure(path, target):
+def measure(path, target, *, launches=None):
+    if launches is not None:
+        launches.begin()
     operation, inputs, output, observe = RUNNERS[path.stem]
     cmd = ("blasto", "spec", "check", path)
     plan = json.loads(execute(*cmd, "--plan"))
@@ -542,13 +552,13 @@ def measure(path, target):
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return firmware_fixture.measure(target, policy, *args)
         if tool == "encrypted-home":
-            return home_setup_fixture.exercise(target, *args)
+            return home_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "home-packages":
             return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "engine-setup":
-            return engine_setup_fixture.exercise(target, *args)
+            return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
         if tool == "guest-model":
@@ -580,15 +590,15 @@ def measure(path, target):
         if tool == "efi-recovery":
             return efi_fixture.measure(target, run, *args)
         if tool == "kernel-menu":
-            return kernel_fixture.exercise(target, *args)
+            return kernel_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "owner":
-            return owner_fixture.exercise(target, *args)
+            return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "storage":
             return storage_fixture.launch(target, *args)
         if tool == "guard":
             if args[0] >= 23:
-                return storage_fixture.guard(target, *args)
-            return installer_fixture.guard(target, *args)
+                return storage_fixture.guard(target, *args, prefix=TARGETS[target])
+            return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
         if tool == "export":
@@ -606,6 +616,8 @@ def measure(path, target):
             return common_fixture.measure(target, policy, *args)
         if tool == "common-vm":
             return common_guest_fixture.measure(target, *args)
+        if tool == "native-execution":
+            return arm_host_fixture.launches(*args, target)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
@@ -696,6 +708,10 @@ def measure(path, target):
     if (not results or checked.get("state") != "examples-match"
             or checked.get("examples") != len(results) or checked.get("target") != target):
         raise SystemExit(f"Missing or skipped results: {checked}")
+    # A launch event alone cannot show success. Check the operation's
+    # measured answers first and the required direct invocations second.
+    if launches is not None:
+        launches.verify(arm_host.POLICIES[path.stem])
     print(f"{path.name} | {target} | {len(results)} matched")
 
 
@@ -704,9 +720,15 @@ def main():
     required = {ROOT / "spec" / f"{name}.blastospec" for name in RUNNERS}
     if not paths or set(paths) != required:
         raise SystemExit(f"Each BlastoSpec needs a runner and vice versa: {set(paths) ^ required}")
+    if not set(arm_host.POLICIES) <= set(RUNNERS):
+        raise SystemExit("Missing a program check for the native ARM64 job")
+    # Exercise the same observer on the ordinary x86-64 build host. Cross
+    # checks under user mode emulation remain separate from the native job.
+    host = arm_host.observe("amd64") if os.uname().machine == "x86_64" else None
     for path in paths:
         for target in TARGETS:
-            measure(path, target)
+            direct = host if target == "amd64" and path.stem in arm_host.POLICIES else None
+            measure(path, target, launches=direct)
 
 
 if __name__ == "__main__":

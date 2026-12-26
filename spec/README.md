@@ -79,6 +79,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
+| [Direct command launches](native-execution.blastospec) | Match the program path for each operation | Incomplete or all required commands observed |
+| [Read-only commands](tools-read-only.blastospec) | Run the installation preview and recovery reports | Malformed, cancelled, unknown profile, unknown disk or complete recovery report |
 | [Native ARM64 run](native-arm.blastospec) | Check native compiler output, executable headers and manual software boot choices | Refusal or readiness for native ARM64 tests |
 | [Guest package sources](release-guest-sources.blastospec) | Rebuild guest packages and native tools from committed inputs | Exact program, package and source archive comparisons |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
@@ -404,7 +406,11 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Blasto guest package sources
 
-[os.build.native-arm.v1](native-arm.blastospec) tests the [ARM64 host checks](../tests/arm_host.py) against [temporary files](../tests/arm_host_fixture.py). Zero means refused and one means ready to exercise the programs. The examples never run a synthetic executable. During the [manual ARM64 test](../VM-HOST.md#arm64-on-github), the runner compares a digest over every generated Rust filename and its SHA-256 hash with the x86-64 result, then measures a fixed set of operations using real ARM64 executables without an emulator prefix. A mismatch stops the run.
+[os.build.native-arm.v1](native-arm.blastospec) revision 4 tests the [ARM64 host checks](../tests/arm_host.py) with [temporary files](../tests/arm_host_fixture.py). Cases 41–58 remove the generated Rust or the ARM64 executable for each of nine additional tools. Zero means refused and one means ready to run. The fixture never launches a synthetic executable.
+
+[os.build.native-execution.v1](native-execution.blastospec) revision 1 tests how the runner counts direct launches. A test event must name the full path to a required binary under the build output directory. Passing that path to a shell or to QEMU does not count. The tests cover the architecture, directory, event, path representation, multiple programs and separate operations. Zero means incomplete and one means every required command was observed. The [manual ARM64 test](../VM-HOST.md#arm64-on-github) also requires independently matched compiler output, real ARM64 programs and all measured answers to pass.
+
+[os.tools.read-only.v1](tools-read-only.blastospec) revision 1 runs the [installation preview](../src/install.blasto) and [recovery report](../src/recovery.blasto) on each target. The [runner](../tests/readonly_reports.py) selects only cancellation, unknown profiles and invalid or missing names for the preview. The recovery command reads free space and boot file availability. Results 0–4 cover a malformed report, cancellation, a profile prompt, an unverifiable disk and a complete recovery report. A complete report can still say that the available space or kernel inventory is unknown.
 
 [os.release.guest-sources.v1](release-guest-sources.blastospec) revision 4 adds the Rust notice copier and pinned checksums to the required guest sources. It retains the firmware collector and its native policy. It exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
 

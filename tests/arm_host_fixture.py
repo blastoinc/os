@@ -16,7 +16,7 @@ def measure(case, arch):
         header = bytearray(64)
         header[:7] = b"\x7fELF\x02\x01\x01"
         header[16:20] = b"\x02\0\xb7\0"
-        for name in set(arm_host.POLICIES.values()):
+        for name in arm_host.TOOLS:
             (folder / (name + ".rs")).write_text(name)
             path = folder / (name + "-arm64")
             path.write_bytes(header)
@@ -73,6 +73,11 @@ def measure(case, arch):
             (folder / "common-app.rs").unlink()
         elif case == 30:
             (folder / "common-app-arm64").unlink()
+        elif 41 <= case <= 58:
+            names = ("account-action", "engine-choice", "efi-action", "firmware-action",
+                     "home-action", "storage-action", "kernel-action", "install", "recovery")
+            suffix = ".rs" if case % 2 else "-arm64"
+            (folder / (names[(case - 41) // 2] + suffix)).unlink()
         try:
             arm_host.check(folder, expected, compiler=compiler, system="Darwin" if case == 1 else "Linux",
                            machine="x86_64" if case == 2 else "aarch64", uid=0 if case == 3 else 1000,
@@ -80,3 +85,23 @@ def measure(case, arch):
         except ValueError:
             return 0
         return 1
+
+
+def launches(case, arch):
+    # Synthetic Popen events exercise the observer without starting a process.
+    root = Path("/test/build")
+    observer = arm_host.Launches(root, arch)
+    command = root / f"install-{arch}"
+    other = "amd64" if arch == "arm64" else "arm64"
+    binary = {1: "qemu-aarch64", 2: "/bin/sh", 3: root / f"install-{other}",
+              4: command.name, 5: root / "sub" / command.name, 8: bytes(command)}.get(case, command)
+    observer("open" if case == 6 else "subprocess.Popen", (binary, [command]))
+    if case == 9:
+        observer.begin()
+    if case == 10:
+        observer("subprocess.Popen", (root / f"recovery-{arch}",))
+    try:
+        observer.verify(("install", "recovery") if case in (7, 10) else ("install",))
+    except ValueError:
+        return 0
+    return 1

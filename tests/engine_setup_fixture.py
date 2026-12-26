@@ -73,7 +73,7 @@ def data(arch, base, case):
             (engine.SERVICE / name).touch()
 
 
-def exercise(arch, case):
+def exercise(arch, case, *, prefix):
     if 37 <= case <= 41:
         options = {37: ["--storage", "nvme"], 38: ["--kernel-recover"],
                    39: ["--profile", "desktop", "--test-trial-link", "vibe"],
@@ -91,7 +91,6 @@ def exercise(arch, case):
                 return 3
         raise AssertionError("Allowed an incompatible Docker setup test")
     assert docker_bundle.NAMES == engine.NAMES
-    prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
     tools = ROOT / "out"
     with TemporaryDirectory() as tmp, patch.object(engine, "POLICY", (*prefix, tools / f"engine-choice-{arch}")), \
             patch.object(engine, "MEDIA", Path(tmp) / "media"), patch.object(engine, "SERVICE", Path(tmp) / "initrd"):
