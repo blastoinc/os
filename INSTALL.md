@@ -10,7 +10,7 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 
 ## Prepare a virtual machine
 
-1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
+1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery. The ordinary two-ISO test also needs Core. Keep these files private.
 2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
@@ -180,7 +180,7 @@ If a download fails, check the connection and free space, then reopen Common App
 
 ## Restore a checkpoint
 
-Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
+Back up the VM before restoring. For a standard Desktop VM, shut it down and attach the verified Desktop ISO used for setup as a read-only DVD. You can also use the matching Core ISO. For a Core VM, use its original ISO. Boot from the DVD with the installed disk still attached. For Desktop, open QTerminal from the live session. For dual boot use the [matching Windows kit](WINDOWS.md#if-anything-stops). Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
 
 ```sh
 blasto-install --checkpoints

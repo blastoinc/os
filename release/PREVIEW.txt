@@ -63,6 +63,21 @@ Try Blasto OS
    New apps need internet access and administrator approval. Shortcuts
    are optional for each graphical app. No trial is required.
 
+Recover from this ISO
+---------------------
+
+Back up the VM before a restore. Boot this same read-only ISO with just
+the original virtual disk attached. Open QTerminal on Desktop or use the
+Core console. Run blasto-install --checkpoints to list available copies.
+Check the disk, UUID, checkpoint time and kernel before proceeding.
+
+To roll the system back, replace CHECKPOINT_ID with the verified ID and
+run blasto-install --restore CHECKPOINT_ID. Stop if any detail differs.
+Press Enter at the confirmation prompt to cancel or enter the displayed
+restore phrase to continue. Wait for success, shut down, eject the ISO
+and boot from disk. Your home files stay separate. Local accounts and
+passwords return to their earlier state.
+
 Record the CPU, VM settings, hypervisor and version, ISO checksum, and the
 last successful step. Exclude passwords, invitation codes and identifiers.
 See https://github.com/blastoinc/os/blob/main/INSTALL.md for current limits.
