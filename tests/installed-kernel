@@ -45,7 +45,8 @@ assert_menu() {
         [[ -s /boot/vmlinuz-$name && -s /boot/initrd.img-$name ]]
         [[ -s /usr/lib/modules/$name/modules.dep ]]
     done
-    [[ -z $(dpkg --audit) ]]
+    audit=$(dpkg --audit)
+    [[ -z $audit ]]
 }
 offline_apt() {
     sudo -n env LC_ALL=C DEBIAN_FRONTEND=noninteractive apt-get -y \

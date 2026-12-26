@@ -109,7 +109,8 @@ SOURCES
     signed_apt update
     signed_apt --no-install-recommends --no-remove -y install blasto-hw
     [[ $(count) == 3 ]]
-    [[ -z $(exec_in dpkg --audit) ]]
+    audit=$(exec_in dpkg --audit)
+    [[ -z $audit ]]
     exec_in blasto-vm-host | grep -F '[emulator]'
     exec_in blasto-vm-host arm64 | grep -F '[emulator]'
     exec_in blasto-vm-host amd64 | grep -F '[emulator]'
