@@ -139,7 +139,7 @@ This mode checks just the QCOW2 export. It installs a fresh system, shuts it dow
 
 The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
 
-This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
+[All 16 disk boots](RESULTS.md#two-independent-copies-of-each-qcow2-disk) passed in QEMU. This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
 
 ## Inspect a local kernel
 
