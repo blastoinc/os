@@ -23,6 +23,24 @@ METHODS = "GET|POST|PUT|PATCH|DELETE|WS|HEAD|OPTIONS"
 QUOTE = "[\"'\x60]"
 STRING = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\x60(?:\\.|[^\x60\\])*\x60'
 INTERP = r"\$(?:\w+|\{(?:[^{}]|\{[^}]*\})*\})"
+# The string forms of each language: opening pattern, spans lines, \ escapes, start of an interpolation.
+TRIPLE, SINGLE = "\"\"\"|\'\'\'", "[\"']"
+JS_STRINGS = [("\x60", True, True, "${"), (SINGLE, False, True, "")]
+STRING_FORMS = {
+    **dict.fromkeys([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"], JS_STRINGS),
+    ".py": [(TRIPLE, True, True, ""), (SINGLE, False, True, "")],
+    ".dart": [(r"\br(?:" + TRIPLE + ")", True, False, ""), (r"\br" + SINGLE, False, False, ""),
+              (TRIPLE, True, True, "${"), (SINGLE, False, True, "${")],
+    ".rs": [(r'\b[bc]?r#*"', True, False, ""), ('"', True, True, "")],
+    ".swift": [('#+"""', True, False, ""), ('#+"', False, False, ""), ('"""', True, True, "\\("), ('"', False, True, "\\(")],
+    ".kt": [('"""', True, False, "${"), ('"', False, True, "${")],
+}
+NESTED_COMMENTS = {".dart", ".rs", ".swift", ".kt"}
+CHARACTER = r"'(?:\\[^'\n]{1,10}|\\'|[^\\'\n])'"  # In Rust and Kotlin. A Rust lifetime such as 'a does not match.
+JS_REGEX = re.compile(r"/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/")
+JSX_CLOSE = re.compile(r"/[\w.:-]*\s*>")
+# A / after one of these starts a regular expression, unless </ closes a JSX tag. After anything else it divides.
+BEFORE_JS_REGEX = re.compile(r"(?:^|[<(,=:\[!&|?{;+*%~^-]|=>|\b(?:return|typeof|case|in|of|delete|void|throw|else|do|await|yield))$")
 
 
 def arg(name, fallback=None):
@@ -171,6 +189,81 @@ def matches(root, pattern):
         return {f for f in root.glob(pattern) if f.is_file()}
     except ValueError:
         return set()
+
+
+def strip_comments(text, suffix):
+    """Drop the comments of a source that is not Blasto. Strings stay whole, so "https://" is not a comment.
+
+    Text that cannot be read with certainty is kept, because a dropped route would pass unnoticed.
+    """
+    forms, js = STRING_FORMS[suffix], STRING_FORMS[suffix] is JS_STRINGS
+    parts = [r"(?P<line>#[^\n]*)"] if suffix == ".py" else [r"(?P<line>//[^\n]*)", r"(?P<block>/\*)"]
+    if suffix in {".rs", ".kt"}:
+        parts.append(CHARACTER)
+    parts += [f"(?P<s{n}>{form[0]})" for n, form in enumerate(forms)]
+    token = re.compile("|".join(parts + [r"[(){}]"] + ["(?P<slash>/)"] * js))
+    out = []
+
+    def block_end(i):
+        depth = 1
+        for m in re.compile(r"/\*|\*/" if suffix in NESTED_COMMENTS else r"\*/").finditer(text, i):
+            depth += 1 if m.group() == "/*" else -1
+            if not depth:
+                return m.end()
+        return None
+
+    def regex_end(i):
+        """The end of a regular expression at a /, or of the / alone. Comments before it are already dropped."""
+        before = ""
+        for piece in reversed(out):
+            before = (piece if before else piece.rstrip())[-12:] + before
+            if len(before) >= 12:
+                break
+        closes_tag = before.endswith("<") and JSX_CLOSE.match(text, i)
+        m = not closes_tag and BEFORE_JS_REGEX.search(before) and JS_REGEX.match(text, i)
+        return m.end() if m else i + 1
+
+    def string(i, closer, multiline, escapes, interpolation):
+        """Copy the rest of a string and return its end. A one-line string also ends at a line break."""
+        stops = [re.escape(interpolation)] * bool(interpolation) + [r"\\."] * escapes + [re.escape(closer)] + ["\n"] * (not multiline)
+        stop = re.compile("|".join(stops), re.S)
+        while m := stop.search(text, i):
+            out.append(text[i:m.end()])
+            i = m.end()
+            if m.group() in (closer, "\n"):
+                return i
+            if interpolation and m.group() == interpolation:
+                i = code(i, interpolation[-1])
+        out.append(text[i:])
+        return len(text)
+
+    def code(i, opener=""):
+        """Copy code without comments, up to the end or to the bracket that closes an interpolation."""
+        closer, depth = {"{": "}", "(": ")"}.get(opener), 1
+        while m := token.search(text, i):
+            out.append(text[i:m.start()])
+            found, kind, i = m.group(), m.lastgroup or "", m.end()
+            if kind == "line":
+                continue
+            if kind == "block" and block_end(i):
+                out.append(" ")
+                i = block_end(i)
+                continue
+            if kind == "slash":
+                i = regex_end(m.start())
+            out.append(text[m.start():i])
+            if kind.startswith("s") and kind[1:].isdigit():
+                # r##" closes with "##.
+                i = string(i, found.lstrip("bcr")[::-1], *forms[int(kind[1:])][1:])
+            elif closer and found in (opener, closer):
+                depth += 1 if found == opener else -1
+                if not depth:
+                    return i
+        out.append(text[i:])
+        return len(text)
+
+    code(0)
+    return "".join(out)
 
 
 def blasto_code(text):
@@ -429,6 +522,7 @@ def code_routes(root):
                 if p.startswith("/"):
                     routes.setdefault((method + " " if method else "") + norm_route(p), rel)
             continue
+        text = strip_comments(text, file.suffix)
 
         def add(method, p):
             full = p
@@ -557,7 +651,8 @@ def run(root, repos_dir):
             if not pointed:
                 findings["require_spec"].append(f"{doc} does not point at the repo's BlastoSpec.")
 
-    if (level["coverage_check"] != "off" or level["scheduled_review"] != "off") and specs:
+    # Without specs every route, command and screen is a gap. require_spec does not turn this check off.
+    if level["coverage_check"] != "off" or level["scheduled_review"] != "off":
         gaps = []
         entries = spec_entries(texts)
         for route, file in code_routes(root).items():

@@ -64,6 +64,7 @@ def prepare(scenario, root, repos):
         write("web/extra.html", "<title>Extra</title>")
     if scenario == 9:
         (root / "spec/service.blastospec").unlink()
+        source("")  # A route would be a coverage failure too.
     if scenario == 10:
         write("AGENTS.md", "No pointer.")
     if scenario == 11:
@@ -142,6 +143,15 @@ def prepare(scenario, root, repos):
             write("web/home/index.html", "<title>Home</title>")
         named = {44: "web/home/index.html", 45: "web/home/index.html and web/admin/index.html", 46: "index.html"}[scenario]
         write("spec/screens.blastospec", json.dumps({"rule": f"Open {named}."}))
+    if scenario in (47, 48):
+        (root / "spec/service.blastospec").unlink()
+        level(require_spec="off" if scenario == 47 else "warn")
+    if scenario == 49:
+        write("src/routes.ts", '// if (path === "/api/retired") {}\nif (path === "/api/listed") {} /* "GET /api/retired" */')
+    if scenario == 50:
+        write("src/routes.py", '# if path == "/api/retired":\nif path == "/api/listed":\n    pass')
+    if scenario == 51:
+        write("src/routes.ts", 'const site = "https://example.test"; if (path === "/api/extra") {}')
     return {}, []
 
 

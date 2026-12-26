@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Block a change when behavior is missing from the specs, a spec pointer does not resolve, or the enforcement settings are invalid.",
   "inputs": {
-    "scenario": {"min":0,"max":46,"unit":"coverage-case"}
+    "scenario": {"min":0,"max":51,"unit":"coverage-case"}
   },
   "output": {"min":0,"max":5,"unit":"coverage-result"},
   "examples": [
@@ -54,6 +54,11 @@
     {"id":"prefix-parameter-unlisted","rule":"Fail when no listed path is below a prefix that contains a parameter.","inputs":{"scenario":43},"expected":3},
     {"id":"shared-filename","rule":"Fail on a screen when the spec names only another screen with the same filename.","inputs":{"scenario":44},"expected":3},
     {"id":"screen-paths","rule":"Pass when the spec names each screen by its path.","inputs":{"scenario":45},"expected":0},
-    {"id":"unique-filename","rule":"Accept a filename that only one screen has.","inputs":{"scenario":46},"expected":0}
+    {"id":"unique-filename","rule":"Accept a filename that only one screen has.","inputs":{"scenario":46},"expected":0},
+    {"id":"no-spec-coverage","rule":"Fail on an unlisted route when there is no spec and the spec pointer check is off.","inputs":{"scenario":47},"expected":3},
+    {"id":"no-spec-coverage-warn","rule":"Fail on an unlisted route when there is no spec and the spec pointer check only warns.","inputs":{"scenario":48},"expected":3},
+    {"id":"commented-route","rule":"Ignore a TypeScript route in a comment.","inputs":{"scenario":49},"expected":0},
+    {"id":"commented-route-python","rule":"Ignore a Python route in a comment.","inputs":{"scenario":50},"expected":0},
+    {"id":"comment-mark-in-string","rule":"Fail on an unlisted route that follows a string containing a comment mark.","inputs":{"scenario":51},"expected":3}
   ]
 }

@@ -100,6 +100,62 @@ if (path === "/api/live") {} // path === "/api/retired/trailing"
         self.assertLessEqual(programs, set(coverage.walk(REPO)))
 
 
+class Comments(unittest.TestCase):
+    """Comments in sources other than Blasto. Every case names /api/live in code and /api/retired in a comment."""
+
+    def routes(self, name, source):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / name).write_text(source, encoding="utf-8")
+            return set(coverage.code_routes(Path(directory)))
+
+    def test_every_language_has_string_forms(self):
+        self.assertEqual(set(coverage.STRING_FORMS), coverage.SOURCE_EXT - {".blasto"})
+
+    def test_comments_are_not_routes(self):
+        slashes = 'if (path === "/api/live") {} // path === "/api/retired"\n/* path === "/api/retired"\n"GET /api/retired" */'
+        nested = '/* a /* b */ path == "/api/retired" */ if (path == "/api/live") {} // "GET /api/retired"'
+        cases = [(name, slashes) for name in ["a.js", "a.mjs", "a.cjs", "a.ts", "a.tsx", "a.jsx", "a.dart", "a.rs", "a.swift", "a.kt"]]
+        cases += [(name, nested) for name in ["a.dart", "a.rs", "a.swift", "a.kt"]]
+        cases += [
+            ("a.py", '# path == "/api/retired"\nif path == "/api/live":  # "GET /api/retired"\n    pass'),
+            ("a.ts", '/* a /* b */ if (path === "/api/live") {}'),  # These comments do not nest.
+            ("a.ts", 'if (path === /* was "/api/retired" */ "/api/live") {}'),
+            ("a.tsx", '<A b={c} /> {/* path === "/api/retired" */} {path === "/api/live"}'),
+            ("a.ts", 'const a = `${b /* "GET /api/retired" */}`; if (path === "/api/live") {}'),
+        ]
+        for name, source in cases:
+            with self.subTest(name=name, source=source):
+                self.assertEqual(self.routes(name, source), {"/api/live"})
+
+    def test_dart_calls_in_comments_are_not_routes(self):
+        self.assertEqual(self.routes("a.dart", "// request('/retired');\nrequest('/live'); /* _call('/retired') */"), {"GET /api/live"})
+
+    def test_comment_marks_in_literals_keep_the_code_after_them(self):
+        live = ' if (path == "/api/live") {} '
+        cases = {
+            "a.ts": ['const a = "https://x/*";', "const a = 'it\\'s //';", "const a = `//\n/*`;", "const a = `${b ? `//${c}` : '/*'}`;",
+                     r"a.replace(/\/*$/, '');", "a = [ // b\n  /* c */ /^\\//];", r"a.replace(/[/*'\"]/g, b);", "return /['\"`]\\/*/.test(a);", "const a = b / c;", "const a = 0 < /['/]\\/\\//.exec(b).length;",
+                     "const a = <p>Don't</p>;\n", "const a = <b>x</b>;", "const a = <><b.c>x</b.c></>;"],
+            "a.py": ['a = "#"\n', "a = \'\'\'\n# ' \"\n\'\'\'\n", 'a = "//" ; b = c // d ;', 'a = r"\\"#" ;'],
+            "a.dart": ["var a = r'\\'; var b = '//';", "var a = '${b['//']}/*';", "var a = \'\'\'\n' // /*\'\'\';", 'var a = r"""\\""";'],
+            "a.rs": ['let a = r#"" // /*"#;', "let a = '\"';", "let a = '\\'';", "fn a<'a>(b: &'a str) {}", 'let a = "\n//";', "let a = '\\u{22}';"],
+            "a.swift": ['let a = #"" // /*"#', 'let a = "\\(b["//"])/*"', 'let a = """\n" // /*\n"""'],
+            "a.kt": ['val a = """\\""" ', "val a = '\"'", 'val a = "${b["//"]}/*"', 'val a = """\n" // /*\n"""'],
+        }
+        for name, sources in cases.items():
+            for source in sources:
+                with self.subTest(name=name, source=source):
+                    self.assertEqual(self.routes(name, source + live), {"/api/live"})
+                    # The scanner is back in code, so it still finds comments.
+                    mark = "#" if name == "a.py" else "//"
+                    self.assertEqual(self.routes(name, source + live + "\n" + mark + ' path == "/api/retired"'), {"/api/live"})
+
+    def test_unclosed_text_is_kept(self):
+        for source in ['a /* path === "/api/live"', 'a `${ path === "/api/live"', 'a ` path === "/api/live"']:
+            with self.subTest(source):
+                self.assertEqual(self.routes("a.ts", source), {"/api/live"})
+
+
 class RelativeRoutes(unittest.TestCase):
     TABLE = 'function table(key: string): string { return key === "GET usage" ? "usage" : ""; }'
     USAGE = 'if (key === "GET usage") {}'
@@ -387,6 +443,40 @@ class Enforcement(unittest.TestCase):
         self.write("AGENTS.md", "Read spec/service.blastospec.")
         (self.root / "spec/service.blastospec").unlink()
         self.assertEqual(self.check()[0], 1)
+
+    def test_coverage_is_required_without_specs(self):
+        (self.root / "spec/service.blastospec").unlink()
+        gaps = {
+            "blasto/routes.blasto": ('if (action === "GET /api/unlisted") {}', "GET /api/unlisted (blasto/routes.blasto) is not listed"),
+            "blasto/table.blasto": ('if (key === "GET usage") {}', "GET usage (blasto/table.blasto) is not listed"),
+            "blasto/help.blasto": ("const help = `\n  blasto extra\n`;", "CLI command 'blasto extra'"),
+            "web/extra.html": ("", "Screen web/extra.html"),
+        }
+        for name, (text, _) in gaps.items():
+            self.write(name, text)
+        for require_spec in ["warn", "off"]:
+            for coverage_check, status in [("required", 1), ("warn", 0), ("off", 0)]:
+                with self.subTest(require_spec=require_spec, coverage_check=coverage_check):
+                    self.level(coverage_check=coverage_check, require_spec=require_spec, scheduled_review="off")
+                    code, output = self.check()
+                    self.assertEqual(code, status, output)
+                    for _, message in gaps.values():
+                        (self.assertNotIn if coverage_check == "off" else self.assertIn)(message, output)
+        # With nothing to cover, a repository without specs passes.
+        for name in gaps:
+            (self.root / name).unlink()
+        self.level(coverage_check="required", require_spec="off")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_commented_route_does_not_need_a_spec(self):
+        self.write("src/routes.ts", '// if (path === "/api/retired") {}\nif (path === "/api/listed") {}')
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("/api/retired", output)
+        self.write("src/routes.ts", 'const site = "https://example.test"; if (path === "/api/extra") {}')
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("/api/extra (src/routes.ts) is not listed", output)
 
     def test_other_method_on_a_listed_path_fails(self):
         self.write("blasto/routes.blasto", 'if (action === "POST /api/listed") {}')
