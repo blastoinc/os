@@ -75,6 +75,23 @@ The live boots ran offline. Each runner recorded its ISO digest before the first
 
 These tests produced no public downloads. ARM64 KVM, nested acceleration, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
 
+#### Installing Core and restoring a checkpoint with KVM
+
+On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
+
+| Stage | Elapsed |
+| --- | ---: |
+| Set up Core after cancellation | 21.7 s |
+| Sign in from disk and create test files | 13.4 s |
+| Sign in again and verify both files | 14.0 s |
+| Restore the checkpoint from the original ISO | 9.3 s |
+| Boot the restored system and confirm that only the home file survived | 14.0 s |
+| **Total for the five stages** | **72.5 s** |
+
+The job log records a start and a pass for each stage, including guest startup and shutdown. We summed the five durations before rounding to tenths of a second. The total excludes provisioning, building the ISO, the live trials and time between stages. This is machine time for an automated console test. A graphical VM setup on a Mac or Windows PC requires its own timing.
+
+The final QCOW2 check passed and the ISO retained SHA-256 `24fb96f55b88bcb722255dd63a9c78e9ade25e0606065b4b70a703c6bc72fffb`. The test discarded its temporary disk. No image was published. This trial used the Core console edition. ARM64 KVM, Desktop with KVM, nested hardware acceleration and physical hardware require separate testing.
+
 #### Earlier host checks
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
@@ -1010,4 +1027,6 @@ Run the [guest test commands](BUILD.md#two-boots-from-disk) to reproduce this wo
 
 ## Limits
 
-The host ran multiple emulators concurrently without hardware acceleration. Boot times here cannot predict performance on real computers. The tests leave internet connectivity, physical devices, accelerated graphics, audio playback, Secure Boot, Parallels, VMware, VirtualBox and Hyper-V unqualified. No public release or supported hardware claim follows from these results.
+The [initial guest tests](#initial-guest-tests) used concurrent software emulation. Separate trials checked [KVM on amd64](#installing-core-and-restoring-a-checkpoint-with-kvm), [online package installation](#install-htop-from-debian-online) and [emulated stereo playback](#desktop-input-and-sound). Each result applies only to the configuration tested.
+
+Physical devices, accelerated graphics, Secure Boot, Parallels, VMware, VirtualBox and Hyper-V still need direct qualification. These timings cannot predict performance on a particular computer. All images remain development builds.
