@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import installed_metrics_fixture
+import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
@@ -538,6 +540,12 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-installed": ("os.resources.installed.v1", {
+        "scenario": span("measurement-case", 36),
+    }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
+    "resources-comparison": ("os.resources.comparison.v1", {
+        "scenario": span("comparison-case", 35),
+    }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
     "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
         "scenario": span("coverage-case", 58),
     }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
@@ -605,6 +613,10 @@ def measure(path, target, *, launches=None):
             return kernel_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "owner":
             return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
+        if tool == "compare-installed":
+            return comparison_fixture.exercise(run, *args)
+        if tool == "installed-metrics":
+            return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":
             return storage_fixture.launch(target, *args)
         if tool == "guard":

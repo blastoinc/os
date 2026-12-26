@@ -68,6 +68,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Power interruption during restore](recovery-restore-interruption.blastospec) | Check both root trees and home after a stop | QEMU controls, checkpoint identity and data markers |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Installed comparison](resources-comparison.blastospec) | Validate the eight sets of five cold boots | Comparison refused, within budget or above budget |
+| [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
 | [Emulated CPU models](live-cpu-model.blastospec) | Select an offline optical VM and check both guest processors | Model choice, observed CPU records or refusal |
 | [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
 | [Desktop resolution](live-resize.blastospec) | Check display changes inside a live guest | Single X11 display, mode changes, restoration and captured frame |
@@ -370,6 +372,11 @@ unknown disk and unexpected files. Outputs 9–12 are invalid system, complete
 copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
 
+### Installed resource measurements
+
+[os.resources.comparison.v1](resources-comparison.blastospec) validates the [comparison table](../tests/compare_installed.py) against synthetic readings. It requires five unique cold starts for each OS, CPU family and profile. The native budget tool checks individual Blasto OS boots in KiB before calculating the total within target. The table includes exact median memory because values on either side of the limit can round to the same MiB figure. Outcome 0 rejects a malformed or incomplete comparison, 1 covers a complete comparison within the targets and 2 retains an above-target sample in the report.
+
+[os.resources.installed.v1](resources-installed.blastospec) checks the [report parser](../tests/installed_metrics.py) using a native Blasto budget reading on each target and controlled counter records. Cases 0–4 retain valid samples, including results above target. Cases 5–17 and 21–25 check guest identity, invalid counters, ambiguous rows, missing measurements and unrelated console text. Cases 18–20 require exactly five readings and verify the reported range and median. Outputs 0–5 mean refused, within target, above the memory target, above the disk target, above both and a complete summary. Revision 2 adds cases 26–36 for stock Debian 13 and rejects mixed sources. Result 6 means a valid Debian reference reading without a Blasto budget decision. Actual measurements require [cold boots of a Btrfs installation](../BUILD.md#measure-an-installed-btrfs-guest).
 
 ### Offline browser handoff
 
