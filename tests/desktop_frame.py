@@ -28,7 +28,7 @@ def painted(screen):
     return False
 
 
-def capture(execute, target):
+def capture(execute, target, *, confirm=None):
     """A mapped X window may precede the virtual display's first refresh."""
     for attempt in range(ATTEMPTS):
         if attempt:
@@ -36,7 +36,7 @@ def capture(execute, target):
         with TemporaryDirectory(dir=target.parent) as directory:
             frame = Path(directory).resolve() / target.name
             execute({"execute": "screendump", "arguments": {"filename": str(frame)}})
-            if painted(frame):
+            if painted(frame) and (confirm is None or confirm(frame)):
                 os.replace(frame, target)
                 return
     raise RuntimeError("No complete desktop image after 16 capture attempts")
