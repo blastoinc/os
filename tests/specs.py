@@ -53,6 +53,7 @@ import ethernet_fixture
 import branding
 import exports
 import export_boot_fixture
+import export_identity_fixture
 import media_fixture
 import manifest_fixture
 import clean_fixture
@@ -314,6 +315,9 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-export-identity": ("os.vm.export-identity.v1", {
+        "scenario": span("export-identity-case", 41),
+    }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
         "scenario": span("export-boot-case", 24),
     }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
@@ -617,6 +621,8 @@ def measure(path, target, *, launches=None):
             return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "export-identity":
+            return export_identity_fixture.measure(target, *args)
         if tool == "export-boot":
             return export_boot_fixture.measure(target, *args)
         if tool == "export":

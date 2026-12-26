@@ -66,13 +66,17 @@ def exercise(path, fmt, size, boot):
         raise ValueError("The base disk changed during the boot trial.")
 
 
-def test_exports(arch, profile, timeout):
+def test_exports(arch, profile, timeout, *, check_identity=False):
     selected = formats(arch, profile)
+    if check_identity:
+        selected = [fmt for fmt in selected if fmt == "qcow2"]
+        if selected != ["qcow2"]:
+            raise ValueError("One QCOW2 conversion is required for the identity trial.")
     images = install_usb.media(ROOT, arch, profile)
-    run = runpy.run_path(str(ROOT / "tests/install-vm.py"))["run"]
+    vm = runpy.run_path(str(ROOT / "tests/install-vm.py"))
 
     def guest(folder, phase):
-        run(arch, profile, folder, phase, timeout, network="offline", fresh=phase == "install")
+        vm["run"](arch, profile, folder, phase, timeout, network="offline", fresh=phase == "install")
 
     # A private copy of the exporter keeps its hard-coded output path separate
     # from every real VM and any earlier exports in the checkout.
@@ -91,10 +95,15 @@ def test_exports(arch, profile, timeout):
         for fmt in selected:
             subprocess.run([script, source, arch, profile, fmt], check=True)
             path = root / "out/exports" / f"blasto-{profile}-{arch}.{fmt}"
-            exercise(path, fmt, size, guest)
+            if check_identity:
+                import export_identity
+                export_identity.compare(vm, path, size, arch, profile, timeout, exercise)
+            else:
+                exercise(path, fmt, size, guest)
             if digest(source) != original:
                 raise ValueError("The original installation changed during conversion.")
-            print(f"{profile} {arch} {fmt} passed both disk boots and retained both test files", flush=True)
+            if not check_identity:
+                print(f"{profile} {arch} {fmt} passed both disk boots and retained both test files", flush=True)
             path.unlink()
     if images != install_usb.media(ROOT, arch, profile):
         raise ValueError("The installation media changed.")
@@ -105,7 +114,9 @@ if __name__ == "__main__":
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("--profile", choices=("core", "desktop"), default="core")
     parser.add_argument("--timeout", type=int, default=3600, help="Timeout in seconds for each VM run")
+    parser.add_argument("--check-identity", action="store_true",
+                        help="Use two independent copies of the QCOW2 export and check identity across restarts")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("Set a positive timeout for each VM run.")
-    test_exports(args.arch, args.profile, args.timeout)
+    test_exports(args.arch, args.profile, args.timeout, check_identity=args.check_identity)
