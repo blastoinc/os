@@ -16,6 +16,8 @@ export RUSTUP_TOOLCHAIN=1.90.0
 scripts/check
 ```
 
+Use the official GNU/Linux Rust 1.90.0 distribution with its library documentation. Both guest packages include [the same verified notices](THIRD_PARTY_LICENSES.md#rust-standard-library-notices). A missing or changed notice stops packaging. Inspect the toolchain with `rustc --print sysroot` and reinstall the pinned toolchain if a file is missing.
+
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
 Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads Linux RF-kill state from sysfs for each Wi-Fi interface. `[switch]` points to a physical switch or airplane mode key. `[disabled]` means software has turned Wi-Fi off. Check the Wi-Fi and airplane mode controls in network settings. If both blocks are present, check the physical switch first and run the command again. Missing or malformed flags cannot establish a block. This check never initiates a scan, guesses at missing firmware or changes the system.

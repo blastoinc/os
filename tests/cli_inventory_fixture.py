@@ -29,6 +29,17 @@ def rootfs(arch, case, work):
         binary = root / cli.ADVISER
         binary.rename(work / "elsewhere")
         binary.symlink_to(work / "elsewhere")
+    notice = root / cli.DOC / "rust"
+    if case == 27:
+        (notice / "licenses/Apache-2.0.txt").unlink()
+    if case == 28:
+        library = notice / "COPYRIGHT-library.html"
+        library.write_bytes(b"!" + library.read_bytes()[1:])
+    if case == 29:
+        (notice / "licenses/unknown.txt").write_text("unreviewed")
+    if case == 30:
+        (notice / "licenses/MIT.txt").unlink()
+        (notice / "licenses/MIT.txt").symlink_to(cli.ROOT / "LICENSE")
     docs = root / "usr/share/doc"
     state = root / "var/lib/dpkg/status"
     state.parent.mkdir(parents=True)
@@ -64,14 +75,15 @@ def rootfs(arch, case, work):
     data = cli.collect(root, arch, source, work, destination)
     assert data["qualification"] == "review required"
     assert data["common_licenses"] == 2 and (destination / "common-licenses/GPL").read_text() == "common"
-    assert data["installed"] == 3 and data["copied_blasto_files"] == 6
+    assert data["installed"] == 3 and data["copied_blasto_files"] == 19
     assert data["additional_source_references"] == 1 and data["sources"] == 5
     sources = (destination / "source-packages.tsv").read_text()
     assert "example\t5\n" in sources and "glibc\t1:1.2-3\n" in sources
     entries = (destination / "binary-packages.tsv").read_text()
     assert "copied\tblasto-hw\t" in entries and cli.digest(source) in entries
     assert (destination / "NOTICE").read_bytes() == (cli.ROOT / "NOTICE").read_bytes()
-    assert len((destination / "blasto-files.tsv").read_text().splitlines()) == 7
+    assert len((destination / "blasto-files.tsv").read_text().splitlines()) == 20
+    assert cli.rust_notices.checked(destination / "rust") == cli.rust_notices.checked(notice)
     if data["missing_notices"]:
         assert data["missing_notices"] == [f"container/libc6/{arch}"]
         return 2
@@ -132,6 +144,6 @@ def pair(arch, case, work):
 def measure(arch, case):
     with TemporaryDirectory() as name:
         try:
-            return (rootfs if case < 19 else pair)(arch, case, Path(name).resolve())
+            return (rootfs if case < 19 or case >= 27 else pair)(arch, case, Path(name).resolve())
         except (ValueError, OSError, subprocess.CalledProcessError):
             return 0

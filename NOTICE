@@ -6,6 +6,10 @@ under the MIT License in LICENSE. Upstream software and firmware retain their
 own copyright notices and licenses. See THIRD_PARTY_LICENSES.md and the
 installed /usr/share/doc/<package>/copyright files.
 
+The native tools use the Rust standard library. The blasto-hw package and
+CLI container include the upstream notices and license texts under
+/usr/share/doc/blasto-hw/rust/ starting with COPYRIGHT-library.html.
+
 The supplied Blasto wordmarks and Speed-B icon belong to Blasto Inc.
 The OS source license does not grant trademark rights. See branding/README.md.
 

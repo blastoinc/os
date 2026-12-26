@@ -21,6 +21,7 @@ for arch in amd64 arm64; do
     install -D -m755 container/status "$root/bin/blasto-status"
     install -d -m755 "$root/share/doc/blasto-hw"
     install -m644 "$unpacked/usr/share/doc/blasto-hw/"{copyright,NOTICE} "$root/share/doc/blasto-hw/"
+    python3 -I scripts/rust_notices.py copy "$unpacked/usr/share/doc/blasto-hw/rust" "$root/share/doc/blasto-hw/rust"
     printf '%s\n' "$arch" >"$root/share/doc/blasto-hw/architecture"
     chmod 644 "$root/share/doc/blasto-hw/architecture"
     # A separate local tag works even with a classic single-platform Docker store.

@@ -34,6 +34,7 @@ for arch in amd64 arm64; do
         "${runner[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
         cmp "$root/usr/share/doc/blasto-hw/copyright" LICENSE
         cmp "$root/usr/share/doc/blasto-hw/NOTICE" NOTICE
+        python3 -I scripts/rust_notices.py verify "$root/usr/share/doc/blasto-hw/rust"
         # Release this private store before importing the next archive.
         rm -rf -- "$store" "$store-bundle"
         echo "$type $arch archive passed"

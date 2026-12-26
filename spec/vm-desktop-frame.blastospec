@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.vm.desktop-frame.v1",
+  "revision": 1,
+  "purpose": "Require a rendered owner desktop image before replacing the previous capture.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"desktop-frame-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"desktop-frame-result"},
+  "examples": [
+    {"id":"painted","rule":"Keep a complete rendered frame.","inputs":{"scenario":0},"expected":1},
+    {"id":"black","rule":"Wait for the first rendered frame after a black capture.","inputs":{"scenario":1},"expected":2},
+    {"id":"flat","rule":"Wait after a flat colored capture.","inputs":{"scenario":2},"expected":2},
+    {"id":"missing","rule":"Retry a missing image without reading a stale output.","inputs":{"scenario":3},"expected":2},
+    {"id":"truncated","rule":"Reject truncated pixel data even if it has varied colors.","inputs":{"scenario":4},"expected":2},
+    {"id":"oversized","rule":"Require the complete advertised frame without trailing bytes.","inputs":{"scenario":5},"expected":2},
+    {"id":"format","rule":"Reject a different image format.","inputs":{"scenario":6},"expected":2},
+    {"id":"max-value","rule":"Require 8-bit PPM output.","inputs":{"scenario":7},"expected":2},
+    {"id":"zero-width","rule":"Reject a zero width.","inputs":{"scenario":8},"expected":2},
+    {"id":"zero-height","rule":"Reject a zero height.","inputs":{"scenario":9},"expected":2},
+    {"id":"dimensions","rule":"Reject malformed dimensions.","inputs":{"scenario":10},"expected":2},
+    {"id":"only-header","rule":"Reject empty pixel data.","inputs":{"scenario":11},"expected":2},
+    {"id":"linked","rule":"Ignore an indirect capture.","inputs":{"scenario":12},"expected":2},
+    {"id":"at-limit","rule":"Accept 32 distinct channel values.","inputs":{"scenario":13},"expected":1},
+    {"id":"below-limit","rule":"Retry fewer than 32 distinct channel values.","inputs":{"scenario":14},"expected":2},
+    {"id":"last","rule":"Accept a valid frame on the last try.","inputs":{"scenario":15},"expected":2},
+    {"id":"never","rule":"Stop when the desktop stays blank.","inputs":{"scenario":16},"expected":0},
+    {"id":"no-render","rule":"A stale earlier capture cannot establish a new pass.","inputs":{"scenario":17},"expected":0},
+    {"id":"monitor-error","rule":"Stop on a monitor error instead of hiding it as a blank frame.","inputs":{"scenario":18},"expected":0},
+    {"id":"later-failure","rule":"Retain the monitor error after an earlier blank frame.","inputs":{"scenario":19},"expected":0},
+    {"id":"late-content","rule":"Check for varied colors beyond an initially flat area.","inputs":{"scenario":20},"expected":1},
+    {"id":"directory","rule":"Reject a directory in place of a screen image.","inputs":{"scenario":21},"expected":2},
+    {"id":"redraw","rule":"Ignore an incomplete redraw even after blank frames.","inputs":{"scenario":22},"expected":2}
+  ]
+}

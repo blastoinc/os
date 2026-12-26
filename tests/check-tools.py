@@ -90,6 +90,8 @@ def packages():
             run("dpkg-deb", "--extract", package, root)
             assert (root / "usr/bin/blasto-hw").read_bytes() == pathlib.Path("scripts/blasto-hw").read_bytes()
             assert (root / "usr/lib/blasto/adviser").read_bytes() == (OUT / f"adviser-{arch}").read_bytes()
+            assert (root / "usr/bin/blasto-firmware").read_bytes() == pathlib.Path("scripts/blasto-firmware").read_bytes()
+            assert (root / "usr/lib/blasto/firmware-action").read_bytes() == (OUT / f"firmware-action-{arch}").read_bytes()
             # The package hook refuses a missing or invalid Installed-Size.
             seen = set()
             kib = 1
@@ -105,6 +107,7 @@ def packages():
         assert "/usr/bin/blasto-vm-host" in contents and "/usr/lib/blasto/virtualization" in contents
         assert "blasto-plan -> ../lib/blasto/install" in contents
         assert "/copyright" in contents and "/NOTICE" in contents
+        assert "/rust/COPYRIGHT-library.html" in contents and "/rust/licenses/MIT.txt" in contents
     print("Both guest packages contain the preview and notices without test fixtures")
 
 
