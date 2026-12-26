@@ -110,6 +110,21 @@ def prepare(scenario, root, repos):
         return {}, [] if scenario == 27 else ["--repos", str(repos)]
     if scenario == 32:
         level(cross_repo="required")
+    if scenario in (33, 34):
+        source('if (action === "GET /api/invoices") {}')
+        level(cross_repo="off")
+        write("spec/client.blastospec", consumer())
+        if scenario == 34:
+            write("spec/service.blastospec", listing("GET /api/invoices"))
+    if scenario == 35:
+        level(cross_repo="required")
+        write("spec/service.blastospec", consumer())
+        write("billing/spec/api.blastospec", consumer("ledger"), repos)
+        return {}, ["--repos", str(repos)]
+    if 36 <= scenario <= 38:
+        write("src/help.blasto", "const help = `\n  blasto extra\n" + ("  blasto extra run\n" if scenario == 38 else "") + "`;")
+        named = {36: "blasto extras", 37: "blasto extra", 38: "blasto extra run"}[scenario]
+        write("spec/cli.blastospec", json.dumps({"rule": f"Run {named}."}))
     return {}, []
 
 

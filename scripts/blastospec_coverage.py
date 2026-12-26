@@ -99,8 +99,25 @@ def norm(p):
     return p.rstrip("/") or "/"
 
 
+def provided(text):
+    """Return a spec's text without its consumes lists, which describe other services."""
+    def strip(value):
+        if isinstance(value, dict):
+            return {k: strip(v) for k, v in value.items() if k != "consumes"}
+        return [strip(v) for v in value] if isinstance(value, list) else value
+
+    try:
+        return json.dumps(strip(json.loads(text)), ensure_ascii=False)
+    except ValueError:
+        # The lists cannot be separated in a file that does not parse, so it must not count as coverage.
+        return "" if re.search(r'"consumes"\s*:', text) else text
+
+
 def spec_entries(texts):
-    """Collect the (method, path) pairs that specs list. The method is empty when only a path is given."""
+    """Collect the (method, path) pairs that specs provide, leaving out endpoints they only consume.
+
+    The method is empty when only a path is given.
+    """
     entries = set()
 
     def visit(value):
@@ -112,7 +129,7 @@ def spec_entries(texts):
             for item in value.values() if isinstance(value, dict) else value:
                 visit(item)
 
-    for text in texts:
+    for text in map(provided, texts):
         try:
             visit(json.loads(text))
         except ValueError:
@@ -252,6 +269,18 @@ def cli_commands(root):
     return commands
 
 
+def named_commands(commands, text):
+    """Return the commands that a spec names in full.
+
+    "blasto extras" does not name "blasto extra". Neither does "blasto extra run" when that is a command too.
+    """
+    if not commands:
+        return set()
+    text = re.sub(r"\\.", " ", text.lower())  # An escaped newline must not join the word after it.
+    longest_first = "|".join(re.escape(c) for c in sorted(commands, key=len, reverse=True))
+    return set(re.findall(r"(?<![\w-])(?:" + longest_first + r")(?![\w-])", text))
+
+
 def screens(root):
     found = {}
     lib = root / "lib"
@@ -300,7 +329,7 @@ def run(root, repos_dir):
     findings = {k: [] for k in CHECKS}
     specs = spec_files(root)
     texts = [read(f) or "" for f in specs]
-    text = "\n".join(texts)
+    text = "\n".join(map(provided, texts))
 
     if level["require_spec"] != "off":
         if not specs:
@@ -328,9 +357,9 @@ def run(root, repos_dir):
             if not listed(route, entries, mounts):
                 gaps.append(f"{route} ({file}) is not listed in the BlastoSpec.")
         lower = text.lower()
-        for cmd in sorted(cli_commands(root)):
-            if cmd not in lower:
-                gaps.append(f"CLI command '{cmd}' is not listed in the BlastoSpec.")
+        commands = cli_commands(root)
+        for cmd in sorted(commands - named_commands(commands, text)):
+            gaps.append(f"CLI command '{cmd}' is not listed in the BlastoSpec.")
         for file, label in screens(root).items():
             if Path(file).name not in text and label.lower() not in lower:
                 gaps.append(f"Screen {file} is not listed in the BlastoSpec.")

@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Block a change when behavior is missing from the specs, a spec pointer does not resolve, or the enforcement settings are invalid.",
   "inputs": {
-    "scenario": {"min":0,"max":32,"unit":"coverage-case"}
+    "scenario": {"min":0,"max":38,"unit":"coverage-case"}
   },
   "output": {"min":0,"max":5,"unit":"coverage-result"},
   "examples": [
@@ -40,6 +40,12 @@
     {"id":"no-service-warn","rule":"Report a missing checkout without blocking at the warn level.","inputs":{"scenario":29},"expected":1},
     {"id":"consumed","rule":"Pass when the service lists the consumed method and path.","inputs":{"scenario":30},"expected":0},
     {"id":"consumed-method","rule":"Fail when the service lists only another method.","inputs":{"scenario":31},"expected":5},
-    {"id":"nothing-consumed","rule":"Need no checkout when no spec consumes an endpoint.","inputs":{"scenario":32},"expected":0}
+    {"id":"nothing-consumed","rule":"Need no checkout when no spec consumes an endpoint.","inputs":{"scenario":32},"expected":0},
+    {"id":"consumed-only","rule":"Fail on a local route that the specs list only as consumed from another service.","inputs":{"scenario":33},"expected":3},
+    {"id":"provided-and-consumed","rule":"Pass when a spec provides a route that another spec consumes.","inputs":{"scenario":34},"expected":0},
+    {"id":"service-only-consumes","rule":"Fail when the service itself only consumes the endpoint.","inputs":{"scenario":35},"expected":5},
+    {"id":"command-prefix","rule":"Fail when the spec names only a longer word that starts with the command.","inputs":{"scenario":36},"expected":3},
+    {"id":"command-named","rule":"Pass when the spec names the complete command.","inputs":{"scenario":37},"expected":0},
+    {"id":"command-parent","rule":"Fail on a command when the spec names only its subcommand.","inputs":{"scenario":38},"expected":3}
   ]
 }

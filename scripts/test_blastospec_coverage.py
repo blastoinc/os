@@ -95,6 +95,23 @@ class SpecEntries(unittest.TestCase):
         self.assertEqual({e for e in entries if e[0]}, {("GET", "/reports/{}"), ("POST", "/api/reports/{}"), ("PUT", "/api/done")})
         self.assertLessEqual({("", "/open"), ("", "/api/done")}, entries)
 
+    def test_consumed_endpoints_are_not_entries(self):
+        consumes = [{"service": "billing", "required_endpoints": [{"method": "POST", "path": "/api/invoices"}],
+                     "optional_endpoints": [{"path": "/v1/refunds"}], "notes": "Call GET /api/invoices/:id."}]
+        provided = [{"method": "GET", "path": "/api/listed"}]
+        expected = {("GET", "/api/listed"), ("", "/api/listed")}
+        for spec in [{"endpoints": provided, "consumes": consumes}, {"service": {"consumes": consumes, "endpoints": provided}}]:
+            for indent in [None, 2]:
+                with self.subTest(spec=spec, indent=indent):
+                    self.assertEqual(coverage.spec_entries([json.dumps(spec, indent=indent)]), expected)
+        # A spec that provides the endpoint counts even when another part or file consumes it.
+        entries = coverage.spec_entries([json.dumps({"consumes": consumes}), json.dumps({"rule": "Serve POST /api/invoices."})])
+        self.assertIn(("POST", "/api/invoices"), entries)
+
+    def test_unparsed_spec_with_consumed_endpoints_has_no_entries(self):
+        self.assertEqual(coverage.spec_entries(['{"consumes": [{"required_endpoints": [{"method": "POST", "path": "/api/invoices"}]}],']), set())
+        self.assertIn(("GET", "/api/listed"), coverage.spec_entries(["Serve GET /api/listed."]))
+
     def test_listed_compares_method_and_path(self):
         entries = {("GET", "/api/files/{}"), ("GET", "/api/admin/usage"), ("", "/api/open")}
         cases = {
@@ -112,6 +129,26 @@ class SpecEntries(unittest.TestCase):
             root = Path(directory)
             (root / "api.dart").write_text("request('/files', data: body(a(1)), method: 'PUT'); request('/list');", encoding="utf-8")
             self.assertEqual(set(coverage.code_routes(root)), {"PUT /api/files", "GET /api/list"})
+
+
+class NamedCommands(unittest.TestCase):
+    def test_complete_names(self):
+        cases = {
+            "blasto extra": True, "Run `blasto extra`.": True, "Run Blasto Extra, then stop.": True, "/usr/bin/blasto extra --all": True,
+            json.dumps("Usage:\nblasto extra\nblasto other"): True,
+            "blasto extras": False, "blasto extra-files": False, "blasto extra_files": False, "blasto extra2": False,
+            "my-blasto extra": False, "notblasto extra": False, "blasto": False,
+        }
+        for text, expected in cases.items():
+            with self.subTest(text):
+                self.assertEqual(coverage.named_commands({"blasto extra"}, text), {"blasto extra"} if expected else set())
+
+    def test_subcommand_does_not_name_its_parent(self):
+        commands = {"blasto extra", "blasto extra run"}
+        self.assertEqual(coverage.named_commands(commands, "blasto extra run"), {"blasto extra run"})
+        self.assertEqual(coverage.named_commands(commands, "blasto extra runs"), {"blasto extra"})
+        self.assertEqual(coverage.named_commands(commands, "blasto extra, blasto extra run"), commands)
+        self.assertEqual(coverage.named_commands(set(), "blasto extra"), set())
 
 
 class SpecReferences(unittest.TestCase):
@@ -180,6 +217,36 @@ class Enforcement(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 1, output)
         self.assertIn("CLI command 'blasto extra'", output)
+
+    def test_command_needs_its_complete_name(self):
+        self.write("blasto/help.blasto", "const help = `\n  blasto extra\n`;")
+        self.write("spec/cli.blastospec", json.dumps({"rule": "Run blasto extras."}))
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("CLI command 'blasto extra'", output)
+        self.write("spec/cli.blastospec", json.dumps({"rule": "Run blasto extra."}))
+        self.assertEqual(self.check()[0], 0)
+
+    def test_consumed_endpoint_does_not_cover_a_local_route(self):
+        self.write("blasto/routes.blasto", 'if (action === "POST /api/invoices") {}')
+        endpoint = {"method": "POST", "path": "/api/invoices"}
+        spec = {"consumes": [{"service": "billing", "required_endpoints": [endpoint]}]}
+        self.write("spec/service.blastospec", json.dumps(spec))
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("POST /api/invoices (blasto/routes.blasto) is not listed", output)
+        self.assertIn("1 consumed endpoint(s) were not checked", output)
+        self.write("spec/service.blastospec", json.dumps(dict(spec, endpoints=[endpoint])))
+        self.assertEqual(self.check()[0], 0)
+
+    def test_consumed_text_does_not_cover_a_command_or_screen(self):
+        self.write("blasto/help.blasto", "const help = `\n  blasto extra\n`;")
+        self.write("web/invoices.html", "")
+        self.write("spec/service.blastospec", json.dumps({"consumes": [{"service": "billing", "notes": "blasto extra opens invoices.html"}]}))
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("CLI command 'blasto extra'", output)
+        self.assertIn("Screen web/invoices.html", output)
 
     def test_relative_route_needs_an_entry_under_a_mount(self):
         self.write("blasto/routes.blasto", 'if (path.startsWith("/api/admin/trust/")) {}')
@@ -297,6 +364,11 @@ class Enforcement(unittest.TestCase):
                     listing.write_text(json.dumps({"endpoints": [{"method": method, "path": "/api/invoices"}]}), encoding="utf-8")
                     code, output = self.check("--repos", repos)
                     self.assertEqual(code, status, output)
+            # A service that only consumes the endpoint does not provide it.
+            listing.write_text((self.root / "spec/client.blastospec").read_text(encoding="utf-8"), encoding="utf-8")
+            code, output = self.check("--repos", repos)
+            self.assertEqual(code, 1, output)
+            self.assertIn("blasto-billing does not list it", output)
 
     def test_no_consumed_endpoints_need_no_checkout(self):
         self.level(cross_repo="required")
