@@ -489,6 +489,47 @@ A second run installed Core from the terminal on new 4 GiB virtual disks for amd
 
 The [disk replacement test](tests/replace-vm.py) disconnected the verified 4 GiB VirtIO disk as setup began writing. QEMU attached an occupied replacement with the same capacity, slot and serial. Linux assigned it a new disk sequence on both CPUs. In these runs amd64 used a different device name and arm64 reused the original name. Both installers stopped. After shutdown a strict full-disk comparison found the replacement images unchanged. These are simulated hot removals of disposable virtual devices.
 
+### Progress before the first disk write
+
+We installed Core and Desktop with the [disk check](INSTALL.md) in four offline QEMU guests. We also tested all four [private dual-boot kits](WINDOWS.md) with a simulated Windows disk. The terminal printed each 5% step. The graphical test checked the visible fraction against the text and captured the meter during each installation. The screen can skip intermediate values if the next read completes before a refresh.
+
+Each of the three disk columns counts distinct progress updates observed during a single check. The whole disk belongs to the ordinary install. The next two columns belong to a separate install beside the Windows fixture.
+
+| Installer | CPU | Whole disk | Blasto boot partition | Blasto system partition | Windows kit entries checked | Ordinary trial |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Terminal | amd64 | 20 | 20 | 20 | 233 | 7m 46s |
+| Terminal | arm64 | 20 | 20 | 20 | 233 | 10m 03s |
+| Desktop | amd64 | 20 | 5 | 19 | 472 | 18m 23s |
+| Desktop | arm64 | 20 | 1 | 20 | 472 | 23m 15s |
+
+The four ordinary installations started from disk, cancelled a restore, rolled back a Btrfs checkpoint and started again. The final column measures elapsed time for that entire ordinary trial, including the checks within each guest and shutdown, using whole-second timestamps. It excludes the build, file transfer and Windows fixture. Each guest used two emulated CPUs. Core used a blank 4 GiB VirtIO disk with 2,560 MiB of RAM. Desktop used a blank 24 GiB NVMe disk with 4 GiB of RAM. All four final image checks passed. These machine times cannot predict the hands-on work needed on other hosts.
+
+The four dual-boot tests checked cancellation and a wrong code before writing. Every changed disk cluster stayed within the two reserved partitions. We confirmed the default EFI selection before and after rollback. The Core trials also tested occupied space and power loss during installation on each CPU. The kit checks rejected a one-bit change to each extracted ISO.
+
+These tests cover the [synthetic Windows fixture](#windows-dual-boot-fixture). The default EFI entry runs a test program. Real Windows startup and physical dual boot remain open.
+
+#### Private previews with a disk check indicator
+
+On December 26, 2026 UTC we tested four [standard builds](https://github.com/blastoinc/os/commit/1764dfaa70eb6a79720d67f1594be762778657b2) with the `blasto-hw` guest package at `0.6.1-1`. Each optical image booted twice without networking before we made the [private transfer ZIP](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) on Linux. We extracted each archive, checked the file hashes, compared the ISO with the original and verified that the guide explains how to restore from that ISO. File counts exclude the checksum list itself.
+
+| Edition | CPU | ZIP size | Files checked | Installation ISO SHA-256 |
+| --- | --- | ---: | ---: | --- |
+| Core | amd64 | 372.3 MiB | 232 | `d2aa69d766f4c27d0245df413e521be3a153af2083cdcf6ba084ab7279332738` |
+| Core | arm64 | 390.9 MiB | 232 | `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38` |
+| Desktop | amd64 | 759.4 MiB | 471 | `ee7d0f6072a538efe6f7c1c11d221142466829df2daa269bf90442ac106a350b` |
+| Desktop | arm64 | 765.4 MiB | 471 | `9b38412878ee9ac316e16629b7b4597e9c0d85b8b82d54574d10bdd2ee426c3c` |
+
+| Standard archive | ZIP SHA-256 |
+| --- | --- |
+| `blasto-core-amd64-preview.zip` | `878b845c8c4c5967c6ea42b2afc8c793b6298ed3ac80f0a1aee5e3cd27996e47` |
+| `blasto-core-arm64-preview.zip` | `e2667d9ec5818ad48b2c814eb35b6015d381a94e66a446ef641e2f2cf48cf9b5` |
+| `blasto-desktop-amd64-preview.zip` | `a11551f70dbce3fca7ed2a0165a7da100deeea1e114ebf290d755ed8167a079b` |
+| `blasto-desktop-arm64-preview.zip` | `6aaf9ad15c8d44acb0a5727091919f36a695895e4364836a58c8bbcbfc3b38f3` |
+
+On each Desktop ISO we repeated the [input, display and sound test](BUILD.md#test-desktop-input-and-sound). USB clicks and typing passed in the original mode, at 800 × 600 and after restoring the original mode. Both channels of the emulated audio device carried the 440 and 880 Hz tones in sequence.
+
+The four installation tests above used the same verified ISO bytes. Both Desktop guests recovered with their own [Desktop ISO](#one-desktop-iso-for-setup-and-recovery). The Core guests used their original Core ISO. These builds remain unsigned and private. The checksums identify the test inputs and cannot authenticate a publisher. The separate Windows kits are excluded.
+
 ## Windows dual-boot fixture
 
 ### Windows partition reservation
