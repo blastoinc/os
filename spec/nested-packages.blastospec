@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "operation": "os.vm.nested-packages.v1",
+  "revision": 1,
+  "purpose": "Require an install-only APT plan, successful installation, dependency check and clean audit before attempting nested boots.",
+  "inputs": {
+    "scenario": {"min":0,"max":8,"unit":"nested-packages-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"nested-packages-result"},
+  "examples": [
+    {"id":"apt-new","rule":"Install the emulator and matching firmware only after a clean simulated installation and require a clean audit.","inputs":{"scenario":0},"expected":1},
+    {"id":"apt-upgrade","rule":"Reject an upgrade of an existing dependency before any install command.","inputs":{"scenario":1},"expected":0},
+    {"id":"apt-removal","rule":"Reject a proposed package removal before any install command.","inputs":{"scenario":2},"expected":0},
+    {"id":"apt-simulation","rule":"Stop after a failed simulation even when the output describes a new emulator.","inputs":{"scenario":3},"expected":0},
+    {"id":"apt-absent","rule":"Refuse a simulation that does not install the selected emulator.","inputs":{"scenario":4},"expected":0},
+    {"id":"apt-apply","rule":"Stop if the installation fails.","inputs":{"scenario":5},"expected":0},
+    {"id":"apt-check","rule":"Stop if the dependency check fails.","inputs":{"scenario":6},"expected":0},
+    {"id":"apt-audit","rule":"Refuse an audit that reports a partially installed package.","inputs":{"scenario":7},"expected":0},
+    {"id":"apt-audit-failure","rule":"Refuse a failed audit even if it emits no text.","inputs":{"scenario":8},"expected":0}
+  ]
+}

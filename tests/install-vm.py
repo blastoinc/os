@@ -21,6 +21,7 @@ from boot import confirm_kvm, poweroff
 import guest_network
 import install_usb
 import live_kvm
+import nested_kvm
 import online_upgrade
 import encrypted_home
 import common_guest
@@ -37,7 +38,9 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False, reduced=False, desktop_kvm=False):
+           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False):
+    if nested_boot and (live or not desktop_kvm):
+        raise ValueError("The nested ISO needs an offline installed KVM desktop.")
     if kvm or desktop_kvm:
         edition = "desktop" if desktop_kvm else "core"
         if ((kvm and desktop_kvm) or profile != edition or network != ["-nic", "none"] or
@@ -72,6 +75,8 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     memory = "4096" if controller and (desktop_disk or profile == "desktop") else "2560"
     if reduced:
         memory = str(reduced_memory.memory(profile))
+    if nested_boot:
+        memory = "4096"
     cpu, accelerator = ("host", "kvm") if (kvm or desktop_kvm) else ("max", "tcg,thread=single")
     command += ["-cpu", cpu, "-accel", accelerator, "-smp", "2", "-m", memory,
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
@@ -123,7 +128,7 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     if profile == "desktop":
         command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                     "-device", "virtio-tablet-pci"]
-    if live:
+    if live or nested_boot:
         images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
         if windows:
             images = ROOT / "out" / f"dual-{profile}-{arch}"
@@ -132,11 +137,13 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
             command += install_usb.devices(iso)
         else:
             command += ["-drive", f"if=none,id=cd,format=raw,readonly=on,media=cdrom,file={iso}"]
+            # The nested trial boots the installed disk first and copies the read-only CD.
+            order = 3 if nested_boot else 1
             if arch == "amd64":
-                command += ["-device", "ide-cd,drive=cd,bus=ide.0,bootindex=1"]
+                command += ["-device", f"ide-cd,drive=cd,bus=ide.0,bootindex={order}"]
             else:
                 command += ["-device", "virtio-scsi-pci,id=optical", "-device",
-                            "scsi-cd,bus=optical.0,drive=cd,bootindex=1"]
+                            f"scsi-cd,bus=optical.0,drive=cd,bootindex={order}"]
     if windows:
         # A QEMU bootindex rewrites BootOrder at every restart, removing the test Windows entry.
         command = [arg.removesuffix(",bootindex=1") for arg in command]
@@ -396,7 +403,13 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
-        kvm=False, desktop_iso=False, desktop_kvm=False):
+        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None):
+    if nested is not None:
+        nested_kvm.validate(nested, arch, phase, profile=profile, network=network, owner=bool(password),
+                            fresh=fresh, accelerated=desktop_kvm,
+                            other=controller is not None or any((gui, apps, apt, kernel, docker, engine, mirror,
+                                                                efi, link, download_test, debian_upgrade, unlock,
+                                                                usb, common_apps, kvm, desktop_iso)))
     if desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
         raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
     if kvm or desktop_kvm:
@@ -426,6 +439,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             options = guest_mirror.attach(options, mirror)
         server = download_test.reader if download_test and phase in ("install", "installed", "restored") else None
         proc = launch(arch, profile, folder, live, channel, kvm=kvm, desktop_kvm=desktop_kvm,
+                      nested_boot=nested is not None and phase == "unchanged",
                       product_server=server, kernel_media=kernel and phase == "installed",
                       network=options, controller=controller,
                       docker_media=docker and phase == "installed", usb=usb and live,
@@ -620,6 +634,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     efi_test(console, phase, failure)
                 if network != "offline":
                     guest_network.check(console, network, phase, failure)
+                if nested is not None:
+                    nested_kvm.check(console, arch, nested, failure)
                 if common_apps:
                     common_guest.check(console, profile, phase, failure, folder)
                 if debian_upgrade:
@@ -633,7 +649,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
-                check_welcome = common_apps or controller is not None or (
+                check_welcome = common_apps or nested == "packages" or controller is not None or (
                     desktop_kvm and phase in ("installed", "restored"))
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
                               phase if check_welcome else None)

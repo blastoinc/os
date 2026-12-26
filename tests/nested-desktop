@@ -1,0 +1,65 @@
+# Run only on an offline restart of the disposable Desktop guest. Keep both monitor logs inside it.
+set -euo pipefail
+umask 077
+export LC_ALL=C
+[[ $# == 2 && ( $1 == amd64 || $1 == arm64 ) && $2 =~ ^[a-f0-9]{64}$ ]]
+[[ $(id -un) == blasto && $(id -u) -ne 0 && $(dpkg --print-architecture) == "$1" ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == 'btrfs /@root' && $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+[[ $(ls /sys/class/net) == lo && -d /sys/firmware/efi && -x /usr/bin/startlxqt ]]
+[[ $(lsblk -dno TYPE /dev/sr0) == rom && $(cat /sys/block/sr0/ro) == 1 ]]
+[[ -c /dev/kvm && ! -L /dev/kvm && /sys/class/misc/kvm -ef /sys/dev/char/$(stat -c '%Hr:%Lr' /dev/kvm) ]]
+[[ $(stat -c %u:%G /dev/kvm) == 0:kvm && $(stat -c %g /dev/kvm) != 0 ]]
+work=$(mktemp -d "$HOME/blasto-nested.XXXXXXXX")
+[[ $work == /home/blasto/blasto-nested.???????? ]]
+cd "$work"
+dir=out/desktop-$1
+mkdir -p "$dir" tests scripts
+# Insert the guest test files here.
+chmod 0700 scripts/vm
+iso="$dir/blasto-desktop-$1.iso"
+sudo -n cat /dev/sr0 >"$iso"
+chmod 0400 "$iso"
+verify_iso() {
+    printf '%s  %s\n' "$2" "$1" | sha256sum --check --strict --quiet -
+}
+verify_iso "$iso" "$2"
+echo BLASTO_NEST_MEDIA
+# Give the test processes only the device group. Run them as the owner without capabilities.
+# The real live test checks the device again. Never edit groups or relax device permissions.
+owner=(sudo -n -- /usr/bin/setpriv "--reuid=$(id -u)" "--regid=$(stat -c %g /dev/kvm)" --clear-groups
+       --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs --reset-env --)
+status=$("${owner[@]}" /usr/bin/blasto-vm-host)
+grep -Fq 'present | /dev/kvm access' <<<"$status"
+echo BLASTO_NEST_OWNER
+if ! "${owner[@]}" /usr/bin/python3 -IS tests/boot.py "$1" --profile desktop --live-kvm --timeout 720 >boots.log 2>&1; then
+    # Only fixed outcomes can cross the serial console. Leave errors and paths on the temporary disk.
+    logs=(boots.log "$dir"/live-kvm*.log)
+    if grep -Eqi 'failed to initialize kvm|could not access kvm|KVM internal error|kvm: entry failed' "${logs[@]}"; then
+        echo BLASTO_NEST_DEVICE
+    elif grep -Eq 'Kernel panic|UEFI Interactive Shell|you need to load the kernel first' "${logs[@]}"; then
+        echo BLASTO_NEST_FIRMWARE
+    elif grep -qF BLASTO_CHECK_FAILED "${logs[@]}"; then
+        echo BLASTO_NEST_SESSION
+    elif grep -qF 'Timed out' boots.log; then
+        echo BLASTO_NEST_TIMEOUT
+    else
+        echo BLASTO_NEST_BOOT
+    fi
+    exit 1
+fi
+[[ $(grep -Fxc "$1 desktop live boot verified active KVM via QMP" boots.log) == 2 ]]
+mapfile -t times < <(sed -nE "s/^$1 live passed in ([0-9]+[.][0-9])s$/\\1/p" boots.log)
+[[ ${#times[@]} == 2 ]]
+index=0
+for pair in live-kvm:FIRST live-kvm-repeat:SECOND; do
+    name="$dir/${pair%:*}"
+    [[ -s $name.ppm ]]
+    for token in BLASTO_LIVE_OVERLAY BLASTO_GUEST_REPORT_OK BLASTO_CLEAN_BASE BLASTO_ACTIVITY_ICONS BLASTO_SESSION_READY BLASTO_OFFLINE_OK; do
+        grep -qF "$token" "$name.log"
+    done
+    echo "BLASTO_NEST_${pair#*:} ${times[index]}"
+    index=$((index + 1))
+done
+verify_iso "$iso" "$2"
+[[ $(ls /sys/class/net) == lo ]]
+echo BLASTO_NEST_COMPLETE
