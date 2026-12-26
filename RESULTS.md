@@ -131,7 +131,32 @@ The owner began without a system emulator, `virsh` or `virt-manager`. We verifie
 
 ARM64 had no KVM device and the adviser reported the limitation of the outer VM. The amd64 guest exposed a KVM device. Its presence alone cannot establish acceleration. We selected software emulation on both CPUs. The owner checked `virsh -c qemu:///session capabilities` and opened Connection Details in Virtual Machine Manager. The test then used `virsh create --paused` to start a temporary domain. It verified the running XML specified QEMU, one read-only disk, no network interface and no host-device passthrough before resuming. The firmware program wrote the expected marker to a serial file and shut down. No domain remained. The management window stayed open through the check. The outer VM shut down cleanly and both disk images passed `qemu-img check`.
 
-This checks the session window and firmware handoff. Creating a VM through the graphical wizard, using its graphical console, installing a full inner guest, ARM64 KVM and nested hardware acceleration still need direct tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+That first test covered the session window and firmware. The next test exercised a full guest.
+
+### Running Core inside Desktop
+
+On each CPU we installed the [private Core and Desktop previews](#private-previews-with-common-apps) on separate virtual disks. Desktop had a local owner. Core used the unprivileged, disposable sign-in option. Both systems started twice. We shut them down, checked the disks and saved read-only copies. The next phase used fresh overlays on the Desktop installation.
+
+We installed the [graphical manager packages](VM-HOST.md#optional-graphical-management) from the verified local Debian repository. We checked the package plan, the installed packages, the user connection and the [VM host report](VM-HOST.md#check-the-running-system). We ran `virt-host-validate qemu` as the owner. Its overall exit status covers multiple host checks. The KVM listing comes from `virsh -c qemu:///session capabilities`.
+
+| Desktop and Core | Date (UTC) | Inner hardware | Owner and KVM device | KVM listed | Validation exit | Disk boots |
+| --- | --- | --- | --- | --- | --- | ---: |
+| amd64 | 2026-12-26 | q35, qemu64, OVMF | Account has access | Yes | Zero | 2 of 2 |
+| arm64 | 2026-12-26 | virt, Cortex-A57, AAVMF | No device | No | Nonzero | 2 of 2 |
+
+An automated test drove the installed [Virtual Machine Manager wizard](VM-HOST.md#import-a-disposable-core-disk) and selected the option to import a disk. We used the wizard’s XML editor to set the test devices before starting the machine. Each running domain used QEMU software emulation with one virtual CPU, 768 MiB of RAM, UEFI, one writable 4 GiB VirtIO disk, VirtIO video and keyboard, and a VNC console listening only on loopback. Both the outer and inner VMs ran offline. The inner guest had no network adapter, host devices or shared folders.
+
+One early ARM64 attempt could not open the serial console. In later attempts each CPU timed out once waiting for serial output. With blocking reads we saw the kernel start. The x86-64 test then stopped making progress during startup. The ARM64 viewer lost its D-Bus connection and the kernel reported a timeout. We ended both runs without confirming sign-in.
+
+In the completed trials, we kept the main manager window open as the wizard closed. We also tied the inner clock to emulated instructions with QEMU’s `-icount shift=3,align=off,sleep=off` option on both CPUs. Several test settings changed between attempts. These results establish the [recorded configuration](VM-HOST.md#import-a-disposable-core-disk) only. They cannot establish ordinary startup times or a single cause for the earlier failures.
+
+On each start the serial test checked the CPU, UEFI, EFI filesystem, separate Btrfs system and home subvolumes, package audit and ordinary account permissions. The test typed a command in the graphical console to create a file in the home directory, then confirmed it through the separate serial console. The second boot checked that file and a separate system marker, then used the keyboard again to create another file. Each guest powered off through ACPI and passed a disk check after both starts. The original disk hashes stayed unchanged.
+
+**Separate x86-64 KVM attempt.** The owner tried the earlier 8 MiB read-only UEFI test disk in a separate 384 MiB VM, using QEMU directly. The outer Desktop still ran under software emulation. With `-accel kvm -cpu host`, the inner QEMU monitor (QMP) reported KVM present and enabled, then accepted the command to run. The outer console closed before we received a boot confirmation or a final disk check for this attempt. We could not establish why. The protected source images passed their checks again.
+
+For comparison we repeated the firmware test on a fresh outer overlay with `-accel tcg,thread=single -cpu qemu64`. QMP reported KVM disabled. The UEFI program produced the expected marker, both machines shut down, and the media and disk checks passed. This shows the test can observe a firmware boot. We still need a successful nested KVM boot on a hardware-accelerated host.
+
+The test imported an already installed console system. Installing from an ISO inside Virtual Machine Manager and running a second graphical desktop remain untested. Neither the KVM device nor the capability listing proves acceleration. Both levels used software emulation throughout the full Core tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
 
 ### Emulated USB boot
 
