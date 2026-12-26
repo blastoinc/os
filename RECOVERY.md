@@ -32,6 +32,8 @@ Each run creates a new 12 GiB virtual disk, requests distinct temporary credenti
 
 ## Checkpoint behavior
 
+A standard Desktop VM can [restore from the same Desktop ISO](INSTALL.md#restore-a-checkpoint) used for installation. Keep that ISO and its checksum after ejecting the virtual DVD. Use the original Core ISO for Core. For Windows dual boot keep the [dedicated media](WINDOWS.md#if-anything-stops).
+
 The privileged caller must hold the package transaction lock before creation. It must mount the top of a single-device Btrfs filesystem and check the disk identity. The store checks the top-level mount, a root-owned layout marker, the six subvolumes and private access to the snapshot directory. It audits the target package database and flushes pending writes before reading space counters.
 
 The [Blasto gate](spec/recovery-checkpoint.blastospec) requires a positive update estimate, that estimate plus at least 512 MiB of data space, and at least 64 MiB of unused allocated metadata. A pass permits an attempt. It cannot reserve space or predict every package script. No old checkpoint is deleted to make room.

@@ -21,7 +21,7 @@ Debian does not update our custom package, themes, firmware loader or recovery p
 
 ## Debian kernel updates
 
-New Btrfs installations use the standard Debian kernel packages. Keep the architecture's `linux-image-amd64` or `linux-image-arm64` metapackage installed. Before updating, check `uname -r`, `df -h /`, `sudo dpkg --audit` and the most recent verified checkpoint. Keep a matching Core ISO nearby. Wait for APT, dpkg and initramfs generation to finish. Investigate any error before shutting down.
+New Btrfs installations use the standard Debian kernel packages. Keep the architecture's `linux-image-amd64` or `linux-image-arm64` metapackage installed. Before updating, check `uname -r`, `df -h /`, `sudo dpkg --audit` and the most recent verified checkpoint. Keep the original [Desktop or Core ISO](INSTALL.md#restore-a-checkpoint) available for a standard VM. Wait for APT, dpkg and initramfs generation to finish. Investigate any error before shutting down.
 
 The installed [Debian hooks](recovery/kernel-hook) check the matching kernel, module index and initramfs with the correct Btrfs driver. The [menu writer](recovery/bootmenu.py) orders the available versions with Debian's package version comparison. It requires a complete running kernel, refuses its removal and replaces `/boot/blasto.cfg` atomically. The EFI loader reads that menu from the active root each boot. This update path applies to new installations using the hooks. Earlier fixed-kernel previews need a fresh test install.
 

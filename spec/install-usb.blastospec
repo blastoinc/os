@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.usb.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Use an identified read-only removable ISO with exactly one separate installation target in a disposable VM.",
   "inputs": {
-    "scenario": {"min":0,"max":33,"unit":"install-usb-case"}
+    "scenario": {"min":0,"max":35,"unit":"install-usb-case"}
   },
   "output": {"min":0,"max":2,"unit":"install-usb-result"},
   "examples": [
@@ -41,6 +41,8 @@
     {"id":"unknown-driver","rule":"Decline an unverified controller.","inputs":{"scenario":30},"expected":0},
     {"id":"optical","rule":"Do not exclude any candidate when booting from a CD.","inputs":{"scenario":31},"expected":2},
     {"id":"unplugged","rule":"Decline a missing sysfs attribute.","inputs":{"scenario":32},"expected":0},
-    {"id":"ordinary","rule":"Keep another removable drive visible.","inputs":{"scenario":33},"expected":2}
+    {"id":"ordinary","rule":"Keep another removable drive visible.","inputs":{"scenario":33},"expected":2},
+    {"id":"linked-checksum","rule":"Reject a linked Core checksum even when it matches.","inputs":{"scenario":34},"expected":0},
+    {"id":"directory-checksum","rule":"Require a regular Desktop checksum file.","inputs":{"scenario":35},"expected":0}
   ]
 }

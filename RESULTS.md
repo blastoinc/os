@@ -437,6 +437,21 @@ Each disk boot checked the NVMe device, Btrfs mounts, EFI partition, user login 
 
 These are single automated runs with QEMU TCG on a shared host. Timings include each guest startup and shutdown, with the final disk check in the total. Each duration was rounded independently. They exclude downloading and extracting the ZIPs. Measure [hands-on time separately](docs/VM-TRIALS.md) on Mac and Windows.
 
+### One Desktop ISO for setup and recovery
+
+On December 26, 2026 UTC we verified each [private Desktop ZIP and ISO](#private-previews-with-common-apps) on a Linux amd64 host. Each [single-ISO trial](INSTALL.md#test-setup-and-recovery-with-one-desktop-iso) used an offline QEMU guest with two emulated CPUs, 4 GiB of RAM, UEFI and one blank 24 GiB NVMe disk. No Core ISO was available to the test.
+
+| Guest | Graphical setup | Start from disk | Restore from Desktop ISO | Restored start | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| amd64 | 835.4 s | 106.6 s | 119.8 s | 106.7 s | 1170.8 s |
+| arm64 | 1184.5 s | 139.2 s | 160.6 s | 140.9 s | 1627.8 s |
+
+Each test created a local owner, ejected the ISO and signed in. We saved a test file in home and another under `/var/tmp`. The same verified Desktop ISO then started LXQt with the occupied disk attached. Inside each recovery session we checked the read-only optical media and the live overlay. The test listed checkpoints, cancelled a restore and confirmed the rollback from the live command line.
+
+After shutdown, both guests started from disk again. The owner could sign in and reach Common Apps. The previous root was retained. The home file remained and the later change to `/var/tmp` was gone. The disk check passed and each ISO retained its original checksum.
+
+Each duration includes guest startup and shutdown. The total includes the test program’s checks and uses unrounded times. These are single QEMU trials. They do not predict the speed of Parallels, VMware, Hyper-V or physical hardware.
+
 ### Desktop on SATA and VirtIO SCSI
 
 On December 26, 2026 UTC, two more [storage trials](INSTALL.md#test-a-storage-controller) used the same private ISOs, one new 24 GiB disk each, two emulated CPUs, 4 GiB of RAM and no network. On x86-64 we used the graphical installer with SATA. On ARM64 we ran the terminal installer from Desktop with VirtIO SCSI. Each test confirmed the expected driver inside the installed and restored system.

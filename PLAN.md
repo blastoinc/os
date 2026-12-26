@@ -174,7 +174,7 @@ Use the same UEFI live ISO approach for amd64 and arm64. The CLI is available in
 
 ### From download to first sign-in
 
-1. **Choose the edition and CPU.** Select Desktop for a graphical system or Core for the console. Check the download and extract the ISO if it came in a ZIP. Keep a matching Core ISO for recovery. For a [private VM trial](docs/VM-TRIALS.md), use UEFI, two virtual CPUs, 4 GiB of RAM and a blank 24 GiB virtual disk.
+1. **Choose the edition and CPU.** Select Desktop for a graphical system or Core for the console. Check the download and extract the ISO if it came in a ZIP. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery. Core users should keep their Core ISO. For a [private VM trial](docs/VM-TRIALS.md), use UEFI, two virtual CPUs, 4 GiB of RAM and a blank 24 GiB virtual disk.
 2. **Inspect before writing.** Boot the live system. Run `blasto-guest` and `blasto-install --preview`. Check the CPU, storage controller, model, capacity and proposed layout. Stop if the information is missing or different from the VM settings.
 3. **Choose a local account.** Use a local administrator with a password for normal testing. A deliberately selected disposable preview account has no administrator rights. On storage-enabled builds, offer a [separate encrypted home](INSTALL.md#optional-encrypted-home) with its own passphrase. Plain installations are unencrypted.
 4. **Review optional software.** Allow the owner to skip Docker and [all optional products](#before-item-1--optional-product-setup). An unavailable download must leave an offline base installation possible. Display the choices and the target disk before the final decision.

@@ -1,0 +1,32 @@
+"""Check an offline installation and checkpoint restore using one Desktop ISO."""
+import install_usb
+
+
+def validate(args):
+    if (args.profile != "desktop" or args.boot_only or args.usb_media or args.network_test != "offline"
+            or args.efi_repair or args.encrypt_home or args.install_docker or args.apt_recover
+            or args.kernel_recover or args.docker_recover or args.fixture_apps or args.fixture_outage
+            or args.test_common_apps or args.test_debian_upgrade or args.test_product or args.test_trial_link):
+        raise ValueError("Use Desktop recovery with a fresh offline Desktop guest and no extra devices or apps")
+
+
+def require_same(root, arch, before):
+    if before != install_usb.media(root, arch, "desktop", desktop_only=True):
+        raise ValueError("The Desktop ISO changed between setup and recovery")
+
+
+def report(console, arch, failure):
+    if arch not in ("amd64", "arm64"):
+        raise ValueError("Unknown Desktop CPU")
+    console.send(
+        b'report=$(blasto-guest) && '
+        b'grep -Fxq "Blasto OS | desktop | ' + arch.encode("ascii") + b' | VM qemu" <<<"$report" && '
+        b'grep -Fxq "Boot | uefi | optical" <<<"$report" && grep -Fq "[occupied]" <<<"$report" && '
+        b'test "$(findmnt -nro FSTYPE -M /)" = overlay && '
+        b'test "$(findmnt -nro FSTYPE -M /run/live/media)" = iso9660 && '
+        b'test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sr0 && '
+        b'findmnt -nro OPTIONS -M /run/live/media | grep -Eq "(^|,)ro(,|$)" && '
+        b'test "$(cat /sys/block/loop1/ro)" = 1 && test "$(ls /sys/class/net)" = lo && '
+        b"printf 'BLASTO_%s_OK\\n' DESKTOP_RECOVERY" + failure)
+    console.wait(b"BLASTO_DESKTOP_RECOVERY_OK")
+    print(arch, "verified offline Desktop recovery media and occupied target", flush=True)

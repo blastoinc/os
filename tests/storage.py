@@ -73,8 +73,8 @@ def device(arch, mode):
     return controllers + ["-device", f"{target},drive=target,serial={serial},bootindex=2"]
 
 
-def report(console, mode, arch, phase, failure, *, profile):
-    live = "core" if phase == "recover" else profile
+def report(console, mode, arch, phase, failure, *, profile, desktop_iso=False):
+    live = "core" if phase == "recover" and not desktop_iso else profile
     mib = disk_gib(profile) * 1024
     _, serial, driver = identity(mode)
     state, tag = ("no partitions seen", "preview") if phase == "install" else ("occupied", "occupied")

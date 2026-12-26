@@ -49,7 +49,14 @@ def media(root, arch, case):
         if case == 13:
             image.symlink_to(folder / "alternate")
         image.write_bytes(b"changed" if case == 14 else data)
-        image.with_suffix(".iso.sha256").write_text(f"{hashlib.sha256(data).hexdigest()}  {image.name}\n")
+        sidecar = image.with_suffix(".iso.sha256")
+        sidecar.write_text(f"{hashlib.sha256(data).hexdigest()}  {image.name}\n")
+        if case == 34 and edition == "core":
+            other = sidecar.rename(folder / "elsewhere")
+            sidecar.symlink_to(other)
+        if case == 35 and edition == "desktop":
+            sidecar.unlink()
+            sidecar.mkdir()
     digests = install_usb.media(root, arch, profile)
     return int(set(digests) == {"core", profile})
 
@@ -90,7 +97,7 @@ def measure(arch, case):
         try:
             if case < 9:
                 return launch(root, arch, case)
-            if case < 15:
+            if case < 15 or case in (34, 35):
                 return media(root, arch, case)
             if case < 22:
                 install_usb.validate(SimpleNamespace(boot_only=case == 16, storage=None, efi_repair=case == 18,
