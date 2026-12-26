@@ -89,7 +89,7 @@ def request(arch, root, case):
     return 1
 
 
-def trial(arch, root, case, *, desktop=False):
+def trial(arch, root, case, *, desktop=False, nested=False):
     edition = "desktop" if desktop else "core"
     (root / "tests").mkdir()
     subdir = f"desktop-{arch}" if desktop else arch
@@ -113,15 +113,20 @@ def trial(arch, root, case, *, desktop=False):
 
     def guest(target, profile, folder, phase, timeout, **options):
         assert (target, profile) == (arch, edition) and timeout > 0
-        if desktop:
-            assert options.pop("gui") is (phase == "install")
-            assert options.pop("desktop_iso") is (phase == "recover")
-        choice = "desktop_kvm" if desktop else "kvm"
-        assert options[choice] is True and set(options) == {"password", choice}
+        if nested and phase == "installed":
+            assert options == {"password": options["password"], "network": "internet", "nested": "packages"}
+        else:
+            if nested and phase == "unchanged":
+                assert options.pop("nested") == sha256(b"original").hexdigest()
+            if desktop:
+                assert options.pop("gui") is (phase == "install")
+                assert options.pop("desktop_iso") is (phase == "recover")
+            choice = "desktop_kvm" if desktop else "kvm"
+            assert options[choice] is True and set(options) == {"password", choice}
         assert re.fullmatch(b"[a-f0-9]{32}", options["password"])
         assert folder.is_dir() and folder.stat().st_mode & 0o077 == 0 and folder.name.startswith("blasto-kvm-")
         if attempts:
-            assert options == attempts[0][2] and folder == attempts[0][1]
+            assert options["password"] == attempts[0][2]["password"] and folder == attempts[0][1]
         attempts.append((phase, folder, options))
         if case == 3 + len(attempts):
             raise RuntimeError("Stopped guest")
@@ -135,12 +140,13 @@ def trial(arch, root, case, *, desktop=False):
             patch.object(live_kvm, "preflight", side_effect=PermissionError if case == 1 else None) as guard, \
             patch("runpy.run_path", return_value={"run": guest}), redirect_stdout(capture):
         try:
-            install_kvm.exercise(arch, desktop=desktop)
+            install_kvm.exercise(arch, desktop=desktop, nested=nested)
             passed = True
         except (PermissionError, ValueError, RuntimeError, subprocess.CalledProcessError):
             passed = False
     guard.assert_called_once_with(arch)
-    assert ("offline KVM installation and recovery passed" in capture.getvalue()) == passed
+    assert ("offline KVM installation and recovery passed" in capture.getvalue()) == (passed and not nested)
+    assert ("two nested KVM Desktop boots and outer recovery passed" in capture.getvalue()) == (passed and nested)
     count = max(0, min(case - 3, 5)) if 1 <= case <= 8 else 5
     if case == 12:
         count = 2

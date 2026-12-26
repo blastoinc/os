@@ -184,7 +184,7 @@ if [[ "$CASE" == 3 ]]; then echo altered >"$file"; fi
         return 0
 
 
-def hosted(arch, case, *, desktop=False):
+def hosted(arch, case, *, desktop=False, nested=False):
     env = dict(BLASTO_KVM_RUNNER="github-hosted", GITHUB_ACTIONS="true", RUNNER_OS="Linux",
                GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch")
     for i, (key, value) in enumerate((("BLASTO_KVM_RUNNER", "self-hosted"), ("GITHUB_ACTIONS", "false"),
@@ -194,7 +194,7 @@ def hosted(arch, case, *, desktop=False):
             env[key] = value
     phase = {2: "boot", 8: "build", 16: "install", 17: "install"}.get(case, "preflight")
     if desktop:
-        phase = "desktop"
+        phase = "nested" if nested else "desktop"
     info = SimpleNamespace(st_uid=1 if case == 11 else 0, st_gid=108 if case == 12 else 107,
                            st_mode=stat.S_IFCHR | (0o640 if case == 13 else 0o660))
     with patch.object(live_kvm, "host_device", return_value=(Path("/dev/kvm"), info),
@@ -222,7 +222,7 @@ def hosted(arch, case, *, desktop=False):
         if case in (16, 17):
             launch = [str(scripts / "install_kvm.py"), arch]
             if desktop:
-                launch.append("--desktop")
+                launch.append("--nested" if nested else "--desktop")
         assert command == prefix + ["/usr/bin/python3", "-IS"] + launch
         return 1
 

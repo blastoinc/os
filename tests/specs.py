@@ -77,6 +77,7 @@ import install_usb_fixture
 import kvm_fixture
 import install_kvm_fixture
 import desktop_kvm_fixture
+import nested_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -531,6 +532,12 @@ RUNNERS = {
     "live-cpu-model": ("os.live.cpu-model.v1", {
         "scenario": span("cpu-model-case", 36),
     }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
+    "nested-packages": ("os.vm.nested-packages.v1", {
+        "scenario": span("nested-packages-case", 8),
+    }, span("nested-packages-result", 1), lambda run, v: run("nested-packages", v["scenario"])),
+    "nested-kvm": ("os.vm.nested-kvm.v1", {
+        "scenario": span("nested-kvm-case", 63),
+    }, span("nested-kvm-result", 1), lambda run, v: run("nested-kvm", v["scenario"])),
     "desktop-kvm-config": ("os.install.desktop-kvm-config.v1", {
         "scenario": span("desktop-kvm-config-case", 39),
     }, span("desktop-kvm-config-result", 2), lambda run, v: run("desktop-kvm-config", v["scenario"])),
@@ -728,6 +735,10 @@ def measure(path, target, *, launches=None):
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
             return live_cpu_fixture.exercise(target, *args)
+        if tool == "nested-packages":
+            return nested_kvm_fixture.packages(target, *args)
+        if tool == "nested-kvm":
+            return nested_kvm_fixture.measure(target, *args)
         if tool == "desktop-kvm-config":
             return desktop_kvm_fixture.configuration(target, *args)
         if tool == "desktop-kvm":

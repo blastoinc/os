@@ -127,14 +127,15 @@ def monitor(arch, root, phase, case):
     return int(passed)
 
 
-def manual(arch, root, case):
+def manual(arch, root, case, *, nested=False):
+    mode = "nested" if nested else "desktop"
     (root / "scripts").mkdir()
     (root / "tests").mkdir()
     entry = root / "tests/connected-core"
     shutil.copy(Path(__file__).with_name("connected-core"), entry)
     (root / "tests/live_kvm.py").write_text(
         'import sys, os\nprint("stage", *sys.argv[1:])\n'
-        'stop = {"1": "preflight", "3": "desktop"}.get(os.environ["CASE"])\n'
+        'stop = {"1": "preflight", "3": "' + mode + '"}.get(os.environ["CASE"])\n'
         'sys.exit(int(stop == sys.argv[-1]))\n')
     builder = root / "scripts/build-iso"
     builder.write_text("""#!/bin/bash
@@ -154,10 +155,10 @@ if [[ "$CASE" == 2 ]]; then echo altered >"$file"; fi
     env = dict(os.environ, GITHUB_REF="refs/heads/topic" if case == 5 else "refs/heads/main",
                BLASTO_KVM_RUNNER="github-hosted", GITHUB_EVENT_NAME="push" if case == 6 else "workflow_dispatch",
                CASE=str(case))
-    result = subprocess.run([entry, arch, "desktop-kvm"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+    result = subprocess.run([entry, arch, mode + "-kvm"], cwd=root, env=env, stdin=subprocess.DEVNULL,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
     stages = [line for line in result.stdout.splitlines() if line.startswith("stage ")]
-    expected = [f"stage --hosted {arch} preflight", f"stage build {arch} desktop", f"stage --hosted {arch} desktop"]
+    expected = [f"stage --hosted {arch} preflight", f"stage build {arch} desktop", f"stage --hosted {arch} {mode}"]
     assert stages == expected[:[3, 1, 2, 3, 1, 0, 0][case]]
     return int(result.returncode == 0)
 
