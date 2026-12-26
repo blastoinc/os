@@ -4,7 +4,8 @@ from pathlib import Path
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from installer_fixture import Refused, target
 import rollback
@@ -94,20 +95,44 @@ def launch(arch, case):
     if case == 18:
         mode = "sata"
     cpu = {2: "amd64", 4: "amd64", 5: "arm64", 7: "mips", 18: "arm64"}.get(case, arch)
-    profile = "desktop" if case == 8 else "core"
+    desktop = case == 8 or case >= 20
+    gui = case == 10 or case >= 20
+    overrides = {21: ("amd64", "sata"), 22: (arch, "scsi"), 23: (arch, "virtio"),
+                 26: ("arm64", "sata"), 27: ("amd64", "pvscsi"), 40: ("arm64", "pvscsi")}
+    cpu, mode = overrides.get(case, (cpu, mode))
+    profile = "desktop" if desktop else "core"
+    options = SimpleNamespace(
+        arch=cpu, storage=mode, profile="other" if case == 29 else profile, boot_only=case in (9, 28),
+        gui=gui, fixture_apps=case in (11, 32), fixture_outage=case == 31, test_trial_link=case == 30,
+        test_common_apps=case == 33, apt_recover=case == 12, kernel_recover=False, docker_recover=False,
+        install_docker=case == 34, usb_media=case == 35, efi_repair=case == 36, test_debian_upgrade=case == 37,
+        network_test={13: "isolated", 19: "mirror", 38: "internet"}.get(case, "offline"))
     try:
-        storage.validate(cpu, mode, profile=profile, fresh=case != 9, gui=case == 10, apps=case == 11,
-                         transaction=case == 12, network={13: "isolated", 19: "mirror"}.get(case, "offline"))
+        storage.validate_options(options)
     except ValueError:
         return 0
+    if case == 41:
+        mode, cpu = "sata", "arm64"
+    media = "core" if case == 24 else profile
+    optical_boot = case not in (17, 25)
+    if gui:
+        assert storage.gui_option(mode) == b" --controller=" + mode.encode()
+    if optical_boot:
+        console = Mock()
+        storage.report(console, mode, cpu, "recover" if case == 24 else "install", b"FAIL", profile=profile)
+        sent, = console.send.call_args.args
+        assert f"Blasto OS | {media} | {cpu} | VM qemu".encode() in sent
+        assert (b"24576 MiB" if desktop else b"4096 MiB") in sent
+        assert (b"occupied" if case == 24 else b"no partitions seen") in sent
+        console.wait.assert_called_once_with(b"BLASTO_GUEST_REPORT_OK")
     with TemporaryDirectory() as tmp, patch("subprocess.Popen") as start, patch.dict(os.environ):
         folder = Path(tmp)
         (folder / "vars.fd").touch()
         with (folder / "vars.fd").open("rb") as control:
-            network = ["-nic", "user" if case == 16 else "none"]
+            network = ["-nic", "user" if case in (16, 39) else "none"]
             try:
-                LAUNCH(cpu, profile, folder, case != 17, control, swap=case == 14, kernel_media=case == 15,
-                       network=network, controller=mode)
+                LAUNCH(cpu, media, folder, optical_boot, control, swap=case == 14, kernel_media=case == 15,
+                       network=network, controller=mode, desktop_disk=desktop)
             except ValueError:
                 start.assert_not_called()
                 return 0
@@ -116,7 +141,9 @@ def launch(arch, case):
         commands = [args[i+1] for i, arg in enumerate(args) if arg == "-device"]
         target, = (arg for arg in commands if ",drive=target," in arg)
         assert target.endswith(",bootindex=2")
-        if case != 17:
+        assert args[args.index("-m") + 1] == ("4096" if desktop else "2560")
+        if optical_boot:
+            assert any(arg.endswith(f"/blasto-{media}-{cpu}.iso") for arg in args)
             optical, = (arg for arg in commands if ",drive=cd," in arg)
             assert optical.endswith(",bootindex=1")
             if cpu == "arm64":
