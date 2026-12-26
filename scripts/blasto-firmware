@@ -1,0 +1,274 @@
+#!/usr/bin/python3 -I
+"""Find one firmware file in Debian 13 or check an offline package for it. Never install."""
+import argparse
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+import gzip
+import hashlib
+import lzma
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+MIRROR = "https://deb.debian.org/debian/"
+DIST = "dists/trixie/"
+AREA = "non-free-firmware/"
+KEYS = "/usr/share/keyrings/debian-archive-keyring.pgp"
+MIB = 1 << 20
+HERE = Path(__file__).resolve()
+HOST = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine())
+TOOL = (Path("/usr/lib/blasto/firmware-action") if HERE.parent == Path("/usr/bin")
+        else HERE.parents[1] / "out" / f"firmware-action-{HOST}")
+POLICY = (str(TOOL),)
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def request(name):
+    require(0 < len(name) <= 240 and
+            all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+,@-]*", part) for part in name.split("/")),
+            "Use one relative firmware name, for example rtw89/rtw8852a_fw.bin.")
+    return "usr/lib/firmware/" + name
+
+
+def directory(folder):
+    require(folder.is_dir() and folder.resolve() == folder, "Use a local directory without symbolic links.")
+
+
+def fetch(url, path, limit):
+    subprocess.run(["/usr/bin/curl", "-q", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                    "--max-time", "180", "--max-filesize", str(limit), "-o", path, MIRROR + url],
+                   check=True)
+
+
+def obtain(work, source, url, limit, expected=None):
+    """Read only fixed index names or the package selected from authenticated metadata."""
+    path = work / Path(url).name
+    if source is None:
+        fetch(url, path, limit)
+    else:
+        item = source / path.name
+        require(item.is_file() and not item.is_symlink(), "Missing or linked file in the offline folder.")
+        fd = os.open(item, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as src:
+            meta = os.fstat(src.fileno())
+            require(stat.S_ISREG(meta.st_mode) and 0 < meta.st_size <= limit, "Unexpected offline file.")
+            with path.open("xb") as dest:
+                remaining = limit
+                while remaining:
+                    chunk = src.read(min(remaining, MIB))
+                    if not chunk:
+                        break
+                    dest.write(chunk)
+                    remaining -= len(chunk)
+                require(not src.read(1), "Offline file too large.")
+    size = path.stat().st_size
+    require(0 < size <= limit, "Unexpected file size.")
+    if expected is not None:
+        with path.open("rb") as stream:
+            require(size == limit and hashlib.file_digest(stream, "sha256").hexdigest() == expected,
+                    f"Incorrect size or checksum for {path.name}.")
+    return path
+
+
+def field(lines, key):
+    fields = [line[len(key) + 2:] for line in lines if line.startswith(key + ": ")]
+    require(len(fields) == 1, "Missing or duplicate metadata field.")
+    return fields[0]
+
+
+def release(text, cpu, now):
+    lines = text.splitlines()
+    require(field(lines, "Origin") == field(lines, "Label") == "Debian" and
+            field(lines, "Codename") == "trixie" and field(lines, "Version").split(".")[0] == "13",
+            "Expected the Debian 13 archive.")
+    date = parsedate_to_datetime(field(lines, "Date"))
+    require(date <= now + timedelta(minutes=5), "Check the computer clock and the archive date.")
+    if any(line.startswith("Valid-Until:") for line in lines):
+        require(now < parsedate_to_datetime(field(lines, "Valid-Until")), "Expired archive metadata.")
+    require(lines.count("SHA256:") == 1, "Missing or duplicate SHA256 table.")
+    wanted = {AREA + "Contents-all.gz", AREA + f"binary-{cpu}/Packages.xz"}
+    found = {}
+    for line in lines[lines.index("SHA256:") + 1:]:
+        if not line.startswith(" "):
+            break
+        sha, length, name = line.split()
+        if name in wanted:
+            require(name not in found and re.fullmatch("[0-9a-f]{64}", sha) and 0 < int(length) <= MIB,
+                    "Invalid Debian index record.")
+            found[name] = int(length), sha
+    require(set(found) == wanted, "Missing firmware indexes for the target CPU.")
+    return date, found
+
+
+def owners(contents, wanted):
+    matched = []
+    with gzip.open(contents, "rt") as stream:
+        for line in stream:
+            parts = line.rsplit(None, 1)
+            if parts and parts[0] == wanted:
+                require(len(parts) == 2, "Invalid file record.")
+                matched.extend(parts[1].split(","))
+    return matched
+
+
+def select(packages, pkg):
+    with lzma.open(packages, "rt") as stream:
+        matches = [block.splitlines() for block in stream.read().split("\n\n")
+                   if block.startswith("Package: " + pkg + "\n")]
+    require(len(matches) == 1, "Missing or ambiguous package record.")
+    lines = matches[0]
+    require(field(lines, "Package") == pkg and field(lines, "Architecture") == "all" and
+            field(lines, "Section") == AREA + "kernel", "Unexpected firmware package identity.")
+    version = field(lines, "Version")
+    path = field(lines, "Filename")
+    sha = field(lines, "SHA256")
+    size = int(field(lines, "Size"))
+    require(re.fullmatch(r"[0-9][0-9A-Za-z.+~-]*", version) and
+            path == f"pool/{AREA}f/firmware-nonfree/{pkg}_{version}_all.deb" and
+            re.fullmatch("[a-f0-9]{64}", sha) and 0 < size <= 64 * MIB,
+            "Unexpected firmware package metadata.")
+    return version, path, size, sha
+
+
+def inspect(package, pkg, wanted):
+    """Read the authenticated archive as a stream. Do not extract or run its contents."""
+    notice = f"usr/share/doc/{pkg}/copyright"
+    seen = set()
+    with subprocess.Popen(["/usr/bin/dpkg-deb", "--fsys-tarfile", package],
+                          stdout=subprocess.PIPE) as proc:
+        with proc.stdout as data:
+            with tarfile.open(fileobj=data, mode="r|") as files:
+                for member in files:
+                    name = member.name.removeprefix("./")
+                    if name == wanted or name == notice:
+                        require(member.isfile() and member.size and name not in seen,
+                                "Expected regular, nonempty firmware and copyright files.")
+                        seen.add(name)
+            while data.read(MIB):
+                pass
+        require(proc.wait() == 0 and seen == {wanted, notice},
+                "Could not verify the requested file and copyright notice in the package.")
+
+
+def decision(cpu, mode, count, pkg, payload):
+    return subprocess.check_output([*POLICY, cpu, mode, str(count), pkg, payload],
+                                   text=True, timeout=15).strip()
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def save(folder, files):
+    directory(folder.parent)
+    folder.mkdir(mode=0o700)
+    saved = []
+    try:
+        for f in files:
+            destination = folder / f.name
+            with f.open("rb") as src, destination.open("xb") as dst:
+                saved.append(destination)
+                shutil.copyfileobj(src, dst)
+            require(checksum(destination) == checksum(f), "Stored file differs. Check free space and media.")
+    except BaseException:
+        for dest in saved:
+            dest.unlink(missing_ok=True)
+        folder.rmdir()
+        raise
+
+
+def resolve(cpu, name, mode, folder=None):
+    require(cpu in ("amd64", "arm64") and mode in ("lookup", "prepare", "verify"),
+            "Unknown architecture or action.")
+    wanted = request(name)
+    require((mode == "lookup") == (folder is None), "Unexpected folder option.")
+    source = folder if mode == "verify" else None
+    if source is not None:
+        directory(source)
+    elif folder is not None:
+        directory(folder.parent)
+        require(not folder.exists() and not folder.is_symlink(), "Choose a new output folder.")
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        signed = obtain(work, source, DIST + "InRelease", MIB)
+        verified = work / "Release"
+        subprocess.run(["/usr/bin/sqv", "--keyring", KEYS, "--cleartext", "--output", verified, signed],
+                       timeout=30, check=True, stdout=subprocess.DEVNULL)
+        date, records = release(verified.read_text(), cpu, datetime.now(timezone.utc))
+        contents = obtain(work, source, DIST + AREA + "Contents-all.gz", *records[AREA + "Contents-all.gz"])
+        matches = owners(contents, wanted)
+        pkg = "unknown"
+        if len(matches) == 1 and re.fullmatch(AREA + "kernel/firmware-[a-z0-9-]+", matches[0]):
+            pkg = matches[0].split("/")[-1]
+        action = decision(cpu, mode, len(matches), pkg, "pending")
+        require(action == {"lookup": "describe", "prepare": "download", "verify": "local"}[mode],
+                "No unique supported firmware package for this name. Check the exact kernel request.")
+        index = AREA + f"binary-{cpu}/Packages.xz"
+        packages = obtain(work, source, DIST + index, *records[index])
+        version, url, size, sha = select(packages, pkg)
+        if action != "describe":
+            package = obtain(work, source, url, size, sha)
+            inspect(package, pkg, wanted)
+            final = decision(cpu, mode, len(matches), pkg, "checked")
+            if mode == "prepare":
+                require(final == "save", "The download was not approved for offline use.")
+                save(folder, [signed, contents, packages, package])
+            else:
+                require(final == "verified", "The offline check failed.")
+            action = final
+        return action, pkg, version, date.date(), Path(url).name, size, sha
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cpu", choices=("amd64", "arm64"), help="Target computer")
+    parser.add_argument("name", help="Exact file requested under /usr/lib/firmware/")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--prepare", type=Path, metavar="NEW_FOLDER",
+                         help="Download a matching non-free-firmware package and the signed index data")
+    options.add_argument("--verify", type=Path, metavar="FOLDER", help="Check the folder entirely offline")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run as a regular user.")
+    os.umask(0o077)
+    mode = "prepare" if args.prepare else "verify" if args.verify else "lookup"
+    destination = args.prepare or args.verify
+    try:
+        result, pkg, version, date, file, size, sha = resolve(
+            args.cpu, args.name, mode, destination.absolute() if destination else None)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        print(f"Firmware check stopped. {Path(exc.cmd[0]).name} failed. "
+              "Check the archive, clock and prerequisites.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, tarfile.TarError,
+            EOFError, lzma.LZMAError) as exc:
+        print(f"Firmware check stopped. {exc}", file=sys.stderr)
+        return 1
+    print(f"Debian 13 | non-free-firmware | index dated {date} | {args.cpu}")
+    print(f"{args.name} | {pkg} {version} | {size} bytes")
+    print(f"{sha}  {file}")
+    if result == "describe":
+        print("Catalog match only. Use --prepare with a new folder to download this package.")
+    elif result == "save":
+        print("Saved the package and index files. Copy the whole folder and check it with --verify.")
+    else:
+        print("Verified the signed indexes, package, firmware entry and copyright notice offline.")
+        print(f"Only {file} was checked. A newer package may be available online.")
+    print("Review the package terms. No software was installed. Hardware and connectivity remain untested.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

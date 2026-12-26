@@ -18,6 +18,7 @@ from inventory import require
 ROOT = inv.ROOT
 sys.path.insert(0, str(ROOT))
 from container import archive
+from scripts import rust_notices
 
 CPUS = ("amd64", "arm64")
 OCI = "blasto-cli.oci.tar"
@@ -98,6 +99,10 @@ def inspect_tools(root, arch, deb, work):
     source = work / "package"
     inv.capture("dpkg-deb", "--extract", deb, source)
     expected = {path: read(source, path) for path in DEB_FILES}
+    # Comparing the two copies alone would miss a common error in both.
+    for name, content in rust_notices.checked(source / DOC / "rust").items():
+        expected[f"{DOC}/rust/{name}"] = content
+    rust_notices.checked(root / DOC / "rust")
     expected[STATUS] = read(ROOT, "container/status")
     expected[DOC + "/architecture"] = (arch + "\n").encode()
     require(expected[DOC + "/copyright"] == read(ROOT, "LICENSE") and
@@ -129,6 +134,7 @@ def collect(root, arch, deb, work, dest):
     dest.mkdir()
     summary = inv.tables(dest, rows)
     (dest / "NOTICE").write_bytes(payload[DOC + "/NOTICE"])
+    rust_notices.copy(root / DOC / "rust", dest / "rust")
     (dest / "blasto-files.tsv").write_text("path\tsha256\n" +
         "".join(f"/{path}\t{inv.sha(body)}\n" for path, body in sorted(payload.items())))
     licenses = root / COMMON

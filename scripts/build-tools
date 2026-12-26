@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
-for tool in adviser budget recovery snapshot install virtualization plan-fixture download app-choice stack-action transaction engine engine-choice install-action guest-check storage-action home-action account-action efi-action kernel-action windows-action common-app; do
+rust_docs="$(rustc --print sysroot)/share/doc/rust"
+for tool in adviser budget recovery snapshot install virtualization firmware-action plan-fixture download app-choice stack-action transaction engine engine-choice install-action guest-check storage-action home-action account-action efi-action kernel-action windows-action common-app; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
     blasto build "src/$tool.blasto" --emit=rust -o "out/$tool.rs"
@@ -28,7 +29,7 @@ for arch in amd64 arm64; do
     trap 'rm -rf "$stage"' EXIT
     chmod 755 "$stage"
     install -d -m755 "$stage"/{DEBIAN,usr,usr/bin,usr/lib,usr/lib/blasto}
-    for tool in adviser budget recovery snapshot install virtualization; do
+    for tool in adviser budget recovery snapshot install virtualization firmware-action; do
         rustc --edition=2021 -O -C strip=symbols --target "$triple" -C linker="$linker" \
             "${flags[@]}" "out/$tool.rs" -o "$stage/usr/lib/blasto/$tool"
         chmod 755 "$stage/usr/lib/blasto/$tool"
@@ -40,10 +41,11 @@ for arch in amd64 arm64; do
             exit 1
         fi
     done
-    install -m755 scripts/blasto-hw scripts/blasto-status scripts/blasto-vm-host "$stage/usr/bin/"
+    install -m755 scripts/blasto-hw scripts/blasto-status scripts/blasto-vm-host scripts/blasto-firmware "$stage/usr/bin/"
     install -d -m755 "$stage/usr/share/doc/blasto-hw"
     install -m644 LICENSE "$stage/usr/share/doc/blasto-hw/copyright"
     install -m644 NOTICE "$stage/usr/share/doc/blasto-hw/NOTICE"
+    python3 -I scripts/rust_notices.py compiler "$rust_docs" "$stage/usr/share/doc/blasto-hw/rust"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     # Debian policy 5.6.20. Count KiB per file, account for directories,
@@ -53,11 +55,11 @@ for arch in amd64 arm64; do
              END {print kib}')
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.5.0-1
+Version: 0.6.1-1
 Architecture: $arch
 Installed-Size: $size
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>
-Depends: libc6 (>= 2.39), libgcc-s1, coreutils, mawk | awk
+Depends: libc6 (>= 2.39), libgcc-s1, coreutils, mawk | awk, python3 (>= 3.11), sqv (>= 1.3), debian-archive-keyring, curl, ca-certificates
 Description: Hardware, VM hosting, resource, recovery and installation reports for Blasto OS
 CONTROL
     SOURCE_DATE_EPOCH=1735689600 dpkg-deb --root-owner-group -Zxz --build "$stage" "out/blasto-hw-$arch.deb"

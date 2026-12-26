@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import firmware_fixture
 import guest_report_fixture
 import storage_fixture
 import network_fixture
@@ -57,6 +58,7 @@ import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
 import cli_inventory_fixture
+import rust_notices_fixture
 import download_fixture
 import signing_fixture
 import windows_signing_fixture
@@ -71,6 +73,7 @@ import windows_kit_fixture
 import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
+import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
 
@@ -380,9 +383,15 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "vm-desktop-frame": ("os.vm.desktop-frame.v1", {
+        "scenario": span("desktop-frame-case", 22),
+    }, span("desktop-frame-result", 2), lambda run, v: run("desktop-frame", v["scenario"])),
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
+    "hardware-firmware": ("os.hardware.firmware.v1", {
+        "scenario": span("firmware-case", 56),
+    }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 2), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
@@ -458,8 +467,11 @@ RUNNERS = {
     "release-owner-files": ("os.release.owner-files.v1", {
         "scenario": span("owner-file-case", 20),
     }, span("owner-files-match", 1), lambda run, v: run("owner-files", v["scenario"])),
+    "release-rust-notices": ("os.release.rust-notices.v1", {
+        "scenario": span("rust-notice-case", 41),
+    }, span("rust-notices-copied", 1), lambda run, v: run("rust-notices", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
-        "scenario": span("cli-report-case", 26),
+        "scenario": span("cli-report-case", 30),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
@@ -502,7 +514,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 48),
+        "scenario": span("guest-source-case", 53),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -528,6 +540,11 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "desktop-frame":
+            return desktop_frame_fixture.measure(*args)
+        if tool == "firmware":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return firmware_fixture.measure(target, policy, *args)
         if tool == "encrypted-home":
             return home_setup_fixture.exercise(target, *args)
         if tool == "home-packages":
@@ -657,6 +674,8 @@ def measure(path, target):
             return signing_fixture.measure(target, *args)
         if tool == "windows-signing":
             return windows_signing_fixture.measure(target, *args)
+        if tool == "rust-notices":
+            return rust_notices_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
         if tool == "guest-sources":

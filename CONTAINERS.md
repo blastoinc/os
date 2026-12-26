@@ -57,6 +57,11 @@ On December 25, 2026 UTC, the local images built with `blasto-hw` 0.5.0-1 passed
 
 Each new archive inventory listed 78 Debian packages and six copied files. No package notice was missing. These local checks cover file content and CLI behavior. Distribution review, signing and Docker Hub publication remain open.
 
+### Standard library notices in the CLI
+
+On December 26, 2026 UTC, we ran both `blasto-hw` 0.6.1-1 CLI images offline with a read-only root and no Linux capabilities. We also checked each architecture after importing its Docker and OCI archives into isolated directories. All four imports passed. Each inventory still had 78 Debian packages. The [19 copied files](release/INVENTORY.md#cli-containers) include the six earlier files and 13 Rust notices. The notices match the compiler distribution and the local tool package on each CPU. The [full checks and limitations](THIRD_PARTY_LICENSES.md#rust-standard-library-notices) apply before redistribution. The test left all images local.
+
+
 ## Choose Docker in setup
 
 Use this option to run containers **inside a Core or Desktop VM**. The standard ISO leaves Docker off. A developer build adds an unchecked option to [graphical and terminal setup](INSTALL.md#optional-docker-engine). The local owner can manage the daemon through sudo. No Docker Hub login, Blasto plan or trial is required. The system service starts on boot only if selected.
