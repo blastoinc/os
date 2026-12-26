@@ -55,6 +55,7 @@ import vm_power_fixture
 import ethernet_fixture
 import branding
 import exports
+import export_boot_fixture
 import media_fixture
 import manifest_fixture
 import clean_fixture
@@ -317,6 +318,9 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-export-boot": ("os.vm.export-boot.v1", {
+        "scenario": span("export-boot-case", 24),
+    }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
@@ -635,6 +639,8 @@ def measure(path, target, *, launches=None):
             return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "export-boot":
+            return export_boot_fixture.measure(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
         if tool == "channel":
