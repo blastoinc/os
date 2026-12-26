@@ -52,9 +52,10 @@ Try Blasto OS
    and length. Adding a link never starts a trial.
 
 4. Only confirm the displayed phrase for a new, disposable virtual disk.
-   Keep the VM running until the installer finishes. Shut down, eject
-   the ISO and boot from the virtual disk. Verify local sign-in. Keep the
-   original ISO for recovery and back up important data separately.
+   The percentage shows how much of the disk has been checked for data.
+   At 100%, keep the VM running until installation finishes. Then shut
+   down, eject the ISO and boot from the virtual disk. Verify sign-in.
+   Keep this ISO for recovery and back up important data separately.
 
 5. Sign in as the local owner. On Desktop, Common Apps asks what you
    want to do first. Skip for now to stay offline, or add a shortcut
