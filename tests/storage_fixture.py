@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = runpy.run_path(str(ROOT / "tests/install-vm.py"))["launch"]
 
 
-def guard(arch, case):
+def guard(arch, case, *, prefix):
     if case >= 45:
         return partition(case)
     # The installer reads a single storage transport from the device ancestry.
@@ -60,7 +60,6 @@ def guard(arch, case):
         model = "QEMU HARDDISK backup"
     if case == 43:
         machine = "unknown"
-    prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
     policy = ROOT / "out" / f"storage-action-{arch}"
 
     def run(*args):
