@@ -87,6 +87,8 @@ Budget physical devices, Windows dual boot, service tests, signing, publication 
 
 ## Progress
 
+[View the setup and recovery screenshots](docs/screenshots/README.md) or [open the complete PDF](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf). The captions identify the tested systems and the steps each image shows.
+
 See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only after recording its evidence. Earlier Ubuntu guest results do not establish Debian compatibility.
 
 - [x] Define architecture, budgets and release criteria.

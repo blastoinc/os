@@ -1,10 +1,10 @@
 # Blasto OS screenshots
 
-[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 379 pages · 45.7 MiB
+[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 427 pages · 54.1 MiB
 
-On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 16 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 20 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
 
-[**Download all 377 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 42.1 MiB · [File list and SHA-256 hashes](screenshots.csv)
+[**Download all 425 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 49.9 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
 Extract the [ZIP](Blasto-OS-Screenshots.zip) and open `index.html` to browse offline. To see one image at full size on GitHub, choose a preview or a folder below.
 
@@ -44,9 +44,17 @@ The [installed guest pictures](16-Installed-Apps/) show real Debian packages in 
 | --- | --- | --- |
 | [![Installed guide on first login](16-Installed-Apps/369-amd64-current-welcome.png)](16-Installed-Apps/369-amd64-current-welcome.png) | [![Chromium installed](16-Installed-Apps/351-amd64-apps-ready.png)](16-Installed-Apps/351-amd64-apps-ready.png) | [![Chromium using a desktop shortcut](16-Installed-Apps/352-amd64-browser.png)](16-Installed-Apps/352-amd64-browser.png) |
 
+## Changing the display
+
+The [resolution test](../../RESULTS.md#changing-resolution-in-lxqt) switched each live guest to 800 × 600 and back. The middle image shows an earlier attempt that still had a split background. The revised check waits for the wallpaper and panel to finish drawing.
+
+| Smaller desktop | Incomplete redraw | After the redraw |
+| --- | --- | --- |
+| [![Smaller screen](17-Resolution/379-amd64-smaller.png)](17-Resolution/379-amd64-smaller.png) | [![Rejected frame](17-Resolution/380-amd64-early.png)](17-Resolution/380-amd64-early.png) | [![Full desktop](17-Resolution/381-amd64-restored.png)](17-Resolution/381-amd64-restored.png) |
+
 ## All captures
 
-This December 25, 2026 collection includes development builds, interface tests and earlier prototypes. The [test results](../../RESULTS.md) describe which features have been exercised. No installer or disk image is included in the gallery.
+This collection from December 25–26, 2026 includes development builds, interface tests and earlier prototypes. The [test results](../../RESULTS.md) describe which features have been exercised. No installer or disk image is included in the gallery.
 
 | Screens | Folder | What it shows |
 | --- | --- | --- |
@@ -66,14 +74,18 @@ This December 25, 2026 collection includes development builds, interface tests a
 | 275–334 | [Common Apps display tests](14-Apps-Layouts/) | Dark mode, smaller windows and large text |
 | 335–341 | [Product download recovery](15-Product-Recovery/) | Missing and changed downloads in an ARM64 VM |
 | 342–377 | [Desktop trials in QEMU](16-Installed-Apps/) | First sign-in, shortcuts, home encryption and VM hosting |
+| 378–385 | [Changing screen resolution](17-Resolution/) | Two sizes and the return to the original view |
+| 386–399 | [Desktop recovery](18-Storage/) | SATA, VirtIO SCSI and one-ISO recovery |
+| 400–413 | [Installer progress](19-Disk-checks/) | Whole disk and reserved partitions |
+| 414–425 | [Hosting a Core VM](20-Hosting/) | The wizard, console and second start |
 
 ## Verify a download
 
 The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works without a checkout. For a local clone with Git LFS installed, run `git lfs pull --include="docs/screenshots/Blasto-OS-Screenshots.pdf"` from the repository root.
 
-The PDF and ZIP contain the same 377 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
+The PDF and ZIP contain the same 425 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
 
 ```text
-188d2d9487ce5f4f012038f568fdf9486d3eed770da17fe70a2247714589a48d  Blasto-OS-Screenshots.pdf
-b7a13f206400a0bbde04f307e2d3d4c56c7aab33bd2696834b00031f8cca26d1  Blasto-OS-Screenshots.zip
+efd6934e778952a8c10c162ef3e20546b2e5f80bd2ec45041dd11b002d7cf161  Blasto-OS-Screenshots.pdf
+4816cf6d2ecfb9c81fab0d161d892a628bab731bfe87194b776f66d250d0cd0c  Blasto-OS-Screenshots.zip
 ```
