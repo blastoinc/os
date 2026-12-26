@@ -3,6 +3,7 @@
 
 Usage: python3 scripts/blastospec_coverage.py [--root DIR] [--repos DIR] [--report FILE] [--json]
 Each check is off, warn or required. Defaults are warn.
+Exit status: 0 when no required check failed, 1 when one did, 2 when the enforcement settings are invalid.
 """
 import json
 import os
@@ -13,6 +14,8 @@ from pathlib import Path
 CHECKS = ["coverage_check", "require_spec", "cross_repo", "scheduled_review", "pr_reminder"]
 LEVELS = ["off", "warn", "required"]
 SETTINGS_FILE = "blastospec.enforcement.json"
+# Settings that belong to other BlastoSpec tools. Their levels are checked here but not used.
+OTHER_SETTINGS = ["spec_ask_check"]
 SKIP_DIRS = {".git", "node_modules", "vendor", "target", "build", "dist", "out", "coverage", ".dart_tool", ".build", "Pods", "spec", "docs", "test", "tests", "__pycache__", ".wrangler", "examples", "verification", ".github", "benchmarks"}
 SOURCE_EXT = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".dart", ".rs", ".swift", ".kt", ".blasto"}
 METHODS = "GET|POST|PUT|PATCH|DELETE|WS|HEAD|OPTIONS"
@@ -32,29 +35,37 @@ def read(path):
 
 
 def settings(root):
+    """Return the level of each check and every problem that makes the settings invalid."""
     result = {k: "warn" for k in CHECKS}
     problems = []
-    text = read(root / SETTINGS_FILE)
-    if text is not None:
+    file = root / SETTINGS_FILE
+    data = {}
+    if file.exists() or file.is_symlink():
         try:
-            data = json.loads(text)
-            for key in CHECKS:
-                if key in data:
-                    if data[key] in LEVELS:
-                        result[key] = data[key]
-                    else:
-                        problems.append(f"{SETTINGS_FILE}: {key} must be off, warn or required")
+            data = json.loads(file.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                problems.append(f"{SETTINGS_FILE} must be a JSON object")
+                data = {}
+        except OSError:
+            problems.append(f"{SETTINGS_FILE} cannot be read")
         except ValueError:
             problems.append(f"{SETTINGS_FILE} is not valid JSON")
+    for key, value in data.items():
+        if key not in CHECKS + OTHER_SETTINGS:
+            problems.append(f"{SETTINGS_FILE}: {key} is not a known check")
+        elif value not in LEVELS:
+            problems.append(f"{SETTINGS_FILE}: {key} must be off, warn or required")
+        elif key in CHECKS:
+            result[key] = value
     # Repository variables on GitHub, Bitbucket and Origin override the file when set.
-    for key in CHECKS:
+    for key in CHECKS + OTHER_SETTINGS:
         value = os.environ.get("BLASTOSPEC_" + key.upper(), "").strip().lower()
         if not value:
             continue
-        if value in LEVELS:
-            result[key] = value
-        else:
+        if value not in LEVELS:
             problems.append(f"BLASTOSPEC_{key.upper()} must be off, warn or required")
+        elif key in CHECKS:
+            result[key] = value
     return result, problems
 
 
@@ -88,13 +99,51 @@ def norm(p):
     return p.rstrip("/") or "/"
 
 
-def spec_paths(text):
-    paths = {norm(m) for m in re.findall(r"/(?:api|v1)/[A-Za-z0-9_/:{}$.-]*", text)}
-    for m in re.finditer(r"\b(?:" + METHODS + r") (/\S+)", text):
-        paths.add(norm(m.group(1).strip("\"',")))
-    for m in re.finditer(r'"path"\s*:\s*"(/[^"\s]*)"', text):
-        paths.add(norm(m.group(1)))
-    return paths
+def spec_entries(texts):
+    """Collect the (method, path) pairs that specs list. The method is empty when only a path is given."""
+    entries = set()
+
+    def visit(value):
+        if isinstance(value, dict):
+            method, path = value.get("method"), value.get("path")
+            if isinstance(method, str) and isinstance(path, str) and path.startswith("/"):
+                entries.add((method.strip().upper(), norm(path)))
+        if isinstance(value, (dict, list)):
+            for item in value.values() if isinstance(value, dict) else value:
+                visit(item)
+
+    for text in texts:
+        try:
+            visit(json.loads(text))
+        except ValueError:
+            pass
+        for m in re.finditer(r"\b(" + METHODS + r") (/(?:" + INTERP + r"|[^\s\"'\x60,;)\]\\])*)", text):
+            entries.add((m.group(1), norm(m.group(2).rstrip(".:"))))
+        entries |= {("", norm(m)) for m in re.findall(r"/(?:api|v1)/[A-Za-z0-9_/:{}$.-]*", text)}
+        entries |= {("", norm(m)) for m in re.findall(r'"path"\s*:\s*"(/[^"\s]*)"', text)}
+    return entries
+
+
+def spec_references(text):
+    """Yield (reference, glob pattern under the root) for each spec file that a document names."""
+    for word in re.split(r"[\s()\[\]{}<>\"'\x60,;|]+", text):
+        m = re.match(r".+\.(?:blastospec|json)(?![\w-]|\.\w)", word)
+        if not m:
+            continue
+        ref = re.sub(r"^(?:\*\*(?!/)|[*_](?=\.?/?spec/))", "", m.group(0))  # Markdown emphasis
+        ref = re.sub(r"^\.?/", "", ref)
+        if ref.startswith("spec/"):
+            yield ref, ref
+        elif "/" not in ref:
+            yield ref, "spec/**/" + ref
+
+
+def matches(root, pattern):
+    """Files that a literal path or a *, ** or ? wildcard names."""
+    try:
+        return {f for f in root.glob(pattern) if f.is_file()}
+    except ValueError:
+        return set()
 
 
 def blasto_code(text):
@@ -143,13 +192,17 @@ def blasto_routes(text):
     return found
 
 
-def listed(route, paths, mounts):
-    """Whether the spec covers a route, a prefix that ends with *, or a route relative to its mount."""
+def listed(route, entries, mounts):
+    """Whether the spec covers a route, a prefix that ends with *, or a route relative to its mount.
+
+    A route with a method needs an entry with the same method. A path guard without one accepts any entry.
+    """
     method, _, p = route.rpartition(" ")
+    if method and not p.startswith("/"):
+        return any(listed(f"{method} {mount}{p}", entries, mounts) for mount in mounts)
+    paths = {q for m, q in entries if not method or m == method}
     if p.startswith("/"):
         return any(q.startswith(p[:-1]) for q in paths) if p.endswith("*") else p in paths
-    if method:
-        return any(listed(mount + p, paths, mounts) for mount in mounts)
     return any(q.endswith("/" + p) for q in paths)
 
 
@@ -179,9 +232,11 @@ def code_routes(root):
         for m in re.finditer(r"(?:pathname|path|url\.pathname)\s*===?\s*[\"'](/(?:api|v1)/[^\"']*)[\"']", text):
             add("", m.group(1))
         if dart:
-            pattern = r"(?:request|_call|_list)\(\s*(['\"])(/[A-Za-z](?:[^'\"$]|" + INTERP + r")*)\1([^)]*)"
+            # The method can follow an argument that has its own parentheses, as in data: body(), method: 'PUT'.
+            nested = r"((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)"
+            pattern = r"(?:request|_call|_list)\(\s*(['\"])(/[A-Za-z](?:[^'\"$]|" + INTERP + r")*)\1" + nested
             for m in re.finditer(pattern, text):
-                explicit = re.search(r"method:\s*'([A-Z]+)'", m.group(3))
+                explicit = re.search(r"method:\s*['\"]([A-Z]+)['\"]", m.group(3))
                 add(explicit.group(1) if explicit else ("POST" if re.search(r"\bdata:", m.group(3)) else "GET"), m.group(2))
     return routes
 
@@ -243,9 +298,9 @@ def find_repo(repos_dir, name):
 def run(root, repos_dir):
     level, problems = settings(root)
     findings = {k: [] for k in CHECKS}
-    notes = list(problems)
     specs = spec_files(root)
-    text = "\n".join(read(f) or "" for f in specs)
+    texts = [read(f) or "" for f in specs]
+    text = "\n".join(texts)
 
     if level["require_spec"] != "off":
         if not specs:
@@ -255,19 +310,22 @@ def run(root, repos_dir):
             if doc_text is None:
                 findings["require_spec"].append(f"{doc} is missing.")
                 continue
-            pointed = any(str(f.relative_to(root)) in doc_text or f.name in doc_text for f in specs)
-            if not pointed and specs and re.search(r"spec/[^\s)\x60]*\.(blastospec|json)", doc_text):
-                pointed = True
+            pointed = False
+            for ref, pattern in spec_references(doc_text):
+                files = matches(root, pattern)
+                pointed = pointed or not files.isdisjoint(specs)
+                if not files and ref.startswith("spec/"):
+                    findings["require_spec"].append(f"{doc} points at {ref}, which does not exist.")
             if not pointed:
                 findings["require_spec"].append(f"{doc} does not point at the repo's BlastoSpec.")
 
     if (level["coverage_check"] != "off" or level["scheduled_review"] != "off") and specs:
         gaps = []
-        paths = spec_paths(text)
+        entries = spec_entries(texts)
         routes = code_routes(root)
         mounts = {r[:-1] for r in routes if r.startswith("/") and r.endswith("/*")}
         for route, file in routes.items():
-            if not listed(route, paths, mounts):
+            if not listed(route, entries, mounts):
                 gaps.append(f"{route} ({file}) is not listed in the BlastoSpec.")
         lower = text.lower()
         for cmd in sorted(cli_commands(root)):
@@ -283,21 +341,22 @@ def run(root, repos_dir):
 
     if level["cross_repo"] != "off":
         calls = consumed(specs)
-        if not repos_dir:
-            if calls:
-                notes.append("cross_repo skipped: pass --repos DIR (or BLASTOSPEC_REPOS_DIR) with sibling checkouts.")
-        else:
-            missing = set()
+        if calls and not repos_dir:
+            findings["cross_repo"].append(f"{len(calls)} consumed endpoint(s) were not checked. Pass --repos DIR (or BLASTOSPEC_REPOS_DIR) with sibling checkouts.")
+        elif calls:
+            missing, listings = set(), {}
             for service, method, p in calls:
                 other = find_repo(repos_dir, service)
                 if not other:
                     missing.add(str(service))
                     continue
-                other_text = "\n".join(read(f) or "" for f in spec_files(other))
-                if norm(p) not in spec_paths(other_text):
-                    findings["cross_repo"].append(f"{method} {p} is called from this repo but {other.name} does not list it.")
+                if other not in listings:
+                    listings[other] = spec_entries(read(f) or "" for f in spec_files(other))
+                route = f"{str(method).upper()} {norm(p)}".strip()
+                if not listed(route, listings[other], set()):
+                    findings["cross_repo"].append(f"{route} is called from this repo but {other.name} does not list it.")
             for service in sorted(missing):
-                notes.append(f"cross_repo: no checkout found for service {service}.")
+                findings["cross_repo"].append(f"No checkout with a spec directory was found for service {service}.")
 
     if level["pr_reminder"] != "off":
         templates = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", "docs/pull_request_template.md", "pull_request_template.md"]
@@ -306,14 +365,14 @@ def run(root, repos_dir):
             findings["pr_reminder"].append("No pull request template asks whether the BlastoSpec was updated.")
         elif not re.search("blastospec", hit, re.I):
             findings["pr_reminder"].append("The pull request template does not ask whether the BlastoSpec was updated.")
-    return level, findings, notes
+    return level, findings, problems
 
 
 def main():
     root = Path(arg("--root", ".")).resolve()
     repos_dir = arg("--repos", os.environ.get("BLASTOSPEC_REPOS_DIR", ""))
-    level, findings, notes = run(root, repos_dir)
-    lines, fail = [], False
+    level, findings, problems = run(root, repos_dir)
+    lines, fail = [f"error: {p}" for p in problems], False
     for key in CHECKS:
         items, lvl = findings[key], level[key]
         if lvl == "off":
@@ -324,17 +383,18 @@ def main():
             fail = fail or lvl == "required"
             lines.append(f"{key}: {len(items)} {'failure(s)' if lvl == 'required' else 'warning(s)'}")
             lines += [f"  {'error' if lvl == 'required' else 'warning'}: {i}" for i in items]
-    lines += [f"note: {n}" for n in notes]
     output = "\n".join(lines)
-    print(json.dumps({"level": level, "findings": findings, "notes": notes, "fail": fail}, indent=2) if "--json" in sys.argv else output)
+    print(json.dumps({"level": level, "findings": findings, "problems": problems, "fail": fail or bool(problems)}, indent=2) if "--json" in sys.argv else output)
     report = arg("--report")
     if report:
         Path(report).write_text("# BlastoSpec drift report\n\n\x60\x60\x60\n" + output + "\n\x60\x60\x60\n", encoding="utf-8")
     if os.environ.get("GITHUB_ACTIONS"):
+        for problem in problems:
+            print(f"::error title=BlastoSpec settings::{problem}")
         for key in CHECKS:
             for item in findings[key]:
                 print(f"::{'error' if level[key] == 'required' else 'warning'} title=BlastoSpec {key}::{item}")
-    return 1 if fail else 0
+    return 2 if problems else 1 if fail else 0
 
 
 if __name__ == "__main__":
