@@ -23,6 +23,8 @@ def dataset(case):
         del files["scripts/blasto-firmware"]
     if case == 50:
         del files["src/firmware-action.blasto"]
+    if case == 53:
+        del files["scripts/rust_notices.py"]
     if case == 35:
         del files["src/common-app.blasto"]
     if 6 <= case <= 12:

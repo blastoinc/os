@@ -107,6 +107,7 @@ def packages():
         assert "/usr/bin/blasto-vm-host" in contents and "/usr/lib/blasto/virtualization" in contents
         assert "blasto-plan -> ../lib/blasto/install" in contents
         assert "/copyright" in contents and "/NOTICE" in contents
+        assert "/rust/COPYRIGHT-library.html" in contents and "/rust/licenses/MIT.txt" in contents
     print("Both guest packages contain the preview and notices without test fixtures")
 
 
