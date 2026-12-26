@@ -1,4 +1,4 @@
-"""Emulated disk selection for new isolated Core installations only."""
+"""Emulated disk selection for new isolated Core and Desktop installations."""
 import base64
 import gzip
 from pathlib import Path
@@ -19,8 +19,30 @@ def validate(arch, mode, *, profile, fresh, gui, apps, transaction, network):
         raise ValueError("The ARM64 test kernel lacks VMware PVSCSI. Try NVMe.")
     if not bootable(arch, mode):
         raise ValueError("The tested UEFI firmware did not boot this controller. Try NVMe.")
-    if profile != "core" or not fresh or gui or apps or transaction or network != "offline":
-        raise ValueError("Controller tests require a new offline Core disk without other exercises.")
+    if profile not in ("core", "desktop") or (gui and profile != "desktop"):
+        raise ValueError("Use a supported edition and run the graphical installer only on Desktop.")
+    if not fresh or apps or transaction or network != "offline":
+        raise ValueError("Controller tests require a new offline disk without other exercises.")
+
+
+def validate_options(args):
+    validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only, gui=args.gui,
+             apps=args.fixture_apps or args.fixture_outage or args.test_trial_link or args.test_common_apps,
+             transaction=args.apt_recover or args.kernel_recover or args.docker_recover or args.install_docker
+             or args.test_debian_upgrade or args.efi_repair or args.usb_media,
+             network=args.network_test)
+
+
+def disk_gib(profile):
+    return {"core": 4, "desktop": 24}[profile]
+
+
+def gui_option(mode):
+    if mode is None:
+        return b""
+    if mode not in ("nvme", "virtio", "sata", "scsi"):
+        raise ValueError("Unknown graphical test controller.")
+    return b" --controller=" + mode.encode()
 
 
 def identity(mode):
@@ -51,14 +73,16 @@ def device(arch, mode):
     return controllers + ["-device", f"{target},drive=target,serial={serial},bootindex=2"]
 
 
-def report(console, mode, arch, phase, failure):
+def report(console, mode, arch, phase, failure, *, profile):
+    live = "core" if phase == "recover" else profile
+    mib = disk_gib(profile) * 1024
     _, serial, driver = identity(mode)
     state, tag = ("no partitions seen", "preview") if phase == "install" else ("occupied", "occupied")
     command = (
         'report=$(blasto-guest) && printf "%s\\n" "$report" && '
-        f'grep -Fxq "Blasto OS | core | {arch} | VM qemu" <<<"$report" && '
+        f'grep -Fxq "Blasto OS | {live} | {arch} | VM qemu" <<<"$report" && '
         'grep -Fxq "Boot | uefi | optical" <<<"$report" && '
-        f'grep -Fxq "Disk | {state} | {driver} | 4096 MiB | 512 byte sectors" <<<"$report" && '
+        f'grep -Fxq "Disk | {state} | {driver} | {mib} MiB | 512 byte sectors" <<<"$report" && '
         f'! grep -Fq "{serial}" <<<"$report" && grep -Fq "[{tag}]" <<<"$report" && '
         'printf "BLASTO_%s_OK\\n" GUEST_REPORT'
     )
