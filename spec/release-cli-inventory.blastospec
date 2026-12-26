@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.cli-inventory.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Associate each CLI release archive with selected Blasto files, Debian sources and copyright notices.",
   "inputs": {
-    "scenario": {"min":0,"max":26,"unit":"cli-report-case"}
+    "scenario": {"min":0,"max":30,"unit":"cli-report-case"}
   },
   "output": {"min":0,"max":3,"unit":"cli-report-result"},
   "examples": [
@@ -34,6 +34,10 @@
     {"id":"names","rule":"Reject a changed checksum list.","inputs":{"scenario":23},"expected":0},
     {"id":"modified","rule":"Detect a changed Docker save.","inputs":{"scenario":24},"expected":0},
     {"id":"linked","rule":"Reject a linked combined archive.","inputs":{"scenario":25},"expected":0},
-    {"id":"absent","rule":"Reject a missing Docker save.","inputs":{"scenario":26},"expected":0}
+    {"id":"absent","rule":"Reject a missing Docker save.","inputs":{"scenario":26},"expected":0},
+    {"id":"rust-absent","rule":"Reject a CLI layer without the Apache text.","inputs":{"scenario":27},"expected":0},
+    {"id":"rust-altered","rule":"Detect a same-size change in the library notices.","inputs":{"scenario":28},"expected":0},
+    {"id":"rust-extra","rule":"Reject additional runtime license files not in the reviewed set.","inputs":{"scenario":29},"expected":0},
+    {"id":"rust-link","rule":"Refuse a link in place of a runtime license.","inputs":{"scenario":30},"expected":0}
   ]
 }

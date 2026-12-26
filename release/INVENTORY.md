@@ -52,7 +52,7 @@ Review `out/inventory-cli/amd64/` and `out/inventory-cli/arm64/` together. Move 
 - `summary.json` identifies the archive pair and image manifest. Review missing notices even if the command succeeded.
 - `binary-packages.tsv` separates Debian packages installed in the container from the local package used as the source of copied files. The image only contains selected files from `blasto-hw`. Its dpkg database has no installation record for that package.
 - `source-packages.tsv`, `linked-sources.tsv` and `notices/` follow the disk report format. Check `common-licenses/` for the Debian texts referred to by individual packages.
-- `blasto-files.tsv` covers the native adviser, its wrapper, the status script, architecture label and both Blasto notice files. The reader checks the files against the local tool package, checkout and intended CPU. Review the copied `NOTICE` as well.
+- `blasto-files.tsv` covers the native adviser, its wrapper, the status script, architecture label, both Blasto notice files and the [Rust standard library notices](../THIRD_PARTY_LICENSES.md#rust-standard-library-notices). The new total is 19 copied files. Check the additional 13 files under `rust/` in the report. The reader checks the files against the local tool package, checkout and intended CPU. Review the copied `NOTICE` as well.
 
 On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://github.com/blastoinc/os/commit/3d74c7eb387841cd7c6e5c1ca93a3624c2f06ffd) used the tools from `blasto-hw` 0.4.0-1. Both local Docker tags ran offline as the unprivileged user. The four independent archive imports passed the adviser, status and license checks.
 
@@ -60,6 +60,9 @@ On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://git
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | amd64 | 78 | 71 | 121 | 56 | 26 | 0 |
 | arm64 | 78 | 70 | 120 | 56 | 26 | 0 |
+
+On December 26, 2026 UTC, the [CLI checks](../CONTAINERS.md#standard-library-notices-in-the-cli) repeated the inventory for `blasto-hw` 0.6.1-1. The Debian counts and source counts matched the table. Each `blasto-files.tsv` now lists **19 files**. The new `rust/` folder in each report holds the 458,581 bytes of upstream license material. The 13 added files are counted separately from Debian notices. Both archives for a given CPU matched. No archive was uploaded to a registry.
+
 
 These records do not establish publisher identity, verify every base package against a signed Debian index or supply corresponding source. Keep the reports marked **review required**. Recheck the final archives, license obligations, linked code and distribution rights before publishing to a registry.
 
@@ -108,6 +111,13 @@ This establishes the source file match for these local builds. Redistribution st
 ### Rebuild the Wi-Fi checker
 
 The [0.6.0-1 guest tool revision](https://github.com/blastoinc/os/commit/25d4c62fa151b166a83b8a330c02f995059188c9) includes the [offline firmware checker](../docs/WIFI-FIRMWARE.md). Its 122,880-byte local source archive had SHA-256 `8e03a39bd6aeb6e0601db9a5e5e21df6a476edc3d2de2f64117939642c5fbeef`. On December 25, 2026 UTC, preparation and a second build from the archive each matched all 23 generated Rust files, 46 native programs and both Debian packages. No firmware package is part of this source archive. Treat any separately obtained non-free firmware as a distinct license decision.
+
+### Rebuild the tools with Rust notices
+
+The [0.6.1-1 source archive](https://github.com/blastoinc/os/commit/e092dbf236eb45bf61031886767379b5a3e460b7) was 133,120 bytes with SHA-256 `3a2ed86eb86b7e738987503458e524b7355f37813d3fb9f112c2ccc173f48e05`. Preparation and the independent build from that TAR each matched all 23 generated Rust files, 46 native programs and two Debian packages. The source scripts read [the upstream notices](../THIRD_PARTY_LICENSES.md#rust-standard-library-notices) from the pinned Rust 1.90.0 compiler at build time. Retain that compiler release with the build inputs.
+
+Two new Core development VMs, amd64 and arm64, each booted offline after provisioning. We extracted the 13 notice files from the powered-down root filesystem and checked all 458,581 bytes against the package, the compiler checksums and the CLI inventory. These tests cover the local tools. Keep third-party sources, licensing and signing under separate review.
+
 
 ## Reproduce the Blasto guest tools
 

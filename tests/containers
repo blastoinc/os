@@ -19,6 +19,7 @@ for arch in amd64 arm64; do
     "${run[@]}" /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
     "${run[@]}" /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
     "${run[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
+    "${run[@]}" /bin/sh -ec 'cd /usr/share/doc/blasto-hw/rust && test -r COPYRIGHT-library.html && test -r licenses/MIT.txt && test -r licenses/Apache-2.0.txt'
     "${run[@]}" /bin/sh -ec 'test -r /usr/share/doc/blasto-hw/copyright && test -r /usr/share/doc/blasto-hw/NOTICE && test ! -e /usr/bin/blasto-recovery && test ! -e /usr/bin/blasto-plan'
     echo "$arch container passed"
 done
