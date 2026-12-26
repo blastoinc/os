@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Block a change when behavior is missing from the specs, a spec pointer does not resolve, or the enforcement settings are invalid.",
   "inputs": {
-    "scenario": {"min":0,"max":38,"unit":"coverage-case"}
+    "scenario": {"min":0,"max":46,"unit":"coverage-case"}
   },
   "output": {"min":0,"max":5,"unit":"coverage-result"},
   "examples": [
@@ -46,6 +46,14 @@
     {"id":"service-only-consumes","rule":"Fail when the service itself only consumes the endpoint.","inputs":{"scenario":35},"expected":5},
     {"id":"command-prefix","rule":"Fail when the spec names only a longer word that starts with the command.","inputs":{"scenario":36},"expected":3},
     {"id":"command-named","rule":"Pass when the spec names the complete command.","inputs":{"scenario":37},"expected":0},
-    {"id":"command-parent","rule":"Fail on a command when the spec names only its subcommand.","inputs":{"scenario":38},"expected":3}
+    {"id":"command-parent","rule":"Fail on a command when the spec names only its subcommand.","inputs":{"scenario":38},"expected":3},
+    {"id":"other-table","rule":"Fail when only another table's mount lists a relative route.","inputs":{"scenario":39},"expected":3},
+    {"id":"each-table","rule":"Pass when each mount lists its own relative route.","inputs":{"scenario":40},"expected":0},
+    {"id":"unknown-mount","rule":"Require every mount when the code does not show which one a table uses.","inputs":{"scenario":41},"expected":3},
+    {"id":"prefix-parameter","rule":"Match a prefix that contains a parameter with a listed path below it.","inputs":{"scenario":42},"expected":0},
+    {"id":"prefix-parameter-unlisted","rule":"Fail when no listed path is below a prefix that contains a parameter.","inputs":{"scenario":43},"expected":3},
+    {"id":"shared-filename","rule":"Fail on a screen when the spec names only another screen with the same filename.","inputs":{"scenario":44},"expected":3},
+    {"id":"screen-paths","rule":"Pass when the spec names each screen by its path.","inputs":{"scenario":45},"expected":0},
+    {"id":"unique-filename","rule":"Accept a filename that only one screen has.","inputs":{"scenario":46},"expected":0}
   ]
 }

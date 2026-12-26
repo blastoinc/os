@@ -125,6 +125,23 @@ def prepare(scenario, root, repos):
         write("src/help.blasto", "const help = `\n  blasto extra\n" + ("  blasto extra run\n" if scenario == 38 else "") + "`;")
         named = {36: "blasto extras", 37: "blasto extra", 38: "blasto extra run"}[scenario]
         write("spec/cli.blastospec", json.dumps({"rule": f"Run {named}."}))
+    if scenario in (39, 40):
+        for name in "ab":
+            write(f"src/{name}.blasto", f'if (path.startsWith("/api/{name}/")) {{ if (key === "GET usage") {{}} }}')
+        write("spec/tables.blastospec", listing("GET /api/a/usage", "GET /api/b/" + ("health" if scenario == 39 else "usage")))
+    if scenario == 41:
+        write("src/mounts.blasto", 'if (path.startsWith("/api/a/")) {}\nif (path.startsWith("/api/b/")) {}')
+        write("src/table.blasto", 'if (key === "GET usage") {}')
+        write("spec/tables.blastospec", listing("GET /api/a/usage", "GET /api/b/health"))
+    if scenario in (42, 43):
+        source("if (path.startsWith(`/api/users/${id}/`)) {}")
+        write("spec/users.blastospec", listing("GET /api/users/{id}" + ("/reports" if scenario == 42 else "")))
+    if 44 <= scenario <= 46:
+        write("web/admin/index.html", "<title>Admin</title>")
+        if scenario != 46:
+            write("web/home/index.html", "<title>Home</title>")
+        named = {44: "web/home/index.html", 45: "web/home/index.html and web/admin/index.html", 46: "index.html"}[scenario]
+        write("spec/screens.blastospec", json.dumps({"rule": f"Open {named}."}))
     return {}, []
 
 

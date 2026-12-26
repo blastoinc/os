@@ -79,11 +79,85 @@ if (path === "/api/live") {} // path === "/api/retired/trailing"
             (root / "routes.blasto").write_text(source, encoding="utf-8")
             self.assertEqual(coverage.code_routes(root), {"/api/live": "routes.blasto"})
 
+    def test_prefix_parameters_are_normalized(self):
+        cases = {
+            'path.startsWith(`/api/users/${id}/`)': "/api/users/{}/*",
+            'path.startsWith(`/api/users/${user?.id}/`)': "/api/users/{}/*",
+            'path.startsWith("/api/files/:id/")': "/api/files/{}/*",
+            'action.startsWith(`GET /api/files/${id}/part-`)': "GET /api/files/{}/part-*",
+            'path.startsWith("//")': "//*",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for source, route in cases.items():
+                with self.subTest(source):
+                    (Path(directory) / "routes.blasto").write_text(f"if ({source}) {{}}", encoding="utf-8")
+                    self.assertEqual(set(coverage.code_routes(Path(directory))), {route})
+
     def test_repository_programs_are_scanned(self):
         # Blasto OS has native programs and no HTTP routes. Check that its sources reach the scanner.
         programs = set((REPO / "src").glob("*.blasto"))
         self.assertTrue(programs)
         self.assertLessEqual(programs, set(coverage.walk(REPO)))
+
+
+class RelativeRoutes(unittest.TestCase):
+    TABLE = 'function table(key: string): string { return key === "GET usage" ? "usage" : ""; }'
+    USAGE = 'if (key === "GET usage") {}'
+    A, B = 'path.startsWith("/api/a/")', 'path.startsWith("/api/b/")'
+
+    def mounts(self, **files):
+        with tempfile.TemporaryDirectory() as directory:
+            for name, text in files.items():
+                (Path(directory) / (name + ".blasto")).write_text(text, encoding="utf-8")
+            routes = coverage.relative_routes(Path(directory))
+        self.assertEqual({route for route, _ in routes}, {"GET usage"})
+        return "".join(sorted(mount.removeprefix("/api/").rstrip("/") for _, mount in routes))
+
+    def test_surrounding_code_sets_the_mount(self):
+        a, b, usage = self.A, self.B, self.USAGE
+        strip_a, strip_b = 'path.stripPrefix("/api/a/")', 'path.stripPrefix("/api/b/")'
+        cases = {
+            f"if ({a}) {{ {usage} }} if ({b}) {{ {usage} }}": "ab",
+            f"if ({a}) {{ {usage} }} if ({b}) {{}}": "a",
+            f"if ({a}) {{}} else if ({b}) {{ {usage} }}": "b",
+            f"if ({a} || {b}) {{ {usage} }}": "ab",
+            f'if ({a}) return 1; if ({b} && key === "GET usage") return 2;': "b",
+            f'return {a} ? one ?? two : {b} ? (key === "GET usage" ? 1 : 2) : 0;': "b",
+            f'if (path.startsWith("/api/")) {{ if ({a}) {{ {usage} }} }}': "a",
+            f"function one() {{ if (!{a}) return; {usage} }} function two() {{ if ({b}) {{}} }}": "a",
+            f'const other = {strip_a}; const rest = {strip_b}; const key = method + " " + rest; {usage}': "b",
+            f"const key = {a} ? {strip_a} : {strip_b}; {usage}": "ab",
+            f'const other = {strip_a}; const key = {strip_b}; match (key) {{ "GET usage" => one() }}': "b",
+        }
+        for source, expected in cases.items():
+            with self.subTest(source):
+                self.assertEqual(self.mounts(routes=source), expected)
+
+    def test_calls_set_the_mount(self):
+        calls = f"function route(path: string) {{ if ({self.A}) return one(path); if ({self.B}) return two(path); }}"
+        self.assertEqual(self.mounts(routes=calls.replace("two", "table") + self.TABLE), "b")
+        imports = 'import { table as one } from "./x.blasto"; import { table as two } from "./y.blasto";'
+        self.assertEqual(self.mounts(routes=imports + calls, x=self.TABLE), "a")
+        self.assertEqual(self.mounts(routes=imports + calls, x=self.TABLE, y=self.TABLE), "ab")
+
+    def test_file_sets_the_mount(self):
+        guards = f"if ({self.A}) {{}} if ({self.B}) {{}}"
+        self.assertEqual(self.mounts(routes=guards, b=self.USAGE), "b")
+        self.assertEqual(self.mounts(routes=f'if ({self.A}) return routed("table"); if ({self.B}) return routed("x");', table=self.USAGE), "a")
+        self.assertEqual(self.mounts(x=f"if ({self.A}) {{}} {self.USAGE}", y=f"if ({self.B}) {{}}"), "a")
+
+    def test_unknown_mount_needs_every_mount(self):
+        self.assertEqual(self.mounts(routes=f"if ({self.A}) {{}} if ({self.B}) {{}}", table=self.USAGE), "ab")
+        self.assertEqual(self.mounts(table=self.USAGE), "")
+
+    def test_listed_needs_an_entry_under_each_mount(self):
+        entries = {("GET", "/api/a/usage"), ("GET", "/api/b/health"), ("GET", "/api/b/billing/deals")}
+        for route in ["GET usage", "usage"]:
+            for mounts, expected in [({"/api/a/"}, True), ({"/api/b/"}, False), ({"/api/a/", "/api/b/"}, False)]:
+                with self.subTest(route=route, mounts=mounts):
+                    self.assertEqual(coverage.listed(route, entries, mounts), expected)
+        # rest.stripPrefix("billing/") can come between a mount and a path without a method.
+        self.assertTrue(coverage.listed("deals", entries, {"/api/b/"}))
 
 
 class SpecEntries(unittest.TestCase):
@@ -149,6 +223,24 @@ class NamedCommands(unittest.TestCase):
         self.assertEqual(coverage.named_commands(commands, "blasto extra runs"), {"blasto extra"})
         self.assertEqual(coverage.named_commands(commands, "blasto extra, blasto extra run"), commands)
         self.assertEqual(coverage.named_commands(set(), "blasto extra"), set())
+
+
+class NamedPages(unittest.TestCase):
+    def test_names(self):
+        home, admin = "web/home/index.html", "web/admin/index.html"
+        cases = {
+            "Open web/home/index.html.": {home}, "Open `./home/index.html`": {home}, "(/Admin/index.html)": {admin},
+            json.dumps("Pages:\nweb/admin/index.html"): {admin}, f"{home}, {admin}": {home, admin},
+            "index.html": set(), "old/web/home/index.html": set(), "web/home/index.html.bak": set(),
+        }
+        for text, expected in cases.items():
+            with self.subTest(text):
+                self.assertEqual({f for f in (home, admin) if coverage.names_page(text, f, [home, admin])}, expected)
+
+    def test_unique_filename(self):
+        for text, expected in {"index.html": True, "home/index.html": False, "old-index.html": False}.items():
+            with self.subTest(text):
+                self.assertEqual(coverage.names_page(text, "web/admin/index.html", ["web/admin/index.html", "web/help.html"]), expected)
 
 
 class SpecReferences(unittest.TestCase):
@@ -255,6 +347,38 @@ class Enforcement(unittest.TestCase):
         self.spec("/api/admin/trust/audit", "/api/trust/usage")
         self.assertEqual(self.check()[0], 1)
         self.spec("/api/admin/trust/usage")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_each_route_table_needs_its_own_entries(self):
+        for name in "ab":
+            self.write(f"blasto/{name}.blasto", f'if (path.startsWith("/api/{name}/")) {{ if (key === "GET usage") {{}} }}')
+        self.spec("/api/a/usage", "/api/b/health")
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("GET usage under /api/b/ (blasto/b.blasto) is not listed", output)
+        self.assertNotIn("under /api/a/", output)
+        self.spec("/api/a/usage", "/api/b/usage")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_parameterized_prefix_matches_the_spec(self):
+        for source, path in [("/api/users/${id}/", "/api/users/{id}/reports"), ("/api/files/${id}/", "/api/files/:id/download")]:
+            with self.subTest(source):
+                self.write("blasto/routes.blasto", f"if (path.startsWith(`{source}`)) {{}}")
+                self.spec(path)
+                code, output = self.check()
+                self.assertEqual(code, 0, output)
+                self.spec("/api/listed", path.rpartition("/")[0])
+                self.assertEqual(self.check()[0], 1)
+
+    def test_screens_that_share_a_filename_need_their_paths(self):
+        self.write("web/home/index.html", "")
+        self.write("web/admin/index.html", "")
+        self.write("spec/screens.blastospec", json.dumps({"rule": "Open web/home/index.html."}))
+        code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("Screen web/admin/index.html", output)
+        self.assertNotIn("Screen web/home/index.html", output)
+        self.write("spec/screens.blastospec", json.dumps({"rule": "Open web/home/index.html or web/admin/index.html."}))
         self.assertEqual(self.check()[0], 0)
 
     def test_missing_spec_or_pointer_fails(self):
