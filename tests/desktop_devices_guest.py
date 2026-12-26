@@ -3,6 +3,7 @@ import array
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -33,6 +34,45 @@ def typed_prefix(text):
     if not text or not "blasto".startswith(text):
         raise ValueError("Unexpected USB keyboard input")
     return len(text)
+
+
+def display_mode(report):
+    """Read one active X11 output covering the whole screen at the origin."""
+    connected = [line for line in report.splitlines() if re.match(r"^\S+ connected\b", line)]
+    size = re.search(r"^Screen 0: .*?\bcurrent ([1-9]\d{0,3}) x ([1-9]\d{0,3}),", report)
+    if len(connected) != 1 or not size:
+        raise ValueError("Need a single connected output with a screen size")
+    match = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.-]*) connected (?:primary )?"
+                     r"([1-9]\d{0,3})x([1-9]\d{0,3})\+0\+0(?: |$)", connected[0])
+    if not match or match.groups()[1:] != size.groups():
+        raise ValueError("Active mode does not cover the screen")
+    return match[1], (int(match[2]), int(match[3]))
+
+
+def resize_check(run, interact):
+    """Exercise XRandR only in the verified live guest. Always attempt to restore."""
+    def command(*args):
+        return run(["xrandr", *args], text=True, check=True, timeout=15,
+                   env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                   stdout=subprocess.PIPE).stdout
+
+    def read():
+        return display_mode(command("--current"))
+
+    def change(size):
+        command("--output", output, "--mode", f"{size[0]}x{size[1]}")
+        if read() != (output, size):
+            raise RuntimeError("Guest did not switch to the requested resolution")
+
+    output, original = read()
+    if original == (800, 600):
+        raise ValueError("Start at a resolution other than 800x600")
+    try:
+        change((800, 600))
+        interact()
+    finally:
+        change(original)
+    interact()
 
 
 def input_check():
@@ -91,8 +131,10 @@ def input_check():
         Gtk.main_quit()
         return False
 
-    GLib.timeout_add_seconds(60, timeout)
+    timer = GLib.timeout_add_seconds(60, timeout)
     Gtk.main()
+    if entered:
+        GLib.source_remove(timer)
     window.destroy()
     if not entered:
         raise RuntimeError("Expected a USB click followed by the test word")
@@ -136,4 +178,6 @@ def playback():
 if __name__ == "__main__":
     verify_guest(sys.argv[1])
     input_check()
+    if sys.argv[2:] == ["--resize"]:
+        resize_check(subprocess.run, input_check)
     playback()

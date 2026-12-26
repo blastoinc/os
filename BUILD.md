@@ -262,6 +262,19 @@ The [runner](tests/desktop-devices.py) checks the local ISO checksum before and 
 
 Keep `out/desktop-ARCH/devices-*/` private. Each run uses a new directory with the guest console and the emulated playback. The [signal check](tests/desktop_devices.py) requires at least four 50 ms blocks at 440 Hz followed by four at 880 Hz, with both stereo channels matching each block. This tolerates scheduling pauses during software emulation. It does not measure dropout rate, latency, physical sound quality or microphone support.
 
+#### Change the display while LXQt is running
+
+Use the same live desktop media. Add `--resize` to check pointer and keyboard input during a resolution change. This test works on the guest's single virtual display and changes only the temporary session. Start in the default mode with 800 × 600 available.
+
+```sh
+python3 tests/desktop-devices.py amd64 --resize
+python3 tests/desktop-devices.py arm64 --resize
+```
+
+The test clicks an input field, types a word and submits it in the initial mode, at 800 × 600 and after restoring the original resolution. Each time, the QEMU frame must be complete and nonblank and its size must match the GTK root window. A window or panel can appear on an unfinished background. The test samples both sides of the stock wallpaper and waits for at least eight distinct colors on each side. On return, at least 40 of 48 samples must match the original. It tries up to 16 captures a second apart. The guest checks the active X11 output after each change. If input fails at the smaller size, the guest attempts to restore the original mode before exiting. A failed assertion stops the test. A forced VM shutdown discards the session.
+
+The same live ISO and HDA checks apply. The three screen captures stay next to the private log. A successful guest mode change leaves automatic resizing by the host window and vendor guest tools unverified.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
