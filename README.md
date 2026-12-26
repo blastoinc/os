@@ -53,7 +53,7 @@ Use Debian's signed Trixie repositories for the kernel, drivers and applications
 
 | Profile | Target contents | Idle RAM target | Installed disk target |
 | --- | --- | ---: | ---: |
-| Core | Console, networking, APT, diagnostics and recovery | ≤ 256 MiB | ≤ 3 GiB |
+| Core | Console, wired networking, APT, diagnostics and recovery | ≤ 256 MiB | ≤ 3 GiB |
 | Desktop | Core, LXQt, graphical setup and a closed browser | ≤ 768 MiB | ≤ 6 GiB |
 
 These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Use the optional [developer VM](BUILD.md#docker-engine-guest) for Docker Engine, Compose and Buildx. Both CPU builds passed an [offline container test](RESULTS.md#developer-vm).
