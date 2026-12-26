@@ -60,6 +60,21 @@ The live ISO SHA-256 was `6949337b43dc37b4cdb17d4c466485d971258f449b6579e2d969ea
 
 Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. These results do not qualify an installed Blasto OS system as a nested VM host or verify a commercial hypervisor.
 
+### Virtual Machine Manager inside Desktop
+
+Both [private Desktop previews](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) ran as offline QEMU guests. Each provided a second, software-emulated machine of the same CPU family on December 26, 2026 UTC. The outer guest used two vCPUs, 2.5 GiB of RAM and a disposable Btrfs disk. The inner guest used one vCPU, 384 MiB of RAM and a read-only test disk containing just a UEFI program.
+
+| Desktop guest | Inner machine | Firmware | Debian packages checked | Inner boot evidence |
+| --- | --- | --- | ---: | --- |
+| amd64 | q35, qemu64 | OVMF | 69 | `BLASTO_VM_HOST_amd64` |
+| ARM64 | virt, cortex-a57 | AAVMF | 67 | `BLASTO_VM_HOST_arm64` |
+
+The owner began without a system emulator, `virsh` or `virt-manager`. We verified the [per-user package set](VM-HOST.md#optional-graphical-management) against Debian's signed Trixie index and installed it from a read-only drive on a separate test overlay. The package simulation excluded the system daemon package and the default virtual network. APT's dependency check and `dpkg --audit` passed. The test used QEMU 10.0.13, libvirt 11.3.0, Virtual Machine Manager 5.0.0 and EFI firmware 2025.02.
+
+ARM64 had no KVM device and the adviser reported the limitation of the outer VM. The amd64 guest exposed a KVM device. Its presence alone cannot establish acceleration. We selected software emulation on both CPUs. The owner checked `virsh -c qemu:///session capabilities` and opened Connection Details in Virtual Machine Manager. The test then used `virsh create --paused` to start a temporary domain. It verified the running XML specified QEMU, one read-only disk, no network interface and no host-device passthrough before resuming. The firmware program wrote the expected marker to a serial file and shut down. No domain remained. The management window stayed open through the check. The outer VM shut down cleanly and both disk images passed `qemu-img check`.
+
+This checks the session window and firmware handoff. Creating a VM through the graphical wizard, using its graphical console, installing a full inner guest, ARM64 KVM and nested hardware acceleration still need direct tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
@@ -233,6 +248,23 @@ Read the full inventories for [Core amd64](evidence/drivers/core-amd64.json), [C
 **Try NVMe first on ARM64.** This kernel lacks VMware PVSCSI. Even an early driver cannot guarantee firmware will boot a particular disk. See the separate [QEMU controller trials](#guest-storage-controllers).
 
 **Physical Wi-Fi is unverified.** All four reports had an empty list of installed packages named `firmware-*`. Record the adapter model, required firmware, association and reconnection on each real computer. No device, physical GPU or commercial hypervisor passed a test just by appearing in the file inventory.
+
+### Offline Wi-Fi firmware check
+
+On December 25, 2026 UTC the [firmware checker](docs/WIFI-FIRMWARE.md) on an amd64 Linux build host used the `non-free-firmware` indexes from the Debian 13 release dated November 21. We tried all five example filenames with **both** CPU catalogs. Ten preparations and ten offline checks succeeded. Both catalogs selected the same architecture-independent (`all`) packages, version `20250410-2`. Each offline check authenticated the indexes, matched the package digest and found the requested regular file and its package notice.
+
+| Exact file under `/usr/lib/firmware/` | Debian package | Package bytes |
+| --- | --- | ---: |
+| `iwlwifi-ma-b0-gf-a0-89.ucode` | `firmware-iwlwifi` | 16,693,476 |
+| `ath10k/QCA6174/hw3.0/firmware-6.bin` | `firmware-atheros` | 29,474,828 |
+| `brcm/brcmfmac4350-pcie.bin` | `firmware-brcm80211` | 5,379,304 |
+| `mediatek/WIFI_RAM_CODE_MT7922_1.bin` | `firmware-mediatek` | 19,598,740 |
+| `rtw89/rtw8852a_fw.bin` | `firmware-realtek` | 2,859,648 |
+
+On December 26 we installed a fresh Core build with `blasto-hw` 0.6.0-1 on a disposable Btrfs disk for each CPU. The first owner boot had no network and one extra read-only data disk containing the Realtek package and indexes. Each guest verified that copy. Both rejected a one-byte change to a private copy and a missing filename. Neither installed the package. The package audit passed, and the owner signed in again without the data disk. The two guest disks passed `qemu-img check`.
+
+This checks the offline tool in QEMU. It cannot show that a particular device loads the file, that Wi-Fi works or that we can redistribute a package. The OS images contain neither the optional firmware downloads nor the private test drive.
+
 
 ## Guest storage controllers
 

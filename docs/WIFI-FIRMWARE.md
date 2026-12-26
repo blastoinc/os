@@ -4,6 +4,14 @@
 
 Use this with `blasto-hw` 0.6.0-1 or newer on Debian 13. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The earlier preview ZIPs use 0.5.0-1 and lack this command.
 
+## Check the connection first
+
+**Inside Parallels, VMware or another VM**, connect the virtual network adapter in the host application when you want internet access. Most guests see Ethernet even when the host uses Wi-Fi. If the guest has a working virtual connection, an absent wireless interface is normal. Leave the host's Wi-Fi firmware alone.
+
+**On Desktop with a wireless adapter**, open the network menu in the panel. Select a network you trust and enter any passphrase in the prompt. For a terminal menu, run `nmtui-connect`. Check the network name before saving a connection. A saved network profile may retain credentials. Do not put passphrases in shell commands, screenshots or shared logs. You can read the current software radio state with `nmcli radio wifi`.
+
+**Core** has wired networking and diagnostics. The standard Core image omits NetworkManager, its menus and `wpasupplicant`. Looking up a firmware package alone cannot add the missing connection tools. Use Desktop for the [tested NetworkManager workflow](../RESULTS.md#simulated-wi-fi-after-installation-and-recovery). Physical radios remain unverified.
+
 ## First identify the file
 
 1. Run `blasto-hw`. Check for hardware and software radio blocks. An absent interface alone cannot identify missing firmware.
@@ -28,7 +36,7 @@ Copy the entire `wifi-kit` folder to storage you control. The folder contains on
 
 ## On the disconnected computer
 
-Run the installed checker from a trusted system. From the directory containing the copied folder, run
+Run the installed checker from a trusted system. From the directory containing the copied folder, check it with this command.
 
 ```sh
 blasto-firmware amd64 rtw89/rtw8852a_fw.bin --verify wifi-kit

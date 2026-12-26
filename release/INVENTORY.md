@@ -108,6 +108,10 @@ The [guest source build](https://github.com/blastoinc/os/commit/59e60689be520bc1
 
 This establishes the source file match for these local builds. Redistribution still requires [license review](../LICENSING.md), source delivery and release signing.
 
+### Rebuild the Wi-Fi checker
+
+The [0.6.0-1 guest tool revision](https://github.com/blastoinc/os/commit/25d4c62fa151b166a83b8a330c02f995059188c9) includes the [offline firmware checker](../docs/WIFI-FIRMWARE.md). Its 122,880-byte local source archive had SHA-256 `8e03a39bd6aeb6e0601db9a5e5e21df6a476edc3d2de2f64117939642c5fbeef`. On December 25, 2026 UTC, preparation and a second build from the archive each matched all 23 generated Rust files, 46 native programs and both Debian packages. No firmware package is part of this source archive. Treat any separately obtained non-free firmware as a distinct license decision.
+
 ### Rebuild the tools with Rust notices
 
 The [0.6.1-1 source archive](https://github.com/blastoinc/os/commit/e092dbf236eb45bf61031886767379b5a3e460b7) was 133,120 bytes with SHA-256 `3a2ed86eb86b7e738987503458e524b7355f37813d3fb9f112c2ccc173f48e05`. Preparation and the independent build from that TAR each matched all 23 generated Rust files, 46 native programs and two Debian packages. The source scripts read [the upstream notices](../THIRD_PARTY_LICENSES.md#rust-standard-library-notices) from the pinned Rust 1.90.0 compiler at build time. Retain that compiler release with the build inputs.
