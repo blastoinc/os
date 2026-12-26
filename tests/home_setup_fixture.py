@@ -148,8 +148,7 @@ def dispatch(case):
     return 4
 
 
-def exercise(arch, case):
-    prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
+def exercise(arch, case, *, prefix):
     with patch.object(home_choice, "POLICY", (*prefix, ROOT / f"out/home-action-{arch}")), \
             patch.object(owner, "POLICY", (*prefix, ROOT / f"out/account-action-{arch}")):
         if case < 18:

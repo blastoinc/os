@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.native-arm.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check the host, compiler output and directly executed ARM64 tools against a reference build.",
   "inputs": {
-    "scenario": {"min":0,"max":40,"unit":"native-arm-case"}
+    "scenario": {"min":0,"max":58,"unit":"native-arm-case"}
   },
   "output": {"min":0,"max":1,"unit":"native-arm-result"},
   "examples": [
@@ -48,6 +48,24 @@
     {"id":"tcg-build","rule":"Propagate a media build failure.","inputs":{"scenario":37},"expected":0},
     {"id":"tcg-link","rule":"Refuse linked output directories.","inputs":{"scenario":38},"expected":0},
     {"id":"tcg-mixed","rule":"Do not mix accelerator requests.","inputs":{"scenario":39},"expected":0},
-    {"id":"tcg-invalid","rule":"Do not fall back on unknown input.","inputs":{"scenario":40},"expected":0}
+    {"id":"tcg-invalid","rule":"Do not fall back on unknown input.","inputs":{"scenario":40},"expected":0},
+    {"id":"account-action-source","rule":"Require generated Rust for account-action.","inputs":{"scenario":41},"expected":0},
+    {"id":"account-action-executable","rule":"Require the ARM64 executable for account-action.","inputs":{"scenario":42},"expected":0},
+    {"id":"engine-choice-source","rule":"Require generated Rust for engine-choice.","inputs":{"scenario":43},"expected":0},
+    {"id":"engine-choice-executable","rule":"Require the ARM64 executable for engine-choice.","inputs":{"scenario":44},"expected":0},
+    {"id":"efi-action-source","rule":"Require generated Rust for efi-action.","inputs":{"scenario":45},"expected":0},
+    {"id":"efi-action-executable","rule":"Require the ARM64 executable for efi-action.","inputs":{"scenario":46},"expected":0},
+    {"id":"firmware-action-source","rule":"Require generated Rust for firmware-action.","inputs":{"scenario":47},"expected":0},
+    {"id":"firmware-action-executable","rule":"Require the ARM64 executable for firmware-action.","inputs":{"scenario":48},"expected":0},
+    {"id":"home-action-source","rule":"Require generated Rust for home-action.","inputs":{"scenario":49},"expected":0},
+    {"id":"home-action-executable","rule":"Require the ARM64 executable for home-action.","inputs":{"scenario":50},"expected":0},
+    {"id":"storage-action-source","rule":"Require generated Rust for storage-action.","inputs":{"scenario":51},"expected":0},
+    {"id":"storage-action-executable","rule":"Require the ARM64 executable for storage-action.","inputs":{"scenario":52},"expected":0},
+    {"id":"kernel-action-source","rule":"Require generated Rust for kernel-action.","inputs":{"scenario":53},"expected":0},
+    {"id":"kernel-action-executable","rule":"Require the ARM64 executable for kernel-action.","inputs":{"scenario":54},"expected":0},
+    {"id":"install-source","rule":"Require generated Rust for install.","inputs":{"scenario":55},"expected":0},
+    {"id":"install-executable","rule":"Require the ARM64 executable for install.","inputs":{"scenario":56},"expected":0},
+    {"id":"recovery-source","rule":"Require generated Rust for recovery.","inputs":{"scenario":57},"expected":0},
+    {"id":"recovery-executable","rule":"Require the ARM64 executable for recovery.","inputs":{"scenario":58},"expected":0}
   ]
 }

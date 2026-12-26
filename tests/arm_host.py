@@ -1,4 +1,4 @@
-"""Compare compiler output, then measure selected programs on an ARM64 Linux host."""
+"""Compare compiler output, then measure all current Blasto programs on an ARM64 Linux host."""
 import hashlib
 import os
 from pathlib import Path
@@ -8,25 +8,34 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
-# Only direct Blasto decisions and the unprivileged guest-report collector.
-# Keep test and executable selection independent of both spec inputs and the workflow.
+# Fix the operation and executable lists here. Neither the workflow inputs nor
+# examples in a spec choose what runs on the host.
 POLICIES = {
-    "apps-common-catalog": "common-app",
-    "apps-selection": "app-choice",
-    "apps-stack-action": "stack-action",
-    "docker-preview": "engine",
-    "hardware-wifi": "adviser",
-    "install-action": "install-action",
-    "install-guest-check": "guest-check",
-    "install-target": "plan-fixture",
-    "recovery-checkpoint": "snapshot",
-    "recovery-transaction": "transaction",
-    "release-download": "download",
-    "resources-budget": "budget",
-    "resources-live": "budget",
-    "vm-host": "virtualization",
-    "windows-action": "windows-action",
+    "account-local": ("account-action",),
+    "apps-common-catalog": ("common-app",),
+    "apps-selection": ("app-choice",),
+    "apps-stack-action": ("stack-action",),
+    "docker-preview": ("engine",),
+    "docker-setup": ("engine-choice", "app-choice", "transaction"),
+    "efi-recovery": ("efi-action",),
+    "hardware-firmware": ("firmware-action",),
+    "hardware-wifi": ("adviser",),
+    "install-action": ("install-action",),
+    "install-encrypted-home": ("home-action", "account-action"),
+    "install-guard": ("install-action", "storage-action"),
+    "install-guest-check": ("guest-check",),
+    "install-target": ("plan-fixture",),
+    "kernel-menu": ("kernel-action",),
+    "recovery-checkpoint": ("snapshot",),
+    "recovery-transaction": ("transaction",),
+    "release-download": ("download",),
+    "resources-budget": ("budget",),
+    "resources-live": ("budget",),
+    "tools-read-only": ("install", "recovery"),
+    "vm-host": ("virtualization",),
+    "windows-action": ("windows-action",),
 }
+TOOLS = frozenset(tool for group in POLICIES.values() for tool in group)
 
 
 def require(ok, message):
@@ -36,7 +45,7 @@ def require(ok, message):
 
 def generated(folder):
     files = sorted(folder.glob("*.rs"))
-    require(set(POLICIES.values()) <= {p.stem for p in files}, "Incomplete compiler output.")
+    require(TOOLS <= {p.stem for p in files}, "Incomplete compiler output.")
     result = hashlib.sha256()
     for path in files:
         require(re.fullmatch(r"[a-z][a-z0-9-]*\.rs", path.name) and not path.is_symlink() and
@@ -64,9 +73,36 @@ def check(folder, expected, *, system, machine, uid, euid, prefix, compiler):
             "Generated Rust differs from the reference build.")
     require(compiler is not None, "Missing Blasto compiler.")
     executable(Path(compiler), "blasto")
-    for tool in sorted(set(POLICIES.values())):
+    for tool in sorted(TOOLS):
         path = folder / (tool + "-arm64")
         executable(path, tool)
+
+
+class Launches:
+    """Count direct executable paths in this test process. Never save arguments."""
+
+    def __init__(self, folder, target):
+        self.names = {str(folder / f"{tool}-{target}"): tool for tool in TOOLS}
+        self.seen = set()
+
+    def begin(self):
+        self.seen.clear()
+
+    def __call__(self, event, args):
+        if event == "subprocess.Popen":
+            name = self.names.get(os.fsdecode(args[0]))
+            if name is not None:
+                self.seen.add(name)
+
+    def verify(self, required):
+        missing = set(required) - self.seen
+        require(not missing, "Missing direct launches for " + ", ".join(sorted(missing)))
+
+
+def observe(target):
+    launches = Launches(OUT, target)
+    sys.addaudithook(launches)
+    return launches
 
 
 def main(args):
@@ -80,9 +116,10 @@ def main(args):
     check(OUT, args[1], system=host.sysname, machine=host.machine, uid=os.getuid(),
           euid=os.geteuid(), prefix=specs.TARGETS["arm64"], compiler=shutil.which("blasto"))
     print("Matched the reference Rust output. Running ARM64 binaries directly.", flush=True)
+    launches = observe("arm64")
     for name in POLICIES:
-        specs.measure(ROOT / "spec" / (name + ".blastospec"), "arm64")
-    print(f"Native ARM64 checks passed for {len(POLICIES)} operations.")
+        specs.measure(ROOT / "spec" / (name + ".blastospec"), "arm64", launches=launches)
+    print(f"Native ARM64 checks passed for {len(POLICIES)} operations and {len(TOOLS)} programs.")
 
 
 if __name__ == "__main__":

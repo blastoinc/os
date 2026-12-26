@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "operation": "os.build.native-execution.v1",
+  "revision": 1,
+  "purpose": "Count direct process launches for one native suite and reject missing executable evidence.",
+  "inputs": {
+    "scenario": {"min":0,"max":10,"unit":"launch-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"launch-result"},
+  "examples": [
+    {"id":"direct","rule":"Record a direct launch by its absolute executable path.","inputs":{"scenario":0},"expected":1},
+    {"id":"emulated","rule":"An ARM command passed as an argument to QEMU cannot count as direct.","inputs":{"scenario":1},"expected":0},
+    {"id":"shell","rule":"An ARM command passed in a shell argument cannot count as direct.","inputs":{"scenario":2},"expected":0},
+    {"id":"other-cpu","rule":"Do not count a launch for another architecture.","inputs":{"scenario":3},"expected":0},
+    {"id":"path-search","rule":"Do not credit a bare filename resolved through PATH.","inputs":{"scenario":4},"expected":0},
+    {"id":"other-folder","rule":"Do not credit the same basename outside the build directory.","inputs":{"scenario":5},"expected":0},
+    {"id":"other-event","rule":"Ignore an unrelated audit event.","inputs":{"scenario":6},"expected":0},
+    {"id":"two-programs","rule":"Require both direct launches for a two-command report.","inputs":{"scenario":7},"expected":0},
+    {"id":"bytes","rule":"Recognize a direct launch reported as a byte path.","inputs":{"scenario":8},"expected":1},
+    {"id":"separate","rule":"Do not carry launch evidence from an earlier operation.","inputs":{"scenario":9},"expected":0},
+    {"id":"both","rule":"Require and observe launches of both command reporters.","inputs":{"scenario":10},"expected":1}
+  ]
+}

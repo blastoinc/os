@@ -28,7 +28,7 @@ class Formatted(Exception):
     """Stop the simulated installation before any mounts."""
 
 
-def guard(arch, scenario):
+def guard(arch, scenario, *, prefix):
     models = {
         8: ("qemu", "vda", "", "", "BLASTO-TARGET"),
         9: ("kvm", "vda", "", "", ""),
@@ -39,7 +39,6 @@ def guard(arch, scenario):
     if scenario in models:
         return int(not target.supported(*models[scenario]))
     tool = Path(__file__).resolve().parents[1] / "out" / f"install-action-{arch}"
-    prefix = [] if arch == "amd64" else ["qemu-aarch64", "-L", os.getenv("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")]
     size = 4 * 1024**3
     disk = target.Disk("vda", "aabbccdd", size, "VirtIO", "core", "254:0",
                        "occupied" if scenario == 7 else "candidate", "qemu", 41)

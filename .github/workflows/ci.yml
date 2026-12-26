@@ -147,7 +147,13 @@ jobs:
           test "$(uname -m)" = aarch64
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils
+          # The firmware tests verify a temporary signed Debian index before boot tests.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o sqv.deb \
+            https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_arm64.deb
+          echo "feb611506f420594bf767b1a8748429802ff4f324536ab1154bcc61478b9a8b6  sqv.deb" | sha256sum -c -
+          sudo apt-get install -y ./sqv.deb
           rustup toolchain install 1.90.0 --profile minimal --target x86_64-unknown-linux-gnu
           echo "RUSTUP_TOOLCHAIN=1.90.0" >> "$GITHUB_ENV"
           compiler="$RUNNER_TEMP/compiler"
@@ -173,10 +179,6 @@ jobs:
             qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
             xorriso squashfs-tools e2fsprogs cpio gzip xz-utils
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o sqv.deb \
-            https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_arm64.deb
-          echo "feb611506f420594bf767b1a8748429802ff4f324536ab1154bcc61478b9a8b6  sqv.deb" | sha256sum -c -
-          sudo apt-get install -y ./sqv.deb
           curl -fsSL --retry 3 -o archive.deb \
             https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
           echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  archive.deb" | sha256sum -c -
