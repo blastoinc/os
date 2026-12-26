@@ -511,7 +511,7 @@ RUNNERS = {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
     "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
-        "scenario": span("coverage-case", 54),
+        "scenario": span("coverage-case", 58),
     }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,

@@ -549,11 +549,14 @@ def code_routes(root):
 
 
 def cli_commands(root):
+    """Commands that a help line in a string names. A line in a comment can document a command that is gone."""
     commands = set()
     for file in walk(root):
         if file.suffix not in {".rs", ".blasto"}:
             continue
-        for m in re.finditer(r"^ {2}blasto ([a-z][a-z-]*(?: [a-z][a-z-]*)?)", read(file) or "", re.M):
+        text = read(file) or ""
+        text = blasto_code(text) if file.suffix == ".blasto" else strip_comments(text, file.suffix)
+        for m in re.finditer(r"^ {2}blasto ([a-z][a-z-]*(?: [a-z][a-z-]*)?)", text, re.M):
             if all(len(w) >= 2 for w in m.group(1).split(" ")):
                 commands.add("blasto " + m.group(1))
     return commands

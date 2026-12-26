@@ -159,6 +159,12 @@ def prepare(scenario, root, repos):
         if scenario == 54:
             write(SETTINGS, '{"coverage_check": "required",')
         return {"GITHUB_ACTIONS": "true"}, []
+    if scenario in (55, 56):
+        write("src/help." + ("blasto" if scenario == 55 else "rs"), "/* Retired:\n  blasto extra\n*/")
+    if scenario == 57:
+        write("src/help.blasto", "const help = `/*\n  blasto extra\n*/`;")
+    if scenario == 58:
+        write("src/help.rs", 'const HELP: &str = "/*\n  blasto extra\n*/";')
     return {}, []
 
 

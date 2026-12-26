@@ -261,6 +261,38 @@ class SpecEntries(unittest.TestCase):
             self.assertEqual(set(coverage.code_routes(root)), {"PUT /api/files", "GET /api/list"})
 
 
+class ImplementedCommands(unittest.TestCase):
+    def commands(self, name, source):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / name).write_text(source, encoding="utf-8")
+            return coverage.cli_commands(Path(directory))
+
+    def test_commands_in_comments_are_not_implemented(self):
+        cases = [(name, source) for name in ["a.rs", "a.blasto"] for source in [
+            "/*\n  blasto removed\n*/",
+            "/**\n  blasto removed\n  blasto removed run\n */\n",
+            "//   blasto removed\n  // blasto removed\n",
+            "// don't\n/* it's \"\n  blasto removed\n*/",
+        ]]
+        cases.append(("a.rs", "/* a /* b */\n  blasto removed\n*/"))  # Rust comments nest.
+        for name, source in cases:
+            with self.subTest(name=name, source=source):
+                self.assertEqual(self.commands(name, source), set())
+
+    def test_commands_in_help_strings_are_implemented(self):
+        cases = {
+            "a.blasto": ["const help = `\n  blasto real\n`;", 'const help = "\n  blasto real\n";',
+                         "const help = `https://x /*\n  blasto real\n*/`;"],
+            "a.rs": ['const HELP: &str = "\n  blasto real\n";', 'const HELP: &str = "\\\n  blasto real\n";',
+                     'const HELP: &str = r#"\n  blasto real "a"\n"#;', 'const HELP: &str = "https://x /*\n  blasto real\n*/";'],
+        }
+        for name, sources in cases.items():
+            for source in sources:
+                for text in [source, "/*\n  blasto removed\n*/\n" + source + "\n/*\n  blasto removed\n*/"]:
+                    with self.subTest(name=name, source=text):
+                        self.assertEqual(self.commands(name, text), {"blasto real"})
+
+
 class NamedCommands(unittest.TestCase):
     def test_complete_names(self):
         cases = {
@@ -480,6 +512,21 @@ class Enforcement(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 1, output)
         self.assertIn("/api/extra (src/routes.ts) is not listed", output)
+
+    def test_commented_command_does_not_need_a_spec(self):
+        sources = {"src/help.rs": 'const HELP: &str = "\n  blasto extra\n";', "src/help.blasto": "const help = `\n  blasto extra\n`;"}
+        for name, source in sources.items():
+            with self.subTest(name):
+                self.write(name, "/*\n  blasto removed\n*/")
+                code, output = self.check()
+                self.assertEqual(code, 0, output)
+                self.assertNotIn("blasto removed", output)
+                self.write(name, "/*\n  blasto removed\n*/\n" + source)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("CLI command 'blasto extra'", output)
+                self.assertNotIn("blasto removed", output)
+                (self.root / name).unlink()
 
     def test_other_method_on_a_listed_path_fails(self):
         self.write("blasto/routes.blasto", 'if (action === "POST /api/listed") {}')
