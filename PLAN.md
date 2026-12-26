@@ -55,6 +55,8 @@ The [automated Desktop trials](RESULTS.md#desktop-on-an-nvme-disk) each used two
 
 These runs used about 59 minutes of machine time combined. They exclude downloads and optional software. They do not predict the speed of a native hypervisor or the attention it will require.
 
+The [Core console installation and recovery trial](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) ran on a separate x86-64 Linux host with KVM. Setup, two disk starts, rollback and the restored start took **72.5 seconds** altogether. This excludes the build and live boots. The edition, storage, host and tests differ from the Desktop trials above.
+
 ### What to budget for VM testing
 
 Choose one row. Each larger scope includes the smaller ones. The assumption is 30–60 minutes of active work per clean installation with the hypervisor installed and media already downloaded.

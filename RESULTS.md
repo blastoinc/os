@@ -77,7 +77,7 @@ These tests produced no public downloads. ARM64 KVM, nested acceleration, physic
 
 #### Installing Core and restoring a checkpoint with KVM
 
-On December 26, 2026 UTC an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). It verified two live starts with software emulation and two more with KVM. The accelerated live starts took 9.8 and 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
+On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
 
 | Stage | Elapsed |
 | --- | ---: |
@@ -86,9 +86,9 @@ On December 26, 2026 UTC an [amd64 Linux runner](https://github.com/blastoinc/os
 | Sign in again and verify both files | 14.0 s |
 | Restore the checkpoint from the original ISO | 9.3 s |
 | Boot the restored system and confirm that only the home file survived | 14.0 s |
-| **Sum of the five stage times** | **72.4 s** |
+| **Total for the five stages** | **72.5 s** |
 
-Stage times come from the start and pass lines in the job log, rounded to tenths of a second. They include guest startup and shutdown. The sum excludes provisioning, building the ISO, the live trials and time between stages. This is machine time for an automated console test. A graphical VM setup on a Mac or Windows PC requires its own timing.
+The job log records a start and a pass for each stage, including guest startup and shutdown. We summed the five durations before rounding to tenths of a second. The total excludes provisioning, building the ISO, the live trials and time between stages. This is machine time for an automated console test. A graphical VM setup on a Mac or Windows PC requires its own timing.
 
 The final QCOW2 check passed and the ISO retained SHA-256 `24fb96f55b88bcb722255dd63a9c78e9ade25e0606065b4b70a703c6bc72fffb`. The test discarded its temporary disk. No image was published. This trial used the Core console edition. ARM64 KVM, Desktop with KVM, nested hardware acceleration and physical hardware require separate testing.
 
