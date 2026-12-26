@@ -67,6 +67,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Power interruption during restore](recovery-restore-interruption.blastospec) | Check both root trees and home after a stop | QEMU controls, checkpoint identity and data markers |
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
+| [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
 | [Desktop devices](live-devices.blastospec) | Check USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
@@ -193,6 +194,10 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Optional VM hosting
 
 [os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
+
+### Owner desktop captures
+
+[os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
 
 ### Wi-Fi firmware
 
