@@ -302,7 +302,9 @@ After the final image check, look for `out/installed-PROFILE-ARCH.json`. The rep
 
 #### Collect a Debian reference
 
-Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Use temporary credentials and discard the test disk afterwards.
+Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.
+
+For a graphical run, confirm one sign-in and shut down before starting the five measurements. Debian’s SDDM greeter can remember the username. Check which field has focus and wait for the sign-in window to paint fully before typing. On each measured boot, verify a complete LXQt session using the same [readiness checks](tests/installed-sample). Discard an interrupted series and record the reason for repeating it.
 
 Match the profile, architecture, virtual disk size, QEMU machine type, two virtual CPUs, 2,560 MiB RAM and UEFI settings. Remove the installation media and network adapter for measurements. Verify the account once. For each of five subsequent cold boots, time QEMU launch through console sign-in and, for Desktop, a sign-in to LXQt. Pass the [sampling script](tests/installed-sample) to the serial session and invoke it there as the test account.
 
@@ -313,12 +315,25 @@ bash installed-sample arm64 desktop debian
 
 Pick one command per VM and substitute the matching CPU and profile. Stop timing at `BLASTO_SAMPLE_READY` and collect the sample through `BLASTO_SAMPLE_DONE`. The same 120-second window and CPU counters apply to both distributions. The Debian mode reads kernel and filesystem statistics directly without installing Blasto tools. It requires ext4 and checks the Debian version. The [reader](tests/installed_metrics.py) accepts these records with `source="debian"`. Keep them separate from the Btrfs measurements and record the package selection, storage layout, shutdown method and any remaining differences.
 
+#### Compare the Desktop package lists
+
+Before timing the Debian guest, record its package-list digest and installed package sizes. Run the first command unchanged to match the [input hashes](evidence/input-digests.csv). It includes every entry returned by dpkg. The second command keeps only installed packages. Keep its output off the measured filesystems.
+
+```sh
+dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' | LC_ALL=C sort | sha256sum
+dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${source:Package}\t${Installed-Size}\t${db:Status-Status}\n' |
+  awk -F '\t' '$6 == "installed"' | LC_ALL=C sort
+```
+
+Compare binary names with the `disk` rows in the matching [Blasto inventory](release/INVENTORY.md). An exact match also requires the same version and architecture. For the [size breakdown](RESULTS.md#which-desktop-packages-differ), verify name, version, architecture, source and declared size in the matching signed Debian indexes. Include the `non-free-firmware` index if Debian selected CPU firmware. Keep source packages installed on both Debian desktops and absent from both Blasto desktops. Sum `Installed-Size` in KiB per source and CPU. Rank by the two CPU totals combined and divide each CPU total by 1,024 for MiB. These figures estimate installed files. Use the separate filesystem readings for actual disk use.
+
 #### Rebuild the comparison tables
 
 After `scripts/build-tools` on the amd64 build host, run the [comparison tool](tests/compare_installed.py) on the exported readings.
 
 ```sh
-python3 tests/compare_installed.py out/installed-boots.csv
+python3 tests/compare_installed.py evidence/installed-boots.csv
+python3 tests/compare_installed.py evidence/earlier-installed-boots.csv
 ```
 
 The first table gives exact median RAM in KiB. The second table rounds to tenths of a MiB. Use the per-boot decisions for the count within both limits. A median can hide an occasional miss.
