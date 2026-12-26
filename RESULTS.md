@@ -1,6 +1,12 @@
 # Debian guest evidence
 
-Tested on **December 25, 2026 UTC** on a Linux x86-64 build host using QEMU 10.0.13 software emulation. These are development tests. Each guest uses a private copy of an official Debian 13 generic image from [20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/). The [image pins](vm/images.sha512) and [signed repository metadata and package pins](vm/sources.sha256) identify the base. Optional profile packages also come from Debian's signed package indexes.
+These results describe individual development builds. A QEMU pass applies to the guest and settings tested. See the [release plan](PLAN.md#work-remaining-for-the-first-release) for tests still needed in Parallels, VMware and Hyper-V and on physical machines.
+
+[Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+
+## Initial guest tests
+
+We ran the first tests below on **December 25, 2026 UTC** on a Linux x86-64 build host using QEMU 10.0.13 software emulation. Each guest in this table uses a private copy of an official Debian 13 generic image from [20261217-2695](https://cloud.debian.org/images/cloud/trixie/20261217-2695/). The [image pins](vm/images.sha512) and [signed repository metadata and package pins](vm/sources.sha256) identify the base. Optional profile packages also come from Debian's signed package indexes.
 
 | Guest | amd64 | arm64 |
 | --- | --- | --- |
@@ -69,6 +75,23 @@ The live boots ran offline. Each runner recorded its ISO digest before the first
 
 These tests produced no public downloads. ARM64 KVM, nested acceleration, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
 
+#### Installing Core and restoring a checkpoint with KVM
+
+On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
+
+| Stage | Elapsed |
+| --- | ---: |
+| Set up Core after cancellation | 21.7 s |
+| Sign in from disk and create test files | 13.4 s |
+| Sign in again and verify both files | 14.0 s |
+| Restore the checkpoint from the original ISO | 9.3 s |
+| Boot the restored system and confirm that only the home file survived | 14.0 s |
+| **Total for the five stages** | **72.5 s** |
+
+The job log records a start and a pass for each stage, including guest startup and shutdown. We summed the five durations before rounding to tenths of a second. The total excludes provisioning, building the ISO, the live trials and time between stages. This is machine time for an automated console test. A graphical VM setup on a Mac or Windows PC requires its own timing.
+
+The final QCOW2 check passed and the ISO retained SHA-256 `24fb96f55b88bcb722255dd63a9c78e9ade25e0606065b4b70a703c6bc72fffb`. The test discarded its temporary disk. No image was published. This trial used the Core console edition. ARM64 KVM, Desktop with KVM, nested hardware acceleration and physical hardware require separate testing.
+
 #### Earlier host checks
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
@@ -108,7 +131,32 @@ The owner began without a system emulator, `virsh` or `virt-manager`. We verifie
 
 ARM64 had no KVM device and the adviser reported the limitation of the outer VM. The amd64 guest exposed a KVM device. Its presence alone cannot establish acceleration. We selected software emulation on both CPUs. The owner checked `virsh -c qemu:///session capabilities` and opened Connection Details in Virtual Machine Manager. The test then used `virsh create --paused` to start a temporary domain. It verified the running XML specified QEMU, one read-only disk, no network interface and no host-device passthrough before resuming. The firmware program wrote the expected marker to a serial file and shut down. No domain remained. The management window stayed open through the check. The outer VM shut down cleanly and both disk images passed `qemu-img check`.
 
-This checks the session window and firmware handoff. Creating a VM through the graphical wizard, using its graphical console, installing a full inner guest, ARM64 KVM and nested hardware acceleration still need direct tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+That first test covered the session window and firmware. The next test exercised a full guest.
+
+### Running Core inside Desktop
+
+On each CPU we installed the [private Core and Desktop previews](#private-previews-with-common-apps) on separate virtual disks. Desktop had a local owner. Core used the unprivileged, disposable sign-in option. Both systems started twice. We shut them down, checked the disks and saved read-only copies. The next phase used fresh overlays on the Desktop installation.
+
+We installed the [graphical manager packages](VM-HOST.md#optional-graphical-management) from the verified local Debian repository. We checked the package plan, the installed packages, the user connection and the [VM host report](VM-HOST.md#check-the-running-system). We ran `virt-host-validate qemu` as the owner. Its overall exit status covers multiple host checks. The KVM listing comes from `virsh -c qemu:///session capabilities`.
+
+| Desktop and Core | Date (UTC) | Inner hardware | Owner and KVM device | KVM listed | Validation exit | Disk boots |
+| --- | --- | --- | --- | --- | --- | ---: |
+| amd64 | 2026-12-26 | q35, qemu64, OVMF | Account has access | Yes | Zero | 2 of 2 |
+| arm64 | 2026-12-26 | virt, Cortex-A57, AAVMF | No device | No | Nonzero | 2 of 2 |
+
+An automated test drove the installed [Virtual Machine Manager wizard](VM-HOST.md#import-a-disposable-core-disk) and selected the option to import a disk. We used the wizard’s XML editor to set the test devices before starting the machine. Each running domain used QEMU software emulation with one virtual CPU, 768 MiB of RAM, UEFI, one writable 4 GiB VirtIO disk, VirtIO video and keyboard, and a VNC console listening only on loopback. Both the outer and inner VMs ran offline. The inner guest had no network adapter, host devices or shared folders.
+
+One early ARM64 attempt could not open the serial console. In later attempts each CPU timed out once waiting for serial output. With blocking reads we saw the kernel start. The x86-64 test then stopped making progress during startup. The ARM64 viewer lost its D-Bus connection and the kernel reported a timeout. We ended both runs without confirming sign-in.
+
+In the completed trials, we kept the main manager window open as the wizard closed. We also tied the inner clock to emulated instructions with QEMU’s `-icount shift=3,align=off,sleep=off` option on both CPUs. Several test settings changed between attempts. These results establish the [recorded configuration](VM-HOST.md#import-a-disposable-core-disk) only. They cannot establish ordinary startup times or a single cause for the earlier failures.
+
+On each start the serial test checked the CPU, UEFI, EFI filesystem, separate Btrfs system and home subvolumes, package audit and ordinary account permissions. The test typed a command in the graphical console to create a file in the home directory, then confirmed it through the separate serial console. The second boot checked that file and a separate system marker, then used the keyboard again to create another file. Each guest powered off through ACPI and passed a disk check after both starts. The original disk hashes stayed unchanged.
+
+**Separate x86-64 KVM attempt.** The owner tried the earlier 8 MiB read-only UEFI test disk in a separate 384 MiB VM, using QEMU directly. The outer Desktop still ran under software emulation. With `-accel kvm -cpu host`, the inner QEMU monitor (QMP) reported KVM present and enabled, then accepted the command to run. The outer console closed before we received a boot confirmation or a final disk check for this attempt. We could not establish why. The protected source images passed their checks again.
+
+For comparison we repeated the firmware test on a fresh outer overlay with `-accel tcg,thread=single -cpu qemu64`. QMP reported KVM disabled. The UEFI program produced the expected marker, both machines shut down, and the media and disk checks passed. This shows the test can observe a firmware boot. We still need a successful nested KVM boot on a hardware-accelerated host.
+
+The test imported an already installed console system. Installing from an ISO inside Virtual Machine Manager and running a second graphical desktop remain untested. Neither the KVM device nor the capability listing proves acceleration. Both levels used software emulation throughout the full Core tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
 
 ### Emulated USB boot
 
@@ -836,9 +884,136 @@ The test ran the Blasto adviser as UID 65534 with a read-only root, a read-only 
 
 Two earlier ARM64 starts stalled in AAVMF before GRUB under concurrent emulation. Another paused run timed out during boot. The complete ARM64 exercise passed with both virtual CPUs on one TCG thread and no pause. No vendor hypervisor or performance claim follows from this run.
 
+## Installed footprints compared with Debian
+
+Each row below covers five cold boots of a newly installed system in offline QEMU. We measured this [private preview](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) and two standard Debian 13 installations per architecture on December 25–26, 2026 UTC. [All 40 readings](evidence/installed-boots.csv) use the same [readiness and two-minute idle checks](BUILD.md#measure-an-installed-btrfs-guest). A negative disk figure means fewer used blocks. A positive RAM difference means Blasto OS used more memory than Debian.
+
+The limits are 256 MiB of RAM and 3 GiB of storage for Core, 768 MiB and 6 GiB for Desktop. The count uses **unrounded KiB** from each boot. A value within a limit after rounding can still exceed it.
+
+Both Desktop installations and ARM64 Core met the storage and idle RAM targets on every measured start. The x86-64 Core median exceeded its RAM target by 8 KiB. All 20 Blasto boots met their disk target.
+
+![Median disk and RAM use in MiB for both editions on each CPU. The tables below give the differences, ranges and misses.](evidence/installed-resources.svg)
+
+| Profile and CPU | Disk difference | RAM difference (MiB) | Blasto median RAM (KiB) | Blasto boots within both limits |
+| --- | ---: | ---: | ---: | ---: |
+| Core amd64 | -52.0% | +74.2 | 262,152 | 2 of 5 |
+| Core arm64 | -54.9% | +43.0 | 175,524 | 5 of 5 |
+| Desktop amd64 | -77.6% | -102.3 | 403,324 | 5 of 5 |
+| Desktop arm64 | -76.1% | -96.7 | 307,152 | 5 of 5 |
+
+### Individual runs and variation
+
+Numbers below give the median and the range from lowest to highest. Ready time includes boot and login. RAM is `MemTotal − MemAvailable`. The CPU column shows busy time over the final ten seconds. The second Blasto OS amd64 Desktop boot reached **52.1%** in that window. Debian Desktop reached **51.34%** on the second amd64 boot and **52.18%** on the third ARM64 boot. We kept all three readings. The samples do not identify the processes responsible or establish a common cause.
+
+| Profile and CPU | System | Ready (s) | RAM (MiB) | Disk (MiB) | Swap (MiB) | CPU (%) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Core amd64 | Blasto OS | 67.22 (59.46–90.04) | 256.0 (225.9–258.1) | 448.7 (448.7–448.7) | 0 | 0.40 (0.30–0.65) |
+| Core amd64 | Debian 13 | 45.72 (43.88–47.63) | 181.9 (172.2–246.3) | 935.8 (935.8–935.9) | 0 | 0.40 (0.30–10.51) |
+| Core arm64 | Blasto OS | 78.52 (69.44–90.91) | 171.4 (166.8–176.3) | 470.3 (470.3–474.1) | 0 | 1.40 (0.75–3.07) |
+| Core arm64 | Debian 13 | 135.61 (110.02–179.47) | 128.4 (122.0–133.3) | 1,042.0 (1,041.9–1,042.0) | 0 | 1.56 (0.70–4.45) |
+| Desktop amd64 | Blasto OS | 90.41 (88.30–111.18) | 393.9 (387.2–417.4) | 994.7 (985.3–994.7) | 0 | 1.00 (0.30–52.10) |
+| Desktop amd64 | Debian 13 | 104.19 (102.10–107.17) | 496.2 (486.0–515.4) | 4,438.6 (4,438.5–4,438.7) | 0 | 0.55 (0.45–51.34) |
+| Desktop arm64 | Blasto OS | 154.31 (115.69–159.86) | 300.0 (293.0–303.1) | 1,071.2 (1,071.1–1,071.2) | 0 | 0.70 (0.65–2.01) |
+| Desktop arm64 | Debian 13 | 145.41 (142.36–148.30) | 396.7 (389.3–411.3) | 4,482.9 (4,482.7–4,491.0) | 0 | 0.55 (0.25–52.18) |
+
+### What went into the comparison
+
+- We gave each machine two emulated CPUs, 2,560 MiB of RAM and UEFI. Core used a 4 GiB VirtIO disk and Desktop an 8 GiB one. QEMU used q35 with OVMF for x86-64 and virt with AAVMF for ARM64. Each row uses a separate initial installation. The five measured starts share that installation, including the files left by earlier sessions.
+- Blasto OS used the [Common Apps preview](#private-previews-with-common-apps), Linux 6.12.122, Btrfs with a read-only baseline checkpoint, a local owner and no optional downloads. The four stock Debian 13.8 systems used Debian Installer, Linux 6.12.117 and ext4. The signed Debian Trixie archive was dated November 21, 2026. These are two different system configurations. We cannot attribute the differences to one package, kernel setting or filesystem.
+- We selected standard system utilities for the Debian console reference and added the LXQt desktop task for the graphical one. The table records all installed `task-*` packages. Both Debian desktops passed a package audit with `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` installed. We repeated the installations after earlier attempts lacked LXQt or packages for applications and guest integration. Those attempts contribute no samples to the comparison. Blasto OS omits the SSH server and Docker by default. Desktop uses Openbox, Firefox ESR and a small set of utilities. The Debian LXQt task uses Xfwm4 and includes additional applications.
+- We verified each local account before timing any boots. All measured boots ran without a network interface or setup media. The timer covers launch through console sign-in and the desktop session check where applicable. Blasto OS used the local keyboard login for LXQt. Debian used SDDM. Its timing includes a four-second pause after the greeter appears as a process, checks for a stable screen and password focus, and 80 ms per key for the password and Enter (about 2.6 seconds). On ARM64 the screen could still be black when the process started. Two attempts timed out before the session was ready. We discarded both, checked sign-in on a separate boot and restarted the five-boot series. A separate untimed amd64 login stopped on a one-level change in a white pixel. We confirmed the form visually and treated gray levels 254 and 255 as white in the username comparison. On subsequent boots SDDM had already filled in the username. We checked the name and left it in place. We shut down each VM after each measurement. QEMU emulation and concurrent host work affect the timings. Do not use them to estimate how long a Mac or PC will take to start.
+- Disk use is the sum of used blocks across the relevant filesystems. The measurement includes EFI and counts the shared Btrfs filesystem only once. It excludes virtual disk capacity, host-side disk allocation, downloads and additional apps. Root filesystem compression, file sharing and different package choices all affect the result.
+
+| Guest | Blasto OS packages | Debian packages | Debian tasks found |
+| --- | ---: | ---: | --- |
+| Core amd64 | 325 | 307 | `task-english` |
+| Core arm64 | 324 | 306 | `task-english` |
+| Desktop amd64 | 691 | 1,439 | `task-desktop`, `task-english`, `task-lxqt-desktop` |
+| Desktop arm64 | 689 | 1,426 | `task-desktop`, `task-english`, `task-lxqt-desktop` |
+
+### Which Desktop packages differ
+
+Both Desktop systems include LXQt, PCManFM-Qt, Firefox ESR and NetworkManager. We compared the installed binary package names in the [preview inventory](release/INVENTORY.md) with the Debian reference. The second numeric column counts a subset of the first. The binary name, version and package architecture must all match for an exact match.
+
+| CPU | Shared names | Exact matches | Blasto only | Debian only |
+| --- | ---: | ---: | ---: | ---: |
+| amd64 | 600 | 571 | 91 | 839 |
+| arm64 | 599 | 570 | 90 | 827 |
+
+These six Debian source packages contributed the most declared space among source packages present in both reference desktops and absent from both Blasto desktops. We ranked them by combined size across CPUs. Each column shows only the binary packages installed on that system.
+
+| Debian source | amd64 binaries | amd64 MiB | arm64 binaries | arm64 MiB |
+| --- | ---: | ---: | ---: | ---: |
+| `libreoffice` | 28 | 341.9 | 28 | 336.9 |
+| `thunderbird` | 1 | 267.9 | 1 | 248.5 |
+| `papirus-icon-theme` | 1 | 183.0 | 1 | 183.0 |
+| `webkit2gtk` | 2 | 125.6 | 2 | 124.7 |
+| `oxygen-icons` | 1 | 37.4 | 1 | 37.4 |
+| `ffmpeg` | 9 | 38.3 | 9 | 34.7 |
+
+For each installed Debian binary we matched its name, version and architecture to signed Debian indexes and checked the dpkg `Installed-Size` field in KiB. Summing these estimates by source describes package contents before filesystem compression. Use the measured disk blocks above to judge actual storage. Different kernel versions also produce different package names.
+
+The amd64 Debian installer selected `amd64-microcode` 3.20250311.1 from `non-free-firmware` (698 KiB declared). We checked the package against that signed index separately. The amd64 Blasto Desktop inventory did not include it. Neither VM test establishes the firmware needed on a physical machine.
+
+A smaller image has tradeoffs. For example, [Common Apps](INSTALL.md#choose-common-apps) can add office tools and Thunderbird later. The reference guests also include `qemu-guest-agent` and `spice-vdagent`. Test guest integration separately on the target VM product.
+
+[Input hashes](evidence/input-digests.csv) identify the four private preview ISOs, four earlier ISOs and the four Debian package lists. The Debian list digest covers the output of `dpkg-query -W` with package name, version and architecture separated by tabs on each line and sorted under `LC_ALL=C`. Record the package selections and kernel in addition to the Debian version when repeating this test.
+
+During the first amd64 console installation, Debian Installer selected an extra SSH server task after a package retry. We kept those [five readings](evidence/amd64/extra-ssh.csv) separate and repeated setup from a new disk with the same tasks as ARM64. The extra trial used 303 packages, with package list SHA-256 `1d2fafb2e228f26c38e38d20664da7ff659469478d477de5ba0ca16d88758444`. We also discarded a graphical setup that completed without LXQt after a retry. The two graphical references required the LXQt task, a working graphical sign-in and a running desktop on every measured boot.
+
+The [earlier build comparison](evidence/earlier-installed-boots.csv) uses 20 additional Blasto boots with the **same** 20 Debian readings. The two files contain 60 distinct boots altogether. Do not average them together. Run the [comparison tool](BUILD.md#rebuild-the-comparison-tables) on each file separately.
+
+### Memory on the x86-64 console edition
+
+The median of 262,152 KiB missed the [256 MiB goal](GOALS.md#what-success-means) by 8 KiB. Three of the five individual boots exceeded the limit. Core occupied 52.0% less disk space than the Debian console installation on this CPU and reported 74.2 MiB **more** memory in use at idle. ARM64 Core occupied 54.9% less disk space and reported 43.0 MiB more RAM.
+
+To investigate, we installed the **same amd64 Core ISO** on a separate, disposable 4 GiB virtual disk. Across [15 more cold boots](evidence/amd64/core-memory.csv), we alternated the Linux transparent huge page (THP) policy, with five runs per setting. Only this trial VM's menu was temporarily changed. We checked both the kernel command line and the active setting in sysfs on every boot. The final boot used the original menu. All samples had zero swap use.
+
+| Linux THP policy | Idle MiB, median (range) | Median KiB | Within 256 MiB | Low watermark KiB | Estimated reserve KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Debian default (always) | 264.1 (262.4–279.0) | 270,488 | 0 of 5 | 56,440 | 77,092 |
+| `madvise` | 262.1 (239.0–268.7) | 268,388 | 1 of 5 | 56,440 | 77,092 |
+| `never` | 133.7 (132.4–135.3) | 136,948 | 5 of 5 | 8,884 | 20,752 |
+
+Each boot used the standard 120-second idle reading of `MemTotal − MemAvailable`. The extra counters immediately afterward help explain the difference. The low watermark is the sum of the zone low watermarks. The reserve estimate sums each zone's high watermark plus its largest protection value, capped at the zone's managed pages. We converted each 4 KiB page count to KiB. Both columns show medians. The CSV also reports free and available memory, anonymous pages, anonymous huge pages and unreclaimable slab memory. These quantities overlap and should not be added.
+
+The lower readings with `transparent_hugepage=never` reflect the kernel's estimate of memory available for applications. Changing this setting affects the memory allocator. It does not remove software or establish a speed improvement. We kept the Debian default. Check application throughput, memory pressure, package upgrades and recovery on real machines before considering a default change.
+
+In a separate two-boot test on the same image we [edited the selected GRUB entry for one start](INSTALL.md#try-one-memory-setting-for-a-single-boot). Linux reported `[never]` and 136,360 KiB in use (133.2 MiB). A normal restart restored `[always]` and reported 270,704 KiB (264.4 MiB). Both boots had zero swap use. On each, the signed-in owner ran `blasto-status` and verified a new Btrfs checkpoint. The menu checksum matched across the two starts. This short test does not contribute to either five-boot median.
+
+### A short workload with less memory
+
+All four [private preview images](#private-previews-with-common-apps) installed with 2,560 MiB of RAM. We signed in as the local owner and shut down. We then gave Core 512 MiB and Desktop 1 GiB for [two more disk starts](BUILD.md#try-a-smaller-guest-after-installation) in QEMU. The guests stayed offline. The disk layout and kernel settings were unchanged.
+
+Each pair shows the first and second starts. We sampled idle memory two minutes after sign-in and CPU use over the last ten seconds of that period. The last column gives the kernel’s estimate of available memory while the buffer was still allocated.
+
+| Edition | CPU | VM RAM (MiB) | Idle RAM used (KiB) | CPU busy (%) | Buffer (MiB) | Available with buffer (KiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Core | amd64 | 512 | 104,580 / 104,092 | 0.60 / 1.71 | 128 | 215,108 / 213,140 |
+| Core | arm64 | 512 | 91,952 / 92,076 | 1.25 / 0.55 | 128 | 237,692 / 237,152 |
+| Desktop | amd64 | 1,024 | 417,024 / 405,916 | 51.79 / 0.50 | 256 | 316,516 / 339,152 |
+| Desktop | arm64 | 1,024 | 304,100 / 305,872 | 0.75 / 1.15 | 256 | 418,644 / 420,368 |
+
+All eight starts passed the package audit, simulated APT install and Btrfs checkpoint check. Each guest wrote data every 4 KiB through a quarter of its configured RAM, read it back, compressed and verified an 8 MiB sample and checked a home file across restarts. After releasing the buffer, Desktop also rendered an offline page in headless Firefox ESR. The tests checked the image dimensions and expected colors.
+
+No guest reported an out-of-memory kill. Swap use was zero at both readings on each boot. We retained the 51.79% CPU reading on the first amd64 Desktop start. These short tests give no minimum RAM recommendation. They do not establish how a graphical browser with multiple tabs, a video call or the installer would perform with the smaller allocation.
+
+### Checking the high Desktop CPU readings
+
+We revisited the Desktop configurations that reached 20% busy or more during the comparison. We used this threshold only to select follow-up tests. We also checked the same Blasto amd64 Desktop at 1 GiB after the [short workload test](#a-short-workload-with-less-memory) showed a similar spike. We made five more cold starts per configuration and kept [all 80 intervals](evidence/desktop-cpu.csv) separate. Each cell reports the median percentage and the range across five starts. Times are measured from the start of sampling after the same LXQt readiness check.
+
+| Guest | RAM (MiB) | 110–120 s | 120–150 s | 150–180 s | 180–210 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blasto OS amd64 | 2,560 | 1.10 (0.85–1.25) | 0.57 (0.49–0.79) | 0.53 (0.43–0.77) | 0.59 (0.45–0.70) |
+| Debian 13 arm64 | 2,560 | 1.31 (1.26–2.32) | 0.82 (0.62–1.01) | 0.74 (0.70–0.94) | 0.75 (0.69–1.01) |
+| Debian 13 amd64 | 2,560 | 1.30 (1.10–1.56) | 0.62 (0.49–0.75) | 0.50 (0.49–0.89) | 0.58 (0.45–0.64) |
+| Blasto OS amd64 | 1,024 | 1.20 (1.00–1.25) | 0.69 (0.62–0.78) | 0.58 (0.49–0.63) | 0.57 (0.49–0.73) |
+
+None of the 80 follow-up intervals reached 20% busy. The highest was 2.32%. For Blasto we used a new installation of the same image and a fresh disk overlay for each RAM setting. For Debian we reused the installed reference. The observer itself used some CPU to read counters. These runs cannot tell us which process or kernel activity caused the earlier spikes.
+
 ## Core measurements
 
-Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. The installed Btrfs layout and snapshots need separate measurements.
+Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. See the [installed Btrfs comparison](#installed-footprints-compared-with-debian) for measurements after installation with snapshots.
 
 | Metric | amd64 | arm64 |
 | --- | ---: | ---: |
@@ -850,7 +1025,7 @@ Each column summarizes **five** offline cold starts of one provisioned guest. Nu
 | Packages installed | [325](evidence/amd64/packages.tsv) | [324](evidence/arm64/packages.tsv) |
 | Local evidence | [Samples](evidence/amd64/measurements.json) · [Checksums](evidence/amd64/SHA256SUMS) | [Samples](evidence/arm64/measurements.json) · [Checksums](evidence/arm64/SHA256SUMS) |
 
-Memory is MemTotal minus MemAvailable. Disk usage includes root, boot and EFI. The checksums identify the local disks, setup media and exported inventories after the last boot. Only the package lists and measurement data are shared. A comparison with a stock Debian installation is pending.
+Memory is MemTotal minus MemAvailable. Disk usage includes root, boot and EFI. The checksums identify the local disks, setup media and exported inventories after the last boot. Only the package lists and measurement data are shared.
 
 ## Desktop measurements
 
@@ -877,4 +1052,6 @@ Run the [guest test commands](BUILD.md#two-boots-from-disk) to reproduce this wo
 
 ## Limits
 
-The host ran multiple emulators concurrently without hardware acceleration. Boot times here cannot predict performance on real computers. The tests leave internet connectivity, physical devices, accelerated graphics, audio playback, Secure Boot, Parallels, VMware, VirtualBox and Hyper-V unqualified. No public release or supported hardware claim follows from these results.
+The [initial guest tests](#initial-guest-tests) used concurrent software emulation. Separate trials checked [KVM on amd64](#installing-core-and-restoring-a-checkpoint-with-kvm), [online package installation](#install-htop-from-debian-online) and [emulated stereo playback](#desktop-input-and-sound). Each result applies only to the configuration tested.
+
+Physical devices, accelerated graphics, Secure Boot, Parallels, VMware, VirtualBox and Hyper-V still need direct qualification. These timings cannot predict performance on a particular computer. All images remain development builds.
