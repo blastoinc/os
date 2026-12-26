@@ -63,6 +63,7 @@ import manifest_fixture
 import clean_fixture
 import inventory_fixture
 import binary_review_fixture
+import notice_review_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -577,6 +578,9 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-notices": ("os.release.notices.v1", {
+        "scenario": span("notice-review-case", 48),
+    }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
     "release-sources": ("os.release.sources.v1", {
         "scenario": span("source-review-case", 44),
     }, span("source-review-result", 2), lambda run, v: run("source-review", v["scenario"])),
@@ -784,6 +788,8 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "notice-review":
+            return notice_review_fixture.measure(target, *args)
         if tool == "source-review":
             return source_review_fixture.measure(target, *args)
         if tool == "inventory":

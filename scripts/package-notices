@@ -1,0 +1,4 @@
+#!/bin/bash
+# Only --fetch can download missing binary archives.
+set -euo pipefail
+exec python3 -I "$(dirname "$0")/../release/notice_review.py" "$@"

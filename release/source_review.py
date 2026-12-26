@@ -86,7 +86,7 @@ def requirements(folder, binaries=None):
     require(listed == sorted(direct) and len(direct) == summary["sources"], "Incomplete source inventory")
     image = f"{edition}-{cpu}"
     if binaries is not None:
-        binaries.add(image, cpu, records, extra)
+        binaries.add(image, cpu, records, extra, folder)
     return image, identity, direct
 
 
@@ -267,9 +267,13 @@ def report(dest, coverage, identities, groups, binaries=None):
 
 
 def build(folders, previous, dest, *, with_binaries=False):
+    return collect(folders, previous, dest, BinaryReview() if with_binaries else None)
+
+
+def collect(folders, previous, dest, binaries):
+    """Keep the verified binary records available to downstream checks within this run."""
     require(not dest.exists() and not dest.is_symlink(), "Use a new output directory")
     coverage, identities = {}, {}
-    binaries = BinaryReview() if with_binaries else None
     for folder in folders:
         image, identity, needs = requirements(folder, binaries)
         require(image not in identities, "Duplicate edition and CPU")
