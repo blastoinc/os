@@ -314,6 +314,19 @@ Each conversion passed a virtual size and guest-visible sector comparison. QEMU 
 
 These were private format tests. The test disks were discarded. No test covered native import, a vendor-specific controller, a physical host or the [Mac and Windows products](docs/VM-TRIALS.md). A supported download also needs a clean first-start experience and the [release checks](DOWNLOADS.md#release-gate).
 
+### Two independent copies of each QCOW2 disk
+
+On December 26, 2026 UTC we ran a [separate first-start test](DOWNLOADS.md#check-two-copies-of-a-vm-disk) after four new installations from the [Common Apps preview](#private-previews-with-common-apps). Each installed disk was powered off and converted before its first start. Two independent QEMU guests shared that read-only copy. Each had its own write overlay and firmware settings.
+
+| Edition | CPU | Disk boots passed | Different machine IDs between copies | Same ID and home file after restart |
+| --- | --- | ---: | --- | --- |
+| Core | amd64 | 4 of 4 | Yes | Both copies |
+| Core | arm64 | 4 of 4 | Yes | Both copies |
+| Desktop | amd64 | 4 of 4 | Yes | Both copies |
+| Desktop | arm64 | 4 of 4 | Yes | Both copies |
+
+All eight guests had a valid machine ID and a D-Bus link to it. Each began without the test file, wrote its own and kept it across shutdown. We also checked the offline Btrfs mounts, locked account restrictions and Desktop sessions. The guest checks retained no machine IDs or comparison values. The test does not qualify a disk for public reuse. Accounts, other identifiers, random seeds, logs and first sign-in still require [release review](LICENSING.md#before-distributing-an-image).
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.

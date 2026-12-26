@@ -124,6 +124,23 @@ Each command creates one blank disk and installs with a locked disposable accoun
 
 The [four installed guest trials](RESULTS.md#booting-exported-disks) passed 20 boots across ten conversions. QEMU reads these files through its own drivers and presents a VirtIO disk to Linux. This checks file conversion and bootability under QEMU. Direct import, boot, networking and recovery checks on the [target hypervisors](docs/VM-TRIALS.md) remain separate.
 
+### Check two copies of a VM disk
+
+Start with the same standard media and prerequisites as the conversion test above. Run each trial on the build host as an ordinary user.
+
+```sh
+python3 tests/export_boot.py amd64 --check-identity
+python3 tests/export_boot.py arm64 --check-identity
+python3 tests/export_boot.py amd64 --profile desktop --check-identity
+python3 tests/export_boot.py arm64 --profile desktop --check-identity
+```
+
+This mode checks just the QCOW2 export. It installs a fresh system, shuts it down and converts the disk before the first installed boot. Two independent copies share that read-only disk. Each gets its own writable overlay and UEFI state. The test starts and shuts down each copy twice without networking.
+
+The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
+
+[All 16 disk boots](RESULTS.md#two-independent-copies-of-each-qcow2-disk) passed in QEMU. This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
+
 ## Inspect a local kernel
 
 The [kernel inventory](tests/kernel_inventory.py) checks 50 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
