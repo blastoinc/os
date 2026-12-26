@@ -1,4 +1,4 @@
-"""Read-only preflight for an explicitly requested native KVM live boot."""
+"""Read-only preflight for explicit native KVM live and installation tests."""
 import grp
 import os
 from pathlib import Path
@@ -33,12 +33,15 @@ def hosted_command(arch, phase, env):
     # Only the explicit workflow on a disposable runner gets this path.
     if (env.get("BLASTO_KVM_RUNNER") != "github-hosted" or env.get("GITHUB_ACTIONS") != "true" or
             env.get("RUNNER_OS") != "Linux" or env.get("GITHUB_REF") != "refs/heads/main" or
-            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or phase not in ("preflight", "boot")):
+            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or phase not in ("preflight", "boot", "install")):
         raise ValueError("Expected a manual Linux test on a GitHub-hosted runner on main.")
     device, info = host_device(arch)
     tests = Path(__file__).resolve().parent
-    program = ([str(tests / "live_kvm.py"), arch] if phase == "preflight" else
-               [str(tests / "boot.py"), arch, "--profile", "core", "--live-kvm"])
+    program = {
+        "preflight": [str(tests / "live_kvm.py"), arch],
+        "boot": [str(tests / "boot.py"), arch, "--profile", "core", "--live-kvm"],
+        "install": [str(tests / "install_kvm.py"), arch],
+    }[phase]
     command = ["/usr/bin/python3", "-IS", *program]
     if os.access(device, os.R_OK | os.W_OK):
         return command

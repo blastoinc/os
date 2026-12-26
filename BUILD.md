@@ -204,7 +204,7 @@ python3 tests/boot.py arm64 --live --cpu-model neoverse-n1
 
 With a Desktop ISO, append `--profile desktop`. Each command starts the guest twice with fresh firmware variables. Both boots must pass the usual live checks. The [CPU check](tests/live_cpu.py) also compares both processors in `/proc/cpuinfo` with the requested vendor, family and model on x86-64 or implementer and part on ARM64. It omits serial numbers.
 
-Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. Emulated model names cannot establish physical device or hypervisor compatibility.
+Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. After the two Core live boots, test [offline installation and recovery with KVM](VM-HOST.md#install-and-recover-core-with-kvm) on a fresh virtual disk. Emulated model names cannot establish physical device or hypervisor compatibility.
 
 ### Boot the ISO from emulated USB storage
 
