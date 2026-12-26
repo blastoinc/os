@@ -3,6 +3,7 @@
 
 Usage: python3 scripts/blastospec_coverage.py [--root DIR] [--repos DIR] [--report FILE] [--json]
 Each check is off, warn or required. Defaults are warn.
+In GitHub Actions it also prints annotations: on stdout with the text report, on stderr with --json.
 Exit status: 0 when no required check failed, 1 when one did, 2 when the enforcement settings are invalid.
 """
 import json
@@ -723,16 +724,19 @@ def main():
             lines.append(f"{key}: {len(items)} {'failure(s)' if lvl == 'required' else 'warning(s)'}")
             lines += [f"  {'error' if lvl == 'required' else 'warning'}: {i}" for i in items]
     output = "\n".join(lines)
-    print(json.dumps({"level": level, "findings": findings, "problems": problems, "fail": fail or bool(problems)}, indent=2) if "--json" in sys.argv else output)
+    as_json = "--json" in sys.argv
+    print(json.dumps({"level": level, "findings": findings, "problems": problems, "fail": fail or bool(problems)}, indent=2) if as_json else output)
     report = arg("--report")
     if report:
         Path(report).write_text("# BlastoSpec drift report\n\n\x60\x60\x60\n" + output + "\n\x60\x60\x60\n", encoding="utf-8")
     if os.environ.get("GITHUB_ACTIONS"):
+        # With --json, stdout must stay one JSON document.
+        stream = sys.stderr if as_json else sys.stdout
         for problem in problems:
-            print(f"::error title=BlastoSpec settings::{problem}")
+            print(f"::error title=BlastoSpec settings::{problem}", file=stream)
         for key in CHECKS:
             for item in findings[key]:
-                print(f"::{'error' if level[key] == 'required' else 'warning'} title=BlastoSpec {key}::{item}")
+                print(f"::{'error' if level[key] == 'required' else 'warning'} title=BlastoSpec {key}::{item}", file=stream)
     return 2 if problems else 1 if fail else 0
 
 

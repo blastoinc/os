@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Block a change when behavior is missing from the specs, a spec pointer does not resolve, or the enforcement settings are invalid.",
   "inputs": {
-    "scenario": {"min":0,"max":51,"unit":"coverage-case"}
+    "scenario": {"min":0,"max":54,"unit":"coverage-case"}
   },
   "output": {"min":0,"max":5,"unit":"coverage-result"},
   "examples": [
@@ -59,6 +59,9 @@
     {"id":"no-spec-coverage-warn","rule":"Fail on an unlisted route when there is no spec and the spec pointer check only warns.","inputs":{"scenario":48},"expected":3},
     {"id":"commented-route","rule":"Ignore a TypeScript route in a comment.","inputs":{"scenario":49},"expected":0},
     {"id":"commented-route-python","rule":"Ignore a Python route in a comment.","inputs":{"scenario":50},"expected":0},
-    {"id":"comment-mark-in-string","rule":"Fail on an unlisted route that follows a string containing a comment mark.","inputs":{"scenario":51},"expected":3}
+    {"id":"comment-mark-in-string","rule":"Fail on an unlisted route that follows a string containing a comment mark.","inputs":{"scenario":51},"expected":3},
+    {"id":"json-annotated-failure","rule":"In GitHub Actions, keep annotations for a blocking gap out of the JSON report on stdout.","inputs":{"scenario":52},"expected":3},
+    {"id":"json-annotated-warning","rule":"In GitHub Actions, keep annotations for a warning out of the JSON report on stdout.","inputs":{"scenario":53},"expected":1},
+    {"id":"json-annotated-settings","rule":"In GitHub Actions, keep annotations for invalid settings out of the JSON report on stdout.","inputs":{"scenario":54},"expected":2}
   ]
 }

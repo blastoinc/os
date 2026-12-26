@@ -336,9 +336,12 @@ class Enforcement(unittest.TestCase):
     def level(self, **levels):
         self.write(coverage.SETTINGS_FILE, json.dumps(levels))
 
-    def check(self, *args, **variables):
+    def run_checker(self, *args, **variables):
         env = {k: v for k, v in os.environ.items() if not k.startswith("BLASTOSPEC_") and k != "GITHUB_ACTIONS"}
-        done = subprocess.run([sys.executable, str(SCRIPT), "--root", str(self.root), *args], env={**env, **variables}, capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(SCRIPT), "--root", str(self.root), *args], env={**env, **variables}, capture_output=True, text=True)
+
+    def check(self, *args, **variables):
+        done = self.run_checker(*args, **variables)
         return done.returncode, done.stdout
 
     def test_repository_requires_coverage_and_spec(self):
@@ -529,6 +532,35 @@ class Enforcement(unittest.TestCase):
     def test_invalid_settings_are_annotated(self):
         self.write(coverage.SETTINGS_FILE, "{")
         self.assertIn("::error title=BlastoSpec settings::", self.check(GITHUB_ACTIONS="true")[1])
+
+    def test_annotations_stay_out_of_json(self):
+        self.write("blasto/routes.blasto", 'if (action === "GET /api/unlisted") {}')
+        cases = {
+            '{"coverage_check": "required"}': (1, "::error title=BlastoSpec coverage_check::GET /api/unlisted"),
+            '{"coverage_check": "warn"}': (0, "::warning title=BlastoSpec coverage_check::GET /api/unlisted"),
+            "{": (2, "::error title=BlastoSpec settings::"),
+        }
+        for text, (status, annotation) in cases.items():
+            with self.subTest(text):
+                self.write(coverage.SETTINGS_FILE, text)
+                expected = self.run_checker("--json")
+                done = self.run_checker("--json", GITHUB_ACTIONS="true")
+                self.assertEqual(done.returncode, status, done.stderr)
+                self.assertEqual(json.loads(done.stdout), json.loads(expected.stdout))
+                self.assertIn(annotation, done.stderr)
+                self.assertEqual(expected.stderr, "")
+                # The text report keeps its annotations on stdout.
+                done = self.run_checker(GITHUB_ACTIONS="true")
+                self.assertIn(annotation, done.stdout)
+                self.assertEqual((done.returncode, done.stderr), (status, ""))
+
+    def test_empty_repository_reports_json_in_actions(self):
+        self.root = self.root / "empty"
+        self.root.mkdir()
+        done = self.run_checker("--json", GITHUB_ACTIONS="true")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(json.loads(done.stdout)["findings"]["require_spec"])
+        self.assertIn("::warning title=BlastoSpec require_spec::", done.stderr)
 
     def test_pointers_must_resolve(self):
         cases = {

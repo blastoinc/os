@@ -152,6 +152,13 @@ def prepare(scenario, root, repos):
         write("src/routes.py", '# if path == "/api/retired":\nif path == "/api/listed":\n    pass')
     if scenario == 51:
         write("src/routes.ts", 'const site = "https://example.test"; if (path === "/api/extra") {}')
+    if 52 <= scenario <= 54:
+        source(gap)
+        if scenario == 53:
+            level(coverage_check="warn")
+        if scenario == 54:
+            write(SETTINGS, '{"coverage_check": "required",')
+        return {"GITHUB_ACTIONS": "true"}, []
     return {}, []
 
 
@@ -165,8 +172,11 @@ def measure(target, scenario):
         env = {k: v for k, v in os.environ.items() if not k.startswith("BLASTOSPEC_") and k != "GITHUB_ACTIONS"}
         done = subprocess.run([sys.executable, CHECKER, "--root", root, "--json", *args],
                               env=dict(env, **variables), text=True, capture_output=True, timeout=30)
-        if done.stderr:
-            raise ValueError(done.stderr)
+        # In GitHub Actions the annotations go to stderr, so stdout is still one JSON document.
+        messages = done.stderr.splitlines()
+        annotated = "GITHUB_ACTIONS" in variables
+        if bool(messages) != annotated or not all(m.startswith(("::error ", "::warning ")) for m in messages):
+            raise ValueError(f"Unexpected messages: {done.stderr!r}")
         report = json.loads(done.stdout)
         if report["fail"] != (done.returncode != 0):
             raise ValueError("The report and exit status disagree")
