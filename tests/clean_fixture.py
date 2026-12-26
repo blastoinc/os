@@ -58,6 +58,18 @@ def accounts(folder, case):
 def measure(arch, case):
     profile = "desktop" if case == 1 else "bad" if case == 22 else "core"
     with TemporaryDirectory() as work:
+        if case >= 60:
+            rule = (Path(__file__).resolve().parents[1] / "desktop" / audit.DISPLAY_RULE).read_bytes()
+            fields = [line for line in rule.splitlines() if line and not line.startswith(b"#")]
+            assert fields == [b'SUBSYSTEM=="graphics", KERNEL=="fb0", DRIVERS=="efi-framebuffer", '
+                              b'ATTR{name}=="EFI VGA", TAG+="uaccess"']
+            cases = [rule, b"", rule.replace(b'KERNEL=="fb0"', b'KERNEL=="fb*"'),
+                     rule.replace(b'TAG+="uaccess"', b'MODE="0666"')]
+            try:
+                audit.verify_display_rule(cases[case - 60])
+            except ValueError:
+                return 1
+            return 0
         if 34 <= case <= 42:
             required = "python3-gi\ngir1.2-gtk-3.0\n"
             def entry(name, target=arch):
@@ -98,6 +110,9 @@ def measure(arch, case):
                 if case != 54:
                     target = ("arm64" if arch == "amd64" else "amd64") if case == 55 else arch
                     entries += f"librsvg2-common\t1\t{target}\n"
+                if case != 58:
+                    target = ("arm64" if arch == "amd64" else "amd64") if case == 59 else arch
+                    entries += f"xserver-xorg-video-fbdev\t1\t{target}\n"
                 if case != 56:
                     entries += f"adwaita-icon-theme\t1\t{arch if case == 57 else 'all'}\n"
                 for n, name in enumerate(("pkexec", "xdg-user-dirs"), 50):

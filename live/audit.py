@@ -46,6 +46,15 @@ def read(image, path):
     return result.stdout
 
 
+DISPLAY_RULE = "71-blasto-display.rules"
+
+
+def verify_display_rule(content):
+    expected = Path(__file__).resolve().parents[1] / "desktop" / DISPLAY_RULE
+    if content != expected.read_bytes():
+        raise ValueError("Rebuild Desktop with the current EFI display rule")
+
+
 def verify_desktop_cache(arch, requested, manifest):
     if arch not in ("amd64", "arm64"):
         raise ValueError("Unknown desktop architecture")
@@ -68,7 +77,7 @@ def verify_source(text, profile, arch, packages, version):
         required = {"python3-gi": arch, "gir1.2-gtk-3.0": arch, "firefox-esr": arch,
                     "qtxdg-tools": arch, "desktop-file-utils": arch, "xdg-utils": "all",
                     "pkexec": arch, "xdg-user-dirs": arch, "adwaita-icon-theme": "all",
-                    "librsvg2-common": arch}
+                    "librsvg2-common": arch, "xserver-xorg-video-fbdev": arch}
         for key, cpu in required.items():
             if not any(row.startswith(key + "\t") and row.endswith("\t" + cpu)
                        for row in packages.splitlines()):
@@ -90,6 +99,8 @@ def audit(mode, image, state, *args):
         version = subprocess.check_output(["dpkg-deb", "-f", f"out/blasto-hw-{arch}.deb", "Version"],
                                           text=True, timeout=30).strip()
         verify_source(read(image, "/etc/os-release").decode(), profile, arch, Path(listing).read_text(), version)
+        if profile == "desktop":
+            verify_display_rule(read(image, "/usr/lib/udev/rules.d/" + DISPLAY_RULE))
         marker = read(image, "/etc/machine-id").strip()
         with state.open("xb") as stream:
             stream.write(fingerprint + marker)

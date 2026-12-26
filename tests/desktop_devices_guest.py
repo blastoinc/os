@@ -1,9 +1,11 @@
 """Exercise guest USB events and route two generated tones to the emulated audio card."""
 import array
+import grp
 import json
 import math
 import os
 import re
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -28,6 +30,33 @@ def verify_guest(arch):
     runtime = "/run/user/" + str(os.getuid())
     os.environ.update(DISPLAY=":0", XDG_RUNTIME_DIR=runtime,
                       DBUS_SESSION_BUS_ADDRESS="unix:path=" + runtime + "/bus")
+
+
+def verify_framebuffer(*, name, driver, outputs, device, groups, video, props, rw, cards, log):
+    """Require the tested EFI fallback and access by a regular local user."""
+    tagged = any(line.startswith("CURRENT_TAGS=") and ":uaccess:" in line for line in props.splitlines())
+    if (name != "EFI VGA" or driver != "efi-framebuffer" or cards or outputs != ["fb0"]
+            or not stat.S_ISCHR(device.st_mode) or device.st_uid != 0 or device.st_mode & 0o007
+            or device.st_rdev != os.makedev(29, 0) or device.st_gid != video or video in groups
+            or not tagged or not rw or "fbdev(0):" not in log.lower()
+            or "systemd-logind: took control of session" not in log):
+        raise ValueError("Expected an active EFI framebuffer under logind with no DRM device")
+
+
+def framebuffer():
+    node = Path("/dev/fb0")
+    fb = Path("/sys/class/graphics/fb0")
+    props = subprocess.check_output(["udevadm", "info", "--query=property", "--name=/dev/fb0"],
+                                    text=True, timeout=10)
+    verify_framebuffer(name=(fb / "name").read_text().strip(),
+                       driver=(fb / "device/driver").resolve(strict=True).name,
+                       outputs=[p.name for p in fb.parent.glob("fb[0-9]*")],
+                       device=node.lstat(), groups={os.getgid(), *os.getgroups()},
+                       video=grp.getgrnam("video").gr_gid, props=props,
+                       rw=os.access(node, os.R_OK | os.W_OK),
+                       cards=list(Path("/sys/class/drm").glob("card[0-9]*")),
+                       log=(Path.home() / ".local/share/xorg/Xorg.0.log").read_text(errors="replace"))
+    print("BLASTO_EFI_DISPLAY", flush=True)
 
 
 def typed_prefix(text):
@@ -177,6 +206,8 @@ def playback():
 
 if __name__ == "__main__":
     verify_guest(sys.argv[1])
+    if sys.argv[2:] == ["--ramfb"]:
+        framebuffer()
     input_check()
     if sys.argv[2:] == ["--resize"]:
         resize_check(subprocess.run, input_check)

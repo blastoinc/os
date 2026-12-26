@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.clean.v1",
-  "revision": 5,
+  "revision": 6,
   "purpose": "Create an empty-state live filesystem from a dedicated project build using only locked accounts and fresh user defaults.",
   "inputs": {
-    "scenario": {"min":0,"max":57,"unit":"clean-case"}
+    "scenario": {"min":0,"max":63,"unit":"clean-case"}
   },
   "output": {"min":0,"max":1,"unit":"clean-result"},
   "examples": [
@@ -65,6 +65,12 @@
     {"id":"missing-svg","rule":"Desktop needs the SVG loader for GTK activity icons.","inputs":{"scenario":54},"expected":1},
     {"id":"wrong-svg-cpu","rule":"Refuse the other CPU\u2019s SVG loader.","inputs":{"scenario":55},"expected":1},
     {"id":"missing-activity-theme","rule":"Require the Desktop theme with the six activity icons.","inputs":{"scenario":56},"expected":1},
-    {"id":"wrong-theme-arch","rule":"Require Debian\u2019s architecture-independent Adwaita icon theme.","inputs":{"scenario":57},"expected":1}
+    {"id":"wrong-theme-arch","rule":"Require Debian\u2019s architecture-independent Adwaita icon theme.","inputs":{"scenario":57},"expected":1},
+    {"id":"missing-efi-display","rule":"Require the Xorg framebuffer driver on Desktop.","inputs":{"scenario":58},"expected":1},
+    {"id":"wrong-efi-display-cpu","rule":"Reject the other CPU's Xorg framebuffer driver.","inputs":{"scenario":59},"expected":1},
+    {"id":"efi-seat","rule":"Accept the exact Desktop rule for the primary EFI framebuffer.","inputs":{"scenario":60},"expected":0},
+    {"id":"no-efi-seat","rule":"Refuse an empty display rule.","inputs":{"scenario":61},"expected":1},
+    {"id":"all-displays","rule":"Refuse a wildcard framebuffer grant.","inputs":{"scenario":62},"expected":1},
+    {"id":"public-access","rule":"Reject a world-writable display rule.","inputs":{"scenario":63},"expected":1}
   ]
 }

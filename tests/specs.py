@@ -390,7 +390,7 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 57),
+        "scenario": span("clean-case", 63),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
     "desktop-vm-power": ("os.desktop.vm-power.v1", {
         "scenario": span("vm-power-case", 25),
@@ -505,7 +505,7 @@ RUNNERS = {
         "scenario": span("resize-case", 37),
     }, span("display-verified", 1), lambda run, v: run("desktop-resize", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
-        "scenario": span("device-case", 40),
+        "scenario": span("device-case", 63),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "windows-kit": ("os.windows.kit.v1", {
         "scenario": span("windows-kit-case", 38),

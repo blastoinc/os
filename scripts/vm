@@ -4,7 +4,9 @@ cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb|live-kvm|live-devices}
 mode=${2:?choose provision, offline, isolated, live, live-usb, live-kvm or live-devices}
 cpu=max
-if (( $# > 2 )) && [[ $mode != live-devices ]]; then
+if [[ $mode == live-devices ]]; then
+    [[ $# == 3 || ($# == 4 && $4 == ramfb) ]] || exit 2
+elif (( $# > 2 )); then
     [[ $mode == live && $# == 3 ]] || exit 2
     cpu=$(python3 -IS tests/live_cpu.py "$arch" "$3")
 fi
@@ -96,7 +98,11 @@ if [[ $profile != core ]]; then
                -device "virtio-blk-pci,drive=apps,addr=0x3")
     elif [[ $profile == desktop ]]; then
         display=${BLASTO_DISPLAY:-gtk}
-        args+=(-device virtio-gpu-pci)
+        if [[ $mode == live-devices && ${4:-} == ramfb ]]; then
+            args+=(-device ramfb)
+        else
+            args+=(-device virtio-gpu-pci)
+        fi
         if [[ $mode == live-devices ]]; then
             # No audio input or host sound service. The test reads the guest
             # output from a private WAV file after QEMU has closed it.
