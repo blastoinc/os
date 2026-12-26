@@ -300,6 +300,17 @@ Each sample waits 120 seconds after the ready signal and measures CPU activity o
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
 
+#### Try a smaller guest after installation
+
+Use the same media, build host and free space as the [five-start comparison](#measure-an-installed-btrfs-guest). Select one command below. Replace `amd64` with `arm64` to use the other guest CPU.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core --reduced-memory
+python3 tests/measure-installed.py amd64 --profile desktop --reduced-memory
+```
+
+Setup uses 2,560 MiB. Two offline starts then use 512 MiB for Core or 1 GiB for Desktop. Each runs the [workload](tests/installed-workload) after the ordinary idle check. The [reader](tests/reduced_memory.py) checks both observations and writes a separate report such as `out/workload-core-amd64.json`. Keep this file separate from the five-start comparison. See the [eight measured boots](RESULTS.md#a-short-workload-with-less-memory).
+
 #### Collect a Debian reference
 
 Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.
@@ -326,6 +337,12 @@ dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${source:Package}\t${
 ```
 
 Compare binary names with the `disk` rows in the matching [Blasto inventory](release/INVENTORY.md). An exact match also requires the same version and architecture. For the [size breakdown](RESULTS.md#which-desktop-packages-differ), verify name, version, architecture, source and declared size in the matching signed Debian indexes. Include the `non-free-firmware` index if Debian selected CPU firmware. Keep source packages installed on both Debian desktops and absent from both Blasto desktops. Sum `Installed-Size` in KiB per source and CPU. Rank by the two CPU totals combined and divide each CPU total by 1,024 for MiB. These figures estimate installed files. Use the separate filesystem readings for actual disk use.
+
+#### Check an unusually busy desktop
+
+Use a separate five-start series and leave the comparison intact. Keep the same CPU count, network isolation, disk sizes and sign-in steps. Use a 2,560 MiB guest and repeat separately with 1,024 MiB for the smaller amd64 Blasto Desktop case. When the desktop is ready, start a monotonic timer. At 110, 120, 150, 180 and 210 seconds, record the first eight fields after `cpu` on the first line of `/proc/stat`. Subtract consecutive samples. Sum those eight differences to obtain total ticks. The fourth and fifth differences are idle and I/O wait ticks. Exclude both from busy time.
+
+For the [follow-up data](evidence/desktop-cpu.csv), calculate `100 × (total_ticks − idle_ticks − wait_ticks) / total_ticks` for each row. Round to two decimals. Group by architecture, system, RAM allocation and interval to find the median, minimum and maximum. The `sample_s` column records elapsed guest time between readings. Only aggregate CPU counts are included.
 
 #### Rebuild the comparison tables
 

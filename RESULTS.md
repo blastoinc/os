@@ -939,6 +939,36 @@ The lower readings with `transparent_hugepage=never` reflect the kernel's estima
 
 In a separate two-boot test on the same image we [edited the selected GRUB entry for one start](INSTALL.md#try-one-memory-setting-for-a-single-boot). Linux reported `[never]` and 136,360 KiB in use (133.2 MiB). A normal restart restored `[always]` and reported 270,704 KiB (264.4 MiB). Both boots had zero swap use. On each, the signed-in owner ran `blasto-status` and verified a new Btrfs checkpoint. The menu checksum matched across the two starts. This short test does not contribute to either five-boot median.
 
+### A short workload with less memory
+
+All four [private preview images](#private-previews-with-common-apps) installed with 2,560 MiB of RAM. We signed in as the local owner and shut down. We then gave Core 512 MiB and Desktop 1 GiB for [two more disk starts](BUILD.md#try-a-smaller-guest-after-installation) in QEMU. The guests stayed offline. The disk layout and kernel settings were unchanged.
+
+Each pair shows the first and second starts. We sampled idle memory two minutes after sign-in and CPU use over the last ten seconds of that period. The last column gives the kernel’s estimate of available memory while the buffer was still allocated.
+
+| Edition | CPU | VM RAM (MiB) | Idle RAM used (KiB) | CPU busy (%) | Buffer (MiB) | Available with buffer (KiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Core | amd64 | 512 | 104,580 / 104,092 | 0.60 / 1.71 | 128 | 215,108 / 213,140 |
+| Core | arm64 | 512 | 91,952 / 92,076 | 1.25 / 0.55 | 128 | 237,692 / 237,152 |
+| Desktop | amd64 | 1,024 | 417,024 / 405,916 | 51.79 / 0.50 | 256 | 316,516 / 339,152 |
+| Desktop | arm64 | 1,024 | 304,100 / 305,872 | 0.75 / 1.15 | 256 | 418,644 / 420,368 |
+
+All eight starts passed the package audit, simulated APT install and Btrfs checkpoint check. Each guest wrote data every 4 KiB through a quarter of its configured RAM, read it back, compressed and verified an 8 MiB sample and checked a home file across restarts. After releasing the buffer, Desktop also rendered an offline page in headless Firefox ESR. The tests checked the image dimensions and expected colors.
+
+No guest reported an out-of-memory kill. Swap use was zero at both readings on each boot. We retained the 51.79% CPU reading on the first amd64 Desktop start. These short tests give no minimum RAM recommendation. They do not establish how a graphical browser with multiple tabs, a video call or the installer would perform with the smaller allocation.
+
+### Checking the high Desktop CPU readings
+
+We revisited the Desktop configurations that reached 20% busy or more during the comparison. We used this threshold only to select follow-up tests. We also checked the same Blasto amd64 Desktop at 1 GiB after the [short workload test](#a-short-workload-with-less-memory) showed a similar spike. We made five more cold starts per configuration and kept [all 80 intervals](evidence/desktop-cpu.csv) separate. Each cell reports the median percentage and the range across five starts. Times are measured from the start of sampling after the same LXQt readiness check.
+
+| Guest | RAM (MiB) | 110–120 s | 120–150 s | 150–180 s | 180–210 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blasto OS amd64 | 2,560 | 1.10 (0.85–1.25) | 0.57 (0.49–0.79) | 0.53 (0.43–0.77) | 0.59 (0.45–0.70) |
+| Debian 13 arm64 | 2,560 | 1.31 (1.26–2.32) | 0.82 (0.62–1.01) | 0.74 (0.70–0.94) | 0.75 (0.69–1.01) |
+| Debian 13 amd64 | 2,560 | 1.30 (1.10–1.56) | 0.62 (0.49–0.75) | 0.50 (0.49–0.89) | 0.58 (0.45–0.64) |
+| Blasto OS amd64 | 1,024 | 1.20 (1.00–1.25) | 0.69 (0.62–0.78) | 0.58 (0.49–0.63) | 0.57 (0.49–0.73) |
+
+None of the 80 follow-up intervals reached 20% busy. The highest was 2.32%. For Blasto we used a new installation of the same image and a fresh disk overlay for each RAM setting. For Debian we reused the installed reference. The observer itself used some CPU to read counters. These runs cannot tell us which process or kernel activity caused the earlier spikes.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. See the [installed Btrfs comparison](#installed-footprints-compared-with-debian) for measurements after installation with snapshots.
