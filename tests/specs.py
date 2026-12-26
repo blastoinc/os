@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import installed_metrics_fixture
+import reduced_memory_fixture
 import comparison_fixture
 import firmware_fixture
 import guest_report_fixture
@@ -515,6 +516,9 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-workload": ("os.resources.workload.v1", {
+        "scenario": span("workload-case", 46),
+    }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
@@ -583,6 +587,8 @@ def measure(path, target):
             return owner_fixture.exercise(target, *args)
         if tool == "compare-installed":
             return comparison_fixture.exercise(run, *args)
+        if tool == "workload":
+            return reduced_memory_fixture.exercise(target, *args)
         if tool == "installed-metrics":
             return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":

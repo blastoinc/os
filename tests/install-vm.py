@@ -26,6 +26,7 @@ import common_guest
 import trial_browser
 import storage
 import docker_recovery
+import reduced_memory
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
@@ -33,7 +34,11 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False):
+           desktop_disk=False, reduced=False):
+    if reduced and (live or swap or kernel_media or docker_media or controller is not None
+                    or network is not None or product_server is not None or restore_disk is not None
+                    or windows or usb or desktop_disk):
+        raise ValueError("Reduced memory requires an isolated installed guest")
     if usb and (not live or windows or swap or kernel_media or docker_media or controller or
                 product_server or restore_disk or network != ["-nic", "none"]):
         raise ValueError("USB media requires a standard isolated setup or recovery boot")
@@ -54,6 +59,8 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
     if desktop_disk and controller is None:
         raise ValueError("The large Desktop disk belongs to a storage test.")
     memory = "4096" if controller and (desktop_disk or profile == "desktop") else "2560"
+    if reduced:
+        memory = str(reduced_memory.memory(profile))
     command += ["-cpu", "max", "-accel", "tcg,thread=single", "-smp", "2", "-m", memory,
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
                 "-display", "none", "-monitor", "none",
