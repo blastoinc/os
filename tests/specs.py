@@ -70,6 +70,7 @@ import portable_fixture
 import removable_fixture
 import install_usb_fixture
 import kvm_fixture
+import install_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -506,6 +507,9 @@ RUNNERS = {
     "live-cpu-model": ("os.live.cpu-model.v1", {
         "scenario": span("cpu-model-case", 36),
     }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
+    "install-kvm": ("os.install.kvm.v1", {
+        "scenario": span("install-kvm-case", 55),
+    }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -668,6 +672,8 @@ def measure(path, target, *, launches=None):
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
             return live_cpu_fixture.exercise(target, *args)
+        if tool == "install-kvm":
+            return install_kvm_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "removable":
