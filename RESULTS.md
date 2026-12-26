@@ -151,6 +151,23 @@ These tests cover only read-only emulated storage in QEMU. Writable flash drives
 
 ## Desktop input and sound
 
+### Changing resolution in LXQt
+
+We booted each [Desktop preview](#private-previews-with-common-apps) offline with a single VirtIO GPU, two emulated CPUs, 2 GiB of RAM and no install disk. The [display test](BUILD.md#change-the-display-while-lxqt-is-running) used XRandR inside the guest to change the mode, then switched back.
+
+| Guest | Initial | Smaller | Restored | Click and typing | Stereo output |
+| --- | --- | --- | --- | ---: | --- |
+| amd64 | 1280 × 800 | 800 × 600 | 1280 × 800 | 3 of 3 | 440 and 880 Hz |
+| arm64 | 1280 × 800 | 800 × 600 | 1280 × 800 | 3 of 3 | 440 and 880 Hz |
+
+On the first return to 1280 × 800 on each CPU, the input check passed while the desktop still showed a split background and a second panel. We kept those captures as failed examples. The revised test waits for both sides of the background to redraw and compares 48 points against the initial screen. All 48 samples matched on each CPU after restoration.
+
+At all six accepted stages the GTK root and the QEMU frame agreed on the resolution. We inspected each captured screen. The USB tablet clicked into a GTK field, the keyboard entered the test word and Enter submitted it. The guest also played two tones through PipeWire. We checked both channels in the recording after each shutdown.
+
+These results cover guest-selected resolution changes in QEMU. Automatic resizing when dragging a host window, other hypervisors and physical display changes remain open.
+
+### First live input test
+
 On December 25, 2026 UTC, [live device tests](BUILD.md#test-desktop-input-and-sound) in QEMU exercised both Desktop architectures. The local ISOs carried signed data-only product fixtures. These tests used a temporary session and no installation disk.
 
 | Check | amd64 | arm64 |
