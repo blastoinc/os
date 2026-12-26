@@ -24,6 +24,7 @@ import online_upgrade
 import encrypted_home
 import common_guest
 import desktop_frame
+import desktop_restore
 import trial_browser
 import storage
 import docker_recovery
@@ -370,12 +371,14 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False):
+        download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *, desktop_iso=False):
+    if desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui):
+        raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
     update = apt or kernel or docker or debian_upgrade or common_apps
-    if phase in ("recover", "repair"):
-        # Recover both editions using the smaller, matching Core ISO.
+    if phase in ("recover", "repair") and not desktop_iso:
+        # By default use the smaller, matching Core ISO for both editions.
         profile = "core"
     path = folder / (phase + ".log")
     print(f"{phase} on {arch}, see {path}", flush=True)
@@ -432,12 +435,16 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if download_test and phase in ("installed", "restored"):
                 download_test.login(console, phase, failure)
             if controller is not None and phase in ("install", "recover"):
-                storage.report(console, controller, arch, phase, failure, profile=requested_profile)
+                storage.report(console, controller, arch, phase, failure,
+                               profile=requested_profile, desktop_iso=desktop_iso)
             if usb and live:
                 install_usb.report(console, phase, failure)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
+                if desktop_iso:
+                    desktop_ready(console, failure)
+                    desktop_restore.report(console, arch, failure)
                 if unlock:
                     encrypted_home.locked(console, failure)
                 key = (folder / ("update-checkpoint" if update else "checkpoint")).read_bytes()
@@ -585,7 +592,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
                               phase if common_apps or controller is not None else None)
             elif profile == "desktop":
-                desktop_ready(console, failure)
+                if not desktop_iso:
+                    desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
             else:
                 poweroff(parent)
@@ -618,6 +626,8 @@ def main():
     parser.add_argument("--boot-only", action="store_true")
     parser.add_argument("--recover", action="store_true",
                         help="Boot Core live media, restore the initial checkpoint and boot again")
+    parser.add_argument("--desktop-recovery", action="store_true",
+                        help="Install and restore offline with the same Desktop ISO and a temporary owner")
     parser.add_argument("--gui", action="store_true", help="Use the GTK installer on a new Desktop VM")
     fixture = parser.add_mutually_exclusive_group()
     fixture.add_argument("--fixture-apps", action="store_true",
@@ -654,6 +664,11 @@ def main():
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
+    if args.desktop_recovery:
+        try:
+            desktop_restore.validate(args)
+        except ValueError as error:
+            parser.error(str(error))
     if args.fixture_apps or args.fixture_outage:
         if args.usb_media:
             parser.error("Run the offline USB test separately from product downloads.")
@@ -694,10 +709,11 @@ def main():
         except (OSError, ValueError) as error:
             parser.error(str(error))
         args.owner = args.recover = True
-    if args.storage:
+    if args.storage or args.desktop_recovery:
         try:
-            storage.validate_options(args)
-            digests = install_usb.media(ROOT, args.arch, args.profile)
+            if args.storage:
+                storage.validate_options(args)
+            digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=args.desktop_recovery)
         except (OSError, ValueError) as error:
             parser.error(str(error))
         args.owner = args.recover = True
@@ -778,10 +794,14 @@ def main():
             run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
             run(args.arch, args.profile, folder, "current", args.timeout, **extra)
         if args.recover:
-            run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
+            if args.desktop_recovery:
+                desktop_restore.require_same(ROOT, args.arch, digests)
+            run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=args.desktop_recovery, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        if (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
+        if args.desktop_recovery:
+            desktop_restore.require_same(ROOT, args.arch, digests)
+        elif (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
             raise RuntimeError("The installation media changed")
 
 

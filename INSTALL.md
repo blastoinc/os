@@ -224,6 +224,18 @@ python3 tests/interrupted-install.py arm64
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
 
+### Test setup and recovery with one Desktop ISO
+
+Use a clean build folder and the standard [Desktop ISO](BUILD.md#live-iso) with its checksum file. Keep production disks detached. The following test creates a disposable QEMU guest with a 24 GiB NVMe disk and 4 GiB of RAM.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme --desktop-recovery
+```
+
+For an ARM64 build, substitute `arm64`. The `--desktop-recovery` option enables a temporary local owner and checkpoint recovery. It checks the ISO before installation, before recovery and after reboot. After a graphical installation and a boot from disk, the guest boots the original Desktop ISO. It waits for LXQt, checks the read-only optical source and occupied disk, lists the checkpoints, cancels a restore and then confirms a restore from the terminal. The final disk boot checks that a file in home survived and a later change to the root disappeared.
+
+Use this test on its own, offline, without extra software, network or removable devices. The ordinary `--recover` test still uses a Core ISO. Keep logs and confirmation screens private.
+
 ## Test installation from virtual USB
 
 Build fresh standard Core and Desktop ISOs from the same revision. Use separate output directories for each test. Run the Core command for terminal setup or the Desktop command for GTK setup. Replace `amd64` with `arm64` for an ARM guest.
