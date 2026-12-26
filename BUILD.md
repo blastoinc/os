@@ -300,6 +300,17 @@ Each sample waits 120 seconds after the ready signal and measures CPU activity o
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
 
+#### Try a smaller guest after installation
+
+Use the same media, build host and free space as the [five-start comparison](#measure-an-installed-btrfs-guest). Select one command below. Replace `amd64` with `arm64` to use the other guest CPU.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core --reduced-memory
+python3 tests/measure-installed.py amd64 --profile desktop --reduced-memory
+```
+
+Setup uses 2,560 MiB. Two offline starts then use 512 MiB for Core or 1 GiB for Desktop. Each runs the [workload](tests/installed-workload) after the ordinary idle check. The [reader](tests/reduced_memory.py) checks both observations and writes a separate report such as `out/workload-core-amd64.json`. Keep this file separate from the five-start comparison. See the [eight measured boots](RESULTS.md#a-short-workload-with-less-memory).
+
 #### Collect a Debian reference
 
 Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.
