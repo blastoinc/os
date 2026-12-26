@@ -1,4 +1,87 @@
-# Build and validation plan
+# Blasto OS development and release plan
+
+**Build a small Debian desktop and console system for 64-bit Intel, AMD and ARM computers.** Someone should be able to download one file, try the system in an empty VM, install offline, choose apps and recover from a bad update. The same Linux workflows should work on every machine we qualify.
+
+**Current stage — private development preview.** Core and Desktop boot, install and recover on both CPU families in QEMU. A graphical desktop is available to try today. Use disposable VMs only. Direct tests in Parallels, VMware and Hyper-V, physical hardware, real Windows dual boot and public release approval are still open.
+
+[Next milestones](#work-remaining-for-the-first-release) · [Time and budget](#time-and-budget) · [Evidence checklist](#progress) · [Installation](#3-build-a-desktop-people-can-try-safely) · [Release files](#what-people-will-download) · [VM tests](#6-mac-and-windows-vm-release-gate) · [Products](#before-item-1--optional-product-setup) · [AI in order](#7-ordered-ai-checklist)
+
+## What a good first release means
+
+| Edition | What a person gets | Idle RAM target | Installed disk target |
+| --- | --- | ---: | ---: |
+| Core | Terminal, local account, wired networking, APT, hardware advice and recovery tools | 256 MiB or less | 3 GiB or less |
+| Desktop | Core plus LXQt, a graphical installer, file manager, terminal, network controls, Firefox ESR and Common Apps | 768 MiB or less | 6 GiB or less |
+
+**Core the OS edition** works offline. **Blasto Core the service** is required when someone installs any Blasto product and for each future AI feature. Nobody needs a Blasto account to install or use the base OS.
+
+Keep the [Debian 13 Trixie](GOALS.md) kernel, drivers, security updates, package manager and desktop applications close to upstream. Use [Blasto branding](branding/README.md) on the desktop, in setup and in release materials. Keep optional software out of the base where possible. Protect files, preserve recovery and support hardware before optimizing size.
+
+The preview addresses three common problems. A minimal default system avoids installing a large app suite that many people never use. A live hardware check helps identify missing devices before installation. System checkpoints provide a way back when an update leaves a computer unable to boot. Publish memory and storage figures separately. A smaller download alone cannot prove lower memory use.
+
+## Work remaining for the first release
+
+At the [December 26, 2026 checkpoint after PR 110](https://github.com/blastoinc/os/blob/21721117767a3cd6990f76a79bae1eb44a80a589/PLAN.md), **58 of 66 non-AI checklist entries were complete**. The eight open entries vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
+
+**Start with one prepared Mac.** Try Desktop in Parallels, then Core on the same host in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record actual effort, identify blockers and fix reproducible failures before repeating the full matrix. A pass on that Mac qualifies only the build and configuration tested.
+
+| Order | Work remaining | Evidence needed to close it |
+| ---: | --- | --- |
+| 1 | Test the required Mac and Windows VM products | Complete the [six host and product combinations](docs/VM-TRIALS.md) with two clean installs of each edition. Include cancellation, offline setup, two disk starts, networking, an app install, updates and rollback. Record the host and product versions. |
+| 2 | Prepare downloadable media | Verify both CPU editions, their checksums and recovery media on the intended controllers. Boot from physical removable media offline. Repeat a download and clean import on a second VM before claiming support. |
+| 3 | Check real hardware and firmware | Test wireless hardware on physical amd64 and ARM64 computers. Record required firmware, association and reconnection. Complete the [device tests](#4-publish-evidence-for-each-machine) before listing any model as supported. |
+| 4 | Measure installed systems | Measure five cold boots per edition and CPU against comparable Debian installations. Publish the configuration, omissions, medians, ranges and individual misses. Repeat on the target physical machines. |
+| 5 | Prove Windows dual boot | In a backed-up disposable Windows guest, reserve space, boot the actual Windows installation and Blasto OS, interrupt setup and demonstrate independent Windows startup and recovery. Test real PCs separately. Keep the kits private. |
+| 6 | Finish VM hosting tests | Boot with KVM on an ARM64 Linux host that exposes it. Create a full inner guest in Virtual Machine Manager, check its console and storage, then record whether nested acceleration works. |
+| 7 | Qualify optional products and trials | Verify each authorized publisher, package, architecture and live download. Test refusal, retries, service outages, signup, eligibility and expiry with an approved test account. The offline OS must stay usable. |
+| 8 | Approve public distribution | Complete licensing, attribution, corresponding source, signing and Secure Boot checks. Test each published format, document known issues, support dates and a security contact, then verify a clean download and recovery. |
+
+This is the proposed order for closing the remaining work. Hardware access, publisher approvals and signed deliverables can be prepared in parallel. Keep unavailable tests marked **blocked**. The ordered AI work starts only after all non-AI work is finished and verified.
+
+## Time and budget
+
+**The next decision needs a small trial.** Allow 1–2 hands-on hours for both editions on one prepared host. Measure that work before estimating fixes or committing to a release date.
+
+### What we measured
+
+The [first commit](https://github.com/blastoinc/os/commit/4d62c59a8113b895a07ca427dd9b575cfb1e8134) was at 22:58:57 UTC on December 24, 2026. The [Common Apps merge](https://github.com/blastoinc/os/pull/95) was at 21:03:32 UTC on December 25. That first QEMU-tested pass with Common Apps spanned **22 hours, 4 minutes and 35 seconds**. It includes unattended builds and tests. It cannot establish hours billed or time remaining.
+
+The [automated Desktop trials](RESULTS.md#desktop-on-an-nvme-disk) each used two emulated CPUs, 4 GiB of RAM and an empty 24 GiB NVMe disk. Each phase includes the guest startup and shutdown. The totals include the final disk check and use unrounded times.
+
+| QEMU guest | Graphical setup | First disk boot | Core recovery | Restored boot | Machine time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 16m 55s | 2m 35s | 1m 47s | 2m 02s | **23m 20s** |
+| ARM64 | 26m 02s | 3m 22s | 2m 30s | 3m 48s | **35m 45s** |
+
+These runs used about 59 minutes of machine time combined. They exclude downloads and optional software. They do not predict the speed of a native hypervisor or the attention it will require.
+
+### What to budget for VM testing
+
+Choose one row. Each larger scope includes the smaller ones. The assumption is 30–60 minutes of active work per clean installation with the hypervisor installed and media already downloaded.
+
+| Scope | Clean installations | Estimated hands-on time |
+| --- | ---: | ---: |
+| Try Desktop once | 1 | 30–60 minutes |
+| Try Desktop and Core once on one host | 2 | 1–2 hours |
+| Repeat both editions on fresh VMs on that host | 4 | 2–4 hours |
+| First pass on all six host and product combinations | 12 | 6–12 hours |
+| Two passes on all six combinations | 24 | 12–24 hours |
+
+### Where the 160-hour estimate came from
+
+The original estimate combined 12 hours for installs with 52 hours for possible hypervisor issues, 48 for desktop and app work and 48 for reliability checks and fixes. The final 148 hours were a contingency allowance. No test established that those hours are necessary. Use measured work for the next estimate.
+
+For each [trial record](docs/VM-TRIALS.md), separate active work from download and restart time. For two passes, double the sum of the first 12 hands-on times and divide the minutes by 60. Replace each estimate with actual time when the repeat finishes. Estimate each reproducible defect and its retest separately. Report any blocked combination alongside the estimate.
+
+Budget physical devices, Windows dual boot, service tests, signing, publication and support separately. Multiply estimated labor hours by the applicable rate and add hardware, licenses and other one-time costs. Leave unknowns open until measured or quoted. A release date also depends on access to the required hosts and publisher approvals. Future AI work has its own budget.
+
+## How changes reach main
+
+1. Pick one behavior or documentation topic. Start from current `main`, open a focused branch and record any unresolved decisions in [QUESTIONS.md](QUESTIONS.md).
+2. Follow [BlastoSpec](spec/README.md). List affected operations in every PR. For behavior changes, include the implementation, revision, ordinary examples, boundaries, failures and a trusted runner. Explain why existing examples still apply to documentation-only changes.
+3. Run `scripts/check`. Test both native targets and distinguish emulation from physical hardware. Exercise boot, installation, recovery and distribution changes end to end on disposable systems. Keep machine identifiers, private logs, account details and installation kits out of Git.
+4. Open a PR with evidence and remaining limits. Request Codex review on the exact commit. Resolve findings, rerun checks and obtain fresh review after changes.
+5. Merge through the PR only when the reviewed commit is current, checks pass and blocking feedback is resolved. Verify the resulting commit on `main` and update the [recorded results](RESULTS.md). The [repository rules](AGENTS.md) also apply to this plan.
 
 ## Progress
 
@@ -45,7 +128,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 
 Pin a Blasto revision, Rust toolchain and Debian 13 (Trixie) image revision. Build the same proposed tool, `blasto-hw`, on amd64 and arm64. Run its native binaries on clean target systems without the compiler. Record their dependencies and compare outputs for identical fixtures. If only one architecture works, resolve the toolchain gap before building a desktop around it.
 
-The first version takes observations from a collector and returns advice. It performs no package operations and needs no root access. A device driver being loaded is weaker evidence than a successful functional test.
+The adviser takes observations from a collector and returns advice. It performs no package operations and needs no root access. A device driver being loaded is weaker evidence than a successful functional test.
 
 | Observation | Expected advice |
 | --- | --- |
@@ -55,7 +138,21 @@ The first version takes observations from a collector and returns advice. It per
 | Radio disabled by a hardware switch | Ask the user to enable the radio before attempting software changes. |
 | Probe unavailable or observations conflict | Show unknown and preserve the reason. Never suggest guessing a driver. |
 
-Cover each row with Blasto tests. Include a fixture where a driver binds but the device fails its functional test. Compare the result with real hardware before advertising detection support.
+Treat these rows as target behavior. Cover each row with Blasto tests. Include a fixture where a driver binds but the device fails its functional test. Compare the result with real hardware before advertising detection support.
+
+### Where the code lives
+
+Write repeatable system decisions in [`.blasto` files](src/). Use the same policy from the terminal, graphical installer and tests. Keep operating system access, user prompts and package operations in small adapters. Compile through Rust for each CPU. The target computer does not need a compiler.
+
+| Responsibility | Blasto programs | Integration |
+| --- | --- | --- |
+| Hardware and VM advice | `adviser`, `guest-check`, `virtualization` | Read device observations, explain missing evidence and leave hardware changes to the owner. |
+| Planning and safe installation | `plan`, `install`, `install-action`, `storage-action`, `windows-action` | The shared backend checks the actual disk and drives the existing partition and filesystem tools. The Windows wizard prepares a separate reservation. |
+| Accounts, data and rollback | `account-action`, `home-action`, `snapshot`, `transaction`, `kernel-action`, `efi-action`, `recovery` | Use Linux accounts, LUKS2 where selected, Btrfs, APT, initramfs and GRUB. |
+| Software choices | `common-app`, `app-choice`, `stack-action`, `engine-choice`, `engine` | Keep Debian packages, on-demand Blasto clients, service consent and Docker permissions separate. |
+| Measurements and distribution | `budget`, `download` | Read actual guest statistics and map supported CPU and edition pairs to release filenames. |
+
+Keep Linux, firmware interfaces, core Debian services and LXQt under upstream maintenance. Track versions and pin build inputs so a tested image can be reproduced and compared with its successor.
 
 ## 2. Boot Core twice
 
@@ -64,13 +161,33 @@ Build separate UEFI disk images from one shared package list with architecture-s
 - Boot QEMU q35 with OVMF on x86-64 and QEMU virt with AAVMF on ARM64. Exercise the bootloader from disk.
 - Reach an unprivileged console, run the Blasto adviser, obtain a network lease, resolve a host and install a small package from a trusted repository.
 - Reboot and confirm package persistence. Also boot without a network and confirm diagnostics remain available.
-- Archive serial logs and results. Emulation proves the boot flow only.
+- Keep serial logs private. Publish sanitized results and the exact build inputs. Emulation proves the boot flow only.
 
 ## 3. Build a desktop people can try safely
 
-Start with an amd64 live USB and an ARM64 UEFI disk image. Add LXQt, graphics acceleration with a software fallback, audio, power management, network controls, accessibility tools and an updated browser. Test keyboard-only setup, scaling, video playback and a second display.
+Use the same UEFI live ISO approach for amd64 and arm64. The CLI is available in both editions. Desktop adds the GTK installer and LXQt. Start offline with a new virtual disk. Check keyboard-only setup, contrast, large text, small screens, display scaling, audio, video playback, suspend and a second display where available.
 
-Integrate an established installer. Display the target drive, proposed partition changes and data loss warning before writing. Test on disposable virtual disks first. Cover cancellation, insufficient space, encrypted installation, interrupted installation and a first boot without internet. Avoid automatic repartitioning of existing systems.
+### From download to first sign-in
+
+1. **Choose the edition and CPU.** Select Desktop for a graphical system or Core for the console. Check the download and extract the ISO if it came in a ZIP. Keep a matching Core ISO for recovery. For a [private VM trial](docs/VM-TRIALS.md), use UEFI, two virtual CPUs, 4 GiB of RAM and a blank 24 GiB virtual disk.
+2. **Inspect before writing.** Boot the live system. Run `blasto-guest` and `blasto-install --preview`. Check the CPU, storage controller, model, capacity and proposed layout. Stop if the information is missing or different from the VM settings.
+3. **Choose a local account.** Use a local administrator with a password for normal testing. A deliberately selected disposable preview account has no administrator rights. On storage-enabled builds, offer a [separate encrypted home](INSTALL.md#optional-encrypted-home) with its own passphrase. Plain installations are unencrypted.
+4. **Review optional software.** Allow the owner to skip Docker and [all optional products](#before-item-1--optional-product-setup). An unavailable download must leave an offline base installation possible. Display the choices and the target disk before the final decision.
+5. **Confirm the disk.** The [terminal and graphical installers](INSTALL.md#use-graphical-or-terminal-setup) use the same checks. An ordinary installation requires a recognized, blank virtual disk. Reject ambiguous, busy or unsuitable targets. Let the owner cancel before writing. Prepare EFI, the Btrfs system and the first verified checkpoint before installing the bootloader.
+6. **Start from the installed disk.** Shut down, detach the ISO and boot the VM. Sign in, run `blasto-status`, check the filesystem and package state and reboot once more. Confirm that no setup media, internet connection or service account is required.
+7. **Finish with Common Apps.** Ask the owner what they want to do first. Start with no optional selections. Show browsers, work and study, media, creative tools and development choices. Firefox ESR and a terminal come with Desktop. Offer Chromium and GNOME Web separately. Allow a shortcut decision per app, show the final list, use signed Debian packages and verify the result. Skipping leaves the guide available from the menu and through `blasto-apps`.
+
+The [app catalog](INSTALL.md#choose-common-apps) covers 18 Desktop choices and six Core choices. Installed apps can receive shortcuts offline. A Btrfs restore can remove an installed app while preserving its shortcut in the owner's home directory. Check the target before reopening or reinstalling it.
+
+### Installing beside Windows
+
+Keep the [Windows wizard and its paired ISO](WINDOWS.md) private during development. The Windows wizard checks its matching ISO, UEFI, GPT and available unallocated space. If more space is needed, the owner uses Windows Disk Management in a backed-up test VM. The wizard does not automatically shrink the Windows volume.
+
+Require explicit confirmation of the proposed reservation. Create only the new boot and system partitions. The matching installer must recheck the reservation, reject occupied space and preserve Windows data, EFI, Microsoft Reserved and recovery partitions. Keep Windows first in the boot menu. A simulated EFI program currently exercises the handoff. Actual Windows startup, repair, interrupted setup and both boot choices still need Windows testing.
+
+### Developer tools
+
+Offer [Docker Engine, Compose and Buildx](CONTAINERS.md) as optional packages. Do not add the local owner to the privileged Docker group by default. Check a local container without registry access, then confirm a later image and named volume survive rollback. A downloadable CLI container is a separate deliverable and uses its host's kernel.
 
 ## 4. Publish evidence for each machine
 
@@ -91,7 +208,40 @@ Keep signed package verification, security updates and AppArmor enabled. Validat
 
 Before distribution, complete the [license, attribution and source review](LICENSING.md). Publish signed image checksums, package manifests, build instructions, known issues, a support window and a security contact. Release only images with documented test results.
 
+### Updates and recovery
+
+Use [Debian's signed repositories](UPDATES.md) for Trixie, point updates and security fixes. Review backports individually. Refresh pinned build inputs through a PR, rebuild both CPU targets and test a live install, an upgrade from an earlier build and rollback. Test a major Debian migration separately. Keep the [Blasto APT channel](release/README.md) separate until the publisher, certificate, endpoint and rotation procedure are approved.
+
+**Use Btrfs system snapshots for the first release.** This keeps the standard Debian package workflow and avoids maintaining two complete A/B system images. The [checkpoint rules](RECOVERY.md#disk-layout) cover the active system, configuration, kernel, initramfs and package state together. Verify space and the checkpoint before a package transaction. Stop if either check fails.
+
+Keep home, logs, Docker and containerd data on separate subvolumes. Account settings can roll back with the system. The EFI partition needs its own repair path. A checkpoint on the same disk cannot recover a lost disk. Maintain separate backups. On builds with encrypted home, test a wrong passphrase, cancellation and recovery while home remains locked.
+
+Retain a working kernel. Try the previous kernel for one boot if the newest one fails. For system rollback, boot the matching recovery media, review the disk and checkpoint, restore and reboot. Confirm that newer home files still open and check persistent application data for compatibility. Repeat with a failed update, low space, a power cut and a missing EFI loader.
+
+### What people will download
+
+Start with a ZIP containing the matching installer ISO, instructions, checksums and inventory. On a Mac, extract the ISO, create a new Linux VM in Parallels or Fusion and attach the ISO. On Windows, create a new Linux VM in Workstation or a Generation 2 VM in Hyper-V. Test the installer route first. When a ready-made disk is offered, qualify its import separately.
+
+| Target | Planned download and proof |
+| --- | --- |
+| Apple silicon Mac | arm64 Core and Desktop ISOs for Parallels Desktop and VMware Fusion. Verify UEFI installation and recovery in both products. |
+| Intel Mac | amd64 ISOs for compatible versions of Parallels Desktop and Fusion. Test VMDK import for Fusion. |
+| Intel or AMD Windows PC | amd64 ISO and VMDK for VMware Workstation. Test the ISO and VHDX in Hyper-V Generation 2. |
+| Other VM hosts | Test amd64 VDI in VirtualBox and matching QCOW2 disks in QEMU/KVM and UTM. Validate a native Parallels export on a second Mac before offering a bundle. |
+| Container users | Test both CPU-specific Docker archives, the combined OCI archive and offline imports. Confirm the publisher namespace, then publish a versioned multi-platform image to Docker Hub and verify its digest on each CPU. |
+| Physical systems | Offer only tested CPU and model combinations with verified boot media, recovery instructions and a documented firmware policy. Keep board-specific ARM images separate. |
+
+Availability depends on the [distribution checks](DOWNLOADS.md). The current previews remain unqualified. Test converted disks for the expected virtual size and sector contents. Require direct import and boot on the target product. Exclude personal accounts, test credentials, private service data and machine identifiers from distribution images.
+
+Publish qualified builds through [GitHub Releases](https://github.com/blastoinc/os/releases) and the [project page](https://blasto.dev/os/). Sign the checksum manifest, document the verification key and provide package inventories, corresponding source, third-party notices, build instructions, support dates, known limitations and rollback instructions. The [MIT license](LICENSE) covers original project work. Review Debian packages, firmware, branding and other rights separately. Keep private development kits outside public downloads.
+
 ## 6. Mac and Windows VM release gate
+
+The [host test sheet](docs/VM-TRIALS.md) has six rows. Test Parallels Desktop and VMware Fusion on Apple silicon and Intel Macs, then VMware Workstation and Hyper-V Generation 2 on x86-64 Windows. Each row has four cells, one fresh installation of each edition and one repeat of each. Use an independent empty VM for the repeat. Windows on ARM and running directly on Apple silicon hardware are separate targets.
+
+For every cell, save the build revision, media digest, product version, CPU, firmware, controller, network, display, failure step and active minutes. Check live startup, cancellation, offline installation, first boot, reboot, keyboard, pointer, graphics, networking, updates, an app install, rollback and shutdown as applicable. Test optional guest tools separately. Keep host security settings intact. Stop if unsigned development media cannot boot under the required settings.
+
+A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need different tests. For hosting, verify the local user session, virtual disk, UEFI, console and shutdown. Record whether hardware acceleration actually ran. A device node, a converted disk or a working QEMU session alone cannot establish support for another hypervisor.
 
 - [x] Check [live VM advice](RESULTS.md#live-vm-advice) with no disk, a new disk and a disk containing an installed system on each CPU.
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
@@ -117,11 +267,21 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 **All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
 
-Every feature in items 1–20 must use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`) for AI requests. Verify each integration against Core before marking its item complete. Boot, setup, updates and recovery must continue to work without Core.
+Every feature in items 1–20 must use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`) for AI requests. Verify each integration against Core before marking its item complete. Boot, setup, updates and recovery must continue to work without the Core service.
 
 Work in numerical order from 1 to 20. Each entry has a matching scenario and acceptance test in the [AI feature notes](docs/ai/README.md). Complete the BlastoSpec, implementation, tests, Codex review and merge for one feature before starting the next. Mark it complete only after verifying the merge on `main`. Using these features must remain optional for the person running Blasto OS.
 
+For every feature, show the proposed data and destination before sending anything. Allow editing and cancellation. Respect Core permissions and spending limits. Keep ordinary controls available if Core denies the request or goes offline. Never call a model provider directly. Use the normal confirmation path for changes. Verify success, cancellation, denial and service failure on both CPU families. The acceptance checks below add one concrete test per feature.
+
 ### Before item 1 — optional product setup
+
+**The base OS must succeed with Skip selected.** Link-only choices work without deploying services. On a build with an approved feed, let people choose Vibe, Bots, Pulse, Command Center, Node or Blasto Core individually. Make the Core dependency visible. Download [Stack Installer](https://github.com/blastoinc/stack-installer) and selected products on demand. Keep the clients, installer, AI components and models off OS media.
+
+Check the publisher, CPU and integrity before use. In an explicitly enabled unsigned development build, require independently reviewed checksums over HTTPS, a prominent warning in both installers and a distinct approval before downloading. Show the warning again during service setup and retries. Never switch to unsigned mode on a signature failure.
+
+After sign-in, show the [full service list](APPS.md#confirm-services-separately) even for a single desktop app. The current stack includes Core, safety checks, Admin, Bots, Pulse, Vibe, Command Center and shared billing. Ask separately before starting Stack Installer. Explain local or cloud destinations and any charges. Wait for success before installing the selected clients. If deployment stops partway, inspect service state before retrying. Declining must leave the OS usable.
+
+Offer trial links only for supported plans. Visiting a page, installing software and accepting a trial are separate decisions. The service owns eligibility, start, duration, expiry and billing. Never hard-code a 14-day entitlement or use an OS restore to restart one.
 
 - [x] **Keep installation media free of Blasto products.** Retire private bundles. Support a local offline base and optional menu links.
 - [x] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Every product requires Blasto Core. Let people choose desktop apps individually. Show the full stack and get separate consent before [Stack Installer](https://github.com/blastoinc/stack-installer) sets up Core and AI service components. Check [cancellation, retry and recovery](RESULTS.md#on-demand-setup-and-separate-consent) using isolated HTTPS fixtures on both CPUs. Keep an offline fallback when a download fails.
@@ -138,31 +298,51 @@ Work in numerical order from 1 to 20. Each entry has a matching scenario and acc
 ### [Everyday help](docs/ai/README.md#everyday-help)
 
 - [ ] 1. **Ask Blasto** explains a system message from the terminal or System Report.
+  - **Check** — Explain a failed service using the supplied evidence and identify missing facts.
 - [ ] 2. **Find my settings** opens the right desktop panel for a requested change.
+  - **Check** — Open display settings for “make text larger” and leave the scale unchanged.
 - [ ] 3. **Explain this command** points out side effects and required privileges before execution.
+  - **Check** — Identify a file overwrite without executing the command.
 - [ ] 4. **Find my file** searches by description within folders the user chooses.
+  - **Check** — Find an allowed document and exclude results reached through links outside the selected folders.
 - [ ] 5. **Accessibility setup** previews changes to text, contrast, keyboard and pointer settings.
+  - **Check** — Preview a change and restore the original settings on cancellation.
 
 ### [Hardware and performance](docs/ai/README.md#hardware-and-performance)
 
 - [ ] 6. **Wi-Fi doctor** distinguishes radio, firmware and connection problems.
+  - **Check** — Show a hardware switch first when the radio is blocked. Keep internet access unverified until tested.
 - [ ] 7. **VM setup coach** helps choose CPU, firmware and storage settings for Mac and Windows hosts.
+  - **Check** — Recommend arm64 for an Apple silicon guest and flag untested hypervisor versions.
 - [ ] 8. **Battery coach** relates power use to measured background activity.
+  - **Check** — Compare two measurements and withhold battery advice on a VM without battery data.
 - [ ] 9. **Slow boot report** identifies what delayed startup.
+  - **Check** — Distinguish a dependency on the critical path from a long task running in parallel.
 - [ ] 10. **Disk space guide** explains usage by files, caches, containers and shared Btrfs data.
+  - **Check** — Account for shared Btrfs extents and avoid promising space that deleting a snapshot would not free.
 
 ### [Updates and recovery](docs/ai/README.md#updates-and-recovery)
 
 - [ ] 11. **Update preview** summarizes package changes, free space and checkpoint readiness.
+  - **Check** — Report an insufficient metadata reserve before an upgrade and leave APT untouched.
 - [ ] 12. **Snapshot explorer** compares two system checkpoints.
+  - **Check** — Identify a kernel or package change and explain why newer home files are outside the comparison.
 - [ ] 13. **Rescue assistant** explains failed boots and verified recovery choices from live media.
+  - **Check** — Exclude a damaged checkpoint and require the normal restore confirmation.
 - [ ] 14. **Backup check** identifies what a system snapshot leaves unprotected.
+  - **Check** — Identify home, logs, container data, the EFI partition and loss of the entire disk as separate risks.
 - [ ] 15. **Support report** prepares a redacted summary for the user to review before sharing.
+  - **Check** — Strip identifiers and private values from test logs and send nothing on cancellation.
 
 ### [Development and collaboration](docs/ai/README.md#development-and-collaboration)
 
 - [ ] 16. **Vibe setup** suggests optional Blasto apps for a project.
+  - **Check** — Explain dependencies and leave selection, installation and trial activation to the user and service.
 - [ ] 17. **Project setup** identifies Debian dependencies in an approved project folder.
+  - **Check** — Suggest packages from a manifest without running project scripts.
 - [ ] 18. **Docker doctor** explains a container failure using selected logs.
+  - **Check** — Diagnose a port conflict without requesting privileged daemon access.
 - [ ] 19. **Build comparison** compares x86-64 and ARM64 build reports.
+  - **Check** — Identify an architecture mismatch from two build reports and cite the relevant lines.
 - [ ] 20. **Core job routing** compares eligible workers by privacy, cost and availability.
+  - **Check** — Respect project access and paid fallback settings. Leave a job unsubmitted when no route qualifies.

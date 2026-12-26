@@ -9,13 +9,15 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Coming soon (in development).** Track updates at [blasto.dev/os/](https://blasto.dev/os/). Core and LXQt Desktop boot from disk and from a read-only [live ISO](BUILD.md#live-iso) in QEMU on amd64 and arm64. See [tested configurations](RESULTS.md) and [local build instructions](BUILD.md). [Install from the terminal or desktop](INSTALL.md) on a blank virtual disk and restore the first Btrfs checkpoint from live media. Use disposable VMs for development. No release is qualified for a personal computer yet.
 
-[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Screenshots](docs/screenshots/README.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Roadmap](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
+[Build](BUILD.md) · [Install](INSTALL.md) · [VM downloads](DOWNLOADS.md) · [Screenshots](docs/screenshots/README.md) · [Host a VM](VM-HOST.md) · [BlastoSpec](spec/README.md) · [Goals](GOALS.md) · [Full development and release plan](PLAN.md) · [Recovery](RECOVERY.md) · [Open questions](QUESTIONS.md) · [Licensing](LICENSING.md)
 
 [![Blasto OS in an amd64 Debian QEMU guest](evidence/amd64/desktop.png)](RESULTS.md)
 
 [View all 377 screenshots in one PDF](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) (45.7 MiB) · [Browse on GitHub](docs/screenshots/README.md) · [Download the ZIP](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) (42.1 MiB)
 
 **Try a private VM build.** On a [prepared Linux host](BUILD.md#host-prerequisites), run `scripts/build-iso arm64 desktop --preview-zip` for Apple silicon or `scripts/build-iso amd64 desktop --preview-zip` for Intel Macs and x86-64 Windows PCs. [Verify the ZIP and extract the ISO](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) before creating a disposable VM. These previews are unsigned.
+
+Read [what remains before release](PLAN.md#work-remaining-for-the-first-release), [measured times and testing estimates](PLAN.md#time-and-budget) and the [evidence checklist](PLAN.md#progress). The full plan also covers the installer, optional services, release files and all 20 future AI features.
 
 ## Compatibility
 
