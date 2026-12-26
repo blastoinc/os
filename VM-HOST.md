@@ -82,13 +82,31 @@ This test uses the same software emulation for the initial guest build as the x8
 
 ## Optional graphical management
 
-On Desktop, review `sudo apt -s install libvirt-daemon-system libvirt-daemon-driver-qemu libvirt-clients virt-manager` first. Installing these packages can enable local services and virtual networks. Use a trusted host, approve the packages explicitly and start with a per-user connection. Access to the system hypervisor can grant powerful control over the host.
+To manage a VM as a regular user, start with a **per-user connection**. The following Bash example uses Debian's QEMU driver, file storage and an ARM64 guest. For x86-64 replace `qemu-system-arm qemu-efi-aarch64` with `qemu-system-x86 ovmf`. Desktop already has `qemu-utils` for disk images. Review the available disk space, the checkpoint and the simulated package changes before installing. Leave the system-wide management service and default virtual network out of this test.
 
-1. Run `virt-host-validate qemu` and review each result. Verify the local connection with `virsh -c qemu:///session list --all`. An empty list is normal for a new account.
-2. Open `virt-manager --connect qemu:///session`. Choose local installation media, the intended architecture and UEFI. Attach a **new disposable virtual disk**. Leave networking, shared folders and device passthrough disconnected for the first test.
+```bash
+sudo apt update
+vm_packages=(qemu-system-arm qemu-efi-aarch64 qemu-utils \
+  libvirt-daemon libvirt-daemon-driver-qemu libvirt-daemon-driver-storage \
+  libvirt-clients virt-manager)
+sudo apt-get --simulate --no-install-recommends --no-remove install "${vm_packages[@]}"
+```
+
+If the simulation succeeds and you accept the changes, use the same Bash terminal to install the packages and open Connection Details. Run the last two commands as the desktop user without sudo. An empty list is normal for a new account.
+
+```bash
+sudo apt-get --no-install-recommends --no-remove install "${vm_packages[@]}"
+virsh -c qemu:///session list --all
+virt-manager --connect qemu:///session --show-host-summary
+```
+
+A session connection uses the owner's file permissions. Keep private files and devices out of the guest. A system connection has different privileges and can give extensive control over the host. For an interactive test of a full guest, use trusted media and record the following results.
+
+1. Run `virt-host-validate qemu` and review each result. Without KVM, expect to run the guest with software emulation.
+2. In Virtual Machine Manager, create a guest on the user session connection. Choose local installation media, the intended architecture and UEFI. Attach a **new disposable virtual disk**. Leave networking, shared folders and device passthrough disconnected for the first test.
 3. Boot a trusted guest ISO and check the console, keyboard, storage and clean shutdown. Inspect the running guest XML with `virsh -c qemu:///session dumpxml NAME`, replacing `NAME` with its actual name. Record whether the domain type is `kvm` or `qemu`.
 4. Reboot the guest from disk and confirm ordinary user login. Keep guest files in a backed-up directory. A Blasto system checkpoint excludes the owner's home directory. It cannot restore a damaged guest disk stored there.
 
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two amd64 KVM boots, direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. ARM64 acceleration, nested hosting, graphical VM management and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two amd64 KVM boots, direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. Each [installed Desktop trial](RESULTS.md#virtual-machine-manager-inside-desktop) opened the local session in Virtual Machine Manager and booted a small UEFI program inside another QEMU VM with software emulation. A full inner desktop, ARM64 acceleration, nested hardware acceleration and the required Mac and Windows hypervisors still need direct tests.

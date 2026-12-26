@@ -253,3 +253,126 @@ Number,Section,Screen,View,Width,Height,File,SHA256
 252,Original prototype,First boot warning,ARM64,1280,800,11-Prototype/252-arm64-first-boot-warning.png,572a5299dc82ce473ebb05f88e011ce60f47d5dd10df4606a230cb743c0f4d42
 253,Original prototype,First session warning,ARM64,720,450,11-Prototype/253-arm64-first-session-warning.png,d10e43dec0c5788400cfc11a7e064d49b618fdceb8816b2643e24f1693e4f680
 254,Display transition,Blank display,x86-64,1280,800,12-Transition/254-x86-64-blank-display.png,2ae356ff20427ad085bc7870c24a3fc1d3cc6c8db876be9619a4dfd8e57d9d28
+255,Common Apps,Choose your first activity,Light · UI test,764,576,13-Common-Apps/255-light-activities.png,d7dd3a82fc13e09238fa2934329d45a4657025dea1fa7092db6e3c9db8851dc7
+256,Common Apps,Choose a browser,Light · UI test,764,576,13-Common-Apps/256-light-apps-browse.png,c8f42e5ad5674c6cd2a161dc0e95d946772d614bd3e3cfc3b1b8fc3060fd402c
+257,Common Apps,Work and study,Light · UI test,764,576,13-Common-Apps/257-light-apps-work.png,a9bf379df5b58684e3f52bfa0ff61454499ec805ec127dd88eaebc93388fac37
+258,Common Apps,Play and record audio,Light · UI test,764,576,13-Common-Apps/258-light-apps-media.png,01aa126fdb8178516f46b9a5bd04750d2d0e201afb989d732c5e33db2d9b77ba
+259,Common Apps,Edit photos and draw,Light · UI test,764,576,13-Common-Apps/259-light-apps-create.png,0c8a19c21234b50884971260d78dc69aa6714ed8ddff4f9c5edb1147e0190573
+260,Common Apps,Write code and use a terminal,Light · UI test,764,576,13-Common-Apps/260-light-apps-develop.png,3f5b823a1b9444fb95b14e4832ee27dad11a04dcd29e8086fa583912a1051486
+261,Common Apps,See all applications,Light · UI test,764,576,13-Common-Apps/261-light-apps-all.png,68757f69d6a319e00c2aafcec86b8a188f21a306feb2c9667cb1fa559223077c
+262,Common Apps,Open Common Apps again,Light · UI test,764,576,13-Common-Apps/262-light-reopen.png,0516a11a58d69c9470d1758966598a37748c07275d5bcf551baec8f5e1537ac7
+263,Common Apps,Add an existing app to the desktop,Light · UI test,764,576,13-Common-Apps/263-light-existing.png,cf55e14622b69249c536e6379f340b45bbbb1796422202445743677b4a0e04b0
+264,Common Apps,Review a shortcut without a download,Light · UI test,764,576,13-Common-Apps/264-light-offline.png,bfda0244491bf9dd8558b03533f41dcaed75816823db4d17046baeff686382a7
+265,Common Apps,Finish the shortcut step,Light · UI test,764,576,13-Common-Apps/265-light-offline-done.png,05d3a95a7934b57d56a0c2290a3fb912c225bbec7e272a4fc19e310f9c9fa5b6
+266,Common Apps,Choose apps across activities,Light · UI test,764,576,13-Common-Apps/266-light-selection.png,f4bfa1c438969335040a19198f790901647f5ba9879afd4edc283fbdcf288307
+267,Common Apps,Choose desktop shortcuts separately,Light · UI test,764,576,13-Common-Apps/267-light-shortcuts.png,b489b7acbf80ab0fd19655f3af8b46e5dc540b1c77acfccedf7ed208b0254c00
+268,Common Apps,Compare the two lists,Light · UI test,764,576,13-Common-Apps/268-light-review.png,599b34f89beef4ec3506cfbd5357a8e2b669b515c72f2cb9891dd0ef7e4e0e8d
+269,Common Apps,Follow installation progress,Light · UI test,764,576,13-Common-Apps/269-light-progress.png,edc64fb2f555c85ee265ae94bbaf779c32b7dad5c492505057ec1930272d58e2
+270,Common Apps,Recover from a failed refresh,Light · UI test,764,576,13-Common-Apps/270-light-retry.png,e9d9dc5a70ce206a7c6f2877c78e6a2c771361563229c8f917ef8dee94e07061
+271,Common Apps,Select Chromium,Light · UI test,764,576,13-Common-Apps/271-light-browser.png,d941bce97dae0b76587dce888df363bc3ff1ff62ae5aa45501f45a6ca9ace370
+272,Common Apps,Choose a Chromium shortcut,Light · UI test,764,576,13-Common-Apps/272-light-browser-shortcut.png,4219e8c0e3888115790c4eff94b37f53eacc36bdfd76d0bbc632ea052bfb3bd1
+273,Common Apps,Review the browser and its shortcut,Light · UI test,764,576,13-Common-Apps/273-light-browser-review.png,0d21d341a22fb44e04f77eaf01cb9bb04a1a82c7c69cff5eb74514dd97123a14
+274,Common Apps,Finish choosing applications,Light · UI test,764,576,13-Common-Apps/274-light-done.png,8affcbce1f007ac22105ac4486f40391688f92fc7a22cdf50ad4774864303fb4
+275,Common Apps display tests,Choose your first activity,Dark · UI test,764,576,14-Apps-Layouts/275-dark-activities.png,036389d6063f8e76eea64418edf3abcd841e638c42996ea54f161405ba165ad4
+276,Common Apps display tests,Choose a browser,Dark · UI test,764,576,14-Apps-Layouts/276-dark-apps-browse.png,2124078fd4f784b67b0622f1ce5710bfcb3cb6cbd456a88869ee82a303310ca9
+277,Common Apps display tests,Work and study,Dark · UI test,764,576,14-Apps-Layouts/277-dark-apps-work.png,0467e904ff8744e1789672fb466c7be9560369e036607cb1aa4c13652aeb3de0
+278,Common Apps display tests,Play and record audio,Dark · UI test,764,576,14-Apps-Layouts/278-dark-apps-media.png,05cfade0e6fe1346b28238f994694ddc607b3cdd2f01010ed9d5e30dc898292a
+279,Common Apps display tests,Edit photos and draw,Dark · UI test,764,576,14-Apps-Layouts/279-dark-apps-create.png,31eb5aac8c74ade4532d9b017f2b72710b87617fd08a9781fbfb95e29e92c8a3
+280,Common Apps display tests,Write code and use a terminal,Dark · UI test,764,576,14-Apps-Layouts/280-dark-apps-develop.png,4614d2dd00245d6790c318cf54a4052a2ed206084378024229bc814fa6c98955
+281,Common Apps display tests,See all applications,Dark · UI test,764,576,14-Apps-Layouts/281-dark-apps-all.png,969b6b7b54316bfe6248316f752ec7969dd670bc81def904fb2e83608e7657b2
+282,Common Apps display tests,Open Common Apps again,Dark · UI test,764,576,14-Apps-Layouts/282-dark-reopen.png,e738a210dd3b4c9d5c9463f654c0d2d3901b31d40d60bf09162f101021057b65
+283,Common Apps display tests,Add an existing app to the desktop,Dark · UI test,764,576,14-Apps-Layouts/283-dark-existing.png,b3a2ce1d8de5ad6d2c11e57dc3200e321bafde4e15460f0a00d18a222361fc36
+284,Common Apps display tests,Review a shortcut without a download,Dark · UI test,764,576,14-Apps-Layouts/284-dark-offline.png,be5fc5a06cda0f88ccebb0f827cc6564d0e48acad73513050c5bbac5db8a0972
+285,Common Apps display tests,Finish the shortcut step,Dark · UI test,764,576,14-Apps-Layouts/285-dark-offline-done.png,3ba6cf9e7a0005c0e99a9411de050e59dee5031f932b696e9f6d9f6232d623e0
+286,Common Apps display tests,Choose apps across activities,Dark · UI test,764,576,14-Apps-Layouts/286-dark-selection.png,0c80c5b5a5f8100b65c84cb04b5513c4b6b80e2cdeffb7edee6a4d78a9cc3772
+287,Common Apps display tests,Choose desktop shortcuts separately,Dark · UI test,764,576,14-Apps-Layouts/287-dark-shortcuts.png,95f604b46a05957a65c2ee2a9c550bc0eb9b10782b69f8e3042f0760fcb63f78
+288,Common Apps display tests,Compare the two lists,Dark · UI test,764,576,14-Apps-Layouts/288-dark-review.png,e1e7e0da47adc3a22477206e72ccef3995c81667f9d940231ff509660d77504b
+289,Common Apps display tests,Follow installation progress,Dark · UI test,764,576,14-Apps-Layouts/289-dark-progress.png,7322287a74ed0d6e71b05d33ba3efba421425d9aee49392a1cca2a3827347d23
+290,Common Apps display tests,Recover from a failed refresh,Dark · UI test,764,576,14-Apps-Layouts/290-dark-retry.png,dbe0bc89b4236f682d125617072e45caaaf33aee5dd1546aaad54a93a9e235ab
+291,Common Apps display tests,Select Chromium,Dark · UI test,764,576,14-Apps-Layouts/291-dark-browser.png,57d0bfdbfb523bd7eafcd9084227ddf852164dbf22a424b7d437008b93fc0b7d
+292,Common Apps display tests,Choose a Chromium shortcut,Dark · UI test,764,576,14-Apps-Layouts/292-dark-browser-shortcut.png,e12e95ee400a7a19e8d8ef9199249a7e7fc30c9fac5d5b0c32da5838bf8422aa
+293,Common Apps display tests,Review the browser and its shortcut,Dark · UI test,764,576,14-Apps-Layouts/293-dark-browser-review.png,e8d8c188d812ba7c326fed4096131ccafb0867a2f19ca4fed59b65097de1a831
+294,Common Apps display tests,Finish choosing applications,Dark · UI test,764,576,14-Apps-Layouts/294-dark-done.png,4aed71799a74deb9dc7f253389b56d2449a6cda667bf3e40f7a93a0fad1ee457
+295,Common Apps display tests,Choose your first activity,Compact light · UI test,608,390,14-Apps-Layouts/295-compact-light-activities.png,ec9c44fd2615f37b8330386cab00129cf322dc42094184612e4a73072ecf39a2
+296,Common Apps display tests,Choose a browser,Compact light · UI test,608,390,14-Apps-Layouts/296-compact-light-apps-browse.png,315d4869e4820612a36fd34af92b7c0ac58e274fd6952a30aa2df80ee4ba9679
+297,Common Apps display tests,Work and study,Compact light · UI test,608,390,14-Apps-Layouts/297-compact-light-apps-work.png,c9d4aaeda439fe50fdad23c82a355208d97de4ab52db509b0533e4b60ea0cdcf
+298,Common Apps display tests,Play and record audio,Compact light · UI test,608,390,14-Apps-Layouts/298-compact-light-apps-media.png,001afdd5d87c71940734549ce6799802811d3edcc44d89d169f5a3624edfc5a4
+299,Common Apps display tests,Edit photos and draw,Compact light · UI test,608,390,14-Apps-Layouts/299-compact-light-apps-create.png,f741eb81459d7d32182227305877954e22ec56f665cc6e4de1857c1b2f62db0f
+300,Common Apps display tests,Write code and use a terminal,Compact light · UI test,608,390,14-Apps-Layouts/300-compact-light-apps-develop.png,a571be71320ee5dd2ac1a97f199b433ffdc8d55dc78e4b24e868e73dc00ea543
+301,Common Apps display tests,See all applications,Compact light · UI test,608,390,14-Apps-Layouts/301-compact-light-apps-all.png,4323d25c89f16f460802a39113543bfaf9e0ae14c4b7a07f252139332baffead
+302,Common Apps display tests,Open Common Apps again,Compact light · UI test,608,390,14-Apps-Layouts/302-compact-light-reopen.png,ac2b4de550a9a27f095a5b8f50a16723779c71fafe69c0f5f1867df2d3d6836f
+303,Common Apps display tests,Add an existing app to the desktop,Compact light · UI test,608,390,14-Apps-Layouts/303-compact-light-existing.png,20ecafe8a4aea7ea331ab4f724fa1c95bfe9d08793af20f665c7898d3a3d46c7
+304,Common Apps display tests,Review a shortcut without a download,Compact light · UI test,608,390,14-Apps-Layouts/304-compact-light-offline.png,241de8d6d8aaa36ad1ee92ffec601d39e878993152048f484b842b729f474548
+305,Common Apps display tests,Finish the shortcut step,Compact light · UI test,608,390,14-Apps-Layouts/305-compact-light-offline-done.png,3241e1e8e588e1e30271344b28dfe0332fbee49fa0e18f8f88e075fc6a5a0bf8
+306,Common Apps display tests,Choose apps across activities,Compact light · UI test,608,390,14-Apps-Layouts/306-compact-light-selection.png,b0279cfcafe0f52fbe46a2aa479637f6369122e8a15b94af5d9a4f21d4cae7ee
+307,Common Apps display tests,Choose desktop shortcuts separately,Compact light · UI test,608,390,14-Apps-Layouts/307-compact-light-shortcuts.png,2de137d312f78d91c0f6caa92861a6c2bbf961aa6554977237c77a6ad3f7e850
+308,Common Apps display tests,Compare the two lists,Compact light · UI test,608,390,14-Apps-Layouts/308-compact-light-review.png,1bb492dd5b7516b300cea87d681b1c9b00168e764321517dd6b4f2a7916100e9
+309,Common Apps display tests,Follow installation progress,Compact light · UI test,608,390,14-Apps-Layouts/309-compact-light-progress.png,8b6cc284f274c91498d358bb50f0faeb4c072d7b199a8022246bf2a2002b0606
+310,Common Apps display tests,Recover from a failed refresh,Compact light · UI test,608,390,14-Apps-Layouts/310-compact-light-retry.png,d13ceb74cae24a1021aea1061e4ce7669593a6cfb23d3ee928745e5f500f1785
+311,Common Apps display tests,Select Chromium,Compact light · UI test,608,390,14-Apps-Layouts/311-compact-light-browser.png,b61534df9b557e0f6cc4442d6898f88f02d5839760ed5c24f058183a1e255062
+312,Common Apps display tests,Choose a Chromium shortcut,Compact light · UI test,608,390,14-Apps-Layouts/312-compact-light-browser-shortcut.png,850b83014e5cd13a5e5b94d961460f862e8ee6dca3514f5227945fe5ba76da89
+313,Common Apps display tests,Review the browser and its shortcut,Compact light · UI test,608,390,14-Apps-Layouts/313-compact-light-browser-review.png,8eade09c43777e7ccd798a99832d40cac67316e4504c05b7244ce1067e3460b1
+314,Common Apps display tests,Finish choosing applications,Compact light · UI test,608,390,14-Apps-Layouts/314-compact-light-done.png,12cc8027ec9144e0ec87b47861ccd417925d13a03ef5cc2d665feca791c836ab
+315,Common Apps display tests,Choose your first activity,Compact dark · UI test,608,390,14-Apps-Layouts/315-compact-dark-activities.png,b4c0e653a2ce400aa4dac5ac8223581e7f5383461cfdaeb81d309443fb3e146d
+316,Common Apps display tests,Choose a browser,Compact dark · UI test,608,390,14-Apps-Layouts/316-compact-dark-apps-browse.png,458d37028fd8e1d8d282f2ad2dac8c0a2a1d2f41bb6b12be771b0fab37a5d89f
+317,Common Apps display tests,Work and study,Compact dark · UI test,608,390,14-Apps-Layouts/317-compact-dark-apps-work.png,b4c613cb5c4b2eef993ec478b6510975830d4bcaf7da63a8c192f33bdb5de713
+318,Common Apps display tests,Play and record audio,Compact dark · UI test,608,390,14-Apps-Layouts/318-compact-dark-apps-media.png,51cf1e1f1bddcc78b6a8659d1422ec9a89a5e5503497b2886bf3908951e0ab13
+319,Common Apps display tests,Edit photos and draw,Compact dark · UI test,608,390,14-Apps-Layouts/319-compact-dark-apps-create.png,1f856b44fb59cdb905379ef9ca3809c3cf88b5aa7e93ea22894c03942ee2d3e4
+320,Common Apps display tests,Write code and use a terminal,Compact dark · UI test,608,390,14-Apps-Layouts/320-compact-dark-apps-develop.png,e67188fd8620765f7a65a260f271bf711a78fe8670e4b23db604e941bceb37f1
+321,Common Apps display tests,See all applications,Compact dark · UI test,608,390,14-Apps-Layouts/321-compact-dark-apps-all.png,1d0f41ab25a304c6b2def7db9d4b719b7d5c36d4ec27255b68984f24da9d9417
+322,Common Apps display tests,Open Common Apps again,Compact dark · UI test,608,390,14-Apps-Layouts/322-compact-dark-reopen.png,f55a0e652eddf4fd0a5e2e03145b5b55352da7aa8930c27aa12b64ca0874d500
+323,Common Apps display tests,Add an existing app to the desktop,Compact dark · UI test,608,390,14-Apps-Layouts/323-compact-dark-existing.png,666f58549a4dd69548f51a7b67850602e4f679ad373e545012bb84d68f0ad9e0
+324,Common Apps display tests,Review a shortcut without a download,Compact dark · UI test,608,390,14-Apps-Layouts/324-compact-dark-offline.png,e93c70e67e2de9de0fe2e4dd1a6a94b4eb50d0166e7f6e825a76b95d5ae793c6
+325,Common Apps display tests,Finish the shortcut step,Compact dark · UI test,608,390,14-Apps-Layouts/325-compact-dark-offline-done.png,53ab12a3d526047f8f9ed710f938551d7035f5ff3449072f0bf1cd7d64c8df8f
+326,Common Apps display tests,Choose apps across activities,Compact dark · UI test,608,390,14-Apps-Layouts/326-compact-dark-selection.png,34223abe3a1e02ab451a55be1fab15888e4e29dfb0d9dea0dcfe6e01cc2dea72
+327,Common Apps display tests,Choose desktop shortcuts separately,Compact dark · UI test,608,390,14-Apps-Layouts/327-compact-dark-shortcuts.png,b03cbc7cdff5f31f3fb3f30c866ebd19f565cc40627e6b612f03f9742d104760
+328,Common Apps display tests,Compare the two lists,Compact dark · UI test,608,390,14-Apps-Layouts/328-compact-dark-review.png,0128149aa0b34ccf3df3fa876df5ecfcaa327d714ded046667a6c034a65ca4ad
+329,Common Apps display tests,Follow installation progress,Compact dark · UI test,608,390,14-Apps-Layouts/329-compact-dark-progress.png,b5c246ac738f1c9fb33feade22629f039accfff8609d34d351f18f022e7c743d
+330,Common Apps display tests,Recover from a failed refresh,Compact dark · UI test,608,390,14-Apps-Layouts/330-compact-dark-retry.png,9611e42a1c0c78b93fc021a9f226053364acbb4b444753c6b2645e21ed79c202
+331,Common Apps display tests,Select Chromium,Compact dark · UI test,608,390,14-Apps-Layouts/331-compact-dark-browser.png,74a0857895e2299c493945e532e8b5e7036c301a434cda7cf0144ecba72ebfb7
+332,Common Apps display tests,Choose a Chromium shortcut,Compact dark · UI test,608,390,14-Apps-Layouts/332-compact-dark-browser-shortcut.png,36e278071040180af8c1205f162a46735abe0c99134c3e219725e10dbd574871
+333,Common Apps display tests,Review the browser and its shortcut,Compact dark · UI test,608,390,14-Apps-Layouts/333-compact-dark-browser-review.png,b7924c522a78cf5233e4fef59b708df9171b1ee6be53975ad060ca18f860e857
+334,Common Apps display tests,Finish choosing applications,Compact dark · UI test,608,390,14-Apps-Layouts/334-compact-dark-done.png,4a2bcdad0ee986afed4150d85c1f19e1f8d25ec630e22f5e81373775e1452af1
+335,Product download recovery,Review the blank virtual disk,ARM64 · QEMU,1280,800,15-Product-Recovery/335-arm64-review.png,a859f9eee79cdb7fe6f099ace20100b5dc4b8b2bd5f3f7734c0eae36637f411d
+336,Product download recovery,Approve an unsigned development build,ARM64 · QEMU,1280,800,15-Product-Recovery/336-arm64-missing-warning.png,6a73e196c1ce04656a6159d19bc0dcb4b93f4ed645dd7e9d99d5f06d447a3801
+337,Product download recovery,Set the local owner password,ARM64 · QEMU,1280,800,15-Product-Recovery/337-arm64-missing-login.png,457d0d668c60e8f7e707e5fd5151abffe1a4c406e0c7ef87a1d5909d3d03344f
+338,Product download recovery,Handle a missing installer,ARM64 · QEMU,1280,800,15-Product-Recovery/338-arm64-missing.png,c3d67e404306e72103f474de450eddbcaa1736284f99c67fce1bac7b409550c0
+339,Product download recovery,Handle a changed package,ARM64 · QEMU,1280,800,15-Product-Recovery/339-arm64-changed.png,d6282b3bd4d135d79e6cfbd08fc8d4661492a571e90add92f37b55f54d6484b2
+340,Product download recovery,Return to an offline installation,ARM64 · QEMU,1280,800,15-Product-Recovery/340-arm64-products.png,6cc94edafee41f07da1e224b3fe7877ee00e932efb11531168f0e343f0730cf9
+341,Product download recovery,Create the owner without products,ARM64 · QEMU,1280,800,15-Product-Recovery/341-arm64-login.png,70c735dba0a3c948b04af79f68b0036ccb6d911a058109fc36119a5da9c07655
+342,Desktop trials in QEMU,Open the guide on first sign-in,x86-64 · QEMU,1280,800,16-Installed-Apps/342-amd64-first.png,d3592858880da07f361f8a5cdd39666293cda6022401d7af52db307c5fe8ada6
+343,Desktop trials in QEMU,Notice on a VM with no battery,x86-64 · QEMU,1280,800,16-Installed-Apps/343-amd64-installed.png,c69f0b33af880c2a3cd60f54229a8cbb8f47d3e344407d3ee258a3818f71c1fd
+344,Desktop trials in QEMU,Reopen the guide after a restore,x86-64 · QEMU,1280,800,16-Installed-Apps/344-amd64-restored.png,c2e075c633f903efab613a2a81774a9e07d8622ecfc240dcca98929fa3415510
+345,Desktop trials in QEMU,Choose an activity later,x86-64 · QEMU,1280,800,16-Installed-Apps/345-amd64-apps-open.png,cfdd801a7eac2dad6dcb8f3f13679a4350745d6d17db19bc5decbf34a2ee552d
+346,Desktop trials in QEMU,Compare browsers,x86-64 · QEMU,1280,800,16-Installed-Apps/346-amd64-apps-work.png,91591150294c1141a49ed3039e0eeba1b34d48844a98485b286f4ea8a5cd12b5
+347,Desktop trials in QEMU,Choose Chromium,x86-64 · QEMU,1280,800,16-Installed-Apps/347-amd64-apps-choose.png,393c9575944026d294a36b75230da3e495626428527277e91d7c7a8912ddf02c
+348,Desktop trials in QEMU,Choose which shortcuts to add,x86-64 · QEMU,1280,800,16-Installed-Apps/348-amd64-apps-pins.png,8a277009e8fb06bcab74f7e64406b50b4cd7f88c66ce9c14e504be8fea163059
+349,Desktop trials in QEMU,Ask for a Chromium shortcut,x86-64 · QEMU,1280,800,16-Installed-Apps/349-amd64-apps-shortcut.png,f3c5f8428cbc7d8887ef4de752fadabdaf7b1ccdc84b750c140c54d237617fd4
+350,Desktop trials in QEMU,Review the two choices,x86-64 · QEMU,1280,800,16-Installed-Apps/350-amd64-apps-review.png,aead831f56982cdb793a4762bd48b36da5b228646082e07f7a6ca49d82637d68
+351,Desktop trials in QEMU,Check that Chromium is ready,x86-64 · QEMU,1280,800,16-Installed-Apps/351-amd64-apps-ready.png,05127e56086d32924d6209d97d380fe70749cb39588991c75a7f31c797334923
+352,Desktop trials in QEMU,Open Chromium from its shortcut,x86-64 · QEMU,1280,800,16-Installed-Apps/352-amd64-browser.png,52261f24e907ceb95fc8e8708c7f05279be3879cbe459f18c686b7ec1550f25a
+353,Desktop trials in QEMU,Open the guide on first sign-in,ARM64 · QEMU,1280,800,16-Installed-Apps/353-arm64-installed.png,2824d32fe72624168e6d794535eb21461f8be9fd8a917e70e85c7388fd5fa86c
+354,Desktop trials in QEMU,Reopen the guide after a restore,ARM64 · QEMU,1280,800,16-Installed-Apps/354-arm64-restored.png,7a439cbf859e8574a6149b08c09dd45277c3413ecbf03bb0bbab4bcac401f97c
+355,Desktop trials in QEMU,Choose an activity later,ARM64 · QEMU,1280,800,16-Installed-Apps/355-arm64-apps-open.png,767b65835a0d0b6c01f639b38014212db9daf29bacdaeb020b67b408b0e26175
+356,Desktop trials in QEMU,Compare browsers,ARM64 · QEMU,1280,800,16-Installed-Apps/356-arm64-apps-work.png,96292c3504f62df36ab797d9d391d520d1e43ec42c618cc8f94642e75faf8abd
+357,Desktop trials in QEMU,Choose Chromium,ARM64 · QEMU,1280,800,16-Installed-Apps/357-arm64-apps-choose.png,d840a2cb9ffa59f9e4c7afae14e365c101e7dd7306d9bf1299646890fbaa0a88
+358,Desktop trials in QEMU,Choose which shortcuts to add,ARM64 · QEMU,1280,800,16-Installed-Apps/358-arm64-apps-pins.png,5c1af56c3c1a31ae0a7e9e6925270b11179e9b9ecb4bf1a2a2073487a20b4abe
+359,Desktop trials in QEMU,Ask for a Chromium shortcut,ARM64 · QEMU,1280,800,16-Installed-Apps/359-arm64-apps-shortcut.png,8c7999179152e95831ebeb5a3ebf2c6946a6450cab5b8c98017371a18ca7d6c9
+360,Desktop trials in QEMU,Review the two choices,ARM64 · QEMU,1280,800,16-Installed-Apps/360-arm64-apps-review.png,219cc0eb963e1ca771ef0008e362d922e3259a74119ad6e7709feea4c0af90da
+361,Desktop trials in QEMU,Check that Chromium is ready,ARM64 · QEMU,1280,800,16-Installed-Apps/361-arm64-apps-ready.png,465f81b6f3b889d4426bac2d88aa0ab4ed4c2e0130f0c145dcb95f3a8457fac2
+362,Desktop trials in QEMU,Open Chromium from its shortcut,ARM64 · QEMU,1280,800,16-Installed-Apps/362-arm64-browser.png,520896ed8c90c00366966c8ef484a8fc96a0e4f08c7cf455c92b9de4ec06a20e
+363,Desktop trials in QEMU,Review home protection,x86-64 · QEMU,1280,800,16-Installed-Apps/363-amd64-home-disk.png,08b1685915e144f357d200164eb6b897ea70488c8c3fd2391cc66b5b900d8651
+364,Desktop trials in QEMU,Choose two passwords,x86-64 · QEMU,1280,800,16-Installed-Apps/364-amd64-home-password.png,80f45c59950c8c3217f7a940dcee0e5d784637df528d81c113649778e677d46e
+365,Desktop trials in QEMU,Return after recovery,x86-64 · QEMU,1280,800,16-Installed-Apps/365-amd64-home-restore.png,00457e70e64d854eed3f044dfc0536d6297fbed24aa67d5e89e4e6ad0d26410c
+366,Desktop trials in QEMU,Review home protection,ARM64 · QEMU,1280,800,16-Installed-Apps/366-arm64-home-disk.png,e150b578e4a67e824d10efa3dbde537d1bcc55e3ce23a636013d140d7f31b8c3
+367,Desktop trials in QEMU,Choose two passwords,ARM64 · QEMU,1280,800,16-Installed-Apps/367-arm64-home-password.png,5d00b38312d0877916c0103e1de63eecb3cc737cc19c3ec38df409d156948612
+368,Desktop trials in QEMU,Return after recovery,ARM64 · QEMU,1280,800,16-Installed-Apps/368-arm64-home-restore.png,9b6bb1939d8522e7983f104bfed88c0e874fc51d9e4a14660828387c97af1244
+369,Desktop trials in QEMU,Choose what to do first,x86-64 · QEMU,1280,800,16-Installed-Apps/369-amd64-current-welcome.png,9e0475afc1c7adf14627736ef45c84c3fae68b0dd8b7bc92db6f2e00f25ed2d4
+370,Desktop trials in QEMU,Check the 24 GiB NVMe drive,x86-64 · QEMU,1280,800,16-Installed-Apps/370-amd64-nvme-review.png,4ef1af60a5cd0faf01f9ca245ab6f9393466bfcf46e0319aa7e217150007afb0
+371,Desktop trials in QEMU,Choose what to do first,x86-64 · QEMU,1280,800,16-Installed-Apps/371-amd64-nvme-installed.png,c0b0f9d087482eb3381b328bb65eddc594583cfde793745bff859cb1dc389976
+372,Desktop trials in QEMU,Open Common Apps again after recovery,x86-64 · QEMU,1280,800,16-Installed-Apps/372-amd64-nvme-restored.png,66d0987d09d1300515b36cff98d1de48c501d10e342bdb534e446716505a529f
+373,Desktop trials in QEMU,Check the 24 GiB NVMe drive,ARM64 · QEMU,1280,800,16-Installed-Apps/373-arm64-nvme-review.png,62aea1998272708b95475ec533dc633f499f6e911c5cc770b38c29ff2150a218
+374,Desktop trials in QEMU,Choose what to do first,ARM64 · QEMU,1280,800,16-Installed-Apps/374-arm64-nvme-installed.png,05962cef0af49d4e661ebbc17675b5f758b0cf47758bd4cdd0321e8cce6743ba
+375,Desktop trials in QEMU,Open Common Apps again after recovery,ARM64 · QEMU,1280,800,16-Installed-Apps/375-arm64-nvme-restored.png,fc7df7a625ca5e27f8f83755febc7e234be29d7caf14194a1f6fbee52bd47138
+376,Desktop trials in QEMU,Inspect a local VM connection,ARM64 · QEMU,1280,800,16-Installed-Apps/376-arm64-hosting-session.png,dea215179f49cd0d686b206a4d5d7043f469801386ef80a427827db27fbf89da
+377,Desktop trials in QEMU,Inspect a local VM connection,x86-64 · QEMU,1280,800,16-Installed-Apps/377-amd64-hosting-session.png,be7293b4170b9e15e63b21c61e9ccaee169bd5d02cb6cc5db59795e1f37f5d66
