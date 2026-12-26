@@ -34,6 +34,21 @@ On December 25, 2026 UTC, we tested the [VM power defaults](INSTALL.md#power-set
 
 The fixture tests cover machines with a battery, an AC adapter or a lid. A separate x86-64 Qt settings test checked precedence with existing user settings. Physical laptops and the required commercial hypervisors still need direct tests.
 
+### Four emulated CPU models
+
+The four [private preview ISOs with Common Apps](#private-previews-with-common-apps) completed **16 offline live boots** with QEMU 10.0.13. We verified the ZIP digest before extraction and the ISO digest before and after testing each CPU model. Each run used two virtual processors, 2 GiB RAM, fresh UEFI variables, a read-only optical disc and no network adapter or target disk. QEMU used q35 with OVMF on x86-64 and virt with AAVMF on ARM64.
+
+| QEMU model | Fields reported by Linux on each processor | Core | Desktop |
+| --- | --- | ---: | ---: |
+| `Nehalem-v1` | GenuineIntel, family 6, model 26 | 2 of 2 | 2 of 2 |
+| `EPYC-v1` | AuthenticAMD, family 23, model 1 | 2 of 2 | 2 of 2 |
+| `cortex-a53` | Arm implementer `0x41`, part `0xd03` | 2 of 2 | 2 of 2 |
+| `neoverse-n1` | Arm implementer `0x41`, part `0xd0c` | 2 of 2 | 2 of 2 |
+
+The [boot test](BUILD.md#test-an-emulated-cpu-model) checks the identity of both processors, the live overlay, guest report, Blasto tools, session readiness and shutdown. Desktop also had to start LXQt, the file manager and Openbox and render six distinct activity icons. The first attempts with Nehalem and Cortex-A53 shared the first CPU record with a console prompt. We fixed the probe to start on a new line and repeated both tests. Only the fresh runs appear here.
+
+QEMU uses software emulation and can omit processor extensions. For EPYC-v1, QEMU reported six unavailable features on each processor in every run. They were `fxsr-opt`, `misalignsse`, `osvw`, `topoext`, `nrip-save` and `xsavec`. The results cover live startup. They do not qualify a physical CPU, ARM board, storage controller or commercial hypervisor.
+
 ### Native hosts and acceleration
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
