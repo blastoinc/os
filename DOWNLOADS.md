@@ -122,7 +122,7 @@ python3 tests/export_boot.py arm64 --profile desktop
 
 Each command creates one blank disk and installs with a locked disposable account. The test converts that installation to each planned disk format for its CPU. It starts each conversion with fresh UEFI variables, no ISO and no network. A temporary overlay receives all writes. Two disk boots must find the installed system and verify that files in the home directory and root filesystem survive a restart. The test checks the original, each base disk, each overlay and the ISO digests. Temporary VM files are discarded. The test never accepts a user disk.
 
-QEMU reads these files through its own drivers and presents a VirtIO disk to Linux. This checks file conversion and bootability under QEMU. Direct import, boot, networking and recovery checks on the [target hypervisors](docs/VM-TRIALS.md) remain separate.
+The [four installed guest trials](RESULTS.md#booting-exported-disks) passed 20 boots across ten conversions. QEMU reads these files through its own drivers and presents a VirtIO disk to Linux. This checks file conversion and bootability under QEMU. Direct import, boot, networking and recovery checks on the [target hypervisors](docs/VM-TRIALS.md) remain separate.
 
 ### Check two copies of a VM disk
 
