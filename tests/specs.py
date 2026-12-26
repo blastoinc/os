@@ -82,6 +82,7 @@ import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_resize_fixture
+import desktop_restore_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
@@ -517,8 +518,11 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
+        "scenario": span("desktop-recovery-case", 46),
+    }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
     "install-usb": ("os.install.usb.v1", {
-        "scenario": span("install-usb-case", 33),
+        "scenario": span("install-usb-case", 35),
     }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
     "live-cpu-model": ("os.live.cpu-model.v1", {
         "scenario": span("cpu-model-case", 36),
@@ -708,6 +712,8 @@ def measure(path, target, *, launches=None):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "desktop-recovery":
+            return desktop_restore_fixture.measure(target, *args)
         if tool == "install-usb":
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":

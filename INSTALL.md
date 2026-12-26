@@ -10,11 +10,11 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 
 ## Prepare a virtual machine
 
-**Recommended for a first private test:** choose Desktop and use one disposable VM. Use UEFI, two virtual CPUs, 4 GiB RAM and one blank 24 GiB virtual disk with 512-byte logical sectors. Choose arm64 for Apple silicon or amd64 for Intel/AMD. Start offline, with host disk access and shared folders off. Keep a matching Core ISO for recovery. Do not change host security settings.
+**For your first private test**, choose Desktop in one disposable VM. Use UEFI, two virtual CPUs, 4 GiB of RAM and one blank 24 GiB virtual disk with 512-byte logical sectors. Choose arm64 for Apple silicon or amd64 for Intel and AMD. Start offline, with host disk access and shared folders off. Leave host security settings unchanged. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery.
 
-Follow the four steps below. Use the standard local password and skip optional products on the first install. You can review optional Docker, encrypted home and product selection separately after deciding that you need them. Encryption and Docker are installation choices; do not assume either can be enabled in place.
+Follow the four steps below. Set a new local owner password and skip optional products on the first install. Review Docker, encrypted home and product selection separately. Docker and encrypted home are choices on special installation media.
 
-1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
+1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Only build a second Core ISO if you plan to run the two-ISO recovery test. Keep these files private.
 2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
@@ -184,7 +184,7 @@ If a download fails, check the connection and free space, then reopen Common App
 
 ## Restore a checkpoint
 
-Shut the guest down and attach the matching Core ISO. Boot from it with the installed disk still attached. Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
+Back up the VM before restoring. For a standard Desktop VM, shut it down and attach the verified Desktop ISO used for setup as a read-only DVD. You can also use the matching Core ISO. For a Core VM, use its original ISO. Boot from the DVD with the installed disk still attached. For Desktop, open QTerminal from the live session. For dual boot use the [matching Windows kit](WINDOWS.md#if-anything-stops). Run the first command below. Review the UUID, checkpoint IDs and kernel versions. Replace the placeholder with a verified ID in the second command.
 
 ```sh
 blasto-install --checkpoints
@@ -236,6 +236,18 @@ python3 tests/interrupted-install.py arm64
 ```
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
+
+### Test setup and recovery with one Desktop ISO
+
+Use a clean build folder and the standard [Desktop ISO](BUILD.md#live-iso) with its checksum file. Keep production disks detached. The following test creates a disposable QEMU guest with a 24 GiB NVMe disk and 4 GiB of RAM.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme --desktop-recovery
+```
+
+For an ARM64 build, substitute `arm64`. The `--desktop-recovery` option enables a temporary local owner and checkpoint recovery. It checks the ISO before installation, before recovery and after reboot. After a graphical installation and a boot from disk, the guest boots the original Desktop ISO. It waits for LXQt, checks the read-only optical source and occupied disk, lists the checkpoints, cancels a restore and then confirms a restore from the terminal. The final disk boot checks that a file in home survived and a later change to the root disappeared.
+
+Use this test on its own, offline, without extra software, network or removable devices. The ordinary `--recover` test still uses a Core ISO. Keep logs and confirmation screens private.
 
 ## Test installation from virtual USB
 

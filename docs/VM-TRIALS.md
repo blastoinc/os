@@ -21,7 +21,7 @@ For each product, time a first run of both editions. Track hands-on minutes sepa
 
 ## Before the first boot
 
-- Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep a matching Core ISO for recovery.
+- Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.
 - Use a **new disposable VM** with UEFI, two virtual CPUs, 4 GiB RAM and a blank 24 GiB virtual disk with 512-byte logical sectors. Start offline with shared folders and physical disk passthrough off. For ARM64 try NVMe first. The current ARM64 kernel lacks VMware PVSCSI.
 - Keep host security settings intact. If the VM requires signed media, record a blocker for this unsigned test. Do not change host firmware, alter disk identifiers or attach a real drive.
 - Install from the ISO. Leave optional vendor integration tools out of the first run. Try them separately and record the version and any changes.
@@ -34,7 +34,7 @@ For each product, time a first run of both editions. Track hands-on minutes sepa
 4. **Use the system.** Check keyboard input, console output, time and shutdown. On Desktop check pointer, screen resizing, sound and Firefox with a local page. Try [Common Apps](../INSTALL.md#choose-common-apps) once, add an offline Firefox shortcut and reopen the guide from the menu. Record behavior before and after guest tools separately.
 5. **Test networking.** Connect only to a trusted test network. Check DHCP, DNS and HTTPS. Refresh Debian’s signed indexes and [review the proposed upgrade](../UPDATES.md#updating-a-running-system). Record the actual package versions if applying an update. Verify reboot and `dpkg --audit`. A successful simulation alone does not verify an upgrade.
 6. **Test rollback.** In Common Apps, confirm htop on Core or Calculator on Desktop was absent. Install that app, verify it runs and note its pre-install checkpoint privately. Create a new, nonsensitive text file in home **after** installation. Disconnect the network and shut down.
-7. **Restore offline.** Boot the matching Core ISO. Follow [Restore a checkpoint](../INSTALL.md#restore-a-checkpoint) and use only the verified checkpoint immediately before the app installation. Stop on any ambiguity. Eject the ISO and restart. The package should be absent and the new text file should still open. Shortcuts in home can survive their applications.
+7. **Restore offline.** Boot the same verified ISO used for the standard installation. On Desktop, open a terminal in the live session. Follow [Restore a checkpoint](../INSTALL.md#restore-a-checkpoint) and use only the verified checkpoint immediately before the app installation. Stop on any ambiguity. Eject the ISO and restart. The package should be absent and the new text file should still open. Shortcuts in home can survive their applications.
 8. **Repeat steps 1–7 on B.** Use a fresh VM with its own new disk. A clone of an installed VM skips the part of setup being tested. Use the [release checklist](../PLAN.md#5-release-and-recovery-checks) for signing, Secure Boot and separate failure drills.
 
 ## Private record for one cell

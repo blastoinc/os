@@ -9,16 +9,21 @@ def validate(args):
         raise ValueError("Use USB with a fresh offline VM and no additional test devices")
 
 
-def media(root, arch, profile):
+def media(root, arch, profile, *, desktop_only=False):
+    if desktop_only and profile != "desktop":
+        raise ValueError("Use the Desktop ISO for a Desktop recovery trial")
+    editions = ("desktop",) if desktop_only else dict.fromkeys((profile, "core"))
     result = {}
-    for edition in dict.fromkeys((profile, "core")):
+    for edition in editions:
         folder = arch if edition == "core" else f"{edition}-{arch}"
         image = root / "out" / folder / f"blasto-{edition}-{arch}.iso"
         if not image.is_file() or image.resolve() != image or not image.stat().st_size:
-            raise ValueError("Build regular, local Core and installation ISOs first")
+            raise ValueError(f"Build a regular local {edition} ISO first")
         with image.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if image.with_suffix(".iso.sha256").read_text() != f"{digest}  {image.name}\n":
+        sidecar = image.with_suffix(".iso.sha256")
+        if (not sidecar.is_file() or sidecar.resolve() != sidecar or
+                sidecar.read_text() != f"{digest}  {image.name}\n"):
             raise ValueError("Unexpected installation media checksum")
         result[edition] = digest
     return result
