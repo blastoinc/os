@@ -292,6 +292,19 @@ Each disk boot checked the NVMe device, Btrfs mounts, EFI partition, user login 
 
 These are single automated runs with QEMU TCG on a shared host. Timings include each guest startup and shutdown, with the final disk check in the total. Each duration was rounded independently. They exclude downloading and extracting the ZIPs. Measure [hands-on time separately](docs/VM-TRIALS.md) on Mac and Windows.
 
+### Desktop on SATA and VirtIO SCSI
+
+On December 26, 2026 UTC, two more [storage trials](INSTALL.md#test-a-storage-controller) used the same private ISOs, one new 24 GiB disk each, two emulated CPUs, 4 GiB of RAM and no network. On x86-64 we used the graphical installer with SATA. On ARM64 we ran the terminal installer from Desktop with VirtIO SCSI. Each test confirmed the expected driver inside the installed and restored system.
+
+| Guest and controller | Live boot and setup | First disk boot | Core recovery | Restored disk boot | Total elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64, AHCI SATA | 15m 57s | 2m 22s | 1m 27s | 1m 51s | **21m 39s** |
+| ARM64, VirtIO SCSI | 18m 20s | 2m 22s | 1m 55s | 2m 57s | **25m 35s** |
+
+The signed-in owner saw Common Apps once. After recovery the guide stayed closed until we reopened it. We checked the window in each guest and inspected both captures per platform. The [capture test](tests/desktop_frame.py) waits for a complete image if the emulated display is still blank. Both installations passed the mount, boot and disk checks. The ISO digests matched before and after the tests.
+
+Each time is one automated QEMU trial under shared host load. Totals include the final disk check and use unrounded timings. They exclude downloads and ZIP extraction. Differences between rows cannot establish which controller or interface is faster. VirtIO SCSI is separate from VMware PVSCSI.
+
 ## Emulated Ethernet adapters
 
 On December 25, the [Ethernet checks](DOWNLOADS.md#virtual-ethernet-tests) at [6da9704](https://github.com/blastoinc/os/commit/6da9704c8d34e746e5c143b634c7a2a254bc88c8) used both rebuilt Core ISOs under QEMU. Five adapters were attached at once. Each had an independent, restricted IPv4 network with no default route. Both guests booted from the live ISO, reported carrier and obtained a dynamic lease on every subnet, then shut down.
