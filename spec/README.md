@@ -90,6 +90,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Common Apps files](release-owner-files.blastospec) | Check the exact installed files against the build | Mismatch or complete owner files |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
+| [Debian package notices](release-notices.blastospec) | Compare saved notices to checked Debian packages | Count verified direct and shared references in the test inventory |
 | [Debian binary review](release-binaries.blastospec) | Match binary records, direct and linked sources and boot package hashes | Refusal, exact records, unresolved versions or a source-only report |
 | [Debian source review](release-sources.blastospec) | Match exact sources and linked dependencies | Local inventories, signed index fields, source paths and checksums |
 | [Direct command launches](native-execution.blastospec) | Match the program path for each operation | Incomplete or all required commands observed |
@@ -450,6 +451,10 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Debian binary review
 
 [os.release.binaries.v1](release-binaries.blastospec) revision 1 checks the [binary and source index reader](../release/binary_review.py). The [fixture](../tests/binary_review_fixture.py) uses small Debian indexes and temporary inventories. Cases 0–21 exercise exact names, versions, source relationships, architectures, suite conflicts, sizes and digests. Cases 22–36 and 46–48 check early boot inputs, the local tool exception, duplicate records and shared architecture-independent packages. Cases 37–45 and 49 cover index integrity, a folded source field and a source-only run. Case 50 accepts a matching `Built-Using` field. Result 0 means refusal, 1 means all requested records matched, 2 preserves unresolved versions and 3 confirms that the optional binary check was omitted. These are test outcomes. The [real six-inventory exercise](../release/INVENTORY.md#december-26-preview-check) checks signed releases outside the fixture.
+
+### Debian package notices
+
+[os.release.notices.v1](release-notices.blastospec) revision 1 checks the [Debian copyright comparison](../release/notice_review.py). The [fixture](../tests/notice_review_fixture.py) builds small real packages with `dpkg-deb` and uses temporary inventories. It substitutes local indexes and transfers. Cases 0–11 cover direct files and shared directories. Cases 12–23 cover package control fields, paths, versions and sizes. Cases 24–44 cover cache behavior, notice integrity, offline replay, availability of the signed indexes, disjoint installation scopes and output preservation. Cases 45–48 exercise the eight-package chain limit and a scaled notice size limit. A refusal returns zero. A successful test counts the Debian references in its report. The [six-inventory test](../release/INVENTORY.md#comparing-the-actual-debian-package-notices) uses actual signed releases.
 
 ### Blasto guest package sources
 

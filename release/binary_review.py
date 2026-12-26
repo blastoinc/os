@@ -16,8 +16,10 @@ class BinaryReview:
         self.wanted = defaultdict(set)
         self.matches = defaultdict(list)
         self.archives = {}
+        self.notices = {}
+        self.filenames = {}
 
-    def add(self, image, cpu, records, linked):
+    def add(self, image, cpu, records, linked, folder):
         """Use the same inventory bytes as the source check, including every linked source."""
         references = defaultdict(list)
         for scope, name, kind, source, version in linked:
@@ -25,7 +27,7 @@ class BinaryReview:
         boot = {"initramfs": "busybox-static", "uefi": f"grub-efi-{cpu}-bin"}
         local = 0
         debian = 0
-        for scope, name, version, arch, source, srcver, _, digest in records:
+        for scope, name, version, arch, source, srcver, notice, digest in records:
             key = image, scope, name
             require(key not in self.entries, "Ambiguous binary package references")
             refs = references[scope, name]
@@ -44,6 +46,7 @@ class BinaryReview:
                 self.wanted[cpu].add((name, version, arch))
                 debian += 1
             self.entries[key] = (cpu, package, digest)
+            self.notices[key] = folder, notice
         require(local == 1 and debian, "Expected Debian packages and one local tool package")
 
     def check(self, cpu, suite, blocks):
@@ -70,6 +73,7 @@ class BinaryReview:
             value = package, checksum, size
             require(self.archives.setdefault(key, value) == value, "Conflicting signed binary records")
             self.matches[cpu, key].append(suite)
+            self.filenames[cpu, key, suite] = control.get_all("Filename", [])
 
     def report(self, dest):
         rows = [HEADER]
