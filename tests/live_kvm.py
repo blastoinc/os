@@ -47,7 +47,8 @@ def hosted_command(arch, phase, env):
     # Only the explicit workflow on a disposable runner gets this path.
     if (env.get("BLASTO_KVM_RUNNER") != "github-hosted" or env.get("GITHUB_ACTIONS") != "true" or
             env.get("RUNNER_OS") != "Linux" or env.get("GITHUB_REF") != "refs/heads/main" or
-            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or phase not in ("preflight", "boot", "install", "desktop")):
+            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or
+            phase not in ("preflight", "boot", "install", "desktop", "nested")):
         raise ValueError("Expected a manual Linux test on a GitHub-hosted runner on main.")
     device, info = host_device(arch)
     tests = Path(__file__).resolve().parent
@@ -56,6 +57,7 @@ def hosted_command(arch, phase, env):
         "boot": [str(tests / "boot.py"), arch, "--profile", "core", "--live-kvm"],
         "install": [str(tests / "install_kvm.py"), arch],
         "desktop": [str(tests / "install_kvm.py"), arch, "--desktop"],
+        "nested": [str(tests / "install_kvm.py"), arch, "--nested"],
     }[phase]
     command = ["/usr/bin/python3", "-IS", *program]
     if os.access(device, os.R_OK | os.W_OK):

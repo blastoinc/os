@@ -9,11 +9,11 @@ on:
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Select a Core check or the offline graphical installation (desktop-kvm).
+        description: Select a guest test. Only nested-kvm connects an installed Desktop for QEMU packages.
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, apps, tcg, kvm, desktop-kvm]
+        options: [simulate, upgrade, apps, tcg, kvm, desktop-kvm, nested-kvm]
   pull_request:
   push:
     branches: [main]
@@ -107,13 +107,13 @@ jobs:
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
       - name: Record reference Rust digest for the ARM64 host
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm')
         id: reference
         run: |
           digest=$(python3 tests/arm_host.py digest)
           echo "generated=$digest" >> "$GITHUB_OUTPUT"
       - name: Run the selected guest test
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm'))
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
@@ -134,7 +134,7 @@ jobs:
           tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
 
   native-arm64:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm')
     needs: check
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
@@ -169,7 +169,7 @@ jobs:
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
       - name: Check for a usable native KVM device before building media
-        if: inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm'
+        if: inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm'
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
@@ -187,7 +187,7 @@ jobs:
           sudo install -m644 "archive$keyring" "$keyring"
       - name: Build fresh ARM64 media and verify two TCG boots
         env:
-          EDITION: ${{ inputs.package_check == 'desktop-kvm' && 'desktop' || 'core' }}
+          EDITION: ${{ (inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm') && 'desktop' || 'core' }}
         run: |
           export PATH="/usr/sbin:$PATH"
           umask 077
@@ -212,6 +212,11 @@ jobs:
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 desktop
+      - name: Verify two offline nested Desktop boots with KVM after connected package setup
+        if: inputs.package_check == 'nested-kvm'
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: python3 -IS tests/live_kvm.py --hosted arm64 nested
       - name: Verify Core live boots, installation and recovery with active KVM
         if: inputs.package_check == 'kvm'
         env:

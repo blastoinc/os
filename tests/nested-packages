@@ -1,0 +1,21 @@
+# Run only in a newly installed, disposable test guest with a user-mode network adapter.
+set -euo pipefail
+export LC_ALL=C
+[[ $# == 1 && $(id -un) == blasto && $(id -u) -ne 0 && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == 'btrfs /@root' && $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
+[[ -x /usr/bin/startlxqt && $(dpkg --print-architecture) == "$1" ]]
+case "$1" in
+    amd64) packages=(qemu-system-x86 ovmf); emulator=qemu-system-x86_64 ;;
+    arm64) packages=(qemu-system-arm qemu-efi-aarch64); emulator=qemu-system-aarch64 ;;
+    *) exit 1 ;;
+esac
+[[ ! -e /usr/bin/$emulator ]]
+# The preceding network test ran apt-get update with --error-on=any. Use the installed checkpoint hook.
+opts=(--no-install-recommends --no-remove -o Acquire::Retries=2)
+plan=$(sudo -n apt-get --simulate "${opts[@]}" install "${packages[@]}")
+grep -q "^Inst ${packages[0]} " <<<"$plan"
+if grep -Eq '^Remv |^Inst [^ ]+ \[' <<<"$plan"; then exit 1; fi
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -q -y "${opts[@]}" install "${packages[@]}"
+sudo -n apt-get check
+[[ -x /usr/bin/$emulator && -z $(dpkg --audit) ]]
+echo BLASTO_NEST_PACKAGES_OK
