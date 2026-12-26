@@ -299,6 +299,21 @@ Each Core ZIP listed 232 file checksums and each Desktop ZIP listed 471. We then
 
 All four ZIPs are private and unsigned. Each contains the standard VM installer. Windows dual-boot media are separate. A successful local extraction cannot establish compatibility with a commercial hypervisor.
 
+## Booting exported disks
+
+On December 26, 2026 UTC we used the [private Common Apps preview](#private-previews-with-common-apps) on a Linux amd64 host. The [export test](DOWNLOADS.md#boot-the-converted-disks-in-qemu) installed each edition once per architecture on a blank virtual disk, creating the standard Btrfs layout. We used a locked, unprivileged preview account and kept the guests offline. The installer and ISO were absent from each converted disk boot.
+
+| Edition | CPU | Virtual capacity | Converted disk formats | Disk boots passed |
+| --- | --- | ---: | --- | ---: |
+| Core | amd64 | 4 GiB | QCOW2, VMDK, VHDX, VDI | 8 of 8 |
+| Core | arm64 | 4 GiB | QCOW2 | 2 of 2 |
+| Desktop | amd64 | 8 GiB | QCOW2, VMDK, VHDX, VDI | 8 of 8 |
+| Desktop | arm64 | 8 GiB | QCOW2 | 2 of 2 |
+
+Each conversion passed a virtual size and guest-visible sector comparison. QEMU used new UEFI variables for each format and presented it to Linux through VirtIO. A new QCOW2 overlay accepted writes. The first boot wrote files in the test user's home and in `/var/tmp`. The second boot found both files. Both starts checked the Btrfs mounts, EFI filesystem, account restrictions and installed tools. The Desktop tests also checked the graphical session. The overlays passed disk checks after both boots. The ISO, original disk and each conversion retained their checksums.
+
+These were private format tests. The test disks were discarded. No test covered native import, a vendor-specific controller, a physical host or the [Mac and Windows products](docs/VM-TRIALS.md). A supported download also needs a clean first-start experience and the [release checks](DOWNLOADS.md#release-gate).
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
