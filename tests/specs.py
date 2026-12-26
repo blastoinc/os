@@ -75,6 +75,7 @@ import windows_kit_fixture
 import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
+import desktop_resize_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
@@ -478,6 +479,9 @@ RUNNERS = {
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 30),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
+    "live-resize": ("os.live.resize.v1", {
+        "scenario": span("resize-case", 26),
+    }, span("display-verified", 1), lambda run, v: run("desktop-resize", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
@@ -654,6 +658,8 @@ def measure(path, target, *, launches=None):
             return container_fixture.check(target, *args)
         if tool == "restore-interruption":
             return restore_interruption_fixture.measure(target, *args)
+        if tool == "desktop-resize":
+            return desktop_resize_fixture.measure(*args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":

@@ -4,6 +4,18 @@ import math
 import sys
 import wave
 
+import desktop_frame
+
+
+def check_display(frame, size, expected):
+    """Match a nonblank QEMU framebuffer to the GTK root and the requested mode."""
+    if size != expected or not desktop_frame.painted(frame):
+        raise ValueError("Unexpected or blank guest display")
+    with frame.open("rb") as image:
+        image.readline(16)
+        if image.readline(32) != f"{size[0]} {size[1]}\n".encode():
+            raise ValueError("QEMU and the guest disagree on the display size")
+
 
 def pointer(width, height, x, y):
     if not (1 < width <= 16384 and 1 < height <= 16384 and 0 < x < width and 0 < y < height):
