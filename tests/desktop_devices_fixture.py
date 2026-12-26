@@ -41,7 +41,11 @@ def launch(root, arch, case):
                BLASTO_PROFILE=profile, BLASTO_DISPLAY="none")
     if case != 2:
         env["BLASTO_QMP_FD"] = "7" if case != 3 else "invalid"
-    result = subprocess.run(["scripts/vm", arch, mode, name], cwd=root, env=env,
+    # Only the USB and sound test takes a capture directory.
+    command = ["scripts/vm", arch, mode]
+    if mode == "live-devices":
+        command.append(name)
+    result = subprocess.run(command, cwd=root, env=env,
                             timeout=10, capture_output=True)
     if result.returncode:
         assert not result.stdout
@@ -53,6 +57,7 @@ def launch(root, arch, case):
     assert drives == ["if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + str(image.relative_to(root))]
     attached = [args[i+1] for i, s in enumerate(args) if s == "-device"]
     if "-audiodev" not in args:
+        assert args[args.index("-cpu")+1] == "max" and not (folder / name).exists()
         assert {"virtio-keyboard-pci", "virtio-tablet-pci"}.issubset(attached)
         return 2
     assert args[args.index("-audiodev")+1] == f"wav,id=output,path={location}/{name}/playback.wav"
