@@ -201,7 +201,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Owner desktop captures
 
-[os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
+[os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installer and installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
 
 ### Wi-Fi firmware
 

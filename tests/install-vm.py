@@ -207,10 +207,7 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  failure + b"\n" + payload + b"BLASTOGUI")
     with monitor(parent) as execute:
         def screenshot(name):
-            capture = folder / f"gui-{name}.ppm"
-            execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
-            if len(set(capture.read_bytes()[64:])) < 32:
-                raise RuntimeError("Installer display is blank")
+            desktop_frame.capture(execute, folder / f"gui-{name}.ppm")
 
         exercise = ("missing", "changed", "complete") if outage else ("complete",)
         for result in exercise:
