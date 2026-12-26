@@ -21,7 +21,7 @@ The preview addresses three common problems. A minimal default system avoids ins
 
 ## Work remaining for the first release
 
-At the [December 26, 2026 checkpoint after PR 110](https://github.com/blastoinc/os/blob/21721117767a3cd6990f76a79bae1eb44a80a589/PLAN.md), **58 of 66 non-AI checklist entries were complete**. The eight open entries vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
+At the December 26, 2026 [Core VM trial](RESULTS.md#running-core-inside-desktop), **63 of 71 non-AI checklist entries were complete**. Since the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md), we added five completed checks. The same eight release requirements remain open. They vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
 
 **Start with one prepared Mac.** Try Desktop in Parallels, then Core on the same host in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record actual effort, identify blockers and fix reproducible failures before repeating the full matrix. A pass on that Mac qualifies only the build and configuration tested.
 
@@ -30,9 +30,9 @@ At the [December 26, 2026 checkpoint after PR 110](https://github.com/blastoinc/
 | 1 | Test the required Mac and Windows VM products | Complete the [six host and product combinations](docs/VM-TRIALS.md) with two clean installs of each edition. Include cancellation, offline setup, two disk starts, networking, an app install, updates and rollback. Record the host and product versions. |
 | 2 | Prepare downloadable media | Verify both CPU editions, their checksums and recovery media on the intended controllers. Boot from physical removable media offline. Repeat a download and clean import on a second VM before claiming support. |
 | 3 | Check real hardware and firmware | Test wireless hardware on physical amd64 and ARM64 computers. Record required firmware, association and reconnection. Complete the [device tests](#4-publish-evidence-for-each-machine) before listing any model as supported. |
-| 4 | Measure installed systems | Measure five cold boots per edition and CPU against comparable Debian installations. Publish the configuration, omissions, medians, ranges and individual misses. Repeat on the target physical machines. |
+| 4 | Measure installed systems | The [40 QEMU readings](RESULTS.md#installed-footprints-compared-with-debian) include five cold starts per edition, CPU and system. Investigate the x86-64 Core memory misses. Repeat on the target physical machines and publish the configuration, omissions, medians, ranges and individual misses. |
 | 5 | Prove Windows dual boot | In a backed-up disposable Windows guest, reserve space, boot the actual Windows installation and Blasto OS, interrupt setup and demonstrate independent Windows startup and recovery. Test real PCs separately. Keep the kits private. |
-| 6 | Finish VM hosting tests | Boot with KVM on an ARM64 Linux host that exposes it. Create a full inner guest in Virtual Machine Manager, check its console and storage, then record whether nested acceleration works. |
+| 6 | Finish VM hosting tests | Boot with KVM on an ARM64 Linux host that exposes it. The [offline Core guest](RESULTS.md#running-core-inside-desktop) passed its console and storage checks in software. Verify nested hardware acceleration on a host that exposes it. |
 | 7 | Qualify optional products and trials | Verify each authorized publisher, package, architecture and live download. Test refusal, retries, service outages, signup, eligibility and expiry with an approved test account. The offline OS must stay usable. |
 | 8 | Approve public distribution | Complete licensing, attribution, corresponding source, signing and Secure Boot checks. Test each published format, document known issues, support dates and a security contact, then verify a clean download and recovery. |
 
@@ -54,6 +54,8 @@ The [automated Desktop trials](RESULTS.md#desktop-on-an-nvme-disk) each used two
 | ARM64 | 26m 02s | 3m 22s | 2m 30s | 3m 48s | **35m 45s** |
 
 These runs used about 59 minutes of machine time combined. They exclude downloads and optional software. They do not predict the speed of a native hypervisor or the attention it will require.
+
+The [Core console installation and recovery trial](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) ran on a separate x86-64 Linux host with KVM. Setup, two disk starts, rollback and the restored start took **72.5 seconds** altogether. This excludes the build and live boots. The edition, storage, host and tests differ from the Desktop trials above.
 
 ### What to budget for VM testing
 
@@ -108,7 +110,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify an [offline Chromium installation and shortcut launch](RESULTS.md#install-chromium-and-open-the-shortcut) on Desktop and [online htop installation and recovery](RESULTS.md#install-htop-from-debian-online) on Core for both CPUs in QEMU.
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
-- [ ] Compare both profiles with stock Debian and publish physical device results.
+- [x] Compare [installed Core and Desktop with Debian 13](RESULTS.md#installed-footprints-compared-with-debian) on both CPU architectures in QEMU. Include all idle RAM misses.
+- [ ] Repeat the installed system comparison on physical machines and publish the device results.
 - [x] Install Core and Desktop with [encrypted home](RESULTS.md#encrypted-home-installation) on both CPUs. Verify sign-in and user files after restoring the system with home locked.
 - [x] Verify [Btrfs checkpoint and restore operations](RECOVERY.md#reproduce-the-isolated-tests) inside both QEMU guests.
 - [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.
@@ -252,7 +255,7 @@ A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need diffe
 - [x] Verify [offline setup and Btrfs recovery from emulated USB](RESULTS.md#installation-from-emulated-usb) on amd64 and arm64 with the Core CLI and Desktop GUI.
 - [ ] Make separate ARM64 and amd64 UEFI media available. Confirm storage controller support on each target hypervisor and verify offline startup on physical removable media.
 - [x] Provide [CLI and GUI setup](INSTALL.md) with the same native policy, whole-disk checks and cancellation on blank QEMU disks. Direct checks on Mac and Windows remain below.
-- [x] Validate local disk conversions independently of the hypervisor. [VM disk checks](DOWNLOADS.md#build-and-check-local-disk-formats) compare virtual sizes and logical contents.
+- [x] Check [virtual sizes and sector contents](DOWNLOADS.md#build-and-check-local-disk-formats), then [start each planned disk format twice](RESULTS.md#booting-exported-disks) under QEMU. Verify that files in home and on the system disk survive a restart. Test each vendor’s import process separately.
 - [ ] Boot and install on the [required Mac and Windows products](GOALS.md#required-hardware-and-vm-hosts). Test the desktop and recovery there, including on a clean second VM. Use the [host test sheet](docs/VM-TRIALS.md) to track repeat runs and hands-on time.
 - [x] Test [Docker Engine, Compose and Buildx](RESULTS.md#developer-vm) in the optional developer VM with a local image. Exercise missing service and permission reports.
 - [x] Select [optional Docker packages](RESULTS.md#docker-selected-during-setup) in the Core terminal installer and check the restricted daemon, Compose and Buildx before and after rollback on both CPUs.
@@ -260,10 +263,12 @@ A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need diffe
 - [x] Retest Docker with [on-demand Blasto product downloads](RESULTS.md#on-demand-setup-and-separate-consent) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
 - [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
+- [x] Verify the [amd64 Core installation and rollback](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) on a Linux host with active KVM. Confirm that a home file survives the restore.
 - [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#all-23-blasto-programs-on-arm64). Match the x86-64 compiler output and execute all 23 Blasto programs directly across 616 selected examples.
 - [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
 - [x] Open a [per-user libvirt session in Virtual Machine Manager](RESULTS.md#virtual-machine-manager-inside-desktop) on both installed Desktop guests. Start an isolated UEFI program in a nested software-emulated VM.
-- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Create a full guest in the graphical manager and test the console and nested acceleration where available.
+- [x] Create a [complete Core guest in Virtual Machine Manager](RESULTS.md#running-core-inside-desktop) on both Desktop architectures by importing an installed disk. Check the graphical console, keyboard, storage and two offline boots under software emulation.
+- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Check nested hardware acceleration on capable hosts.
 
 ## 7. Ordered AI checklist
 

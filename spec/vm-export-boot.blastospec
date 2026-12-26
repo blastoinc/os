@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.vm.export-boot.v1",
+  "revision": 1,
+  "purpose": "Verify the conversion trial uses checked bases and separate persistent overlays for two offline boots.",
+  "inputs": {
+    "scenario": {"min":0,"max":24,"unit":"export-boot-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"export-boot-result"},
+  "examples": [
+    {"id":"core","rule":"Select all planned Core formats for the target processor.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Select all planned Desktop formats for the target processor.","inputs":{"scenario":1},"expected":1},
+    {"id":"cpu","rule":"Refuse an unknown guest CPU.","inputs":{"scenario":2},"expected":0},
+    {"id":"edition","rule":"Refuse an edition without a disk image.","inputs":{"scenario":3},"expected":0},
+    {"id":"qcow2","rule":"Open the QCOW2 base twice with one persistent overlay.","inputs":{"scenario":4},"expected":2},
+    {"id":"vmdk","rule":"Open the x86 VMDK base twice with one persistent overlay.","inputs":{"scenario":5},"expected":2},
+    {"id":"vdi","rule":"Open the x86 VDI base twice with one persistent overlay.","inputs":{"scenario":6},"expected":2},
+    {"id":"vhdx","rule":"Open the x86 VHDX base twice with one persistent overlay.","inputs":{"scenario":7},"expected":2},
+    {"id":"missing","rule":"Reject a missing export digest before boot.","inputs":{"scenario":8},"expected":0},
+    {"id":"mismatch","rule":"Reject a changed export before boot.","inputs":{"scenario":9},"expected":0},
+    {"id":"renamed","rule":"Require the checksum record to name the exact exported disk.","inputs":{"scenario":10},"expected":0},
+    {"id":"linked-base","rule":"Refuse a symbolic link to an export.","inputs":{"scenario":11},"expected":0},
+    {"id":"linked-record","rule":"Refuse a symbolic link to a checksum.","inputs":{"scenario":12},"expected":0},
+    {"id":"truncated","rule":"Reject a zero-length base file.","inputs":{"scenario":13},"expected":0},
+    {"id":"wrong-size","rule":"Require the expected virtual size.","inputs":{"scenario":14},"expected":0},
+    {"id":"changed-digest","rule":"Check the checksum record again after boot.","inputs":{"scenario":15},"expected":0},
+    {"id":"changed-base","rule":"Detect a changed disk even if the checksum is replaced with it.","inputs":{"scenario":16},"expected":0},
+    {"id":"no-checksum-newline","rule":"Require one canonical checksum line.","inputs":{"scenario":17},"expected":0},
+    {"id":"backing-chain","rule":"Reject a conversion that still depends on another disk.","inputs":{"scenario":18},"expected":0},
+    {"id":"overlay-error","rule":"Discard the temporary disk if the first boot fails.","inputs":{"scenario":19},"expected":0},
+    {"id":"second-error","rule":"Report a failed second boot and discard the temporary disk.","inputs":{"scenario":20},"expected":0},
+    {"id":"new-overlay","rule":"Keep each format in a separate firmware directory with a new overlay.","inputs":{"scenario":21},"expected":2},
+    {"id":"wrong-selector","rule":"Reject unexpected names returned by the selector.","inputs":{"scenario":22},"expected":0},
+    {"id":"incomplete","rule":"Refuse to skip one of the planned disk formats.","inputs":{"scenario":23},"expected":0},
+    {"id":"backing-gone","rule":"Refuse a disk whose declared backing file is missing.","inputs":{"scenario":24},"expected":0}
+  ]
+}

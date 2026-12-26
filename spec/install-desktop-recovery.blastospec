@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Use the same verified Desktop ISO for setup and offline checkpoint recovery on a disposable virtual disk.",
   "inputs": {
-    "scenario": {"min":0,"max":45,"unit":"desktop-recovery-case"}
+    "scenario": {"min":0,"max":46,"unit":"desktop-recovery-case"}
   },
   "output": {"min":0,"max":2,"unit":"desktop-recovery-result"},
   "examples": [
@@ -53,6 +53,7 @@
     {"id":"guest-source","rule":"Check the optical source, occupied disk, CPU and read-only lower device from the guest.","inputs":{"scenario":42},"expected":1},
     {"id":"unknown-cpu","rule":"Reject unknown CPUs before sending guest commands.","inputs":{"scenario":43},"expected":0},
     {"id":"storage-check","rule":"Require the Desktop guest identity on the specified controller.","inputs":{"scenario":44},"expected":1},
-    {"id":"storage-default","rule":"Keep the Core identity check in the ordinary storage exercise.","inputs":{"scenario":45},"expected":2}
+    {"id":"storage-default","rule":"Keep the Core identity check in the ordinary storage exercise.","inputs":{"scenario":45},"expected":2},
+    {"id":"no-core-kvm","rule":"Reject the isolated Core KVM test combined with single-ISO Desktop recovery.","inputs":{"scenario":46},"expected":0}
   ]
 }

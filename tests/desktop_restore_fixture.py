@@ -123,7 +123,8 @@ def launch(root, arch, case):
           patch.object(subprocess, "Popen", side_effect=Recorded) as start):
         try:
             run(arch, profile, root, phase, 120, controller=mode, desktop_iso=case != 36,
-                network="internet" if case == 39 else "offline", usb=case == 40, gui=case == 41)
+                network="internet" if case == 39 else "offline", usb=case == 40, gui=case == 41,
+                kvm=case == 46)
         except ValueError:
             assert not start.called
             return 0
@@ -168,6 +169,6 @@ def measure(arch, case):
         root = Path(tmp).resolve()
         if case < 33:
             return exercise(root, arch, case)
-        if case < 42:
+        if case < 42 or case == 46:
             return launch(root, arch, case)
         return guest_command(arch, case)
