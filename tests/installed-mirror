@@ -12,7 +12,8 @@ sudo -n true
 [[ ! -e /usr/bin/tini ]]
 if [[ $1 == restored ]]; then
     sha256sum -c "$HOME/before-mirror.sha256"
-    [[ -z $(dpkg --audit) ]]
+    audit=$(dpkg --audit)
+    [[ -z $audit ]]
     echo BLASTO_MIRROR_RESTORED
     exit
 fi
@@ -48,5 +49,6 @@ apt_lab -y --no-install-recommends --no-remove install tini | tee "$work/apt.log
 grep -q '^Blasto checkpoint .* verified' "$work/apt.log"
 [[ $(dpkg-query -W -f='${db:Status-Status}' tini) == installed ]]
 /usr/bin/tini --version
-[[ -z $(dpkg --audit) ]]
+audit=$(dpkg --audit)
+[[ -z $audit ]]
 echo BLASTO_MIRROR_INSTALLED
