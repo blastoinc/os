@@ -80,7 +80,7 @@ This [offline test](tests/install_kvm.py) uses one private temporary directory. 
 | `recover` | The same read-only ISO restores the original system checkpoint and retains the previous root. |
 | `restored` | The owner can sign in from disk. The home file survives and the file on the restored root is gone. |
 
-Require five stage confirmations with `verified active KVM via QMP` followed by `Core offline KVM installation and recovery passed`. The test checks the QCOW2 disk and compares the ISO checksum again before discarding its temporary disk and logs. A checksum verifies the local copy. Obtain the original media from a trusted source.
+The [amd64 test results](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) include the measured stage times and hosted log. Require five stage confirmations with `verified active KVM via QMP` followed by `Core offline KVM installation and recovery passed`. The test checks the QCOW2 disk and compares the ISO checksum again before discarding its temporary disk and logs. A checksum verifies the local copy. Obtain the original media from a trusted source.
 
 ### GitHub runner
 
@@ -133,4 +133,4 @@ A session connection uses the owner's file permissions. Keep private files and d
 
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include two amd64 KVM boots, direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. Each [installed Desktop trial](RESULTS.md#virtual-machine-manager-inside-desktop) opened the local session in Virtual Machine Manager and booted a small UEFI program inside another QEMU VM with software emulation. A full inner desktop, ARM64 acceleration, nested hardware acceleration and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include amd64 Core live boots, [installation and rollback with KVM](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm), direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. Each [installed Desktop trial](RESULTS.md#virtual-machine-manager-inside-desktop) opened the local session in Virtual Machine Manager and booted a small UEFI program inside another QEMU VM with software emulation. A full inner desktop, ARM64 acceleration, nested hardware acceleration and the required Mac and Windows hypervisors still need direct tests.
