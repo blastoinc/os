@@ -10,6 +10,10 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 
 ## Prepare a virtual machine
 
+**Recommended for a first private test:** choose Desktop and use one disposable VM. Use UEFI, two virtual CPUs, 4 GiB RAM and one blank 24 GiB virtual disk with 512-byte logical sectors. Choose arm64 for Apple silicon or amd64 for Intel/AMD. Start offline, with host disk access and shared folders off. Keep a matching Core ISO for recovery. Do not change host security settings.
+
+Follow the four steps below. Use the standard local password and skip optional products on the first install. You can review optional Docker, encrypted home and product selection separately after deciding that you need them. Encryption and Docker are installation choices; do not assume either can be enabled in place.
+
 1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Build the matching Core ISO too for the recovery test. Keep these files private.
 2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
