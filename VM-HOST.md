@@ -131,6 +131,28 @@ A session connection uses the owner's file permissions. Keep private files and d
 3. Boot a trusted guest ISO and check the console, keyboard, storage and clean shutdown. Inspect the running guest XML with `virsh -c qemu:///session dumpxml NAME`, replacing `NAME` with its actual name. Record whether the domain type is `kvm` or `qemu`.
 4. Reboot the guest from disk and confirm ordinary user login. Keep guest files in a backed-up directory. A Blasto system checkpoint excludes the owner's home directory. It cannot restore a damaged guest disk stored there.
 
+### Import a disposable Core disk
+
+To [repeat the nested Core test](RESULTS.md#running-core-inside-desktop), use a clean installation of Desktop and a **private copy** of a trusted, powered-off Core QCOW2 disk of the same architecture. Use a fresh disposable disk for the test. A copy can contain the original machine identity, account data and files. Protect both disks and never share them as templates. Never run the source and copy together on a network.
+
+1. Install the packages above and open Virtual Machine Manager with `virt-manager --connect qemu:///session`. Choose **Create a new virtual machine** and **Import existing disk image**. Select only the disposable copy.
+2. Choose Debian Linux, one virtual CPU and 768 MiB of RAM. Select **Customize configuration before install**. Use UEFI with a separate writable variable store and VirtIO for the disk. Leave network, shared folders, USB redirection and host devices disconnected. Use VirtIO for the display and keyboard. For a local VNC console, keep its listener on loopback. Run this test on an isolated, single-user system.
+3. Start the guest. Confirm the console accepts keyboard input. Create a test file in your home directory, shut down normally and wait for the VM to stop. Use `virsh -c qemu:///session list --all` to check its state.
+4. Start the same guest again. Read the first file, create a second file and shut down. Record the actual domain type and any warnings from the host checks. The settings here describe an offline experiment with Core. They do not establish a minimum RAM requirement.
+
+For the specific test inside another software-emulated QEMU guest, we kept the manager open and set the inner virtual clock to follow the number of instructions executed. That clock is for an isolated, disposable test. It changes guest timing. For normal hosting, start with the hypervisor’s own clock and verify that configuration independently.
+
+To match the clock in the recorded double-emulation test only, the lab used a single CPU with `type="qemu"` on the domain. It declared `xmlns:qemu="http://libvirt.org/schemas/domain/qemu/1.0"` on that element and used this fixed setting as a child of `domain`.
+
+```xml
+<qemu:commandline>
+  <qemu:arg value="-icount"/>
+  <qemu:arg value="shift=3,align=off,sleep=off"/>
+</qemu:commandline>
+```
+
+Use only a configuration you trust. Confirm the domain is using software emulation, with no shared folders, host devices or network adapter. Do not use this clock for KVM or performance measurements.
+
 ## Verification status
 
-The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include amd64 Core live boots, [installation and rollback with KVM](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm), direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. Each [installed Desktop trial](RESULTS.md#virtual-machine-manager-inside-desktop) opened the local session in Virtual Machine Manager and booted a small UEFI program inside another QEMU VM with software emulation. A full inner desktop, ARM64 acceleration, nested hardware acceleration and the required Mac and Windows hypervisors still need direct tests.
+The Debian 13 package names above were checked against the amd64 and arm64 indexes. The [host results](RESULTS.md#native-hosts-and-acceleration) include amd64 Core live boots, [installation and rollback with KVM](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm), direct execution of ARM64 programs and two ARM64 live boots under TCG. The separate ARM64 KVM preflight found no KVM device. Each [installed Desktop trial](RESULTS.md#virtual-machine-manager-inside-desktop) opened the local session in Virtual Machine Manager and booted a small UEFI program inside another QEMU VM with software emulation. We then [imported a full Core guest](RESULTS.md#running-core-inside-desktop) and checked keyboard input through the graphical console on both CPUs. A full inner desktop, ARM64 acceleration, nested hardware acceleration and the required Mac and Windows hypervisors still need direct tests.
