@@ -95,7 +95,7 @@ Before distribution, complete the [license, attribution and source review](LICEN
 
 - [x] Check [live VM advice](RESULTS.md#live-vm-advice) with no disk, a new disk and a disk containing an installed system on each CPU.
 - [x] Record [storage discovery](RESULTS.md#guest-storage-controllers) for five emulated controllers on each CPU. PVSCSI is unavailable on this ARM64 kernel.
-- [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64.
+- [x] Check [UEFI boot, installation and Btrfs recovery](RESULTS.md#starting-and-recovering-from-a-virtual-disk) on QEMU NVMe and VirtIO SCSI on both CPUs and AHCI on amd64. Repeat with [Desktop and a 24 GiB NVMe disk](RESULTS.md#desktop-on-an-nvme-disk) on each CPU.
 - [x] Boot Core twice from [read-only emulated USB storage](RESULTS.md#emulated-usb-boot) on each QEMU architecture. Repeat with [Core and Desktop extracted from all four preview ZIPs](RESULTS.md#booting-the-extracted-isos).
 - [x] Verify [offline setup and Btrfs recovery from emulated USB](RESULTS.md#installation-from-emulated-usb) on amd64 and arm64 with the Core CLI and Desktop GUI.
 - [ ] Make separate ARM64 and amd64 UEFI media available. Confirm storage controller support on each target hypervisor and verify offline startup on physical removable media.
@@ -110,7 +110,8 @@ Before distribution, complete the [license, attribution and source review](LICEN
 - [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
 - [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#native-hosts-and-acceleration). Compare compiler output with x86-64 and execute selected ARM64 policies directly.
 - [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
-- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Verify local libvirt sessions, graphical management and nested-host limitations.
+- [x] Open a [per-user libvirt session in Virtual Machine Manager](RESULTS.md#virtual-machine-manager-inside-desktop) on both installed Desktop guests. Start an isolated UEFI program in a nested software-emulated VM.
+- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. Create a full guest in the graphical manager and test the console and nested acceleration where available.
 
 ## 7. Ordered AI checklist
 

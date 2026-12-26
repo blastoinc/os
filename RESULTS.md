@@ -60,6 +60,21 @@ The live ISO SHA-256 was `6949337b43dc37b4cdb17d4c466485d971258f449b6579e2d969ea
 
 Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. These results do not qualify an installed Blasto OS system as a nested VM host or verify a commercial hypervisor.
 
+### Virtual Machine Manager inside Desktop
+
+Both [private Desktop previews](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) ran as offline QEMU guests. Each provided a second, software-emulated machine of the same CPU family on December 26, 2026 UTC. The outer guest used two vCPUs, 2.5 GiB of RAM and a disposable Btrfs disk. The inner guest used one vCPU, 384 MiB of RAM and a read-only test disk containing just a UEFI program.
+
+| Desktop guest | Inner machine | Firmware | Debian packages checked | Inner boot evidence |
+| --- | --- | --- | ---: | --- |
+| amd64 | q35, qemu64 | OVMF | 69 | `BLASTO_VM_HOST_amd64` |
+| ARM64 | virt, cortex-a57 | AAVMF | 67 | `BLASTO_VM_HOST_arm64` |
+
+The owner began without a system emulator, `virsh` or `virt-manager`. We verified the [per-user package set](VM-HOST.md#optional-graphical-management) against Debian's signed Trixie index and installed it from a read-only drive on a separate test overlay. The package simulation excluded the system daemon package and the default virtual network. APT's dependency check and `dpkg --audit` passed. The test used QEMU 10.0.13, libvirt 11.3.0, Virtual Machine Manager 5.0.0 and EFI firmware 2025.02.
+
+ARM64 had no KVM device and the adviser reported the limitation of the outer VM. The amd64 guest exposed a KVM device. Its presence alone cannot establish acceleration. We selected software emulation on both CPUs. The owner checked `virsh -c qemu:///session capabilities` and opened Connection Details in Virtual Machine Manager. The test then used `virsh create --paused` to start a temporary domain. It verified the running XML specified QEMU, one read-only disk, no network interface and no host-device passthrough before resuming. The firmware program wrote the expected marker to a serial file and shut down. No domain remained. The management window stayed open through the check. The outer VM shut down cleanly and both disk images passed `qemu-img check`.
+
+This checks the session window and firmware handoff. Creating a VM through the graphical wizard, using its graphical console, installing a full inner guest, ARM64 KVM and nested hardware acceleration still need direct tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
@@ -263,6 +278,19 @@ On December 25, 2026 UTC the [firmware test](https://github.com/blastoinc/os/com
 [Both NVMe runs](https://github.com/blastoinc/os/commit/ec218af91e1ca8d99e1199cf201447154f3eb094) passed after correcting the test to read the unpadded sector size. [AHCI on amd64](https://github.com/blastoinc/os/commit/ae2c8ef1f25b51e77808656b0b0e4117f1a791b9) and [VirtIO SCSI on arm64](https://github.com/blastoinc/os/commit/6f6ca569c173ba7b9a97e118688254085e4ee372) passed as well. These runs used the [earlier Core media](https://github.com/blastoinc/os/commit/6cfdf1c0eaad36554d3ce534134f39b38824b1e9). The current installer excludes the two configurations that reached the UEFI shell.
 
 The first amd64 SCSI installation booted but recovery refused the disk. A separate timing test observed a blank GPT label for the system partition before udev finished. Recovery now waits up to 30 seconds for the device queue before checking the parent, labels, filesystems and mount state. Missing metadata still blocks recovery. A [fresh amd64 SCSI install](https://github.com/blastoinc/os/commit/987ff86dc1cd9c8bef21a9a122f3b5b57c515791) with this change passed. The owner authenticated, the expected driver was present on both boots and the final image check found no errors. The firmware results apply only to the tested QEMU configurations. Mac, Windows and physical hardware still need direct tests.
+
+### Desktop on an NVMe disk
+
+On December 25–26, 2026 UTC, we extracted the [four private previews with Common Apps](#private-previews-with-common-apps) on Linux. The [storage trial](INSTALL.md#test-a-storage-controller) used two emulated CPUs, 4 GiB of RAM, one new 24 GiB NVMe disk and no network adapter. It drove the real graphical installer, signed in as the owner, restored the first checkpoint from the matching Core ISO and signed in again.
+
+| Guest | Live boot and setup | First disk boot | Core recovery | Restored disk boot | Total elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 16m 55s | 2m 35s | 1m 47s | 2m 02s | **23m 20s** |
+| ARM64 | 26m 02s | 3m 22s | 2m 30s | 3m 48s | **35m 45s** |
+
+Each disk boot checked the NVMe device, Btrfs mounts, EFI partition, user login and installed software. Common Apps appeared once on the first sign-in. It stayed closed after recovery and reopened on request. Both disk checks passed and the ISO digests stayed unchanged.
+
+These are single automated runs with QEMU TCG on a shared host. Timings include each guest startup and shutdown, with the final disk check in the total. Each duration was rounded independently. They exclude downloading and extracting the ZIPs. Measure [hands-on time separately](docs/VM-TRIALS.md) on Mac and Windows.
 
 ## Emulated Ethernet adapters
 
