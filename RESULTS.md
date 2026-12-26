@@ -160,7 +160,7 @@ We booted each [Desktop preview](#private-previews-with-common-apps) offline wit
 | amd64 | 1280 × 800 | 800 × 600 | 1280 × 800 | 3 of 3 | 440 and 880 Hz |
 | arm64 | 1280 × 800 | 800 × 600 | 1280 × 800 | 3 of 3 | 440 and 880 Hz |
 
-On the first return to 1280 × 800 on each CPU, the input check passed while the desktop still showed a split background and a second panel. We kept those captures as failed examples. The revised test waits for both sides of the background to redraw and compares 48 points against the initial screen. The restored frame matched at 48 points on x86-64 and 48 on ARM64.
+On the first return to 1280 × 800 on each CPU, the input check passed while the desktop still showed a split background and a second panel. We kept those captures as failed examples. The revised test waits for both sides of the background to redraw and compares 48 points against the initial screen. All 48 samples matched on each CPU after restoration.
 
 At all six accepted stages the GTK root and the QEMU frame agreed on the resolution. We inspected each captured screen. The USB tablet clicked into a GTK field, the keyboard entered the test word and Enter submitted it. The guest also played two tones through PipeWire. We checked both channels in the recording after each shutdown.
 
