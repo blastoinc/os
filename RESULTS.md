@@ -73,7 +73,7 @@ The live boots ran offline. Each runner recorded its ISO digest before the first
 | Core amd64 | `9677e6b156b3dd9a534f1df9c1b0a56e89f78b1ea71bd02b3a319bcaf06abc0b` |
 | Core arm64 | `8505ff4970675fa724cbb173b30e1bbec9bdfc74577259db1786dd98bb460f96` |
 
-These tests produced no public downloads. ARM64 KVM, nested acceleration, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
+These tests produced no public downloads. The [nested trial](#two-accelerated-desktop-boots-inside-desktop) covers x86-64 Linux. ARM64 KVM, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
 
 #### Installing Core and restoring a checkpoint with KVM
 
@@ -111,7 +111,28 @@ Common Apps opened once at first graphical sign-in. The restored system retained
 
 The signed-in owner ran `blasto-vm-host` before administrator authentication. On both the first disk start and the restored start it reported `/dev/kvm restricted`. The device was present inside Desktop. The owner lacked direct access and the default desktop omitted the QEMU system emulator. This run did not start another guest inside Desktop.
 
-This result covers one automated Linux run. Direct tests on Parallels, VMware and Hyper-V, acceleration on ARM64 and a successful nested KVM boot remain open.
+This result covers one automated Linux run. Direct tests on Parallels, VMware and Hyper-V and acceleration on ARM64 remain open.
+
+#### Two accelerated Desktop boots inside Desktop
+
+**Blasto Desktop started a second graphical desktop twice using KVM on x86-64 Linux.** The inner boots took **78.4 and 88.7 seconds**. Both reached LXQt, passed the live desktop and offline checks, captured a display frame and shut down. Each inner QEMU monitor confirmed that KVM was present and enabled.
+
+The [December 26, 2026 run](https://github.com/blastoinc/os/actions/runs/52017923726/job/160835230610) used [d090f65](https://github.com/blastoinc/os/commit/d090f657e2e0e204cc7481f02cd3d4be13988b91). We [installed Desktop](VM-HOST.md#boot-desktop-inside-an-installed-desktop-with-kvm) on a fresh 8 GiB VirtIO disk. Only the second stage used the network.
+
+| Outer VM stage | Accelerator | Elapsed |
+| --- | --- | ---: |
+| Install from the ISO and save a Btrfs checkpoint | KVM | 65.523 s |
+| Start the disk, check networking and install QEMU and OVMF | Software emulation | 314.517 s |
+| Restart offline, verify the ISO and run both inner guests | KVM | 204.975 s |
+| Boot the same ISO and restore the initial checkpoint | KVM | 31.334 s |
+| Sign in again and verify the restored desktop | KVM | 34.277 s |
+| **Total for the five stages** | | **650.626 s** |
+
+Each interval covers guest launch, checks and shutdown. The third interval **includes** both nested starts. Its outer VM had 4 GiB RAM. Each inner VM ran separately with 2 GiB RAM, two virtual CPUs, UEFI, a verified read-only copy of the ISO and no writable disk or network adapter. The outer monitor confirmed active KVM in all four accelerated stages. The total excludes the build, two preparatory live starts under software emulation (144.9 and 145.1 seconds), gaps between stages and the final disk check.
+
+The administrator authorized the owner's test processes to use the existing KVM device group. The test left device permissions and account groups unchanged. After rollback, the ordinary owner saw restricted access to `/dev/kvm`. The optional emulator and later system file were gone. The home file survived. The outer disk passed its consistency check and the ISO retained SHA-256 `359f30882ea15b1185d081ce4db2592325cef34925d297a798c8d0dfb2a0235e`.
+
+This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
 
 #### Earlier host checks
 
@@ -175,9 +196,9 @@ On each start the serial test checked the CPU, UEFI, EFI filesystem, separate Bt
 
 **Separate x86-64 KVM attempt.** The owner tried the earlier 8 MiB read-only UEFI test disk in a separate 384 MiB VM, using QEMU directly. The outer Desktop still ran under software emulation. With `-accel kvm -cpu host`, the inner QEMU monitor (QMP) reported KVM present and enabled, then accepted the command to run. The outer console closed before we received a boot confirmation or a final disk check for this attempt. We could not establish why. The protected source images passed their checks again.
 
-For comparison we repeated the firmware test on a fresh outer overlay with `-accel tcg,thread=single -cpu qemu64`. QMP reported KVM disabled. The UEFI program produced the expected marker, both machines shut down, and the media and disk checks passed. This shows the test can observe a firmware boot. We still need a successful nested KVM boot on a hardware-accelerated host.
+For comparison we repeated the firmware test on a fresh outer overlay with `-accel tcg,thread=single -cpu qemu64`. QMP reported KVM disabled. The UEFI program produced the expected marker, both machines shut down, and the media and disk checks passed. This shows the test can observe a firmware boot. The later [nested Desktop trial](#two-accelerated-desktop-boots-inside-desktop) used hardware acceleration at both levels.
 
-The test imported an already installed console system. Installing from an ISO inside Virtual Machine Manager and running a second graphical desktop remain untested. Neither the KVM device nor the capability listing proves acceleration. Both levels used software emulation throughout the full Core tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+The test imported an already installed console system. Installing from an ISO inside Virtual Machine Manager remains untested. Neither the KVM device nor the capability listing proves acceleration. Both levels used software emulation throughout the full Core tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
 
 ### Emulated USB boot
 
