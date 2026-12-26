@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blasto --version
 rustc --version
+rust_docs="$(rustc --print sysroot)/share/doc/rust"
 for tool in adviser budget recovery snapshot install virtualization firmware-action plan-fixture download app-choice stack-action transaction engine engine-choice install-action guest-check storage-action home-action account-action efi-action kernel-action windows-action common-app; do
     blasto check "src/$tool.blasto"
     blasto test "src/$tool.blasto"
@@ -44,6 +45,7 @@ for arch in amd64 arm64; do
     install -d -m755 "$stage/usr/share/doc/blasto-hw"
     install -m644 LICENSE "$stage/usr/share/doc/blasto-hw/copyright"
     install -m644 NOTICE "$stage/usr/share/doc/blasto-hw/NOTICE"
+    python3 -I scripts/rust_notices.py compiler "$rust_docs" "$stage/usr/share/doc/blasto-hw/rust"
     ln -s ../lib/blasto/recovery "$stage/usr/bin/blasto-recovery"
     ln -s ../lib/blasto/install "$stage/usr/bin/blasto-plan"
     # Debian policy 5.6.20. Count KiB per file, account for directories,
@@ -53,7 +55,7 @@ for arch in amd64 arm64; do
              END {print kib}')
     cat >"$stage/DEBIAN/control" <<CONTROL
 Package: blasto-hw
-Version: 0.6.0-1
+Version: 0.6.1-1
 Architecture: $arch
 Installed-Size: $size
 Maintainer: Blasto OS developers <noreply@users.noreply.github.com>

@@ -117,6 +117,11 @@ if dpkg --compare-versions "$tools" ge 0.6.0-1; then
 fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
+if dpkg --compare-versions "$tools" ge 0.6.1-1; then
+    for file in COPYRIGHT-library.html licenses/MIT.txt licenses/Apache-2.0.txt; do
+        test -s "/usr/share/doc/blasto-hw/rust/$file"
+    done
+fi
 test ! -e /usr/sbin/sshd
 if [ "$profile" = recovery ]; then
     printf 'Running kernel %s, expecting %s\n' "$(uname -r)" "$(cat "/etc/blasto-$kernel")"

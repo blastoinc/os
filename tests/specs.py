@@ -59,6 +59,7 @@ import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
 import cli_inventory_fixture
+import rust_notices_fixture
 import download_fixture
 import signing_fixture
 import windows_signing_fixture
@@ -464,8 +465,11 @@ RUNNERS = {
     "release-owner-files": ("os.release.owner-files.v1", {
         "scenario": span("owner-file-case", 20),
     }, span("owner-files-match", 1), lambda run, v: run("owner-files", v["scenario"])),
+    "release-rust-notices": ("os.release.rust-notices.v1", {
+        "scenario": span("rust-notice-case", 41),
+    }, span("rust-notices-copied", 1), lambda run, v: run("rust-notices", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
-        "scenario": span("cli-report-case", 26),
+        "scenario": span("cli-report-case", 30),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),
@@ -508,7 +512,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 52),
+        "scenario": span("guest-source-case", 53),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -676,6 +680,8 @@ def measure(path, target):
             return signing_fixture.measure(target, *args)
         if tool == "windows-signing":
             return windows_signing_fixture.measure(target, *args)
+        if tool == "rust-notices":
+            return rust_notices_fixture.measure(target, *args)
         if tool == "cli-inventory":
             return cli_inventory_fixture.measure(target, *args)
         if tool == "guest-sources":

@@ -15,7 +15,7 @@ from channel import ARCHES, control, digest, read, require
 
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")
 SCRIPTS = ("scripts/build-tools", "scripts/blasto-hw", "scripts/blasto-status",
-           "scripts/blasto-vm-host", "scripts/blasto-firmware")
+           "scripts/blasto-vm-host", "scripts/blasto-firmware", "scripts/rust_notices.py")
 # The disk planner is an imported module. Every other Blasto input builds a program.
 LIBRARIES = {"src/plan.blasto"}
 PACKAGES = tuple(f"out/blasto-hw-{arch}.deb" for arch in ARCHES)
