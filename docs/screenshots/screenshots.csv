@@ -376,3 +376,51 @@ Number,Section,Screen,View,Width,Height,File,SHA256
 375,Desktop trials in QEMU,Open Common Apps again after recovery,ARM64 · QEMU,1280,800,16-Installed-Apps/375-arm64-nvme-restored.png,fc7df7a625ca5e27f8f83755febc7e234be29d7caf14194a1f6fbee52bd47138
 376,Desktop trials in QEMU,Inspect a local VM connection,ARM64 · QEMU,1280,800,16-Installed-Apps/376-arm64-hosting-session.png,dea215179f49cd0d686b206a4d5d7043f469801386ef80a427827db27fbf89da
 377,Desktop trials in QEMU,Inspect a local VM connection,x86-64 · QEMU,1280,800,16-Installed-Apps/377-amd64-hosting-session.png,be7293b4170b9e15e63b21c61e9ccaee169bd5d02cb6cc5db59795e1f37f5d66
+378,Changing screen resolution,Start at 1280 × 800,x86-64 · QEMU,1280,800,17-Resolution/378-amd64-initial.png,b56ed759c875f87c25cc65e73961e1c71ef8cb0d531227ec69b6e111709d58f7
+379,Changing screen resolution,Switch to 800 × 600,x86-64 · QEMU,800,600,17-Resolution/379-amd64-smaller.png,957759e53dc8369da0e1c0e90c13c3f0d61dd342dd45bf07be55bff5e3c02919
+380,Changing screen resolution,An incomplete redraw,x86-64 · QEMU · rejected,1280,800,17-Resolution/380-amd64-early.png,723fb4033a0b42608868060b2919793164d381ea1c2c6e87e99077f0449ed833
+381,Changing screen resolution,Return to 1280 × 800,x86-64 · QEMU,1280,800,17-Resolution/381-amd64-restored.png,92b1ea3b1fe80445a74e9c3b0f132c90658b3a3d8bde48c439041a60d17510b1
+382,Changing screen resolution,Start at 1280 × 800,ARM64 · QEMU,1280,800,17-Resolution/382-arm64-initial.png,8d5f3c5542f745fdd11e3c7cfc43c1f2dc496f51bacb89f0dea16a0255dbe99e
+383,Changing screen resolution,Switch to 800 × 600,ARM64 · QEMU,800,600,17-Resolution/383-arm64-smaller.png,016773b4bcf621455f91e777cd358c4f34d3331351a7459cb9a57274976084bc
+384,Changing screen resolution,An incomplete redraw,ARM64 · QEMU · rejected,1280,800,17-Resolution/384-arm64-early.png,f57f758990fdc6d80ba41ae59d34d3f2a9635e58707528462c01b5d13f3ec135
+385,Changing screen resolution,Return to 1280 × 800,ARM64 · QEMU,1280,800,17-Resolution/385-arm64-restored.png,e1f48ef89203bd135f26ec069e33d36a1d4175811523a8649d90781f77011b8e
+386,Desktop recovery,Check the SATA disk,x86-64 · SATA,1280,800,18-Storage/386-amd64-sata-check.png,54e44178c5800b598c2a663bb9c49d151932f996eab9fb79e82a84cd042b4129
+387,Desktop recovery,Choose a first activity,x86-64 · SATA,1280,800,18-Storage/387-amd64-sata-owner.png,46823a7b0ff7383ec2225df8575bf7b59bd7a5c106664529f32954ee5833d0c4
+388,Desktop recovery,Return after restoring the system,x86-64 · SATA,1280,800,18-Storage/388-amd64-sata-rollback.png,8e18a78d4e40267750862ccea3386cb4d3f8ba25ca42a002b3edae8251e9b98c
+389,Desktop recovery,Install from the console,ARM64 · VirtIO SCSI,1280,800,18-Storage/389-arm64-scsi-session.png,6a9926294ebf613054d4aed88882591283c315bbe56277ab5f1603f2c220d6d6
+390,Desktop recovery,Sign in from the VirtIO SCSI disk,ARM64 · VirtIO SCSI,1280,800,18-Storage/390-arm64-scsi-owner.png,4a33087f531ffbfba25ce0acb21d98f77f74bf4f010b90ffe63307f2b0c1f38c
+391,Desktop recovery,Verify the restored desktop,ARM64 · VirtIO SCSI,1280,800,18-Storage/391-arm64-scsi-rollback.png,059bb5b52b4ccbab92045e9188f49e83251d03407878c89fcbfc7df1fb810332
+392,Desktop recovery,Use one Desktop ISO,x86-64 · NVMe,1280,800,18-Storage/392-amd64-one-review.png,010e2b75475a20efabc8484e73d51df94fa87787c1c6ad94f0b47e5cf4814f78
+393,Desktop recovery,Sign in from the installed disk,x86-64 · NVMe,1280,800,18-Storage/393-amd64-one-first.png,1cf620f1083068d2a7df2d9ed76ea2367cfcc6ad96a10205326e592a01df8247
+394,Desktop recovery,Start from the same ISO again,x86-64 · NVMe,1280,800,18-Storage/394-amd64-one-recover.png,b07da9b8bace627a5c7c115f20ff01321600b4379f47eb88a2f9267608055df3
+395,Desktop recovery,Check the restored desktop,x86-64 · NVMe,1280,800,18-Storage/395-amd64-one-confirmed.png,e697d1a023c7e81b6d61f1e6ba0b0b3db4064986033eea4d2d8f2060b469d8a1
+396,Desktop recovery,Use one Desktop ISO,ARM64 · NVMe,1280,800,18-Storage/396-arm64-one-review.png,02cca0ceacbfc1087475a40d623eb666c7356093837219c866c9a2e73d56c1e1
+397,Desktop recovery,Sign in from the installed disk,ARM64 · NVMe,1280,800,18-Storage/397-arm64-one-first.png,b2009226219026241aa04e3d4f870673ee91ec4aeacc9fd2fd2991d8332cea70
+398,Desktop recovery,Start from the same ISO again,ARM64 · NVMe,1280,800,18-Storage/398-arm64-one-recover.png,859a6ff8e80e64dbd024054b3b3bcc3d2a8c8559842e636d9a0d7308105fe7da
+399,Desktop recovery,Check the restored desktop,ARM64 · NVMe,1280,800,18-Storage/399-arm64-one-confirmed.png,335dd4176f3d52f9efa519179fee5c7a4facde39873f02f9af3c07738c3e71a4
+400,Installer progress,Follow the check in light mode,GTK · Simulated disk service,760,504,19-Disk-checks/400-gtk-check-light.png,e411585c272f7a6f9a560b26f61166962fae434faa673207e695a29cce5df693
+401,Installer progress,Read the same check in dark mode,GTK · Simulated disk service,760,504,19-Disk-checks/401-gtk-check-dark.png,257dc3603674200ccf738ce912a9c8aaeecb9a8e3d0c10a99d4e0afbc9ec03ac
+402,Installer progress,Review the empty disk before setup,x86-64 · NVMe,1280,800,19-Disk-checks/402-amd64-nvme-layout.png,badbc32349dd23e03f2083aa96ebe530a838313309c779f02c0121faeb9e8a5a
+403,Installer progress,Keep setup offline,x86-64 · Optional Blasto products,1280,800,19-Disk-checks/403-amd64-offline-options.png,6a8e7efa891aeb240425bd5c47e51311b3d52a75daf145ac58825ca4d202ccef
+404,Installer progress,Read the whole virtual disk,x86-64 · NVMe,1280,800,19-Disk-checks/404-amd64-disk-check.png,b56a26eb6d9bd6ae6386c8c6998c551db4ddeb3b3a9aa0091d19d07e2b24ca06
+405,Installer progress,Check the reserved system partition,x86-64 · Windows fixture,1280,800,19-Disk-checks/405-amd64-partition-check.png,a26f93b3a9f2caf7bdde4966250e464ab4ee2d54c41350ba4ceabc8afdb5f721
+406,Installer progress,Sign in after the disk check,x86-64 · NVMe,1280,800,19-Disk-checks/406-amd64-nvme-first.png,c3c750c13ba31dfdb600a39c344901fb2ce114f657b7697d8a4ea9f4a351706e
+407,Installer progress,Return to the restored system,x86-64 · NVMe,1280,800,19-Disk-checks/407-amd64-nvme-rollback.png,1c21a0a89dae7bbbbc49eb7a8580ef758cb2a5d9c286384ef76d5bd7e44b6f47
+408,Installer progress,Review the empty disk before setup,ARM64 · NVMe,1280,800,19-Disk-checks/408-arm64-nvme-layout.png,69e81938c8ddfa2d923d7b4d5aa485ccdabaca27975d46c1594514474c6ce361
+409,Installer progress,Keep setup offline,ARM64 · Optional Blasto products,1280,800,19-Disk-checks/409-arm64-offline-options.png,8d3306327f78a26931bd0ad69c4385d1afc6aca2588609e44f9f7b351140dc37
+410,Installer progress,Read the whole virtual disk,ARM64 · NVMe,1280,800,19-Disk-checks/410-arm64-disk-check.png,b943d997127e3b4fe7ba18f6a236d886c4103b57973882000571aead24a9b195
+411,Installer progress,Check the reserved system partition,ARM64 · Windows fixture,1280,800,19-Disk-checks/411-arm64-partition-check.png,2c3687a0a02093a4b796463dbbc03f24d64d47c8a160264dd4c7ac468980c451
+412,Installer progress,Sign in after the disk check,ARM64 · NVMe,1280,800,19-Disk-checks/412-arm64-nvme-first.png,c71296c2f94a5cf8b1f2c27b766f047467f97036c4de3a1fb7aeaa9b508b150e
+413,Installer progress,Return to the restored system,ARM64 · NVMe,1280,800,19-Disk-checks/413-arm64-nvme-rollback.png,b91451e1251ae48fd24e0192c46af67c74a06671bd8ce678389aa62fbcb0ef34
+414,Hosting a Core VM,Prepare an inner Core machine,x86-64 · Desktop,1280,800,20-Hosting/414-amd64-machine-memory.png,ea9a9703045d38d01fdc68c8ae6a95c3d0e2832bd4a32eb1320e6c1f40af7857
+415,Hosting a Core VM,Open the guest boot menu,x86-64 · Desktop,1280,800,20-Hosting/415-amd64-guest-menu.png,474b5e2392ef9b574cf0678940316b9b1454677feb7d709b40c43e1fef628a9e
+416,Hosting a Core VM,Open the graphical console,x86-64 · Desktop,1280,800,20-Hosting/416-amd64-guest-start.png,3cef93642689da47af95d09b47e1ebeca6bc90e57594e4482d38de238c67febb
+417,Hosting a Core VM,Type in the inner console,x86-64 · Desktop,1280,800,20-Hosting/417-amd64-guest-input.png,1811e3ed26a3ff75d5e76b2e9f2c377e6d358a1591c8f3c43a35451efee796cc
+418,Hosting a Core VM,Start the same guest again,x86-64 · Desktop,1280,800,20-Hosting/418-amd64-guest-restart.png,eecbe5956f770fe5b840f0dac5e30990e50a01253813185015a20ca60f900e9b
+419,Hosting a Core VM,Check keyboard input after restart,x86-64 · Desktop,1280,800,20-Hosting/419-amd64-guest-repeat.png,d8de19e9c4da89739dcf4c7be2d19c17b84b5ea3f4436672d4bb1992c2c1a309
+420,Hosting a Core VM,Prepare an inner Core machine,ARM64 · Desktop,1280,800,20-Hosting/420-arm64-machine-memory.png,2cd8b72748740754a1dd99e02d9eca5b9962a0f8e8e89349e24555676f45e839
+421,Hosting a Core VM,Open the guest boot menu,ARM64 · Desktop,1280,800,20-Hosting/421-arm64-guest-menu.png,a163c6bfa9131c31a0f47f56c81283f06be49e8ae87c072d065ba80ceec0b55e
+422,Hosting a Core VM,Open the graphical console,ARM64 · Desktop,1280,800,20-Hosting/422-arm64-guest-start.png,7b39517eb0b002896a746e85aa6d1fce6c18a402e9cff99ec3bfd15c3b9867aa
+423,Hosting a Core VM,Type in the inner console,ARM64 · Desktop,1280,800,20-Hosting/423-arm64-guest-input.png,d95c6511cc1f29c13f3fecc506f8bcc00c678f55f351ed0e971a44f63247160e
+424,Hosting a Core VM,Start the same guest again,ARM64 · Desktop,1280,800,20-Hosting/424-arm64-guest-restart.png,b6f9fb2d9a89d6b71df1a3112a2f9cce9ef699dbc77893693dafbf90728666d0
+425,Hosting a Core VM,Check keyboard input after restart,ARM64 · Desktop,1280,800,20-Hosting/425-arm64-guest-repeat.png,836bd0d38b0ca3e4ec36f3b55e3c444fff50c7242e38b482275a7bc3e273029c
