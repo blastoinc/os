@@ -90,7 +90,28 @@ On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/o
 
 The job log records a start and a pass for each stage, including guest startup and shutdown. We summed the five durations before rounding to tenths of a second. The total excludes provisioning, building the ISO, the live trials and time between stages. This is machine time for an automated console test. A graphical VM setup on a Mac or Windows PC requires its own timing.
 
-The final QCOW2 check passed and the ISO retained SHA-256 `24fb96f55b88bcb722255dd63a9c78e9ade25e0606065b4b70a703c6bc72fffb`. The test discarded its temporary disk. No image was published. This trial used the Core console edition. ARM64 KVM, Desktop with KVM, nested hardware acceleration and physical hardware require separate testing.
+The final QCOW2 check passed and the ISO retained SHA-256 `24fb96f55b88bcb722255dd63a9c78e9ade25e0606065b4b70a703c6bc72fffb`. The test discarded its temporary disk. No image was published. This trial used the Core console edition. The next trial covers the graphical desktop.
+
+#### Installing Desktop and restoring a checkpoint with KVM
+
+On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/52008164082/job/160803994426) built Desktop from [4fb338c](https://github.com/blastoinc/os/commit/4fb338c545f69f39b4d791b1c1cb3311a42fcecb). Two live starts with QEMU software emulation took 134.7 and 136.2 seconds. The [graphical test](VM-HOST.md#install-and-recover-desktop-with-kvm) then used the same ISO in a new UEFI VM with two virtual CPUs, 2,560 MiB of RAM, an 8 GiB VirtIO disk and no network adapter. On all five starts, the QEMU monitor confirmed that **KVM was present and enabled**.
+
+| Stage | Elapsed |
+| --- | ---: |
+| Install from the graphical desktop and create the first checkpoint | 61.955 s |
+| Start the disk, sign in and create test files | 34.141 s |
+| Restart, sign in and check both files | 34.104 s |
+| Start the Desktop ISO, cancel one restore and complete the rollback | 28.065 s |
+| Sign in to the restored system, check the files and reopen Common Apps | 35.181 s |
+| **Total for the five stages** | **193.446 s** |
+
+Each interval covers guest launch, the checks in that session and shutdown. The total uses the logged millisecond durations. This excludes the build, live trials, time between stages and final disk check.
+
+Common Apps opened once at first graphical sign-in. The restored system retained the home file and the first-login setting. The later system change under `/var/tmp` was gone. The guide stayed closed until the owner requested it. The test verified each ISO checksum and the final QCOW2 disk, then discarded its private files. The test ISO had SHA-256 `6f938de45de30534d83eed6e6e5f439735f2a0734040308f30f5eacab1c82d15`.
+
+The signed-in owner ran `blasto-vm-host` before administrator authentication. On both the first disk start and the restored start it reported `/dev/kvm restricted`. The device was present inside Desktop. The owner lacked direct access and the default desktop omitted the QEMU system emulator. This run did not start another guest inside Desktop.
+
+This result covers one automated Linux run. Direct tests on Parallels, VMware and Hyper-V, acceleration on ARM64 and a successful nested KVM boot remain open.
 
 #### Earlier host checks
 

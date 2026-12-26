@@ -21,7 +21,7 @@ The preview addresses three common problems. A minimal default system avoids ins
 
 ## Work remaining for the first release
 
-At the December 26, 2026 [Core VM trial](RESULTS.md#running-core-inside-desktop), **63 of 71 non-AI checklist entries were complete**. Since the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md), we added five completed checks. The same eight release requirements remain open. They vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
+At the December 26, 2026 [Desktop KVM trial](RESULTS.md#installing-desktop-and-restoring-a-checkpoint-with-kvm), **63 of 71 non-AI checklist entries were complete**. Since the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md), we added five completed checks. The same eight release requirements remain open. They vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
 
 **Start with one prepared Mac.** Try Desktop in Parallels, then Core on the same host in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record actual effort, identify blockers and fix reproducible failures before repeating the full matrix. A pass on that Mac qualifies only the build and configuration tested.
 
@@ -56,6 +56,8 @@ The [automated Desktop trials](RESULTS.md#desktop-on-an-nvme-disk) each used two
 These runs used about 59 minutes of machine time combined. They exclude downloads and optional software. They do not predict the speed of a native hypervisor or the attention it will require.
 
 The [Core console installation and recovery trial](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) ran on a separate x86-64 Linux host with KVM. Setup, two disk starts, rollback and the restored start took **72.5 seconds** altogether. This excludes the build and live boots. The edition, storage, host and tests differ from the Desktop trials above.
+
+The [graphical Desktop test](RESULTS.md#installing-desktop-and-restoring-a-checkpoint-with-kvm) on x86-64 Linux took **193.4 seconds** for five stages with active KVM. It included two disk starts before recovery and a graphical sign-in after rollback. This run used an 8 GiB VirtIO disk. The time excludes building and checking the ISO. Use the host trial below to estimate hands-on hours.
 
 ### What to budget for VM testing
 
@@ -265,7 +267,7 @@ A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need diffe
 - [x] Retest Docker with [on-demand Blasto product downloads](RESULTS.md#on-demand-setup-and-separate-consent) and required Blasto Core. Keep the base OS installable offline.
 - [x] Document [optional VM hosting and hardware acceleration](VM-HOST.md) separately from running Blasto OS as a guest.
 - [x] Verify two [accelerated amd64 Core boots](RESULTS.md#native-hosts-and-acceleration) with KVM active in QEMU on Linux.
-- [x] Verify the [amd64 Core installation and rollback](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) on a Linux host with active KVM. Confirm that a home file survives the restore.
+- [x] Verify installation and rollback on an amd64 Linux host with active KVM for [Core](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) and [Desktop](RESULTS.md#installing-desktop-and-restoring-a-checkpoint-with-kvm). Confirm that a home file survives each restore.
 - [x] Build Blasto natively on an [ARM64 Linux host](RESULTS.md#all-23-blasto-programs-on-arm64). Match the x86-64 compiler output and execute all 23 Blasto programs directly across 616 selected examples.
 - [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
 - [x] Open a [per-user libvirt session in Virtual Machine Manager](RESULTS.md#virtual-machine-manager-inside-desktop) on both installed Desktop guests. Start an isolated UEFI program in a nested software-emulated VM.
