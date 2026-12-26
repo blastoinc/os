@@ -52,7 +52,7 @@ Review `out/inventory-cli/amd64/` and `out/inventory-cli/arm64/` together. Move 
 - `summary.json` identifies the archive pair and image manifest. Review missing notices even if the command succeeded.
 - `binary-packages.tsv` separates Debian packages installed in the container from the local package used as the source of copied files. The image only contains selected files from `blasto-hw`. Its dpkg database has no installation record for that package.
 - `source-packages.tsv`, `linked-sources.tsv` and `notices/` follow the disk report format. Check `common-licenses/` for the Debian texts referred to by individual packages.
-- `blasto-files.tsv` covers the native adviser, its wrapper, the status script, architecture label and both Blasto notice files. The reader checks the files against the local tool package, checkout and intended CPU. Review the copied `NOTICE` as well.
+- `blasto-files.tsv` covers the native adviser, its wrapper, the status script, architecture label, both Blasto notice files and the [Rust standard library notices](../THIRD_PARTY_LICENSES.md#rust-standard-library-notices). The new total is 19 copied files. Check the additional 13 files under `rust/` in the report. The reader checks the files against the local tool package, checkout and intended CPU. Review the copied `NOTICE` as well.
 
 On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://github.com/blastoinc/os/commit/3d74c7eb387841cd7c6e5c1ca93a3624c2f06ffd) used the tools from `blasto-hw` 0.4.0-1. Both local Docker tags ran offline as the unprivileged user. The four independent archive imports passed the adviser, status and license checks.
 

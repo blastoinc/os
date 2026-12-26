@@ -25,6 +25,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Product setup](apps-setup.blastospec) | Check mixed choices, dependencies and trial links | Installer plan or refusal and menu files |
 | [Private application tests](apps-qualification.blastospec) | Select real packages in offline setup and verify them after restore | Package, menu and window checks |
 | [Trial shortcuts](apps-browser.blastospec) | Follow only a selected service link in a disconnected test | Real desktop entries, native URLs and browser test conditions |
+| [Rust library notices](release-rust-notices.blastospec) | Preserve the library notices in native packages | Exact matches, altered files, missing licenses and links |
 | [Container inventory](release-cli-inventory.blastospec) | Check the selected Docker and OCI files, sources and notices | Temporary package data, native tools and OCI layers |
 | [Container archive](container-archive.blastospec) | Check the CPU target and integrity of an archive | Result of the OCI reader using test layers |
 | [Docker in setup](docker-setup.blastospec) | Check the developer choice, media and owner | Skipped, offered, accepted or refused |
@@ -222,7 +223,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.release.inventory.v1](release-inventory.blastospec) revision 2 uses the [inventory reader](../release/inventory.py) on temporary dpkg databases, Debian boot packages and unmounted ext4 test files. The [cases](../tests/inventory_fixture.py) cover installed, held, pending removal and broken packages, explicit binary rebuild sources, Built-Using fields, verified boot inputs and notice collection. Output 0 means refusal, 1 means the requested records were collected and 2 means at least one notice needs investigation. All outcomes require a separate [licensing review](../LICENSING.md).
 
-[os.release.cli-inventory.v1](release-cli-inventory.blastospec) checks the [container reader](../release/cli_inventory.py) for each CPU. Cases 0–18 use actual native tool packages, temporary Debian status records, package notices and license aliases. Cases 19–26 match the two [generated image formats](../tests/cli_inventory_fixture.py) and require the exact local checksums. Outputs 0–3 mean refusal, collected records, missing notices for review and matching manifests. The disk reader shares the same package query and report tables. Its disk and boot checks still apply independently.
+[os.release.rust-notices.v1](release-rust-notices.blastospec) revision 1 checks the [notice copier](../scripts/rust_notices.py) against each native package. Result 1 means the standard library document and 12 license texts match the pins and were copied. Result 0 means refusal. The [tests](../tests/rust_notices_fixture.py) omit and change each file, try extra files, check inputs with links and protect existing output directories.
+
+[os.release.cli-inventory.v1](release-cli-inventory.blastospec) revision 2 adds checks for missing, changed, extra and linked runtime notices in cases 27–30. It checks the [container reader](../release/cli_inventory.py) for each CPU. Cases 0–18 use actual native tool packages, temporary Debian status records, package notices and license aliases. Cases 19–26 match the two [generated image formats](../tests/cli_inventory_fixture.py) and require the exact local checksums. Outputs 0–3 mean refusal, collected records, missing notices for review and matching manifests. The disk reader shares the same package query and report tables. Its disk and boot checks still apply independently.
 
 ### Live media
 
@@ -398,7 +401,7 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 [os.build.native-arm.v1](native-arm.blastospec) tests the [ARM64 host checks](../tests/arm_host.py) against [temporary files](../tests/arm_host_fixture.py). Zero means refused and one means ready to exercise the programs. The examples never run a synthetic executable. During the [manual ARM64 test](../VM-HOST.md#arm64-on-github), the runner compares a digest over every generated Rust filename and its SHA-256 hash with the x86-64 result, then measures a fixed set of operations using real ARM64 executables without an emulator prefix. A mismatch stops the run.
 
-[os.release.guest-sources.v1](release-guest-sources.blastospec) revision 3 includes the firmware collector and its native policy. It exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
+[os.release.guest-sources.v1](release-guest-sources.blastospec) revision 4 adds the Rust notice copier and pinned checksums to the required guest sources. It retains the firmware collector and its native policy. It exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
 
 ### Debian source archive
 

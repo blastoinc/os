@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.guest-sources.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Rebuild the first-party guest packages and native programs for both CPUs and preserve their committed inputs.",
   "inputs": {
-    "scenario": {"min":0,"max":52,"unit":"guest-source-case"}
+    "scenario": {"min":0,"max":53,"unit":"guest-source-case"}
   },
   "output": {"min":0,"max":2,"unit":"guest-source-result"},
   "examples": [
@@ -60,6 +60,7 @@
     {"id":"firmware-wrapper","rule":"Require the firmware command in the source archive.","inputs":{"scenario":49},"expected":0},
     {"id":"firmware-policy","rule":"Require the matching Blasto firmware policy source.","inputs":{"scenario":50},"expected":0},
     {"id":"firmware-build","rule":"Reject the same absent firmware program in both builds.","inputs":{"scenario":51},"expected":0},
-    {"id":"firmware-target","rule":"Detect an altered firmware program on the target CPU.","inputs":{"scenario":52},"expected":0}
+    {"id":"firmware-target","rule":"Detect an altered firmware program on the target CPU.","inputs":{"scenario":52},"expected":0},
+    {"id":"rust-notices","rule":"Include the notice collector and its reviewed hashes in the guest source bundle.","inputs":{"scenario":53},"expected":0}
   ]
 }
