@@ -35,6 +35,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
+| [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
 | [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
@@ -192,6 +193,10 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Optional VM hosting
 
 [os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
+
+### Wi-Fi firmware
+
+[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 1 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
 
 ### Disk exports
 
@@ -393,7 +398,7 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 [os.build.native-arm.v1](native-arm.blastospec) tests the [ARM64 host checks](../tests/arm_host.py) against [temporary files](../tests/arm_host_fixture.py). Zero means refused and one means ready to exercise the programs. The examples never run a synthetic executable. During the [manual ARM64 test](../VM-HOST.md#arm64-on-github), the runner compares a digest over every generated Rust filename and its SHA-256 hash with the x86-64 result, then measures a fixed set of operations using real ARM64 executables without an emulator prefix. A mismatch stops the run.
 
-[os.release.guest-sources.v1](release-guest-sources.blastospec) exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
+[os.release.guest-sources.v1](release-guest-sources.blastospec) revision 3 includes the firmware collector and its native policy. It exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
 
 ### Debian source archive
 

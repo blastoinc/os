@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.guest-sources.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Rebuild the first-party guest packages and native programs for both CPUs and preserve their committed inputs.",
   "inputs": {
-    "scenario": {"min":0,"max":48,"unit":"guest-source-case"}
+    "scenario": {"min":0,"max":52,"unit":"guest-source-case"}
   },
   "output": {"min":0,"max":2,"unit":"guest-source-result"},
   "examples": [
@@ -56,6 +56,10 @@
     {"id":"empty-program","rule":"Reject a zero-length native program.","inputs":{"scenario":45},"expected":0},
     {"id":"missing-both","rule":"Reject a committed program omitted by both builds.","inputs":{"scenario":46},"expected":0},
     {"id":"unexpected-pair","rule":"Reject an additional output set with no source in the trusted input list.","inputs":{"scenario":47},"expected":0},
-    {"id":"next-catalog","rule":"Include new Blasto programs and require their native outputs on both CPUs.","inputs":{"scenario":48},"expected":2}
+    {"id":"next-catalog","rule":"Include new Blasto programs and require their native outputs on both CPUs.","inputs":{"scenario":48},"expected":2},
+    {"id":"firmware-wrapper","rule":"Require the firmware command in the source archive.","inputs":{"scenario":49},"expected":0},
+    {"id":"firmware-policy","rule":"Require the matching Blasto firmware policy source.","inputs":{"scenario":50},"expected":0},
+    {"id":"firmware-build","rule":"Reject the same absent firmware program in both builds.","inputs":{"scenario":51},"expected":0},
+    {"id":"firmware-target","rule":"Detect an altered firmware program on the target CPU.","inputs":{"scenario":52},"expected":0}
   ]
 }

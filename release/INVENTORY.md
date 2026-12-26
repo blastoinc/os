@@ -105,6 +105,10 @@ The [guest source build](https://github.com/blastoinc/os/commit/59e60689be520bc1
 
 This establishes the source file match for these local builds. Redistribution still requires [license review](../LICENSING.md), source delivery and release signing.
 
+### Rebuild the Wi-Fi checker
+
+The [0.6.0-1 guest tool revision](https://github.com/blastoinc/os/commit/25d4c62fa151b166a83b8a330c02f995059188c9) includes the [offline firmware checker](../docs/WIFI-FIRMWARE.md). Its 122,880-byte local source archive had SHA-256 `8e03a39bd6aeb6e0601db9a5e5e21df6a476edc3d2de2f64117939642c5fbeef`. On December 25, 2026 UTC, preparation and a second build from the archive each matched all 23 generated Rust files, 46 native programs and both Debian packages. No firmware package is part of this source archive. Treat any separately obtained non-free firmware as a distinct license decision.
+
 ## Reproduce the Blasto guest tools
 
 The Debian index review labels `blasto-hw` as local. Preserve its inputs separately from the upstream sources. In a trusted checkout, use an ordinary account and the [native toolchain](../BUILD.md#native-tools). Start with a fresh `out/` directory.

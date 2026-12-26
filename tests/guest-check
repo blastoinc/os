@@ -106,6 +106,15 @@ fi
 if dpkg --compare-versions "$tools" ge 0.5.0-1; then
     /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
 fi
+if dpkg --compare-versions "$tools" ge 0.6.0-1; then
+    blasto-firmware --help | grep -F -- '--verify'
+    test -r /usr/share/keyrings/debian-archive-keyring.pgp
+    test -x /usr/bin/sqv
+    test -x /usr/bin/curl
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-realtek pending)" = local
+    if diagnostic=$(blasto-firmware "$arch" rtw89/rtw8852a_fw.bin --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use a local directory' <<<"$diagnostic"
+fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
 test ! -e /usr/sbin/sshd
