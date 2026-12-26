@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Select a fixed emulated CPU for offline optical boots and check both guest processor records.",
   "inputs": {
-    "scenario": {"min":0,"max":35,"unit":"cpu-model-case"}
+    "scenario": {"min":0,"max":36,"unit":"cpu-model-case"}
   },
   "output": {"min":0,"max":5,"unit":"cpu-model-result"},
   "examples": [
@@ -43,6 +43,7 @@
     {"id":"sample","rule":"Keep a resource sample separate from the optical CPU test.","inputs":{"scenario":32},"expected":0},
     {"id":"network","rule":"Keep an Ethernet test separate from the optical CPU test.","inputs":{"scenario":33},"expected":0},
     {"id":"name","rule":"Keep a name containing a directory separate from the optical CPU test.","inputs":{"scenario":34},"expected":0},
-    {"id":"provision","rule":"Keep a provisioning run separate from the optical CPU test.","inputs":{"scenario":35},"expected":0}
+    {"id":"provision","rule":"Keep a provisioning run separate from the optical CPU test.","inputs":{"scenario":35},"expected":0},
+    {"id":"capture-directory","rule":"Refuse a sound capture directory as the CPU name on a standard Desktop optical boot.","inputs":{"scenario":36},"expected":0}
   ]
 }

@@ -28,8 +28,9 @@ def launch(arch, case):
         3: ("live", [foreign]), 4: ("live", ["host"]), 5: ("live", [small + ",+extra"]),
         6: ("live", [""]), 7: ("live", [small, large]), 8: ("live-kvm", [large]),
         9: ("live-usb", [small]), 10: ("offline", [large]), 11: ("provision", [small]),
+        36: ("live", ["devices-0123456789abcdef"]),
     }[case]
-    profile = "desktop" if case == 1 else "core"
+    profile = "desktop" if case in (1, 36) else "core"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name in ("scripts/vm", "tests/live_cpu.py"):
@@ -114,7 +115,7 @@ def records(arch, case):
 
 
 def exercise(arch, case):
-    if case < 12:
+    if case < 12 or case == 36:
         return launch(arch, case)
     if case < 24:
         return records(arch, case)
