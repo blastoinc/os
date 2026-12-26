@@ -30,7 +30,7 @@ At the [December 26, 2026 checkpoint after PR 110](https://github.com/blastoinc/
 | 1 | Test the required Mac and Windows VM products | Complete the [six host and product combinations](docs/VM-TRIALS.md) with two clean installs of each edition. Include cancellation, offline setup, two disk starts, networking, an app install, updates and rollback. Record the host and product versions. |
 | 2 | Prepare downloadable media | Verify both CPU editions, their checksums and recovery media on the intended controllers. Boot from physical removable media offline. Repeat a download and clean import on a second VM before claiming support. |
 | 3 | Check real hardware and firmware | Test wireless hardware on physical amd64 and ARM64 computers. Record required firmware, association and reconnection. Complete the [device tests](#4-publish-evidence-for-each-machine) before listing any model as supported. |
-| 4 | Measure installed systems | Measure five cold boots per edition and CPU against comparable Debian installations. Publish the configuration, omissions, medians, ranges and individual misses. Repeat on the target physical machines. |
+| 4 | Measure installed systems | The [40 QEMU readings](RESULTS.md#installed-footprints-compared-with-debian) include five cold starts per edition, CPU and system. Investigate the x86-64 Core memory misses. Repeat on the target physical machines and publish the configuration, omissions, medians, ranges and individual misses. |
 | 5 | Prove Windows dual boot | In a backed-up disposable Windows guest, reserve space, boot the actual Windows installation and Blasto OS, interrupt setup and demonstrate independent Windows startup and recovery. Test real PCs separately. Keep the kits private. |
 | 6 | Finish VM hosting tests | Boot with KVM on an ARM64 Linux host that exposes it. Create a full inner guest in Virtual Machine Manager, check its console and storage, then record whether nested acceleration works. |
 | 7 | Qualify optional products and trials | Verify each authorized publisher, package, architecture and live download. Test refusal, retries, service outages, signup, eligibility and expiry with an approved test account. The offline OS must stay usable. |
@@ -108,7 +108,8 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify an [offline Chromium installation and shortcut launch](RESULTS.md#install-chromium-and-open-the-shortcut) on Desktop and [online htop installation and recovery](RESULTS.md#install-htop-from-debian-online) on Core for both CPUs in QEMU.
 - [x] Measure five [offline Core boots](RESULTS.md#core-measurements) per architecture on QEMU.
 - [x] Measure five [offline Desktop boots](RESULTS.md#desktop-measurements) per architecture on QEMU.
-- [ ] Compare both profiles with stock Debian and publish physical device results.
+- [x] Compare [installed Core and Desktop with Debian 13](RESULTS.md#installed-footprints-compared-with-debian) on both CPU architectures in QEMU. Include all idle RAM misses.
+- [ ] Repeat the installed system comparison on physical machines and publish the device results.
 - [x] Install Core and Desktop with [encrypted home](RESULTS.md#encrypted-home-installation) on both CPUs. Verify sign-in and user files after restoring the system with home locked.
 - [x] Verify [Btrfs checkpoint and restore operations](RECOVERY.md#reproduce-the-isolated-tests) inside both QEMU guests.
 - [x] Verify the [APT hook and a failed upgrade](RECOVERY.md#apt-transaction-checkpoints) inside a Btrfs test filesystem on both CPUs.

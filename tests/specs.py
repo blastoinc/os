@@ -6,6 +6,9 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import installed_metrics_fixture
+import reduced_memory_fixture
+import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
@@ -513,7 +516,7 @@ RUNNERS = {
         "scenario": span("cpu-model-case", 36),
     }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
     "install-kvm": ("os.install.kvm.v1", {
-        "scenario": span("install-kvm-case", 55),
+        "scenario": span("install-kvm-case", 56),
     }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
@@ -542,6 +545,15 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-workload": ("os.resources.workload.v1", {
+        "scenario": span("workload-case", 46),
+    }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-installed": ("os.resources.installed.v1", {
+        "scenario": span("measurement-case", 36),
+    }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
+    "resources-comparison": ("os.resources.comparison.v1", {
+        "scenario": span("comparison-case", 35),
+    }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
     "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
         "scenario": span("coverage-case", 58),
     }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
@@ -609,6 +621,12 @@ def measure(path, target, *, launches=None):
             return kernel_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "owner":
             return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
+        if tool == "compare-installed":
+            return comparison_fixture.exercise(run, *args)
+        if tool == "workload":
+            return reduced_memory_fixture.exercise(target, *args)
+        if tool == "installed-metrics":
+            return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":
             return storage_fixture.launch(target, *args)
         if tool == "guard":

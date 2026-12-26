@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Require an isolated, accelerated Core installation, persistent owner sessions and a verified Btrfs recovery on a fresh disk.",
   "inputs": {
-    "scenario": {"min":0,"max":55,"unit":"install-kvm-case"}
+    "scenario": {"min":0,"max":56,"unit":"install-kvm-case"}
   },
   "output": {"min":0,"max":2,"unit":"install-kvm-result"},
   "examples": [
@@ -63,6 +63,7 @@
     {"id":"install-stop","rule":"An installation error fails the manual test.","inputs":{"scenario":52},"expected":0},
     {"id":"install-change","rule":"Check the built ISO again after the installation test.","inputs":{"scenario":53},"expected":0},
     {"id":"user-install","rule":"Use the fixed installation program directly when the user has KVM access.","inputs":{"scenario":54},"expected":1},
-    {"id":"group-install","rule":"Apply the existing privilege drop before the fixed Core installation test.","inputs":{"scenario":55},"expected":1}
+    {"id":"group-install","rule":"Apply the existing privilege drop before the fixed Core installation test.","inputs":{"scenario":55},"expected":1},
+    {"id":"no-reduced-memory","rule":"Reject a reduced-memory test mixed with hardware acceleration.","inputs":{"scenario":56},"expected":0}
   ]
 }

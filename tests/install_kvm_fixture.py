@@ -25,17 +25,20 @@ def launch(arch, root, case):
     options = {3: dict(network=["-netdev", "user,id=test"]), 4: dict(swap=True),
                5: dict(kernel_media=True), 6: dict(docker_media=True), 7: dict(controller="nvme"),
                8: dict(product_server=object()), 9: dict(restore_disk=object()), 10: dict(windows=True),
-               11: dict(usb=True), 12: dict(desktop_disk=True), 15: dict(network=None)}
+               11: dict(usb=True), 12: dict(desktop_disk=True), 15: dict(network=None),
+               56: dict(reduced=True)}
     args = dict(network=["-nic", "none"], kvm=case != 14)
     args.update(options.get(case, {}))
     with (root / "vars.fd").open("rb") as sock, patch("subprocess.Popen") as proc, patch.dict(os.environ), \
             patch.object(live_kvm, "preflight", side_effect=PermissionError if case == 13 else None) as guard:
         try:
-            VM["launch"](arch, "desktop" if case == 2 else "core", root, case != 1, sock, **args)
+            VM["launch"](arch, "desktop" if case == 2 else "core", root, case not in (1, 56), sock, **args)
         except (PermissionError, ValueError):
             proc.assert_not_called()
             if case == 13:
                 guard.assert_called_once_with(arch)
+            if case == 56:
+                guard.assert_not_called()
             return 0
     cmd = proc.call_args.args[0]
 
@@ -185,7 +188,7 @@ def measure(arch, case):
         return kvm_fixture.hosted(arch, case - 54 + 16)
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
-        if case < 16:
+        if case < 16 or case == 56:
             return launch(arch, root, case)
         if case < 36:
             return request(arch, root, case - 16)
