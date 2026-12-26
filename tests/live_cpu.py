@@ -19,6 +19,8 @@ PROBE = b"""set -e
 test "$(ls /sys/class/net)" = lo
 test ! -e /dev/vda
 awk -F: '
+    # The serial shell can leave a partial prompt before the first line.
+    BEGIN {print ""}
     {gsub(/^[ \\t]+|[ \\t]+$/, "", $1); gsub(/^[ \\t]+|[ \\t]+$/, "", $2)}
     $1 ~ /^(processor|vendor_id|cpu family|model|CPU implementer|CPU part)$/ {
         printf "BLASTO_CPU %s=%s\\n", $1, $2
