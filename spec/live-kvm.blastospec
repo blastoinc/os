@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.kvm.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Require native hardware acceleration for two explicit offline optical boots and verify it through the QEMU monitor.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"kvm-case"}
@@ -62,7 +62,7 @@
     {"id":"os","rule":"Only Linux supports the hosted test.","inputs":{"scenario":51},"expected":0},
     {"id":"ref","rule":"A different branch cannot select the group path.","inputs":{"scenario":52},"expected":0},
     {"id":"event","rule":"No automatic event can activate the group path.","inputs":{"scenario":53},"expected":0},
-    {"id":"phase","rule":"Refuse every unrecognized command.","inputs":{"scenario":54},"expected":0},
+    {"id":"phase","rule":"Refuse build and any command outside preflight, boot, install and desktop.","inputs":{"scenario":54},"expected":0},
     {"id":"no-group","rule":"Require the named KVM group if the device is restricted.","inputs":{"scenario":55},"expected":0},
     {"id":"root-group","rule":"Reject a privileged group number.","inputs":{"scenario":56},"expected":0},
     {"id":"owner","rule":"Require a root-owned device before requesting the group.","inputs":{"scenario":57},"expected":0},

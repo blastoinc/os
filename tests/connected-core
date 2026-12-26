@@ -14,6 +14,8 @@ run_native_test() {
         python3 -IS tests/live_kvm.py --hosted "$arch" "$1"
     elif [[ $1 == preflight ]]; then
         python3 -IS tests/live_kvm.py "$arch"
+    elif [[ $1 == desktop ]]; then
+        python3 -IS tests/install_kvm.py "$arch" --desktop
     elif [[ $1 == boot ]]; then
         python3 tests/boot.py "$arch" --profile core --live-kvm
     else
@@ -26,7 +28,16 @@ case ${2-simulate} in
     upgrade) extra+=(--test-debian-upgrade) ;;
     apps) extra+=(--test-common-apps) ;;
     kvm) run_native_test preflight ;;
-    *) echo 'Select simulate, upgrade, apps, tcg or kvm.' >&2; exit 2 ;;
+    desktop-kvm)
+        run_native_test preflight
+        dir=out/desktop-$arch
+        [[ ! -e $dir && ! -L $dir ]] || { echo 'Use a clean runner.' >&2; exit 2; }
+        scripts/build-iso "$arch" desktop
+        (cd "$dir" && sha256sum --strict -c "blasto-desktop-$arch.iso.sha256")
+        run_native_test desktop
+        (cd "$dir" && sha256sum --strict -c "blasto-desktop-$arch.iso.sha256")
+        exit 0 ;;
+    *) echo 'Select simulate, upgrade, apps, tcg, kvm or desktop-kvm.' >&2; exit 2 ;;
 esac
 for path in "out/$arch" "out/installed-core-$arch"; do
     [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }

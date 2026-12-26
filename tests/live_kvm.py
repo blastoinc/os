@@ -23,6 +23,20 @@ def host_device(arch):
     return device, info
 
 
+def guest_device(console, arch, phase, failure):
+    """Record the owner's view of /dev/kvm. This cannot establish a nested boot."""
+    if arch not in CPUS or phase not in ("installed", "restored"):
+        raise ValueError("Expected an installed or restored Desktop owner.")
+    console.send(b'test "$(id -u)" -gt 0 && report=$(blasto-vm-host) && '
+                 b"printf 'BLASTO_%s %s\\n' OWNER_DEVICE \"$report\" | head -n1" + failure)
+    line = console.wait(rb"BLASTO_OWNER_DEVICE ([^\r\n]*)\r*\n").group(1)
+    prefix = f"Host {arch} | Guest {arch} | qemu-system-{CPUS[arch]} missing | /dev/kvm ".encode()
+    state = line.removeprefix(prefix)
+    if state == line or state not in (b"missing", b"access", b"restricted", b"unknown"):
+        raise RuntimeError("Unexpected KVM device report from the installed desktop.")
+    print(f"{arch} desktop {phase} owner device {state.decode('ascii')}", flush=True)
+
+
 def preflight(arch):
     device, _ = host_device(arch)
     if not os.access(device, os.R_OK | os.W_OK):
@@ -33,7 +47,7 @@ def hosted_command(arch, phase, env):
     # Only the explicit workflow on a disposable runner gets this path.
     if (env.get("BLASTO_KVM_RUNNER") != "github-hosted" or env.get("GITHUB_ACTIONS") != "true" or
             env.get("RUNNER_OS") != "Linux" or env.get("GITHUB_REF") != "refs/heads/main" or
-            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or phase not in ("preflight", "boot", "install")):
+            env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or phase not in ("preflight", "boot", "install", "desktop")):
         raise ValueError("Expected a manual Linux test on a GitHub-hosted runner on main.")
     device, info = host_device(arch)
     tests = Path(__file__).resolve().parent
@@ -41,6 +55,7 @@ def hosted_command(arch, phase, env):
         "preflight": [str(tests / "live_kvm.py"), arch],
         "boot": [str(tests / "boot.py"), arch, "--profile", "core", "--live-kvm"],
         "install": [str(tests / "install_kvm.py"), arch],
+        "desktop": [str(tests / "install_kvm.py"), arch, "--desktop"],
     }[phase]
     command = ["/usr/bin/python3", "-IS", *program]
     if os.access(device, os.R_OK | os.W_OK):
