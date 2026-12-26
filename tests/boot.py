@@ -14,9 +14,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False, kvm=False):
+def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False,
+           kvm=False, cpu_model=None):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
+    if cpu_model is not None:
+        from live_cpu import PROBE
+        source = PROBE + source
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
     values += " media=" + ("usb" if usb else "default")
     values += " accelerator=" + ("kvm" if kvm else "tcg")
@@ -68,7 +72,7 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False, kvm=False):
+         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -79,6 +83,14 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
         raise ValueError("Use KVM only with a standard live optical ISO")
     launch = "live-kvm" if kvm else "live-usb" if usb else mode
     name = f"sample-{sample}" if sample else launch
+    command = ["scripts/vm", arch, launch]
+    if cpu_model is not None:
+        from live_cpu import select
+        if (mode != "live" or profile not in ("core", "desktop") or probe is not None
+                or sample or kernel != "none" or usb or kvm or ethernet):
+            raise ValueError("CPU models require an offline live optical test with TCG")
+        command.append(select(arch, cpu_model))
+        name += "-" + cpu_model
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
     if probe is not None:
@@ -97,7 +109,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     with path.open("wb") as log, qmp, child:
         started = time.monotonic()
         proc = subprocess.Popen(
-            probe(child.fileno()) if probe else ["scripts/vm", arch, launch],
+            probe(child.fileno()) if probe else command,
             cwd=ROOT, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno()),
@@ -128,7 +140,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         raise RuntimeError(f"Boot failed before userspace, see {path}")
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
-                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None, ethernet, usb, kvm))
+                            proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
+                                                    ethernet, usb, kvm, cpu_model))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -160,6 +173,10 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+        if cpu_model is not None:
+            from live_cpu import verify
+            verify(arch, cpu_model, bytes(data))
+            print(f"{arch} {profile} verified both guest CPUs as {cpu_model}", flush=True)
         if kvm:
             print(f"{arch} {profile} live boot verified active KVM via QMP", flush=True)
         print(f"{arch} {mode} passed in {time.monotonic()-started:.1f}s", flush=True)
@@ -174,14 +191,21 @@ if __name__ == "__main__":
     media.add_argument("--live", action="store_true", help="Boot the generated ISO as an optical disc")
     media.add_argument("--live-usb", action="store_true", help="Boot the ISO as read-only emulated USB storage")
     media.add_argument("--live-kvm", action="store_true", help="Require native KVM on both live optical boots")
+    parser.add_argument("--cpu-model", help="Use --live with Nehalem-v1 or EPYC-v1 on amd64, "
+                                         "cortex-a53 or neoverse-n1 on arm64")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
+    if args.cpu_model is not None:
+        from live_cpu import MODELS
+        if not args.live or args.cpu_model not in MODELS[args.arch]:
+            parser.error("Choose --live with a supported CPU model for this architecture")
     if args.live or args.live_usb or args.live_kvm:
         if args.profile not in ("core", "desktop") or args.offline_only:
             parser.error("Choose a Core or Desktop live test without --offline-only")
         for repeat in (False, True):
-            boot(args.arch, "live", args.timeout, args.profile, repeat=repeat, usb=args.live_usb, kvm=args.live_kvm)
+            boot(args.arch, "live", args.timeout, args.profile, repeat=repeat, usb=args.live_usb,
+                 kvm=args.live_kvm, cpu_model=args.cpu_model)
         raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)

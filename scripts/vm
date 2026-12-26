@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 arch=${1:?usage: scripts/vm amd64|arm64 provision|offline|isolated|live|live-usb|live-kvm|live-devices}
 mode=${2:?choose provision, offline, isolated, live, live-usb, live-kvm or live-devices}
+cpu=max
+if (( $# > 2 )) && [[ $mode != live-devices ]]; then
+    [[ $mode == live && $# == 3 ]] || exit 2
+    cpu=$(python3 -IS tests/live_cpu.py "$arch" "$3")
+fi
 share=${QEMU_SHARE:-/usr/share}
 if [[ -n ${QEMU_SHARE:-} && -d $share/../lib/x86_64-linux-gnu/qemu ]]; then
     export QEMU_MODULE_DIR=${QEMU_MODULE_DIR:-$share/../lib/x86_64-linux-gnu/qemu}
@@ -35,7 +40,6 @@ storage=(-drive "if=none,id=os,format=qcow2,file=$disk"
          -device "virtio-blk-pci,drive=os,addr=0x1,bootindex=1")
 memory=1024
 accel=tcg
-cpu=max
 if [[ $profile != core ]]; then memory=2048; fi
 case "$mode" in
     provision)

@@ -189,6 +189,21 @@ The output is `out/amd64/blasto-core-amd64.iso` or `out/desktop-amd64/blasto-des
 
 The builder checks the shutdown disk against its local manifest, the Blasto OS identity and the version of the locally built tool package. Rebuild the VM if it predates these inputs. Move old ISO files and checksums aside before a rebuild. It selects exactly one matching kernel from the verified inventory and extracts fresh copies of the pinned GRUB and BusyBox packages. The ext4 root offset must match the pinned Debian cloud layout. Keep room for a temporary sparse partition copy and the new filesystem. See the [installer and recovery guide](INSTALL.md) to test a blank virtual disk. A live boot never starts the installer automatically.
 
+### Test an emulated CPU model
+
+After building a standard Core ISO, choose a model for that architecture. These checks use a read-only optical drive with QEMU software emulation, two virtual processors, UEFI and 2 GiB RAM. They attach no network card or writable OS disk.
+
+```sh
+python3 tests/boot.py amd64 --live --cpu-model Nehalem-v1
+python3 tests/boot.py amd64 --live --cpu-model EPYC-v1
+python3 tests/boot.py arm64 --live --cpu-model cortex-a53
+python3 tests/boot.py arm64 --live --cpu-model neoverse-n1
+```
+
+With a Desktop ISO, append `--profile desktop`. Each command starts the guest twice with fresh firmware variables. Both boots must pass the usual live checks. The [CPU check](tests/live_cpu.py) also compares both processors in `/proc/cpuinfo` with the requested vendor, family and model on x86-64 or implementer and part on ARM64. It omits serial numbers.
+
+Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. Emulated model names cannot establish physical device or hypervisor compatibility.
+
 ### Boot the ISO from emulated USB storage
 
 After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.
