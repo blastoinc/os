@@ -108,6 +108,27 @@ A missing exact binary or source version preserves an unresolved report with exi
 
 This checks inventory metadata against Debian. It does not download binary packages, verify the installed files or grant permission to distribute an image.
 
+### Compare package notices with Debian archives
+
+After the binary review passes, use the [notice checker](notice_review.py) to check the actual packages. Run this in Bash as an ordinary user. Keep the inventories with their original builds and use a private local cache. The six preview inventories below need about 890 MB of cache and space for one more package plus the signed indexes.
+
+```bash
+inputs=(out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64})
+common=(--indexes out/release-check/indexes --cache out/deb-cache)
+scripts/package-notices "${common[@]}" --fetch --output out/notice-check "${inputs[@]}"
+scripts/package-notices "${common[@]}" --offline --output out/notice-repeat "${inputs[@]}"
+diff -qr out/notice-check out/notice-repeat
+```
+
+Both commands recheck the saved Debian signatures, dates, source records and binary records. Start with a new output directory each time. Only `--fetch` can download missing files. Each archive name must match the source directory, package, version and architecture in the signed record. The cache uses the archive SHA-256 as the filename. A damaged entry stops the check. Investigate it before setting it aside. An interrupted fetch can leave verified archives for the next run.
+
+The checker verifies size and digest before passing a private copy to `dpkg-deb`. It reads the control fields and the documentation stream without installing a package or running its programs. It follows shared documentation directories by package name within one image and scope. It accepts up to eight packages in a chain and an ordinary copyright file of at most 16 MiB. A missing target, a cycle, an unsupported link or a different copyright file stops the check.
+
+- `archive-notices.tsv` lists the original archive hash and size, the chain of packages providing the notice and the notice hash for each Debian record.
+- `summary.json` records the image and signed index identities, report digest, byte counts and direct and shared notice totals. The checker verifies the saved local notice against its inventory hash and counts local records separately. [Rebuild the Blasto tools](#reproduce-the-blasto-guest-tools) to check their origin.
+
+Preserve the notice files themselves, Debian common licenses and any required attribution outside the package database. These reports support the [licensing review](../LICENSING.md). They cannot establish that all installed files are unchanged or grant redistribution rights.
+
 ### December 26 preview check
 
 The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.
@@ -128,7 +149,7 @@ A separate check compared the inventories with all 1,268 Debian binary archives.
 
 For each inventory record we checked the package name, version, architecture and direct source. We then compared the SHA-256 of the saved copyright notice with the corresponding file inside the authenticated package. For a shared documentation directory, we followed its link to the package that provided the notice within the same inventory. All 2,131 direct references and 58 shared references matched. There were 460 distinct Debian notice files. This count excludes the local Blasto tools.
 
-The notice comparison was a separate measurement. `scripts/source-review --with-binaries` checks the metadata only. A notice match does not establish that every installed file is unchanged, identify every applicable license or clear the images for publication.
+The [repeatable comparison](#compare-package-notices-with-debian-archives) checked the direct and linked source fields in the packages. Its report matched the independent comparison byte for byte. A second run using only cached packages produced the same report and summary. The SHA-256 of `archive-notices.tsv` was `a7cae7f306f9eb605e4a232c817dd833c7482c88a5eb5406896b4205805c0893`. Keep this separate from the metadata check and the final decision about distribution.
 
 ### Six local inventories
 
