@@ -61,6 +61,9 @@ On December 25, 2026 UTC, local Docker and OCI builds from [3d74c7e](https://git
 | amd64 | 78 | 71 | 121 | 56 | 26 | 0 |
 | arm64 | 78 | 70 | 120 | 56 | 26 | 0 |
 
+On December 26, 2026 UTC, the [CLI checks](../CONTAINERS.md#standard-library-notices-in-the-cli) repeated the inventory for `blasto-hw` 0.6.1-1. The Debian counts and source counts matched the table. Each `blasto-files.tsv` now lists **19 files**. The new `rust/` folder in each report holds the 458,581 bytes of upstream license material. The 13 added files are counted separately from Debian notices. Both archives for a given CPU matched. No archive was uploaded to a registry.
+
+
 These records do not establish publisher identity, verify every base package against a signed Debian index or supply corresponding source. Keep the reports marked **review required**. Recheck the final archives, license obligations, linked code and distribution rights before publishing to a registry.
 
 ## Match Debian sources
@@ -104,6 +107,13 @@ On December 25, 2026 UTC, the [four new ISO inventories](../RESULTS.md#private-p
 The [guest source build](https://github.com/blastoinc/os/commit/59e60689be520bc14536c3c1443883e72fbc0a58) produced a 102,400-byte source tar with SHA-256 `d7330dbe9075512ba4dd8cc614aa70647f5d393eee796a9a9f20812659cf58b4`. Rebuilding from the archive matched 21 generated Rust files, 42 native programs and two Debian packages. The per-CPU native program and package checksums also matched the saved build inputs of both ISO editions.
 
 This establishes the source file match for these local builds. Redistribution still requires [license review](../LICENSING.md), source delivery and release signing.
+
+### Rebuild the tools with Rust notices
+
+The [0.6.1-1 source archive](https://github.com/blastoinc/os/commit/e092dbf236eb45bf61031886767379b5a3e460b7) was 133,120 bytes with SHA-256 `3a2ed86eb86b7e738987503458e524b7355f37813d3fb9f112c2ccc173f48e05`. Preparation and the independent build from that TAR each matched all 23 generated Rust files, 46 native programs and two Debian packages. The source scripts read [the upstream notices](../THIRD_PARTY_LICENSES.md#rust-standard-library-notices) from the pinned Rust 1.90.0 compiler at build time. Retain that compiler release with the build inputs.
+
+Two new Core development VMs, amd64 and arm64, each booted offline after provisioning. We extracted the 13 notice files from the powered-down root filesystem and checked all 458,581 bytes against the package, the compiler checksums and the CLI inventory. These tests cover the local tools. Keep third-party sources, licensing and signing under separate review.
+
 
 ## Reproduce the Blasto guest tools
 
