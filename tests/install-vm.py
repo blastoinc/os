@@ -33,7 +33,8 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 
 def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=False, network=None,
-           docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False):
+           docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
+           desktop_disk=False):
     if usb and (not live or windows or swap or kernel_media or docker_media or controller or
                 product_server or restore_disk or network != ["-nic", "none"]):
         raise ValueError("USB media requires a standard isolated setup or recovery boot")
@@ -50,7 +51,11 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         shutil.copyfile(SHARE / variables, folder / "vars.fd")
     # With multithreaded TCG we observed AAVMF stalling before GRUB on two
     # boots under load. Keep two guest CPUs but serialize their emulation.
-    command += ["-cpu", "max", "-accel", "tcg,thread=single", "-smp", "2", "-m", "2560",
+    # Keep the same RAM when Core provides recovery for the larger Desktop test disk.
+    if desktop_disk and controller is None:
+        raise ValueError("The large Desktop disk belongs to a storage test.")
+    memory = "4096" if controller and (desktop_disk or profile == "desktop") else "2560"
+    command += ["-cpu", "max", "-accel", "tcg,thread=single", "-smp", "2", "-m", memory,
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
                 "-display", "none", "-monitor", "none",
                 "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",
@@ -76,8 +81,9 @@ def launch(arch, profile, folder, live, channel, *, swap=False, kernel_media=Fal
         # would override the chooser on each subsequent restart.
         command += ["-device", "virtio-blk-pci,drive=target,addr=0x4,serial=BLASTO-WINDOWS"]
     elif controller is not None:
-        if swap or kernel_media or docker_media or profile != "core" or network != ["-nic", "none"]:
-            raise ValueError("Controller tests need one offline Core disk.")
+        if (swap or kernel_media or docker_media or profile not in ("core", "desktop") or
+                not storage.bootable(arch, controller) or network != ["-nic", "none"]):
+            raise ValueError("Controller tests need one bootable offline disk.")
         command += storage.device(arch, controller)
     elif swap:
         command += ["-device", "pcie-root-port,addr=0x4,chassis=1,id=diskport",
@@ -186,7 +192,7 @@ def monitor(parent):
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      unlock=None, windows_code=None, outage=None):
+                      unlock=None, windows_code=None, outage=None, controller=None):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -195,7 +201,7 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
     console.send(b"set -o pipefail\nbase64 -d <<'BLASTOGUI' | gzip -d | python3 -I -" +
                  (b" --install-docker" if engine else b"") + (b" --encrypt-home" if unlock else b"") +
                  (b" --development" if development else b"") +
-                 (b" --windows" if windows_code else b"") +
+                 (b" --windows" if windows_code else b"") + storage.gui_option(controller) +
                  (b" --fixture-outage" if outage else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
@@ -384,7 +390,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         server = download_test.reader if download_test and phase in ("install", "installed", "restored") else None
         proc = launch(arch, profile, folder, live, channel, product_server=server,
                       kernel_media=kernel and phase == "installed", network=options, controller=controller,
-                      docker_media=docker and phase == "installed", usb=usb and live)
+                      docker_media=docker and phase == "installed", usb=usb and live,
+                      desktop_disk=controller is not None and requested_profile == "desktop")
         channel.close()
         try:
             private = BytesIO() if password else None
@@ -425,7 +432,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if download_test and phase in ("installed", "restored"):
                 download_test.login(console, phase, failure)
             if controller is not None and phase in ("install", "recover"):
-                storage.report(console, controller, arch, phase, failure)
+                storage.report(console, controller, arch, phase, failure, profile=requested_profile)
             if usb and live:
                 install_usb.report(console, phase, failure)
             if phase == "repair":
@@ -454,7 +461,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             elif gui:
                 graphical_install(console, parent, folder, failure, apps, password, engine,
                                   bool(download_test and download_test.catalog.development),
-                                  unlock=unlock, outage=download_test if not apps else None)
+                                  unlock=unlock, outage=download_test if not apps else None, controller=controller)
             elif phase == "install":
                 options = b""
                 if link:
@@ -576,7 +583,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
-                              phase if common_apps else None)
+                              phase if common_apps or controller is not None else None)
             elif profile == "desktop":
                 desktop_ready(console, failure)
                 poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
@@ -635,7 +642,7 @@ def main():
     parser.add_argument("--usb-media", action="store_true",
                         help="Install and restore a new offline VM from read-only virtual USB media")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
-                        help="Install Core and recover on one emulated storage controller")
+                        help="Install and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
                         help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
     parser.add_argument("--test-common-apps", action="store_true",
@@ -689,10 +696,9 @@ def main():
         args.owner = args.recover = True
     if args.storage:
         try:
-            storage.validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only,
-                             gui=args.gui, apps=args.fixture_apps, transaction=transaction,
-                             network=args.network_test)
-        except ValueError as error:
+            storage.validate_options(args)
+            digests = install_usb.media(ROOT, args.arch, args.profile)
+        except (OSError, ValueError) as error:
             parser.error(str(error))
         args.owner = args.recover = True
     if args.efi_repair:
@@ -758,6 +764,8 @@ def main():
                 import guest_mirror
                 extra["mirror"] = resources.enter_context(guest_mirror.service(args.arch))
             size = "4G" if args.profile == "core" and not (args.kernel_recover or args.docker_recover or args.install_docker) else "8G"
+            if args.storage:
+                size = f"{storage.disk_gib(args.profile)}G"
             if args.encrypt_home:
                 size = "12G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
@@ -773,8 +781,8 @@ def main():
             run(args.arch, args.profile, folder, "recover", args.timeout, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        if args.usb_media and digests != install_usb.media(ROOT, args.arch, args.profile):
-            raise RuntimeError("The USB installation media changed")
+        if (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
+            raise RuntimeError("The installation media changed")
 
 
 if __name__ == "__main__":

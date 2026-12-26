@@ -1,5 +1,5 @@
 #!/bin/bash
-# Only for a fresh, single-controller, isolated Core test VM.
+# Only for a fresh, single-controller, isolated test VM.
 set -euo pipefail
 trap 'echo "Storage test stopped at line $LINENO"' ERR
 [[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
