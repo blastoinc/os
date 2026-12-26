@@ -1,0 +1,8 @@
+{
+  "coverage_check": "required",
+  "require_spec": "required",
+  "cross_repo": "warn",
+  "scheduled_review": "warn",
+  "pr_reminder": "warn",
+  "spec_ask_check": "warn"
+}
