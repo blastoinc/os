@@ -207,7 +207,7 @@ def install(confirmation, progress, actions, trial, account, docker=False, secur
                     "Review the encrypted home choices again.")
             home_setup.preflight()
         progress("Checking every block of the virtual disk")
-        with verified_disk(disk, confirmation) as view:
+        with verified_disk(disk, confirmation, progress) as view:
             return initialize(view, kernel, arch, progress, plan, account, secure)
 
 

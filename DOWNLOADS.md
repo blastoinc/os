@@ -36,6 +36,8 @@ There is no official signed release yet. The local [private VM test folder](#mak
 
 Use this for a **private, unsigned VM test**. Build on a [prepared Linux host](BUILD.md#host-prerequisites). Pick one row. A fresh build checks the native tools, assembles standard media, boots the ISO twice in QEMU and verifies the archive.
 
+The [recorded ZIP and ISO checksums](RESULTS.md#private-previews-with-a-disk-check-indicator) identify four private test builds with the disk check indicator. Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
+
 | Target computer | Fresh build command | File in `out/previews/` |
 | --- | --- | --- |
 | Apple silicon Mac | `scripts/build-iso arm64 desktop --preview-zip` | `blasto-desktop-arm64-preview.zip` |

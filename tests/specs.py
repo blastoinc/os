@@ -371,6 +371,9 @@ RUNNERS = {
     "install-storage": ("os.vm.install-storage.v1", {
         "scenario": span("storage-case", 41),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
+    "install-scan": ("os.install.scan.v1", {
+        "scenario": span("disk-scan-case", 41),
+    }, span("disk-scan-result", 3), lambda run, v: installer_fixture.scan(v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
         "scenario": span("guard-case", 61),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),

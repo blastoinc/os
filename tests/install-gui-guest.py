@@ -46,14 +46,23 @@ def show(button, stage):
     start = time.monotonic()
     ready = None
     previous = ""
+    captured = False
     while time.monotonic() - start < 2850:
         while Gtk.events_pending():
             Gtk.main_iteration_do(False)
         now = labels()
         if "SETUP STOPPED" in now or ("SETUP PAUSED" in now and stage not in ("missing", "changed")):
             raise RuntimeError(now)
-        if window.busy and now[-1] != previous:
-            previous = now[-1]
+        if window.busy and window.activity.get_text() != previous:
+            previous = window.activity.get_text()
+            if getattr(window, "meter", None) and window.meter.get_visible():
+                percent = int(previous.rsplit(" ", 1)[1].removesuffix("%"))
+                assert 0 <= percent <= 100 and window.meter.get_fraction() == percent / 100
+                assert window.explanation.get_visible() and not window.spinner.get_visible()
+                if (stage == "complete" and not captured and window.meter.get_mapped() and 30 <= percent < 90
+                        and (not windows or "Blasto system partition" in previous)):
+                    print("BLASTO_GUI_METER", flush=True)
+                    captured = True
             print("BLASTO_GUI_PROGRESS", previous, flush=True)
         for candidate in widgets(window):
             if (isinstance(candidate, Gtk.Button) and candidate.get_label() == button and

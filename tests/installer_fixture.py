@@ -1,6 +1,6 @@
 """Exercise the real scanner and installer binding against disposable files.
 
-Only cmp and the native policy run as subprocesses. No devices are opened and
+Only the native policy runs in a subprocess. No devices are opened and
 no system tools can write to a block device in these tests.
 """
 from dataclasses import replace
@@ -104,10 +104,12 @@ def guard(arch, scenario, *, prefix):
             seen.append(args[3])
             return subprocess.check_output([*prefix, tool, *args], text=True, timeout=30).strip()
 
-        def scan(cmd, **kwargs):
-            assert cmd == ["/usr/bin/cmp", "-s", "-n", str(size), "-", "/dev/zero"]
-            assert kwargs["stdin"] == fd
-            return subprocess.run([*cmd[:3], str(length), *cmd[4:]], **kwargs)
+        scan_region = target.scan_region
+        reports = []
+
+        def scan(handle, start, amount, report):
+            assert (handle, start, amount) == (fd, 0, size)
+            return scan_region(handle, start, length, report)
 
         def after_scan(message):
             nonlocal sequence
@@ -150,22 +152,112 @@ def guard(arch, scenario, *, prefix):
         with patch.object(binding, "os", fake_os), patch.object(binding, "Path", Node), \
                 patch.object(binding, "fcntl", SimpleNamespace(ioctl=ioctl)), \
                 patch.object(target, "run", observe), patch.object(target, "detect", return_value=final), \
-                patch.object(target, "subprocess", SimpleNamespace(run=scan)), \
+                patch.object(target, "scan_region", scan), \
                 patch.object(install, "run", stage), \
                 patch.object(install, "subprocess", SimpleNamespace(run=lambda cmd, **kw: stage(*cmd, **kw), DEVNULL=-3)):
             try:
-                with target.verified_disk(disk, answer) as view:
+                with target.verified_disk(disk, answer, reports.append) as view:
+                    assert reports == [{"region": "disk", "percent": 100}]
                     if scenario >= 18:
                         try:
                             install.initialize(view, "6.1", arch, after_scan, None, None)
                         except Formatted:
                             assert writes == ["sfdisk", "mkfs.fat", "mkfs.btrfs"]
             except (Refused, BlockingIOError):
+                if scenario in (1, 2, 3):
+                    assert not reports and seen == ["candidate", "unknown" if scenario == 3 else "occupied"]
                 assert len(writes) == {19: 1, 20: 2, 21: 1}.get(scenario, 0)
                 return 1
             if seen != ["candidate", "zeroed"] or saved != [holder, fd]:
                 raise AssertionError("Both policy checks and flushes must complete")
             return 0
+
+
+def status(case):
+    from client import print_progress, progress_details
+
+    values = [
+        ({"region": "disk", "percent": 35}, "Checking the virtual disk · 35%", 35),
+        ({"region": "boot", "percent": 100}, "Checking the Blasto boot partition · 100%", 100),
+        ({"region": "system", "percent": 0}, "Checking the Blasto system partition · 0%", 0),
+        ("Copying the system", "Copying the system", None),
+    ]
+    invalid = [
+        {"region": "efi", "percent": 10},
+        *({"region": "disk", "percent": n} for n in (101, -1, True, 10.5)),
+        {"percent": 5}, {"region": "disk", "percent": 10, "total": 100}, None,
+        {"region": [], "percent": 100},
+    ]
+    value, label, percent = values[case] if case < len(values) else (invalid[case - len(values)], None, None)
+    with patch("builtins.print") as output:
+        try:
+            print_progress(value)
+        except ValueError:
+            output.assert_not_called()
+            return 0
+        output.assert_called_once_with(label, flush=True)
+    assert progress_details(value) == (label, percent)
+    return 3
+
+
+def scan(case):
+    """Exercise the same positioned reads on synthetic whole files and partition ranges."""
+    if case >= 29:
+        return status(case - 29)
+    size = 1024**2
+    start = 512 if case in (7, 8, 9, 25, 26) else (5 * 1024**3 if case == 27 else 0)
+    length = {0: 512, 1: size, 21: 25 * size, 23: 4 * size}.get(case, 2 * size + 512)
+    invalid = {14: (0, 0), 15: (0, -512), 16: (-512, 512), 17: (1, 512),
+               18: (0, 513), 19: (2**63 - 512, 512), 20: (0, 512.0)}
+    with TemporaryFile() as data:
+        fd = data.fileno()
+        end = start + length
+        data.truncate(end - 1 if case == 10 else end + 512)
+        marks = {3: 0, 4: end - 1, 5: size - 1, 6: size, 7: start - 1, 8: end, 9: 0,
+                 23: size + 1, 25: start, 26: end - 1, 27: start - 1, 28: end}
+        if case in marks:
+            assert os.pwrite(fd, b"x", marks[case]) == 1
+        cursor = data.seek(end if case == 28 else 0)
+        requests, percentages = [], []
+        verified = 0
+        read = os.pread
+
+        def probe(handle, count, pos):
+            nonlocal verified
+            assert case not in invalid and handle == fd
+            assert pos == start + verified and 0 < count <= min(size, end - pos)
+            requests.append((pos, count))
+            if case == 12 or (case == 13 and len(requests) == 2):
+                raise OSError("simulated I/O failure")
+            block = read(handle, count - (case == 11), pos)
+            if len(block) == count and block == bytes(count):
+                verified += count
+            return block
+
+        def report(value):
+            if case == 24:
+                raise BrokenPipeError("closed progress channel")
+            assert 0 < value <= 100 and value * length <= verified * 100
+            assert not percentages or percentages[-1] < value
+            percentages.append(value)
+
+        with patch.object(target, "os", SimpleNamespace(pread=probe)):
+            try:
+                outcome = target.scan_region(fd, *invalid.get(case, (start, length)), None if case == 22 else report)
+            except BrokenPipeError:
+                assert case == 24 and verified < length
+                return 0
+        assert case != 24 and data.tell() == cursor
+        assert len(percentages) <= 20
+        if case == 21:
+            assert percentages == list(range(5, 101, 5))
+        if case == 23:
+            assert len(requests) == 2
+        if outcome == "zeroed":
+            assert verified == length and (case == 22 or percentages[-1] == 100)
+        else:
+            assert 100 not in percentages
+        return {"unknown": 0, "zeroed": 1, "occupied": 2}[outcome]
 
 
 def display(width, height):

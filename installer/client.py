@@ -41,7 +41,24 @@ def download_review(plan):
             "Apps wait until you agree and Core setup succeeds.")
 
 
-def request(op, confirmation="", progress=print, apps=None, trial=False, account=None, docker=False, *,
+def progress_details(value):
+    """Use the same phase label in both clients. The meter covers one region only."""
+    if isinstance(value, str):
+        return value, None
+    regions = {"disk": "the virtual disk", "boot": "the Blasto boot partition",
+               "system": "the Blasto system partition"}
+    if isinstance(value, dict) and set(value) == {"region", "percent"}:
+        name, percent = value["region"], value["percent"]
+        if isinstance(name, str) and name in regions and type(percent) is int and 0 <= percent <= 100:
+            return f"Checking {regions[name]} · {percent}%", percent
+    raise ValueError("Invalid disk check progress.")
+
+
+def print_progress(value):
+    print(progress_details(value)[0], flush=True)
+
+
+def request(op, confirmation="", progress=print_progress, apps=None, trial=False, account=None, docker=False, *,
             development=False, encrypted=False, unlock=None):
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     result = None

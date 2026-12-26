@@ -57,6 +57,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [VM power defaults](desktop-vm-power.blastospec) | Keep first sign-in clear on VMs without batteries or lids | Session settings search path or unchanged LXQt detection |
 | [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
+| [Installer scan](install-scan.blastospec) | Check only the selected disk or partition range and report progress | Positioned reads, exact bounds, read failures and nonzero data |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
 | [Home storage packages](install-home-packages.blastospec) | Verify three Debian archives for encrypted storage | Read back files and hashes from a temporary bundle |
 | [Encrypted home setup](install-encrypted-home.blastospec) | Split the VM disk and require independent consent and credentials | Execute native policy, inspect verified packages and observe formatter inputs |
@@ -160,6 +161,8 @@ For `os.install.action.v1`, platform is a verified live VM or a physical machine
 | 5–7 | Contains data, unverified, needs exact confirmation |
 | 8–9 | Read every block, initialize Btrfs |
 
+`os.install.scan.v1` measures [the installer reader](../installer/target.py) on temporary files. The [tests](../tests/installer_fixture.py) check byte offsets and lengths, partial reads, I/O errors, data just inside and outside the selected region, the final chunk and progress. The result is 0 for an unverified range or rejected progress message, 1 for all zero bytes, 2 for data and 3 for a valid client message. The CLI and graphical installer use the same region names and percentages. A failed check never authorizes a write. Both the ordinary installer and Windows handoff use this reader.
+
 `os.install.guard.v1` exercises the privileged guard. Cases 0–7 use zeroed, nonzero, short and replaced inputs and check the confirmation gate. Cases 8–12 are model and serial checks. Cases 13–14 simulate the wrong device type and an exclusive open failure. Revision 2 adds cases 15–22 for kernel disk generation and size, mapping contention, simulated removal before each write and use of the held descriptor through both formats and flushes. Revision 3 adds cases 23–43 for explicitly tagged QEMU disks. The native storage decision checks the guest type, CPU, first disk name, exact model, vendor, serial and transport reported by a mock sysfs tree. Revision 4 restricts tagged SATA to amd64, rejects PVSCSI on both CPUs and adds cases 44–55. These cover ARM64 SATA and offline recovery while partition metadata is settling. Revision 5 keeps the refusal of an unrelated third partition and adds cases 56–61. Only a closed, unmounted, correctly labelled LUKS home partition on the same disk can proceed to the separate volume identity checks. Results 0 and 1 mean accepted and refused. The test reads only temporary regular files and never partitions a disk.
 
 `os.vm.install-storage.v1` revision 3 checks the QEMU arguments, network isolation, firmware limits and test disk size. It covers Core, both Desktop setup paths and the switch to Core media when recovering a Desktop disk. The runner rejects competing tests and unsupported launch combinations. Result 0 means refusal and 1–4 identify VirtIO block, NVMe, AHCI SATA and VirtIO SCSI in order. The runner inspects QEMU arguments before launch. Verify [firmware discovery](../tests/firmware-storage.py) and installation separately before recording a boot result.
@@ -208,7 +211,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Owner desktop captures
 
-[os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
+[os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installer and installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
 
 ### Wi-Fi firmware
 
