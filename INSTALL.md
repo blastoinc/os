@@ -10,7 +10,11 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 
 ## Prepare a virtual machine
 
-1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery. The ordinary two-ISO test also needs Core. Keep these files private.
+**For your first private test**, choose Desktop in one disposable VM. Use UEFI, two virtual CPUs, 4 GiB of RAM and one blank 24 GiB virtual disk with 512-byte logical sectors. Choose arm64 for Apple silicon or amd64 for Intel and AMD. Start offline, with host disk access and shared folders off. Leave host security settings unchanged. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery.
+
+Follow the four steps below. Set a new local owner password and skip optional products on the first install. Review Docker, encrypted home and product selection separately. Docker and encrypted home are choices on special installation media.
+
+1. On a Linux build host, follow the [prerequisites](BUILD.md#host-prerequisites) and run `scripts/build-iso arm64 desktop` for Apple silicon guests or `scripts/build-iso amd64 desktop` for Intel and AMD guests. Only build a second Core ISO if you plan to run the two-ISO recovery test. Keep these files private.
 2. Create a 64-bit UEFI VM with two virtual CPUs and at least 2.5 GiB RAM for the test. Attach the matching ISO as a read-only optical drive. For a separate QEMU test, use [read-only USB media](#test-installation-from-virtual-usb). Start offline.
 3. Attach one empty virtual disk with 512-byte logical sectors. Core needs 4 GiB or more and Desktop needs 8 GiB or more. Use 16 GiB for update experiments. The safety limit for this preview is 128 GiB. On QEMU, use the [test runner](tests/install-vm.py). It supplies the required serial `BLASTO-TARGET` for the default VirtIO block device or sets up a [supported test controller](#test-a-storage-controller).
 4. Boot from the optical drive. If no eligible disk appears, check the firmware, controller, model and existing partitions. Never attach a physical drive or change a real disk's identity to make it pass.
