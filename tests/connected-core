@@ -14,8 +14,10 @@ run_native_test() {
         python3 -IS tests/live_kvm.py --hosted "$arch" "$1"
     elif [[ $1 == preflight ]]; then
         python3 -IS tests/live_kvm.py "$arch"
-    else
+    elif [[ $1 == boot ]]; then
         python3 tests/boot.py "$arch" --profile core --live-kvm
+    else
+        python3 -IS tests/install_kvm.py "$arch"
     fi
 }
 extra=()
@@ -37,6 +39,8 @@ fi
 if [[ ${2-simulate} == kvm ]]; then
     (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
     run_native_test boot
+    (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
+    run_native_test install
     (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
     exit 0
 fi
