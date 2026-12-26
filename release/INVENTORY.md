@@ -88,6 +88,48 @@ The first command retrieves Debian metadata for Trixie, updates and security. Th
 
 Exit code 3 preserves a report with unresolved Debian source versions. A newer version cannot substitute for a missing one. Locate trustworthy archived sources or rebuild and retest affected images before distribution. An exit code of 0 only establishes index coverage. Review local sources, including the Blasto compiler and Rust dependencies, separately.
 
+### Check binary versions against the same signed release
+
+Use `--with-binaries` when preparing a release. Run these commands in Bash from a trusted checkout after building the six inventories. A single inventory works too. Use the same inputs and option for the offline replay.
+
+```bash
+inputs=(out/inventory-{core,desktop}-{amd64,arm64} out/inventory-cli/{amd64,arm64})
+scripts/source-review --online --with-binaries --output out/release-check "${inputs[@]}"
+scripts/source-review --indexes out/release-check/indexes --with-binaries \
+  --output out/release-replay "${inputs[@]}"
+diff -qr out/release-check out/release-replay
+```
+
+The [binary checker](binary_review.py) reads the package indexes for each requested CPU from the same signed Debian releases as the source review. This adds about 20 MiB of compressed metadata for both CPUs. It verifies each compressed and expanded index, matches the exact package name, version and architecture and checks the source name, source version, `Built-Using` and `Static-Built-Using`. A package marked `all` must appear in each relevant CPU index. The BusyBox and GRUB archive hashes must also match their pins.
+
+The new `binary-matches.tsv` records one row per image, scope and package. An indexed row lists every agreeing suite, the signed archive SHA-256 and its size. `summary.json` lists record counts under `binary_records`. Its `distinct_indexed` count groups identical name, version and architecture triples across images. Check `blasto-hw` separately using the [local source rebuild](#reproduce-the-blasto-guest-tools).
+
+A missing exact binary or source version preserves an unresolved report with exit code 3. A contradictory source, a changed boot package checksum or an invalid index stops the review before saving a report. To refresh expired metadata, start a new online review and keep the previous report for comparison. Omitting `--with-binaries` still produces the source-only report.
+
+This checks inventory metadata against Debian. It does not download binary packages, verify the installed files or grant permission to distribute an image.
+
+### December 26 preview check
+
+The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.
+
+| Edition | amd64 Debian records | arm64 Debian records | What each column counts |
+| --- | ---: | ---: | --- |
+| Core | 326 | 325 | Installed Debian packages and two live boot inputs |
+| Desktop | 692 | 690 | Installed Debian packages and two live boot inputs |
+| CLI | 78 | 78 | Debian packages in the container |
+
+All 2,189 Debian records matched, covering 1,268 distinct binary triples. The six additional local tool records were counted separately. There were no unresolved versions. The SHA-256 of `binary-matches.tsv` was `be381fbfc2d303b790e0ac9cc093f892668341f398a9f1885fa47913228429e8`.
+
+The source review matched all 533 Debian source versions. A [separate archive verification](#preserve-debian-source-files) rechecked all 1,800 Debian source files and 2,551,734,616 bytes. The [local tool source archive](#rebuild-the-tools-with-rust-notices) matched the build inputs and both native package hashes. Keep all six builds private pending the [distribution review](../LICENSING.md).
+
+#### Comparing the actual Debian package notices
+
+A separate check compared the inventories with all 1,268 Debian binary archives. The build cache supplied 696 files. We downloaded the remaining 572 from Debian using the package paths from the same signed indexes. Their combined size was 889,219,892 bytes across both groups. Each file matched its signed size and SHA-256 before we read the package metadata and content. No package installation was needed.
+
+For each inventory record we checked the package name, version, architecture and direct source. We then compared the SHA-256 of the saved copyright notice with the corresponding file inside the authenticated package. For a shared documentation directory, we followed its link to the package that provided the notice within the same inventory. All 2,131 direct references and 58 shared references matched. There were 460 distinct Debian notice files. This count excludes the local Blasto tools.
+
+The notice comparison was a separate measurement. `scripts/source-review --with-binaries` checks the metadata only. A notice match does not establish that every installed file is unchanged, identify every applicable license or clear the images for publication.
+
 ### Six local inventories
 
 On December 25, 2026 UTC, both CPUs used `blasto-hw` 0.4.0-1. The updated Desktop builds included the setup browser dependencies. The online report and offline replay were byte-identical, including the metadata used to verify the indexes.

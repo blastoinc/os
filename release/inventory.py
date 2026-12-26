@@ -86,15 +86,20 @@ def installed(directory, expected, arch):
     return rows
 
 
-def boot_package(data, arch):
-    control = Parser().parsestr(data)
+def control_package(control, arch):
     for key in ("Package", "Version", "Architecture", "Source", *LINK_FIELDS):
-        require(len(control.get_all(key, [])) <= 1, "Duplicate boot package field")
+        require(len(control.get_all(key, [])) <= 1, "Duplicate Debian package field")
     name, version, cpu = (control.get(key, "") for key in ("Package", "Version", "Architecture"))
     source = re.fullmatch(rf"({NAME})(?: \(({VERSION})\))?", control.get("Source", name))
-    require(source and cpu == arch, "Unexpected boot package source or architecture")
+    require(source, "Unexpected Debian package source")
     extra = linked_sources([control.get(field, "") for field in LINK_FIELDS])
     return Package(name, version, cpu, source[1], source[2] or version, extra).check(arch)
+
+
+def boot_package(data, arch):
+    package = control_package(Parser().parsestr(data), arch)
+    require(package.arch == arch, "Unexpected boot package architecture")
+    return package
 
 
 def boot_inputs(arch, manifest, directory):
