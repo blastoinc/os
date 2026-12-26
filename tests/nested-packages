@@ -17,5 +17,6 @@ grep -q "^Inst ${packages[0]} " <<<"$plan"
 if grep -Eq '^Remv |^Inst [^ ]+ \[' <<<"$plan"; then exit 1; fi
 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -q -y "${opts[@]}" install "${packages[@]}"
 sudo -n apt-get check
-[[ -x /usr/bin/$emulator && -z $(dpkg --audit) ]]
+audit=$(dpkg --audit)
+[[ -x /usr/bin/$emulator && -z $audit ]]
 echo BLASTO_NEST_PACKAGES_OK

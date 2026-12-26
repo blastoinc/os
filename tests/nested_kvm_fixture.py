@@ -115,6 +115,85 @@ def transfer(arch, case):
     return 1
 
 
+def packages(arch, case):
+    with TemporaryDirectory() as tmp:
+        return package_plan(arch, Path(tmp).resolve(), case)
+
+
+def package_plan(arch, root, case):
+    """Run the actual guest shell with a temporary PATH and simulated device and APT responses."""
+    if arch == "amd64":
+        packages, emulator = "qemu-system-x86 ovmf", "qemu-system-x86_64"
+    else:
+        packages, emulator = "qemu-system-arm qemu-efi-aarch64", "qemu-system-aarch64"
+    option = "--no-install-recommends --no-remove -o Acquire::Retries=2"
+    simulate = f"-n apt-get --simulate {option} install {packages}"
+    install = f"-n env DEBIAN_FRONTEND=noninteractive apt-get -q -y {option} install {packages}"
+    check = "-n apt-get check"
+    plan = "".join(f"Inst {package} (1 Debian:13/stable [{arch}])\n" for package in packages.split())
+    if case == 1:
+        plan += "Inst libfoo [1] (2 Debian:13/stable)\n"
+    if case == 2:
+        plan += "Remv libfoo [1]\n"
+    if case == 4:
+        plan = plan.split("\n")[1] + "\n"
+
+    (root / "grep").symlink_to("/usr/bin/grep")
+    (root / "mv").symlink_to("/usr/bin/mv")
+    for name in ("startlxqt", "ready"):
+        (root / name).touch(mode=0o700)
+    # Redirect only the two absolute probe paths to this empty directory.
+    script = nested_kvm.payload(arch, "packages").decode()
+    script = script.replace("/usr/bin/startlxqt", "./startlxqt").replace("/usr/bin/$emulator", "./$emulator")
+    stubs = r"""
+id() { if [[ $1 == -un ]]; then echo blasto; else echo 1000; fi; }
+systemd-detect-virt() { echo qemu; }
+lsblk() { echo BLASTO-TARGET; }
+findmnt() { echo 'btrfs /@root'; }
+dpkg() {
+    case "$*" in
+        --print-architecture) echo "$CPU" ;;
+        --audit)
+            echo audit >> calls
+            if [[ $TEST == 7 ]]; then echo 'partially installed'; fi
+            if [[ $TEST == 8 ]]; then return 1; fi ;;
+        *) return 99 ;;
+    esac
+}
+sudo() {
+    echo "$*" >> calls
+    case "$*" in
+        "$SIMULATE")
+            printf '%s' "$PLAN"
+            if [[ $TEST == 3 ]]; then return 100; fi ;;
+        "$INSTALL")
+            if [[ $TEST == 5 ]]; then return 100; fi
+            mv ready "$EMULATOR" ;;
+        "$CHECK") if [[ $TEST == 6 ]]; then return 100; fi ;;
+        *) return 99 ;;
+    esac
+}
+"""
+    proc = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-s", "--", arch], input=stubs + script,
+                          text=True, capture_output=True, cwd=root, timeout=5,
+                          env=dict(PATH=str(root), CPU=arch, TEST=str(case), PLAN=plan, EMULATOR=emulator,
+                                   SIMULATE=simulate, INSTALL=install, CHECK=check))
+    calls = (root / "calls").read_text().splitlines()
+    expected = [simulate, install, check, "audit"]
+    if case in (1, 2, 3, 4):
+        expected = [simulate]
+    elif case == 5:
+        expected = [simulate, install]
+    elif case == 6:
+        expected = [simulate, install, check]
+    assert calls == expected, (arch, case, calls)
+    if proc.returncode:
+        assert not proc.stdout and not proc.stderr
+        return 0
+    assert proc.stdout == "BLASTO_NEST_PACKAGES_OK\n" and not proc.stderr
+    return 1
+
+
 def measure(arch, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
