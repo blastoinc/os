@@ -956,6 +956,19 @@ All eight starts passed the package audit, simulated APT install and Btrfs check
 
 No guest reported an out-of-memory kill. Swap use was zero at both readings on each boot. We retained the 51.79% CPU reading on the first amd64 Desktop start. These short tests give no minimum RAM recommendation. They do not establish how a graphical browser with multiple tabs, a video call or the installer would perform with the smaller allocation.
 
+### Checking the high Desktop CPU readings
+
+We revisited the Desktop configurations that reached 20% busy or more during the comparison. We used this threshold only to select follow-up tests. We also checked the same Blasto amd64 Desktop at 1 GiB after the [short workload test](#a-short-workload-with-less-memory) showed a similar spike. We made five more cold starts per configuration and kept [all 80 intervals](evidence/desktop-cpu.csv) separate. Each cell reports the median percentage and the range across five starts. Times are measured from the start of sampling after the same LXQt readiness check.
+
+| Guest | RAM (MiB) | 110–120 s | 120–150 s | 150–180 s | 180–210 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blasto OS amd64 | 2,560 | 1.10 (0.85–1.25) | 0.57 (0.49–0.79) | 0.53 (0.43–0.77) | 0.59 (0.45–0.70) |
+| Debian 13 arm64 | 2,560 | 1.31 (1.26–2.32) | 0.82 (0.62–1.01) | 0.74 (0.70–0.94) | 0.75 (0.69–1.01) |
+| Debian 13 amd64 | 2,560 | 1.30 (1.10–1.56) | 0.62 (0.49–0.75) | 0.50 (0.49–0.89) | 0.58 (0.45–0.64) |
+| Blasto OS amd64 | 1,024 | 1.20 (1.00–1.25) | 0.69 (0.62–0.78) | 0.58 (0.49–0.63) | 0.57 (0.49–0.73) |
+
+None of the 80 follow-up intervals reached 20% busy. The highest was 2.32%. For Blasto we used a new installation of the same image and a fresh disk overlay for each RAM setting. For Debian we reused the installed reference. The observer itself used some CPU to read counters. These runs cannot tell us which process or kernel activity caused the earlier spikes.
+
 ## Core measurements
 
 Each column summarizes **five** offline cold starts of one provisioned guest. Numbers are medians with the minimum and maximum in parentheses. Both guests stayed within the [Core design targets](GOALS.md). These values apply to Debian Core on an ext4 development disk. See the [installed Btrfs comparison](#installed-footprints-compared-with-debian) for measurements after installation with snapshots.
