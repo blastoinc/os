@@ -16,6 +16,17 @@ Build a familiar Debian 13 (Trixie) desktop that runs on modest computers. A per
 
 These are targets. See the [progress checklist](PLAN.md#progress) for what has actually passed.
 
+## What a smaller desktop changes
+
+| Choice | Benefit | What the user gives up |
+| --- | --- | --- |
+| Keep office and creative tools optional | The base installation leaves more room for personal files. [Common Apps](INSTALL.md#choose-common-apps) lets people install just the tools they use. | A first install of an optional app needs a connection to Debian and enough space for its dependencies. |
+| Keep a browser, terminal and network controls in Desktop | A person can browse, inspect the system and connect to a network before installing extra apps. | Desktop has a larger footprint than the console edition. |
+| Keep VM integration tools separate | The base system can start without a vendor package. | Features such as shared files, clipboard integration and automatic resize need their own tests. |
+| Use Btrfs checkpoints for the operating system | An interrupted update can be rolled back with the [recovery media](RECOVERY.md#checkpoint-behavior). | Checkpoints require free space and cannot recover deleted home files or repair Windows. |
+
+Use the [installed comparison with Debian](RESULTS.md#installed-footprints-compared-with-debian) to check the result. A smaller disk footprint can coexist with higher idle memory use. Evaluate those two goals separately.
+
 ## Priorities when goals conflict
 
 1. Protect the user's files, maintain security updates and preserve a recovery path.

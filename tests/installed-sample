@@ -1,0 +1,61 @@
+#!/bin/bash
+# Invoked only inside an installed, isolated guest. Never emit profile or machine IDs.
+set -euo pipefail
+trap 'echo "BLASTO_SAMPLE_ERROR line $LINENO" >&2' ERR
+[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(ls /sys/class/net) == lo && $(dpkg --print-architecture) == "$1" ]]
+[[ $(findmnt -nro FSTYPE -M /boot/efi) == vfat ]]
+source_os=${3:-blasto}
+case "$source_os" in
+    blasto)
+        [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
+        [[ -x /usr/sbin/blasto-checkpoint && ! -e /usr/bin/blasto-install ]]
+        wm=openbox ;;
+    debian)
+        [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "ext4 /" ]]
+        [[ ! -e /usr/bin/blasto-status && ! -e /usr/sbin/blasto-checkpoint ]]
+        grep -qx 'ID=debian' /etc/os-release
+        grep -qx 'VERSION_ID="13"' /etc/os-release
+        wm=xfwm4 ;;
+    *) exit 2 ;;
+esac
+ready() {
+    if [[ $2 == desktop ]]; then
+        local process
+        for process in lxqt-panel pcmanfm-qt "$wm"; do
+            if ! pgrep -x "$process" >/dev/null; then
+                pending=$process
+                return 1
+            fi
+        done
+        pending=xprop
+        LC_ALL=C DISPLAY=:0 xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null |
+            grep -Eq 'window id # 0x[1-9a-fA-F][[:xdigit:]]*$'
+    else
+        [[ $2 == core && ! -e /usr/bin/startlxqt ]]
+    fi
+}
+for i in {1..240}; do ready "$@" && break; sleep 1; done
+if ! ready "$@"; then
+    echo "BLASTO_SAMPLE_TIMEOUT ${pending:-core}" >&2
+    exit 1
+fi
+echo BLASTO_SAMPLE_READY
+sleep 110
+awk '/^cpu /{print "CPU_START", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+sleep 10
+awk '/^cpu /{print "CPU_END", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
+awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "SWAP_KIB", t-$2}' /proc/meminfo
+if [[ $source_os == blasto ]]; then
+    blasto-status
+else
+    # Match the installed status command without putting any Blasto package on Debian.
+    used=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(!a || t<a) exit 1; print t-a}' /proc/meminfo)
+    disk=$(LC_ALL=C df -k --output=target,used | awk '
+        $1=="/" || $1=="/boot" || $1=="/boot/efi" {if ($2 !~ /^[0-9]+$/) exit 1; n+=$2}
+        END {if (n<=0) exit 1; printf "%.0f", n}')
+    printf 'Debian 13 | %s | %s | Linux %s\n' "$2" "$(uname -m)" "$(uname -r)"
+    printf 'Memory %s KiB | Disk %s KiB\n' "$used" "$disk"
+fi
+ready "$@"
+echo BLASTO_SAMPLE_DONE

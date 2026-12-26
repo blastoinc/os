@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title description" viewBox="0 0 1100 645" width="1100" height="645">
+  <title id="title">Blasto OS and Debian 13 after installation</title>
+  <desc id="description">Median used disk space and idle RAM in MiB across five offline QEMU boots per system. Each pair shows Blasto OS above Debian 13. The table following the chart gives the ranges.</desc>
+  <rect x="1" y="1" width="1098" height="643" fill="#FCFCFB" rx="14" stroke="#CBD5DB"/>
+  <g font-family="Arial, Liberation Sans, sans-serif">
+  <rect x="38" y="34" width="36" height="5" fill="#CB4D17"/>
+  <text x="88" y="43" fill="#AD3F10" font-size="16" text-anchor="start" font-weight="700" letter-spacing="1.7">BLASTO OS</text>
+  <text x="1062" y="43" fill="#4C6073" font-size="18" text-anchor="end" font-weight="400" letter-spacing="0">Median of 5 offline QEMU boots per system</text>
+  <text x="38" y="92" fill="#19283D" font-size="35" text-anchor="start" font-weight="700" letter-spacing="0">Blasto OS and Debian 13 after installation</text>
+  <text x="243" y="139" fill="#19283D" font-size="22" text-anchor="start" font-weight="700" letter-spacing="0">Disk used (MiB)</text>
+  <text x="243.0" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">0</text>
+  <line x1="243.0" y1="181" x2="243.0" y2="581" stroke="#B5C7D0"/>
+  <text x="312.75" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">1,280</text>
+  <line x1="312.75" y1="181" x2="312.75" y2="581" stroke="#E5E9EB"/>
+  <text x="382.5" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">2,560</text>
+  <line x1="382.5" y1="181" x2="382.5" y2="581" stroke="#E5E9EB"/>
+  <text x="452.25" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">3,840</text>
+  <line x1="452.25" y1="181" x2="452.25" y2="581" stroke="#E5E9EB"/>
+  <text x="522.0" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">5,120</text>
+  <line x1="522.0" y1="181" x2="522.0" y2="581" stroke="#E5E9EB"/>
+  <text x="676" y="139" fill="#19283D" font-size="22" text-anchor="start" font-weight="700" letter-spacing="0">Idle RAM (MiB)</text>
+  <text x="676.0" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">0</text>
+  <line x1="676.0" y1="181" x2="676.0" y2="581" stroke="#B5C7D0"/>
+  <text x="745.75" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">128</text>
+  <line x1="745.75" y1="181" x2="745.75" y2="581" stroke="#E5E9EB"/>
+  <text x="815.5" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">256</text>
+  <line x1="815.5" y1="181" x2="815.5" y2="581" stroke="#E5E9EB"/>
+  <text x="885.25" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">384</text>
+  <line x1="885.25" y1="181" x2="885.25" y2="581" stroke="#E5E9EB"/>
+  <text x="955.0" y="169" fill="#4C6073" font-size="16" text-anchor="middle" font-weight="400" letter-spacing="0">512</text>
+  <line x1="955.0" y1="181" x2="955.0" y2="581" stroke="#E5E9EB"/>
+  <text x="38" y="139" fill="#19283D" font-size="22" text-anchor="start" font-weight="700" letter-spacing="0">Edition</text>
+  <text x="38" y="169" fill="#4C6073" font-size="16" text-anchor="start" font-weight="400" letter-spacing="0">Guest CPU</text>
+  <line x1="38" y1="181" x2="1062" y2="181" stroke="#CED8DD"/>
+  <text x="38" y="225" fill="#19283D" font-size="21" text-anchor="start" font-weight="700" letter-spacing="0">Core</text>
+  <text x="38" y="252" fill="#4C6073" font-size="17" text-anchor="start" font-weight="400" letter-spacing="0">x86-64</text>
+  <text x="222" y="221" fill="#19283D" font-size="17" text-anchor="end" font-weight="700" letter-spacing="0">Blasto OS</text>
+  <rect x="243" y="208" width="24.45" height="14" fill="#CB4D17"/>
+  <text x="629" y="222" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">448.73</text>
+  <rect x="676" y="208" width="139.5" height="14" fill="#CB4D17"/>
+  <text x="1062" y="222" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">256.01</text>
+  <text x="222" y="253" fill="#19283D" font-size="17" text-anchor="end" font-weight="400" letter-spacing="0">Debian 13</text>
+  <rect x="243" y="240" width="51.0" height="14" fill="#42678A"/>
+  <text x="629" y="254" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">935.83</text>
+  <rect x="676" y="240" width="99.09" height="14" fill="#42678A"/>
+  <text x="1062" y="254" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">181.85</text>
+  <line x1="38" y1="281" x2="1062" y2="281" stroke="#CED8DD"/>
+  <text x="38" y="325" fill="#19283D" font-size="21" text-anchor="start" font-weight="700" letter-spacing="0">Core</text>
+  <text x="38" y="352" fill="#4C6073" font-size="17" text-anchor="start" font-weight="400" letter-spacing="0">ARM64</text>
+  <text x="222" y="321" fill="#19283D" font-size="17" text-anchor="end" font-weight="700" letter-spacing="0">Blasto OS</text>
+  <rect x="243" y="308" width="25.63" height="14" fill="#CB4D17"/>
+  <text x="629" y="322" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">470.30</text>
+  <rect x="676" y="308" width="93.41" height="14" fill="#CB4D17"/>
+  <text x="1062" y="322" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">171.41</text>
+  <text x="222" y="353" fill="#19283D" font-size="17" text-anchor="end" font-weight="400" letter-spacing="0">Debian 13</text>
+  <rect x="243" y="340" width="56.78" height="14" fill="#42678A"/>
+  <text x="629" y="354" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">1,041.96</text>
+  <rect x="676" y="340" width="69.99" height="14" fill="#42678A"/>
+  <text x="1062" y="354" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">128.45</text>
+  <line x1="38" y1="381" x2="1062" y2="381" stroke="#CED8DD"/>
+  <text x="38" y="425" fill="#19283D" font-size="21" text-anchor="start" font-weight="700" letter-spacing="0">Desktop</text>
+  <text x="38" y="452" fill="#4C6073" font-size="17" text-anchor="start" font-weight="400" letter-spacing="0">x86-64</text>
+  <text x="222" y="421" fill="#19283D" font-size="17" text-anchor="end" font-weight="700" letter-spacing="0">Blasto OS</text>
+  <rect x="243" y="408" width="54.2" height="14" fill="#CB4D17"/>
+  <text x="629" y="422" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">994.72</text>
+  <rect x="676" y="408" width="214.63" height="14" fill="#CB4D17"/>
+  <text x="1062" y="422" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">393.87</text>
+  <text x="222" y="453" fill="#19283D" font-size="17" text-anchor="end" font-weight="400" letter-spacing="0">Debian 13</text>
+  <rect x="243" y="440" width="241.87" height="14" fill="#42678A"/>
+  <text x="629" y="454" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">4,438.62</text>
+  <rect x="676" y="440" width="270.39" height="14" fill="#42678A"/>
+  <text x="1062" y="454" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">496.19</text>
+  <line x1="38" y1="481" x2="1062" y2="481" stroke="#CED8DD"/>
+  <text x="38" y="525" fill="#19283D" font-size="21" text-anchor="start" font-weight="700" letter-spacing="0">Desktop</text>
+  <text x="38" y="552" fill="#4C6073" font-size="17" text-anchor="start" font-weight="400" letter-spacing="0">ARM64</text>
+  <text x="222" y="521" fill="#19283D" font-size="17" text-anchor="end" font-weight="700" letter-spacing="0">Blasto OS</text>
+  <rect x="243" y="508" width="58.37" height="14" fill="#CB4D17"/>
+  <text x="629" y="522" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">1,071.18</text>
+  <rect x="676" y="508" width="163.45" height="14" fill="#CB4D17"/>
+  <text x="1062" y="522" fill="#19283D" font-size="19" text-anchor="end" font-weight="700" letter-spacing="0">299.95</text>
+  <text x="222" y="553" fill="#19283D" font-size="17" text-anchor="end" font-weight="400" letter-spacing="0">Debian 13</text>
+  <rect x="243" y="540" width="244.28" height="14" fill="#42678A"/>
+  <text x="629" y="554" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">4,482.87</text>
+  <rect x="676" y="540" width="216.15" height="14" fill="#42678A"/>
+  <text x="1062" y="554" fill="#19283D" font-size="19" text-anchor="end" font-weight="400" letter-spacing="0">396.66</text>
+  <line x1="38" y1="581" x2="1062" y2="581" stroke="#CED8DD"/>
+  <text x="38" y="620" fill="#4C6073" font-size="18" text-anchor="start" font-weight="400" letter-spacing="0">The x86-64 Core median is 8 KiB above 256 MiB. The systems use different filesystems and packages.</text>
+  </g>
+</svg>

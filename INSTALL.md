@@ -2,7 +2,7 @@
 
 Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use a mouse or keyboard, or Core for the console. Both include the same terminal installer and offline recovery. A live session is temporary. Setup starts only when you open it.
 
-**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. Standard media leave the disk unencrypted. Special builds can [encrypt the home folder](#optional-encrypted-home). Secure Boot remains unqualified. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
+**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. Standard media leave the disk unencrypted. Special builds can [encrypt the home folder](#optional-encrypted-home). Secure Boot remains unqualified. [Host qualification](DOWNLOADS.md) is pending. On new installations, the EFI loader reads the [kernel menu](UPDATES.md#debian-kernel-updates) from the active Btrfs root. The newest complete kernel in that menu is the default. Keep the recovery ISO and a separate backup.
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
@@ -129,6 +129,15 @@ Setup keeps the verified disk open exclusively through unmount and flush. Partit
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
 
 If the newest kernel fails, use the arrow keys during the four-second GRUB menu to [boot a previous kernel](RECOVERY.md#installed-kernel-fallback) when one is available. That choice lasts for one boot. Use the recovery ISO to restore the rest of the system.
+
+### Try one memory setting for a single boot
+
+The [amd64 Core measurements](RESULTS.md#memory-on-the-x86-64-console-edition) compare Linux transparent huge page settings. The default is unchanged. Use an isolated, installed **amd64 Core test VM** if you want to reproduce the one-boot check. A lower idle reading alone does not show how an application will perform.
+
+1. Check `cat /sys/kernel/mm/transparent_hugepage/enabled` and note the option in brackets. The tested preview starts with `[always]`.
+2. Restart. In the four-second GRUB menu, highlight the usual kernel and press **e**. Move to the line starting with `linux`. It can wrap across the screen. Press **Ctrl+E** to move to the end of that command. Append one space and `transparent_hugepage=never`. Leave the remaining commands alone. Press **Esc** to discard an uncertain edit.
+3. Press **Ctrl+X** to boot the edited entry. After sign-in, look for `transparent_hugepage=never` in `cat /proc/cmdline` and `[never]` in `cat /sys/kernel/mm/transparent_hugepage/enabled`. Close applications, wait two minutes and run `blasto-status`.
+4. Restart without editing the entry. Verify that the extra option is gone, the original setting is active and `blasto-status` still works. There is no need to edit the saved boot menu or EFI files.
 
 ## Choose common apps
 

@@ -6,6 +6,9 @@ from pathlib import Path
 import subprocess
 
 import installer_fixture
+import installed_metrics_fixture
+import reduced_memory_fixture
+import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
@@ -52,6 +55,8 @@ import vm_power_fixture
 import ethernet_fixture
 import branding
 import exports
+import export_boot_fixture
+import export_identity_fixture
 import media_fixture
 import manifest_fixture
 import clean_fixture
@@ -70,6 +75,7 @@ import portable_fixture
 import removable_fixture
 import install_usb_fixture
 import kvm_fixture
+import install_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
@@ -313,6 +319,12 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-export-identity": ("os.vm.export-identity.v1", {
+        "scenario": span("export-identity-case", 41),
+    }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
+    "vm-export-boot": ("os.vm.export-boot.v1", {
+        "scenario": span("export-boot-case", 24),
+    }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
         "scenario": span("export-case", 8),
     }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
@@ -514,6 +526,9 @@ RUNNERS = {
     "live-cpu-model": ("os.live.cpu-model.v1", {
         "scenario": span("cpu-model-case", 36),
     }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
+    "install-kvm": ("os.install.kvm.v1", {
+        "scenario": span("install-kvm-case", 56),
+    }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -541,6 +556,15 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-workload": ("os.resources.workload.v1", {
+        "scenario": span("workload-case", 46),
+    }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-installed": ("os.resources.installed.v1", {
+        "scenario": span("measurement-case", 36),
+    }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
+    "resources-comparison": ("os.resources.comparison.v1", {
+        "scenario": span("comparison-case", 35),
+    }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
     "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
         "scenario": span("coverage-case", 58),
     }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
@@ -608,6 +632,12 @@ def measure(path, target, *, launches=None):
             return kernel_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "owner":
             return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
+        if tool == "compare-installed":
+            return comparison_fixture.exercise(run, *args)
+        if tool == "workload":
+            return reduced_memory_fixture.exercise(target, *args)
+        if tool == "installed-metrics":
+            return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":
             return storage_fixture.launch(target, *args)
         if tool == "guard":
@@ -616,6 +646,10 @@ def measure(path, target, *, launches=None):
             return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "export-identity":
+            return export_identity_fixture.measure(target, *args)
+        if tool == "export-boot":
+            return export_boot_fixture.measure(target, *args)
         if tool == "export":
             return exports.exercise(target, *args)
         if tool == "channel":
@@ -681,6 +715,8 @@ def measure(path, target, *, launches=None):
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
             return live_cpu_fixture.exercise(target, *args)
+        if tool == "install-kvm":
+            return install_kvm_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "removable":

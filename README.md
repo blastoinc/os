@@ -46,7 +46,7 @@ Use Debian's signed Trixie repositories for the kernel, drivers and applications
 
 | Common frustration | Design choice | How we will check it |
 | --- | --- | --- |
-| Background services consume memory on a small machine | Keep Core small. Add LXQt, a terminal, file manager, settings and Firefox ESR for Desktop. Make Docker and office tools optional. | Measure five idle boots on each architecture and compare with stock Debian. |
+| Background services consume memory on a small machine | Keep Core small. Add LXQt, a terminal, file manager, settings and Firefox ESR for Desktop. Make Docker and office tools optional. | Repeat the [QEMU comparison with Debian](RESULTS.md#installed-footprints-compared-with-debian) on physical machines. |
 | An installer can leave a laptop without Wi-Fi | Show detected hardware before setup. [Look up a missing firmware file and verify an offline copy](docs/WIFI-FIRMWARE.md). Include redistributable firmware for qualified devices and explain gaps. | Install offline with a real adapter, reboot and reconnect. |
 | An update can break the graphical login | Use Btrfs system snapshots and retain a known-good kernel. Keep user data separate. | Restore a bootable system and verify package state and user files after a failed update. |
 | Graphical and terminal setup disagree | Give both interfaces the same Blasto checks, proposed disk layout, cancellation path and explicit confirmation. | Compare plans, test refusal on existing disks and reboot a clean VM. |
@@ -58,7 +58,9 @@ Use Debian's signed Trixie repositories for the kernel, drivers and applications
 | Core | Console, wired networking, APT, diagnostics and recovery | ≤ 256 MiB | ≤ 3 GiB |
 | Desktop | Core, LXQt, graphical setup and a closed browser | ≤ 768 MiB | ≤ 6 GiB |
 
-These are design targets. Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Use the optional [developer VM](BUILD.md#docker-engine-guest) for Docker Engine, Compose and Buildx. Both CPU builds passed an [offline container test](RESULTS.md#developer-vm).
+The [installed comparison with Debian 13](RESULTS.md#installed-footprints-compared-with-debian) covers five cold boots per edition and CPU in QEMU. Both Desktop builds and ARM64 Core met both targets on every run. On x86-64, Core used a median of 262,152 KiB of RAM, 8 KiB over its target. The [memory experiment](RESULTS.md#memory-on-the-x86-64-console-edition) left the default unchanged.
+
+Count installed firmware, application runtimes, boot files and recovery tools. Report snapshot growth, update headroom and compressed download size separately. Use the optional [developer VM](BUILD.md#docker-engine-guest) for Docker Engine, Compose and Buildx. Both CPU builds passed an [offline container test](RESULTS.md#developer-vm).
 
 The [Btrfs checkpoint tests](RECOVERY.md) restore the system separately from home, logs and container data. Keep independent backups for a lost or damaged disk.
 

@@ -1,0 +1,91 @@
+# Appended to tests/installed-sample on two disposable, installed VM boots only.
+# The first script has already checked QEMU, networking, user, disk and CPU.
+trap 'echo "LOW_TEST_ERROR line $LINENO" >&2' ERR
+[[ $source_os == blasto && $(findmnt -nro FSTYPE -M /home) == btrfs ]]
+[[ $2 == core && $4 == 512 || $2 == desktop && $4 == 1024 ]]
+[[ $5 == 1 || $5 == 2 ]]
+! grep -Fq 'transparent_hugepage=' /proc/cmdline || exit 1
+echo "LOW_BEGIN $2 $5"
+awk -v mib="$4" '/^MemTotal:/ {
+    if ($2 < mib * 768 || $2 > mib * 1024) exit 1
+    print "LOW_TOTAL", $2
+    ok=1
+} END {exit !ok}' /proc/meminfo
+
+audit=$(dpkg --audit)
+[[ -z $audit ]]
+LC_ALL=C apt-get --simulate --no-remove install bash >/dev/null
+sudo -n blasto-checkpoint --estimate-mib 16 |
+    grep -E 'Blasto checkpoint [0-9]{8}T[0-9]{6}Z-[a-f0-9]{12} verified' >/dev/null
+echo LOW_FILES_READY
+
+# Write and check a token every 4 KiB while holding a quarter of configured RAM.
+python3 -I - "$4" "$5" <<'WORKLOAD'
+import gzip
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+home = Path.home()
+if os.geteuid() == 0 or home != Path("/home/blasto"):
+    sys.exit("Unexpected workload user")
+mib, boot = map(int, sys.argv[1:])
+token = hashlib.sha256(b"Blasto OS offline memory trial").digest()
+marker = home / ".blasto-workload-marker"
+with tempfile.TemporaryDirectory(prefix="work-", dir=home) as folder:
+    path = Path(folder) / "small.gz"
+    data = bytearray(mib * 1024**2 // 4)
+    for offset in range(0, len(data), 4096):
+        data[offset:offset+32] = token
+    if any(data[i:i+32] != token for i in range(0, len(data), 4096)):
+        sys.exit("Memory check failed")
+    piece = memoryview(data)[:8 * 1024**2]
+    with gzip.open(path, "wb", compresslevel=3) as output:
+        output.write(piece)
+    with gzip.open(path, "rb") as stored:
+        if stored.read() != piece:
+            sys.exit("Compression check failed")
+    if boot == 1:
+        with marker.open("xb") as output:
+            output.write(token)
+    elif marker.is_symlink() or marker.read_bytes() != token:
+        sys.exit("Home marker did not persist")
+    print("LOW_TOUCH", len(data) // 1024)
+    print("LOW_AVAILABLE", Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0])
+WORKLOAD
+echo LOW_MEMORY_OK
+
+if [[ $2 == desktop ]]; then
+    browser=$(mktemp -d)
+    cat >"$browser/test.html" <<'PAGE'
+<!doctype html><meta charset="UTF-8"><title>Blasto OS</title>
+<body style="background:#2e81bc;color:white"><h1>Blasto OS</h1><p>Offline browser check</p>
+PAGE
+    mkdir "$browser/profile"
+    timeout 600 firefox-esr --no-remote --headless --profile "$browser/profile" \
+        --window-size 800,600 --screenshot "$browser/test.png" "file://$browser/test.html" \
+        >"$browser/firefox.log" 2>&1
+    python3 -I - "$browser/test.png" <<'BROWSER'
+import gi
+import sys
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+
+page = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1])
+if (page.get_width(), page.get_height()) != (800, 600):
+    sys.exit("Unexpected screenshot size")
+pixels = page.get_pixels()
+if pixels.count(bytes.fromhex("2e81bc")) < 400000 or pixels.count(bytes([255])*3) < 100:
+    sys.exit("Offline page did not render")
+BROWSER
+    echo LOW_BROWSER_OK
+fi
+
+audit=$(dpkg --audit)
+[[ -z $audit ]]
+ready "$@"
+awk '/^oom_kill /{print "LOW_KILLS", $2; ok=($2==0)} END {exit !ok}' /proc/vmstat
+awk '/^SwapTotal:/{t=$2} /^SwapFree:/{print "LOW_SWAP",t-$2}' /proc/meminfo
+echo LOW_WORK_OK

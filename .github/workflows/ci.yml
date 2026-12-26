@@ -198,7 +198,7 @@ jobs:
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
           python3 tests/boot.py arm64 --profile core --live --timeout 1800
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
-      - name: Verify two additional boots with active KVM
+      - name: Verify live boots, installation and recovery with active KVM
         if: inputs.package_check == 'kvm'
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
@@ -206,4 +206,6 @@ jobs:
           export PATH="/usr/sbin:$PATH"
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
           python3 -IS tests/live_kvm.py --hosted arm64 boot
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+          python3 -IS tests/live_kvm.py --hosted arm64 install
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)

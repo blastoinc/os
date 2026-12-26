@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.kvm.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Require native hardware acceleration for two explicit offline optical boots and verify it through the QEMU monitor.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"kvm-case"}
@@ -45,7 +45,7 @@
     {"id":"ethernet","rule":"Do not attach a network device.","inputs":{"scenario":34},"expected":0},
     {"id":"sample","rule":"Keep timed samples separate from the acceleration check.","inputs":{"scenario":35},"expected":0},
     {"id":"kernel","rule":"Do not combine the test with kernel selection.","inputs":{"scenario":36},"expected":0},
-    {"id":"manual","rule":"On main, check access, build Core, validate the ISO and run the two-boot KVM test without a connected guest.","inputs":{"scenario":37},"expected":1},
+    {"id":"manual","rule":"On main, check access, build Core, verify two live boots and run the isolated installation test without a connected guest.","inputs":{"scenario":37},"expected":1},
     {"id":"guard","rule":"A refused preflight stops before the build.","inputs":{"scenario":38},"expected":0},
     {"id":"build","rule":"A failed build prevents KVM launch.","inputs":{"scenario":39},"expected":0},
     {"id":"before","rule":"Reject an ISO with a mismatched checksum before launch.","inputs":{"scenario":40},"expected":0},
@@ -70,7 +70,7 @@
     {"id":"bits","rule":"The group must have both read and write access.","inputs":{"scenario":59},"expected":0},
     {"id":"uids","rule":"Reject inconsistent real and effective user IDs.","inputs":{"scenario":60},"expected":0},
     {"id":"restricted-host","rule":"Propagate a failed device check before constructing a command.","inputs":{"scenario":61},"expected":0},
-    {"id":"hosted-path","rule":"Use the hosted helper only for the preflight and boot, with two direct checksum checks.","inputs":{"scenario":62},"expected":1},
+    {"id":"hosted-path","rule":"Use the hosted helper for preflight, live boots and an installation with three direct ISO checks.","inputs":{"scenario":62},"expected":1},
     {"id":"hosted-error","rule":"Abort a failed hosted boot without running the internet guest.","inputs":{"scenario":63},"expected":0}
   ]
 }

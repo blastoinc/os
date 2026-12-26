@@ -1,0 +1,6 @@
+profile,architecture,system,boot,ready_seconds,memory_KiB,disk_KiB,swap_KiB,busy_percent
+core,amd64,debian,1,45.37,187916,949786,0,0.5
+core,amd64,debian,2,60.45,178980,949786,0,0.4
+core,amd64,debian,3,50.34,182612,949790,0,0.2
+core,amd64,debian,4,54.54,203488,949790,0,0.2
+core,amd64,debian,5,67.02,183852,949798,0,0.2

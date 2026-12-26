@@ -149,6 +149,7 @@ if [[ "$CASE" == 3 ]]; then echo altered >"$file"; fi
             'if os.environ["CASE"] == "5": Path("out/' + arch + '/blasto-core-' + arch +
             '.iso").write_bytes(b"altered")\nsys.exit(' + str(int(case == 4)) + ')\n')
         (root / "tests/install-vm.py").write_text('print("connected")\n')
+        (root / "tests/install_kvm.py").write_text('import sys\nprint("install", *sys.argv[1:])\n')
         if case == 8:
             (root / "out" / arch).mkdir(parents=True)
         env = dict(os.environ, GITHUB_EVENT_NAME="push" if case == 6 else "workflow_dispatch",
@@ -158,20 +159,27 @@ if [[ "$CASE" == 3 ]]; then echo altered >"$file"; fi
             env["BLASTO_KVM_RUNNER"] = "github-hosted"
             (root / "tests/live_kvm.py").write_text(
                 'import sys\nprint("check", *sys.argv[1:])\n'
-                'sys.exit(int(sys.argv[-1] == "boot" and ' + str(case == 10) + '))\n')
+                'from pathlib import Path\n'
+                'if sys.argv[-1] == "install" and ' + str(case == 12) + ':\n'
+                '    Path("out/' + arch + '/blasto-core-' + arch + '.iso").write_bytes(b"other")\n'
+                'sys.exit(int(sys.argv[-1] == ' + repr({10: "boot", 11: "install"}.get(case)) + '))\n')
         result = subprocess.run([entry, arch, "kvm"], cwd=root, env=env, stdin=subprocess.DEVNULL,
                                 capture_output=True, timeout=10, text=True)
         lines = result.stdout.splitlines()
         assert not any("connected" in line or "guest DNS" in line for line in lines)
-        calls = [line for line in lines if line.startswith(("check ", "build ", "boot "))]
+        calls = [line for line in lines if line.startswith(("check ", "build ", "boot ", "install "))]
         if case >= 9:
-            assert calls == [f"check --hosted {arch} preflight", f"build {arch} core", f"check --hosted {arch} boot"]
-            assert lines.count(f"blasto-core-{arch}.iso: OK") == (2 if case == 9 else 1)
+            expected = [f"check --hosted {arch} preflight", f"build {arch} core", f"check --hosted {arch} boot"]
+            if case != 10:
+                expected.append(f"check --hosted {arch} install")
+            assert calls == expected
+            assert lines.count(f"blasto-core-{arch}.iso: OK") == {9: 3, 10: 1, 11: 2, 12: 2}[case]
             return int(result.returncode == 0)
-        count = [3, 1, 2, 2, 3, 3, 0, 0, 1][case]
-        assert calls == [f"check {arch}", f"build {arch} core", f"boot {arch} --profile core --live-kvm"][:count]
+        count = [4, 1, 2, 2, 3, 3, 0, 0, 1][case]
+        assert calls == [f"check {arch}", f"build {arch} core",
+                         f"boot {arch} --profile core --live-kvm", f"install {arch}"][:count]
         if result.returncode == 0:
-            assert lines.count(f"blasto-core-{arch}.iso: OK") == 2
+            assert lines.count(f"blasto-core-{arch}.iso: OK") == 3
             return 1
         return 0
 
@@ -184,12 +192,12 @@ def hosted(arch, case):
                                      ("GITHUB_EVENT_NAME", "pull_request")), 3):
         if case == i:
             env[key] = value
-    phase = {2: "boot", 8: "build"}.get(case, "preflight")
+    phase = {2: "boot", 8: "build", 16: "install", 17: "install"}.get(case, "preflight")
     info = SimpleNamespace(st_uid=1 if case == 11 else 0, st_gid=108 if case == 12 else 107,
                            st_mode=stat.S_IFCHR | (0o640 if case == 13 else 0o660))
     with patch.object(live_kvm, "host_device", return_value=(Path("/dev/kvm"), info),
                       side_effect=ValueError if case == 15 else None), \
-            patch("os.access", return_value=case == 0), \
+            patch("os.access", return_value=case in (0, 16)), \
             patch("os.getuid", return_value=1002 if case == 14 else 1001), patch("os.geteuid", return_value=1001), \
             patch("grp.getgrnam", return_value=SimpleNamespace(gr_gid=0 if case == 10 else 107),
                   side_effect=KeyError if case == 9 else None) as group:
@@ -198,7 +206,7 @@ def hosted(arch, case):
         except ValueError:
             return 0
         prefix = []
-        if case == 0:
+        if case in (0, 16):
             group.assert_not_called()
         else:
             group.assert_called_once_with("kvm")
@@ -209,6 +217,8 @@ def hosted(arch, case):
         scripts = boot.ROOT / "tests"
         launch = ([str(scripts / "boot.py"), arch, "--profile", "core", "--live-kvm"] if case == 2
                   else [str(scripts / "live_kvm.py"), arch])
+        if case in (16, 17):
+            launch = [str(scripts / "install_kvm.py"), arch]
         assert command == prefix + ["/usr/bin/python3", "-IS"] + launch
         return 1
 
