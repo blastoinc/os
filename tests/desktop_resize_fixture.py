@@ -9,8 +9,8 @@ import desktop_devices_guest as guest
 
 def display_report(mode):
     w, h = mode.split("x")
-    return (f"Screen 0: minimum 64 x 64, current {w} x {h}, maximum 8192 x 8192\n"
-            f"Virtual-1 connected primary {mode}+0+0 (normal)\n"
+    return (f"Screen 0: minimum 320 x 200, current {w} x {h}, maximum 8192 x 8192\n"
+            f"Virtual-1 connected primary {mode}+0+0 (normal left inverted right x axis y axis) 325mm x 203mm\n"
             "   1280x800     60.00\n   800x600      60.32\nVirtual-2 disconnected\n")
 
 
@@ -35,6 +35,10 @@ def transition(case):
 
     def run(argv, **kwargs):
         nonlocal mode
+        if not (kwargs["text"] and kwargs["check"] and kwargs["timeout"] == 15
+                and kwargs["stdin"] == subprocess.DEVNULL and kwargs["stdout"] == subprocess.PIPE
+                and kwargs["env"]["LC_ALL"] == "C"):
+            raise AssertionError("Read the guest display report as text without consuming serial input")
         if argv == ["xrandr", "--current"]:
             report = display_report(mode)
             if case == 17 and mode == "800x600":

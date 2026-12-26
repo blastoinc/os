@@ -53,7 +53,8 @@ def resize_check(run, interact):
     """Exercise XRandR only in the verified live guest. Always attempt to restore."""
     def command(*args):
         return run(["xrandr", *args], text=True, check=True, timeout=15,
-                   env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL).stdout
+                   env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                   stdout=subprocess.PIPE).stdout
 
     def read():
         return display_mode(command("--current"))
