@@ -17,7 +17,7 @@ For a first budget, allow for **six host and product combinations**. Testing Cor
 
 Copy the sheet before testing. A dash means untested. Use **passed**, **failed** or **blocked** and link each cell to a private test record. If a product version is unavailable, leave that row blocked. A passed cell covers only its exact build and configuration.
 
-For each product, time a first run of both editions. Track hands-on minutes separately from downloads, builds and unattended restarts. Double the sum of those first-run hands-on minutes to estimate two passes, divide by 60 for hours, then add time for failed cases. Parallel testing can shorten elapsed time. Record additional licenses, machines and hosted runner costs separately. QEMU boot timings alone cannot predict this budget.
+For each product, time a first run of both editions. Track hands-on minutes separately from downloads, builds and unattended restarts. Double the sum of those first-run hands-on minutes to estimate two passes, divide by 60 for hours, then add time for failed cases. Parallel testing can shorten elapsed time. Record additional licenses, machines and hosted runner costs separately. The [automated NVMe trials](../RESULTS.md#desktop-on-an-nvme-disk) include system startup, installation and recovery. They cannot predict manual effort on these hosts.
 
 ## Before the first boot
 

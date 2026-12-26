@@ -264,6 +264,19 @@ On December 25, 2026 UTC the [firmware test](https://github.com/blastoinc/os/com
 
 The first amd64 SCSI installation booted but recovery refused the disk. A separate timing test observed a blank GPT label for the system partition before udev finished. Recovery now waits up to 30 seconds for the device queue before checking the parent, labels, filesystems and mount state. Missing metadata still blocks recovery. A [fresh amd64 SCSI install](https://github.com/blastoinc/os/commit/987ff86dc1cd9c8bef21a9a122f3b5b57c515791) with this change passed. The owner authenticated, the expected driver was present on both boots and the final image check found no errors. The firmware results apply only to the tested QEMU configurations. Mac, Windows and physical hardware still need direct tests.
 
+### Desktop on an NVMe disk
+
+On December 25–26, 2026 UTC, we extracted the [four private previews with Common Apps](#private-previews-with-common-apps) on Linux. The [storage trial](INSTALL.md#test-a-storage-controller) used two emulated CPUs, 4 GiB of RAM, one new 24 GiB NVMe disk and no network adapter. It drove the real graphical installer, signed in as the owner, restored the first checkpoint from the matching Core ISO and signed in again.
+
+| Guest | Live boot and setup | First disk boot | Core recovery | Restored disk boot | Total elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 16m 55s | 2m 35s | 1m 47s | 2m 02s | **23m 20s** |
+| ARM64 | 26m 02s | 3m 22s | 2m 30s | 3m 48s | **35m 45s** |
+
+Each disk boot checked the NVMe device, Btrfs mounts, EFI partition, user login and installed software. Common Apps appeared once on the first sign-in. It stayed closed after recovery and reopened on request. Both disk checks passed and the ISO digests stayed unchanged.
+
+These are single automated runs with QEMU TCG on a shared host. Timings include each guest startup and shutdown, with the final disk check in the total. Each duration was rounded independently. They exclude downloading and extracting the ZIPs. Measure [hands-on time separately](docs/VM-TRIALS.md) on Mac and Windows.
+
 ## Emulated Ethernet adapters
 
 On December 25, the [Ethernet checks](DOWNLOADS.md#virtual-ethernet-tests) at [6da9704](https://github.com/blastoinc/os/commit/6da9704c8d34e746e5c143b634c7a2a254bc88c8) used both rebuilt Core ISOs under QEMU. Five adapters were attached at once. Each had an independent, restricted IPv4 network with no default route. Both guests booted from the live ISO, reported carrier and obtained a dynamic lease on every subnet, then shut down.

@@ -342,7 +342,7 @@ RUNNERS = {
         "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
     }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
     "install-storage": ("os.vm.install-storage.v1", {
-        "scenario": span("storage-case", 19),
+        "scenario": span("storage-case", 41),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-scan": ("os.install.scan.v1", {
         "scenario": span("disk-scan-case", 41),

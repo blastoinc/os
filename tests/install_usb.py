@@ -19,7 +19,7 @@ def media(root, arch, profile):
         with image.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if image.with_suffix(".iso.sha256").read_text() != f"{digest}  {image.name}\n":
-            raise ValueError("Unexpected USB installation media checksum")
+            raise ValueError("Unexpected installation media checksum")
         result[edition] = digest
     return result
 

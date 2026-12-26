@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.install-storage.v1",
-  "revision": 2,
-  "purpose": "Select a tagged disk controller and an isolated boot path for a fresh Core VM.",
+  "revision": 3,
+  "purpose": "Select a tagged disk controller and an isolated boot path for fresh Core or Desktop VMs.",
   "inputs": {
-    "scenario": {"min":0,"max":19,"unit":"storage-case"}
+    "scenario": {"min":0,"max":41,"unit":"storage-case"}
   },
   "output": {"min":0,"max":4,"unit":"storage-mode"},
   "examples": [
@@ -16,9 +16,9 @@
     {"id":"unsupported-arm","rule":"Refuse PVSCSI emulation on arm64.","inputs":{"scenario":5},"expected":0},
     {"id":"unknown-storage","rule":"Reject an unknown controller.","inputs":{"scenario":6},"expected":0},
     {"id":"unknown-cpu","rule":"Reject an unsupported CPU.","inputs":{"scenario":7},"expected":0},
-    {"id":"desktop","rule":"Limit controller exercises to Core.","inputs":{"scenario":8},"expected":0},
+    {"id":"desktop","rule":"Allow an offline 24 GiB Desktop install through the CLI.","inputs":{"scenario":8},"expected":2},
     {"id":"existing","rule":"Reject an existing installation.","inputs":{"scenario":9},"expected":0},
-    {"id":"gui","rule":"Reject a graphical exercise.","inputs":{"scenario":10},"expected":0},
+    {"id":"gui","rule":"Reject graphical setup on Core.","inputs":{"scenario":10},"expected":0},
     {"id":"apps","rule":"Do not mix in application provisioning.","inputs":{"scenario":11},"expected":0},
     {"id":"transaction","rule":"Refuse another simultaneous recovery test.","inputs":{"scenario":12},"expected":0},
     {"id":"network","rule":"Keep controller tests offline.","inputs":{"scenario":13},"expected":0},
@@ -27,6 +27,28 @@
     {"id":"connected","rule":"Reject a connected QEMU launch.","inputs":{"scenario":16},"expected":0},
     {"id":"disk-only","rule":"Boot the installed NVMe disk without installation media.","inputs":{"scenario":17},"expected":2},
     {"id":"arm-sata","rule":"Reject AHCI installation with the reference ARM64 firmware.","inputs":{"scenario":18},"expected":0},
-    {"id":"mirror","rule":"Keep the controller exercise off the package mirror network.","inputs":{"scenario":19},"expected":0}
+    {"id":"mirror","rule":"Keep the controller exercise off the package mirror network.","inputs":{"scenario":19},"expected":0},
+    {"id":"gui-nvme","rule":"Install Desktop through GTK on a tagged NVMe disk.","inputs":{"scenario":20},"expected":2},
+    {"id":"gui-sata","rule":"Test a 24 GiB SATA install on x86-64 Desktop.","inputs":{"scenario":21},"expected":3},
+    {"id":"gui-scsi","rule":"Use VirtIO SCSI for a graphical Desktop install.","inputs":{"scenario":22},"expected":4},
+    {"id":"gui-virtio","rule":"Use a tagged VirtIO block disk with the graphical installer.","inputs":{"scenario":23},"expected":1},
+    {"id":"rescue","rule":"Keep the 24 GiB NVMe disk and 4 GiB RAM while booting Core for recovery.","inputs":{"scenario":24},"expected":2},
+    {"id":"installed-desktop","rule":"Boot the installed Desktop without optical media to check the owner session.","inputs":{"scenario":25},"expected":2},
+    {"id":"desktop-arm-sata","rule":"Refuse AHCI with the reference ARM64 firmware.","inputs":{"scenario":26},"expected":0},
+    {"id":"desktop-pvscsi","rule":"Refuse an unbootable VMware PVSCSI test disk.","inputs":{"scenario":27},"expected":0},
+    {"id":"desktop-existing","rule":"Never reuse a Desktop test disk.","inputs":{"scenario":28},"expected":0},
+    {"id":"other-edition","rule":"Refuse an unknown edition.","inputs":{"scenario":29},"expected":0},
+    {"id":"trial","rule":"Keep trial browser tests separate.","inputs":{"scenario":30},"expected":0},
+    {"id":"outage","rule":"Run product outage tests separately.","inputs":{"scenario":31},"expected":0},
+    {"id":"desktop-products","rule":"No product service fixture on a storage test.","inputs":{"scenario":32},"expected":0},
+    {"id":"common","rule":"Run Debian app installs on a separate test disk.","inputs":{"scenario":33},"expected":0},
+    {"id":"docker","rule":"Do not attach the Docker installer.","inputs":{"scenario":34},"expected":0},
+    {"id":"usb","rule":"Do not combine optical recovery with USB setup.","inputs":{"scenario":35},"expected":0},
+    {"id":"efi","rule":"Keep EFI repair separate.","inputs":{"scenario":36},"expected":0},
+    {"id":"upgrade","rule":"Do not combine with an online upgrade.","inputs":{"scenario":37},"expected":0},
+    {"id":"desktop-network","rule":"Keep a graphical install offline.","inputs":{"scenario":38},"expected":0},
+    {"id":"desktop-launch-connected","rule":"Reject a connected Desktop launch even after option validation.","inputs":{"scenario":39},"expected":0},
+    {"id":"desktop-arm-graphical","rule":"Reject an unavailable ARM64 PVSCSI driver for Desktop.","inputs":{"scenario":40},"expected":0},
+    {"id":"desktop-no-boot","rule":"Reject an unbootable controller at launch too.","inputs":{"scenario":41},"expected":0}
   ]
 }
