@@ -15,12 +15,15 @@ def require_same(root, arch, before):
         raise ValueError("The Desktop ISO changed between setup and recovery")
 
 
-def report(console, arch, failure):
+def report(console, arch, failure, *, kvm=False):
     if arch not in ("amd64", "arm64"):
         raise ValueError("Unknown Desktop CPU")
+    # Firmware can identify QEMU even with KVM active. The monitor must independently confirm KVM.
+    match = f'grep -Fxq -e "Blasto OS | desktop | {arch} | VM qemu"'
+    if kvm:
+        match += f' -e "Blasto OS | desktop | {arch} | VM kvm"'
     console.send(
-        b'report=$(blasto-guest) && '
-        b'grep -Fxq "Blasto OS | desktop | ' + arch.encode("ascii") + b' | VM qemu" <<<"$report" && '
+        b'report=$(blasto-guest) && ' + match.encode("ascii") + b' <<<"$report" && '
         b'grep -Fxq "Boot | uefi | optical" <<<"$report" && grep -Fq "[occupied]" <<<"$report" && '
         b'test "$(findmnt -nro FSTYPE -M /)" = overlay && '
         b'test "$(findmnt -nro FSTYPE -M /run/live/media)" = iso9660 && '

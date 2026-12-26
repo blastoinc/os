@@ -17,7 +17,7 @@ import socket
 import subprocess
 import time
 
-from boot import poweroff
+from boot import confirm_kvm, poweroff
 import guest_network
 import install_usb
 import live_kvm
@@ -37,12 +37,14 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False, reduced=False):
-    if kvm:
-        if (profile != "core" or network != ["-nic", "none"] or controller is not None or swap or usb or
+           desktop_disk=False, reduced=False, desktop_kvm=False):
+    if kvm or desktop_kvm:
+        edition = "desktop" if desktop_kvm else "core"
+        if ((kvm and desktop_kvm) or profile != edition or network != ["-nic", "none"] or
+                controller is not None or swap or usb or
                 windows or kernel_media or docker_media or product_server is not None or
                 restore_disk is not None or desktop_disk or reduced):
-            raise ValueError("KVM requires an isolated Core guest with one test disk.")
+            raise ValueError("KVM requires the requested edition and one isolated test disk.")
         live_kvm.preflight(arch)
     if reduced and (live or swap or kernel_media or docker_media or controller is not None
                     or network is not None or product_server is not None or restore_disk is not None
@@ -70,7 +72,7 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     memory = "4096" if controller and (desktop_disk or profile == "desktop") else "2560"
     if reduced:
         memory = str(reduced_memory.memory(profile))
-    cpu, accelerator = ("host", "kvm") if kvm else ("max", "tcg,thread=single")
+    cpu, accelerator = ("host", "kvm") if (kvm or desktop_kvm) else ("max", "tcg,thread=single")
     command += ["-cpu", cpu, "-accel", accelerator, "-smp", "2", "-m", memory,
                 "-L", str(SHARE / "qemu"), "-nodefaults", "-no-reboot",
                 "-display", "none", "-monitor", "none",
@@ -189,7 +191,7 @@ def desktop_ready(console, failure):
 
 
 @contextmanager
-def monitor(parent):
+def monitor(parent, *, require_kvm=False):
     parent.settimeout(30)
     with parent.makefile("rb") as stream:
         def execute(command):
@@ -199,16 +201,18 @@ def monitor(parent):
                 if "error" in reply:
                     raise RuntimeError("QMP command failed", command["execute"])
                 if "return" in reply:
-                    break
+                    return reply["return"]
 
         if "QMP" not in json.loads(stream.readline()):
             raise RuntimeError("QMP handshake failed")
         execute({"execute": "qmp_capabilities"})
+        if require_kvm:
+            confirm_kvm(execute({"execute": "query-kvm"}))
         yield execute
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      unlock=None, windows_code=None, outage=None, controller=None):
+                      unlock=None, windows_code=None, outage=None, controller=None, require_kvm=False):
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -221,7 +225,7 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
                  (b" --fixture-outage" if outage else b"") +
                  (b" --fixture-apps" if apps else b"") + (b" --owner" if password else b"") +
                  failure + b"\n" + payload + b"BLASTOGUI")
-    with monitor(parent) as execute:
+    with monitor(parent, require_kvm=require_kvm) as execute:
         def screenshot(name):
             desktop_frame.capture(execute, folder / f"gui-{name}.ppm")
 
@@ -391,14 +395,19 @@ def repair_test(console, arch, failure):
 
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
-        download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *, kvm=False, desktop_iso=False):
+        download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
+        kvm=False, desktop_iso=False, desktop_kvm=False):
     if desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
         raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
-    if kvm and (profile != "core" or phase not in ("install", "installed", "unchanged", "recover", "restored")
-                or not password or not fresh or network != "offline" or controller is not None
-                or any((gui, apps, apt, kernel, docker, engine, mirror, efi, link, download_test,
-                        debian_upgrade, unlock, usb, common_apps, desktop_iso))):
-        raise ValueError("Use the isolated KVM installation test with a new Core owner.")
+    if kvm or desktop_kvm:
+        edition = "desktop" if desktop_kvm else "core"
+        if ((kvm and desktop_kvm) or profile != edition or not password or not fresh or
+                phase not in ("install", "installed", "unchanged", "recover", "restored") or
+                gui != (desktop_kvm and phase == "install") or desktop_iso != (desktop_kvm and phase == "recover") or
+                network != "offline" or controller is not None or
+                any((apps, apt, kernel, docker, engine, mirror, efi, link, download_test,
+                     debian_upgrade, unlock, usb, common_apps))):
+            raise ValueError("Use the isolated KVM installation test with a new owner.")
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
     update = apt or kernel or docker or debian_upgrade or common_apps
@@ -416,8 +425,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             import guest_mirror
             options = guest_mirror.attach(options, mirror)
         server = download_test.reader if download_test and phase in ("install", "installed", "restored") else None
-        proc = launch(arch, profile, folder, live, channel, kvm=kvm, product_server=server,
-                      kernel_media=kernel and phase == "installed", network=options, controller=controller,
+        proc = launch(arch, profile, folder, live, channel, kvm=kvm, desktop_kvm=desktop_kvm,
+                      product_server=server, kernel_media=kernel and phase == "installed",
+                      network=options, controller=controller,
                       docker_media=docker and phase == "installed", usb=usb and live,
                       desktop_disk=controller is not None and requested_profile == "desktop")
         channel.close()
@@ -435,7 +445,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if not live and password:
                 keyboard = None
                 if profile == "desktop":
-                    execute = controls.enter_context(monitor(parent))
+                    execute = controls.enter_context(monitor(parent, require_kvm=desktop_kvm))
 
                     def keyboard(secret):
                         # Wait for both virtual drivers, then capture the screen
@@ -453,12 +463,14 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
             console.send(b"printf 'BLASTO_%s_READY\\n' SILENT")
             console.wait(b"BLASTO_SILENT_READY")
-            if kvm:
+            if kvm or desktop_kvm:
                 console.send(b'test "$(ls /sys/class/net)" = lo && test -d /sys/firmware/efi && '
                              b'test "$(readlink -e /dev/disk/by-id/virtio-BLASTO-TARGET)" = /dev/vda && '
                              b'test "$(dpkg --print-architecture)" = ' + arch.encode("ascii") +
                              b" && printf 'BLASTO_%s_OK\\n' ISOLATED" + failure)
                 console.wait(b"BLASTO_ISOLATED_OK")
+            if desktop_kvm and phase in ("installed", "restored"):
+                live_kvm.guest_device(console, arch, phase, failure)
             if not live and password:
                 authenticate(console, password, failure)
             if download_test and phase == "install":
@@ -475,7 +487,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             elif phase == "recover":
                 if desktop_iso:
                     desktop_ready(console, failure)
-                    desktop_restore.report(console, arch, failure)
+                    desktop_restore.report(console, arch, failure, kvm=desktop_kvm)
                 if unlock:
                     encrypted_home.locked(console, failure)
                 key = (folder / ("update-checkpoint" if update else "checkpoint")).read_bytes()
@@ -499,7 +511,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             elif gui:
                 graphical_install(console, parent, folder, failure, apps, password, engine,
                                   bool(download_test and download_test.catalog.development),
-                                  unlock=unlock, outage=download_test if not apps else None, controller=controller)
+                                  unlock=unlock, outage=download_test if not apps else None, controller=controller,
+                                  require_kvm=desktop_kvm)
             elif phase == "install":
                 options = b""
                 if link:
@@ -620,12 +633,14 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
+                check_welcome = common_apps or controller is not None or (
+                    desktop_kvm and phase in ("installed", "restored"))
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
-                              phase if common_apps or controller is not None else None)
+                              phase if check_welcome else None)
             elif profile == "desktop":
                 if not desktop_iso:
                     desktop_ready(console, failure)
-                poweroff(parent, path.with_suffix(".ppm"), proc.stdin)
+                poweroff(parent, path.with_suffix(".ppm"), proc.stdin, require_kvm=desktop_kvm)
             else:
                 poweroff(parent, require_kvm=kvm)
             console.wait()
@@ -646,8 +661,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
-    if kvm:
-        print(f"{arch} core {phase} verified active KVM via QMP", flush=True)
+    if kvm or desktop_kvm:
+        print(f"{arch} {requested_profile} {phase} verified active KVM via QMP", flush=True)
     print(f"{phase} passed on {arch}", flush=True)
 
 

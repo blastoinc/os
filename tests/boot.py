@@ -32,6 +32,11 @@ def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=Fals
             "if [ $? -ne 0 ]; then printf 'BLASTO_%s_FAILED\\n' CHECK; fi\n").encode()
 
 
+def confirm_kvm(info):
+    if not isinstance(info, dict) or info.get("present") is not True or info.get("enabled") is not True:
+        raise RuntimeError("QEMU did not confirm active KVM acceleration")
+
+
 def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
     with sock:
         sock.settimeout(10)
@@ -53,10 +58,7 @@ def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
                         raise RuntimeError(reply)
                     if "return" in reply:
                         if command["execute"] == "query-kvm":
-                            info = reply["return"]
-                            if (not isinstance(info, dict) or info.get("present") is not True or
-                                    info.get("enabled") is not True):
-                                raise RuntimeError("QEMU did not confirm active KVM acceleration")
+                            confirm_kvm(reply["return"])
                         break
     # LXQt inhibits ACPI power events while its session is active.
     if desktop_console is not None:

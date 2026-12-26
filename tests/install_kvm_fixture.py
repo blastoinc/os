@@ -20,19 +20,23 @@ VM = runpy.run_path(str(Path(__file__).with_name("install-vm.py")))
 PHASES = ["install", "installed", "unchanged", "recover", "restored"]
 
 
-def launch(arch, root, case):
+def launch(arch, root, case, *, desktop=False):
+    profile = "desktop" if desktop else "core"
+    if case == 2:
+        profile = "core" if desktop else "desktop"
     (root / "vars.fd").touch()
     options = {3: dict(network=["-netdev", "user,id=test"]), 4: dict(swap=True),
                5: dict(kernel_media=True), 6: dict(docker_media=True), 7: dict(controller="nvme"),
                8: dict(product_server=object()), 9: dict(restore_disk=object()), 10: dict(windows=True),
                11: dict(usb=True), 12: dict(desktop_disk=True), 15: dict(network=None),
                56: dict(reduced=True)}
-    args = dict(network=["-nic", "none"], kvm=case != 14)
+    args = dict(network=["-nic", "none"], kvm=not desktop and case != 14,
+                desktop_kvm=desktop and case != 14)
     args.update(options.get(case, {}))
     with (root / "vars.fd").open("rb") as sock, patch("subprocess.Popen") as proc, patch.dict(os.environ), \
             patch.object(live_kvm, "preflight", side_effect=PermissionError if case == 13 else None) as guard:
         try:
-            VM["launch"](arch, "desktop" if case == 2 else "core", root, case not in (1, 56), sock, **args)
+            VM["launch"](arch, profile, root, case not in (1, 56), sock, **args)
         except (PermissionError, ValueError):
             proc.assert_not_called()
             if case == 13:
@@ -53,7 +57,10 @@ def launch(arch, root, case):
     assert len(drives) == (1 if case == 1 else 2)
     if case != 1:
         assert drives[1].startswith("if=none,id=cd,format=raw,readonly=on,media=cdrom,file=")
-        assert drives[1].endswith(f"/{arch}/blasto-core-{arch}.iso")
+        subdir = f"desktop-{arch}" if desktop else arch
+        assert drives[1].endswith(f"/{subdir}/blasto-{profile}-{arch}.iso")
+    if desktop:
+        assert "virtio-gpu-pci" in cmd and option("-m") == ["2560"]
     if case == 14:
         guard.assert_not_called()
         assert option("-cpu") == ["max"] and option("-accel") == ["tcg,thread=single"]
@@ -82,9 +89,11 @@ def request(arch, root, case):
     return 1
 
 
-def trial(arch, root, case):
+def trial(arch, root, case, *, desktop=False):
+    edition = "desktop" if desktop else "core"
     (root / "tests").mkdir()
-    image = root / "out" / arch / f"blasto-core-{arch}.iso"
+    subdir = f"desktop-{arch}" if desktop else arch
+    image = root / "out" / subdir / f"blasto-{edition}-{arch}.iso"
     image.parent.mkdir(parents=True)
 
     def media(data):
@@ -103,15 +112,20 @@ def trial(arch, root, case):
             raise subprocess.CalledProcessError(1, argv)
 
     def guest(target, profile, folder, phase, timeout, **options):
-        assert (target, profile) == (arch, "core") and timeout > 0 and options["kvm"] is True
-        assert set(options) == {"password", "kvm"} and re.fullmatch(b"[a-f0-9]{32}", options["password"])
+        assert (target, profile) == (arch, edition) and timeout > 0
+        if desktop:
+            assert options.pop("gui") is (phase == "install")
+            assert options.pop("desktop_iso") is (phase == "recover")
+        choice = "desktop_kvm" if desktop else "kvm"
+        assert options[choice] is True and set(options) == {"password", choice}
+        assert re.fullmatch(b"[a-f0-9]{32}", options["password"])
         assert folder.is_dir() and folder.stat().st_mode & 0o077 == 0 and folder.name.startswith("blasto-kvm-")
         if attempts:
             assert options == attempts[0][2] and folder == attempts[0][1]
         attempts.append((phase, folder, options))
         if case == 3 + len(attempts):
             raise RuntimeError("Stopped guest")
-        if case == 10 and phase == "restored":
+        if (case == 10 and phase == "restored") or (case == 12 and phase == "installed"):
             media(b"replacement")
         if case == 11 and phase == "restored":
             image.write_bytes(b"mismatch")
@@ -121,18 +135,25 @@ def trial(arch, root, case):
             patch.object(live_kvm, "preflight", side_effect=PermissionError if case == 1 else None) as guard, \
             patch("runpy.run_path", return_value={"run": guest}), redirect_stdout(capture):
         try:
-            install_kvm.exercise(arch)
+            install_kvm.exercise(arch, desktop=desktop)
             passed = True
         except (PermissionError, ValueError, RuntimeError, subprocess.CalledProcessError):
             passed = False
     guard.assert_called_once_with(arch)
     assert ("offline KVM installation and recovery passed" in capture.getvalue()) == passed
     count = max(0, min(case - 3, 5)) if 1 <= case <= 8 else 5
+    if case == 12:
+        count = 2
     assert [p for p, _, _ in attempts] == PHASES[:count]
-    assert len(commands) == (0 if case in (1, 2) else 1 if 3 <= case <= 8 else 2)
+    if case in (1, 2):
+        assert not commands
+    elif 3 <= case <= 8 or case == 12 or (desktop and case >= 10):
+        assert len(commands) == 1
+    else:
+        assert len(commands) == 2
     if commands:
         disk = commands[0][-2]
-        assert not disk.parent.exists() and commands[0] == ["qemu-img", "create", "-q", "-f", "qcow2", disk, "4G"]
+        assert not disk.parent.exists() and commands[0] == ["qemu-img", "create", "-q", "-f", "qcow2", disk, "8G" if desktop else "4G"]
         if attempts:
             assert disk == attempts[0][1] / "test.qcow2"
         if len(commands) == 2:

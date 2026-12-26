@@ -70,7 +70,7 @@ After both live boots, test the **Core** ISO on a new 4 GiB virtual disk. Allow 
 python3 -IS tests/install_kvm.py amd64
 ```
 
-This [offline test](tests/install_kvm.py) uses one private temporary directory. It accepts only the guest architecture. Every stage requests two native virtual CPUs, UEFI, KVM and no network adapter. It checks the guest architecture, firmware, tagged virtual disk and loopback-only network. Before shutdown it asks QEMU whether KVM is present and enabled. A failed stage stops the trial.
+This [offline test](tests/install_kvm.py) uses one private temporary directory. For Core, pass only the guest architecture. Every stage requests two native virtual CPUs, UEFI, KVM and no network adapter. It checks the guest architecture, firmware, tagged virtual disk and loopback-only network. Before shutdown it asks QEMU whether KVM is present and enabled. A failed stage stops the trial.
 
 | Stage | Required observation |
 | --- | --- |
@@ -82,9 +82,31 @@ This [offline test](tests/install_kvm.py) uses one private temporary directory. 
 
 The [amd64 test results](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) include the measured stage times and hosted log. Require five stage confirmations with `verified active KVM via QMP` followed by `Core offline KVM installation and recovery passed`. The test checks the QCOW2 disk and compares the ISO checksum again before discarding its temporary disk and logs. A checksum verifies the local copy. Obtain the original media from a trusted source.
 
+### Install and recover Desktop with KVM
+
+Use an unprivileged account on a Linux machine with KVM access and the matching CPU. Build a [standard Desktop ISO](BUILD.md#live-iso) on a clean host and keep the checksum beside it. Allow 8 GiB of temporary disk space and enough memory for a 2,560 MiB guest. For an ARM64 host, substitute `arm64`.
+
+```sh
+python3 -IS tests/install_kvm.py amd64 --desktop
+```
+
+The [test](tests/install_kvm.py) uses two virtual CPUs, UEFI, a new 8 GiB VirtIO disk and no network adapter. It generates a temporary owner password. All five stages require an active KVM report from the QEMU monitor. There is no fallback to software emulation.
+
+1. Start the read-only Desktop ISO. Use the graphical installer to create the owner and the first Btrfs checkpoint.
+2. Boot the installed disk, sign in on the console and through the graphical display, check the Common Apps window and write a home file and a system file.
+3. Boot from disk again. Check both files and the desktop session.
+4. Start the original Desktop ISO with the installed disk attached. Check the occupied disk and read-only media. Cancel a restore from the live terminal, then complete one.
+5. Sign in to Desktop again. Check that the home file survived, the later system file disappeared and Common Apps can be reopened.
+
+On the first and restored sign-ins, the owner runs `blasto-vm-host` before administrator authentication. The test records the guest’s `/dev/kvm` access level separately from the outer QEMU monitor result. An absent or restricted device is a valid observation. Even an accessible device needs a separate nested guest boot to prove acceleration.
+
+Look for `verified active KVM via QMP` and an elapsed time for each stage, then `Desktop offline KVM installation and recovery passed`. Each interval covers guest launch through shutdown. ISO checksum verification and the final disk check happen outside those intervals. The test rechecks the ISO after every stage and discards its temporary disk, screenshots and console output. Keep any troubleshooting details private. This is a test of Blasto OS as a guest on Linux. Running VMs inside Desktop is a [separate test](#optional-graphical-management).
+
 ### GitHub runner
 
 To try the live and installed Core checks on a disposable GitHub runner, choose **Actions → Test Blasto OS → Run workflow** on `main` with `amd64` and `kvm`. The host downloads build inputs. Both live boots and all five installation and recovery stages run offline. The hosted runner must expose a KVM device. If the ordinary account lacks access, the manual workflow can run the preflight, live and installation commands under the same non-root user with the device’s existing `kvm` group. In that case, non-interactive sudo starts only `/usr/bin/setpriv`. It sets the original user ID and verified device group, clears supplementary groups and capabilities, resets the environment and prevents privilege gains before invoking Python. If this step fails, the test stops. ISO construction and checksum checks run with the usual account. The workflow leaves group membership and device permissions intact. A failed preflight stops the test before the ISO build. Local checks never request a group change.
+
+For [graphical installation](#install-and-recover-desktop-with-kvm), choose `desktop-kvm` in the same manual workflow on `main`. It checks access, builds a fresh standard Desktop ISO and verifies its two ordinary live boots using software emulation. Only the five subsequent stages use KVM. A failed preflight stops the run before building the ISO. No guest files are published.
 
 This verifies the specific Linux host and guest combination. A test on a CI runner cannot establish that an installed Blasto OS guest can host nested VMs. Check native virtualization, per-user libvirt sessions and graphical management on the intended machine separately.
 
@@ -92,13 +114,13 @@ This verifies the specific Linux host and guest combination. A test on a CI runn
 
 Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
 
-For ARM64, select `arm64` and either `tcg` or `kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
+For ARM64, select `arm64` and choose `tcg`, `kvm` or `desktop-kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
 
 The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.
 
 1. The runner builds [Blasto 0.8.0](https://github.com/blastoinc/blasto/tree/dab4e92e431bbdbcca9d6554e8181eace6c724bc) on ARM64 with Rust 1.90.0 and the locked dependencies. It checks the tag against the pinned commit before building and requires an ARM64 compiler executable. All generated Rust filenames and contents must match the reference digest.
 2. The runner checks executable headers and directly runs the **23 Blasto programs** built by [the tool build](scripts/build-tools) across 23 selected BlastoSpec operations. The added coverage includes accounts, encrypted home, disk selection, Docker installation choices, EFI recovery, kernel menus, firmware advice and both read-only reports. Each operation must pass and directly launch every program on its [fixed list](tests/arm_host.py). Look for `Native ARM64 checks passed for 23 operations and 23 programs.` This step checks the programs independently of the VM boots.
-3. With `tcg`, the runner builds Core and checks two live optical boots under software emulation. With `kvm`, the runner first checks device access. When it succeeds, the runner builds Core, checks both ordinary boots and two live KVM boots, then runs the [five-stage installation and recovery test](#install-and-recover-core-with-kvm). Results from the first two steps remain visible even when preflight fails.
+3. With `tcg`, the runner builds Core and checks two live optical boots under software emulation. With `kvm`, the runner first checks device access. When it succeeds, the runner builds Core, checks both ordinary boots and two live KVM boots, then runs the [five-stage installation and recovery test](#install-and-recover-core-with-kvm). With `desktop-kvm`, the runner requires KVM access, builds Desktop and runs its ordinary live boots and the five accelerated stages. Results from the first two steps remain visible even when preflight fails.
 
 The command check observes Python's `subprocess.Popen` events during each suite. It retains only the names of directly invoked build outputs and clears the set between suites. A launch event precedes completion, so every measured BlastoSpec answer must pass separately. The test records no command arguments. Firmware tests use temporary signing keys and local package fixtures. No installation or disk write on the runner's system is requested by a guest command.
 
