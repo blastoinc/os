@@ -13,7 +13,6 @@ import subprocess
 import time
 
 import desktop_devices as devices
-import desktop_frame
 
 ROOT = Path(__file__).resolve().parents[1]
 VM = runpy.run_path(str(ROOT / "tests/install-vm.py"))
@@ -60,8 +59,8 @@ def interact(console, execute, shots, label, expected=None):
 
     if shots:
         screen = shots / f"{label}.ppm"
-        desktop_frame.capture(execute, screen)
-        devices.check_display(screen, (width, height), expected or (width, height))
+        original = shots / "initial.ppm" if label == "restored" else None
+        devices.capture_display(execute, screen, (width, height), expected or (width, height), original=original)
 
     def send(events):
         execute({"execute": "input-send-event", "arguments": {"events": events}})

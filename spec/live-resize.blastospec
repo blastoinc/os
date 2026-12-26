@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Verify changes to a single emulated screen, restore the initial mode and check the visible frame and guest input.",
   "inputs": {
-    "scenario": {"min":0,"max":26,"unit":"resize-case"}
+    "scenario": {"min":0,"max":37,"unit":"resize-case"}
   },
   "output": {"min":0,"max":1,"unit":"display-verified"},
   "examples": [
@@ -34,6 +34,17 @@
     {"id":"gtk-shape","rule":"Reject a GTK size that differs from the requested mode.","inputs":{"scenario":23},"expected":0},
     {"id":"empty-frame","rule":"Require visible content in the captured screen.","inputs":{"scenario":24},"expected":0},
     {"id":"partial-frame","rule":"Reject a truncated capture.","inputs":{"scenario":25},"expected":0},
-    {"id":"linked-frame","rule":"Require the actual captured file.","inputs":{"scenario":26},"expected":0}
+    {"id":"linked-frame","rule":"Require the actual captured file.","inputs":{"scenario":26},"expected":0},
+    {"id":"left-incomplete","rule":"Reject a visible window against an unpainted left side.","inputs":{"scenario":27},"expected":0},
+    {"id":"right-incomplete","rule":"Reject a visible window against an unpainted right side.","inputs":{"scenario":28},"expected":0},
+    {"id":"split-display","rule":"Reject a black and white split outside a colorful window.","inputs":{"scenario":29},"expected":0},
+    {"id":"repaint","rule":"Retry a partial refresh and keep the fully painted frame.","inputs":{"scenario":30},"expected":1},
+    {"id":"wrong-backdrop","rule":"Reject the wrong wallpaper samples after restoring the original mode.","inputs":{"scenario":31},"expected":0},
+    {"id":"same-backdrop","rule":"Verify the returned display against the original samples.","inputs":{"scenario":32},"expected":1},
+    {"id":"late-restoration","rule":"Wait for the original wallpaper even after a nonblank frame.","inputs":{"scenario":33},"expected":1},
+    {"id":"forty-matches","rule":"Allow eight changed samples out of 48.","inputs":{"scenario":34},"expected":1},
+    {"id":"thirty-nine-matches","rule":"Reject nine changed samples out of 48.","inputs":{"scenario":35},"expected":0},
+    {"id":"no-baseline","rule":"Refuse a return comparison against an empty background.","inputs":{"scenario":36},"expected":0},
+    {"id":"seven-colors","rule":"Require at least eight distinct colors on each side.","inputs":{"scenario":37},"expected":0}
   ]
 }

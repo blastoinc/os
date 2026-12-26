@@ -481,7 +481,7 @@ RUNNERS = {
         "scenario": span("cli-report-case", 30),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
     "live-resize": ("os.live.resize.v1", {
-        "scenario": span("resize-case", 26),
+        "scenario": span("resize-case", 37),
     }, span("display-verified", 1), lambda run, v: run("desktop-resize", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 40),

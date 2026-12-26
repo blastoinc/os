@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import desktop_devices as devices
 import desktop_devices_guest as guest
@@ -69,24 +70,58 @@ def transition(case):
 
 
 def screen_check(path, case):
-    pixels = bytes(range(256)) * 9
+    # Include enough color in the middle that the basic nonblank test alone would pass.
+    pixels = bytearray(bytes(range(256)) * 15)
+    header = b"P6\n40 32\n255\n"
+    good = header + pixels
+    baseline = None
+    if 31 <= case <= 36:
+        baseline = path / "original.ppm"
+        baseline.write_bytes(good if case != 36 else header + bytes(len(pixels)))
     if case == 24:
         pixels = bytes(len(pixels))
     if case == 25:
         pixels = pixels[:-1]
-    frame = path / "screen.ppm"
-    frame.write_bytes(b"P6\n32 24\n255\n" + pixels)
-    if case == 26:
-        link = path / "redirect.ppm"
-        link.symlink_to(frame)
-        frame = link
-    size = (24, 32) if case == 22 else (32, 24)
-    expected = (32, 25) if case == 23 else size
-    try:
-        devices.check_display(frame, size, expected)
-        return 1
-    except ValueError:
-        return 0
+    if case in (27, 28, 29, 30, 37):
+        for y in range(32):
+            if case != 28:
+                c = y % 7 if case == 37 else 0
+                pixels[y*120:y*120+30] = bytes([c]) * 30
+            if case not in (27, 37):
+                pixels[y*120+90:y*120+120] = b"\xff" * 30
+    if case in (31, 33, 34, 35):
+        for y in range(4, 4 + {31: 24, 33: 24, 34: 8, 35: 9}[case]):
+            pixels[y*120:y*120+30] = bytes([y]) * 30
+    target = path / "screen.ppm"
+    target.write_bytes(b"previous result")
+    size = (32, 40) if case == 22 else (40, 32)
+    expected = (40, 33) if case == 23 else size
+    calls = 0
+
+    def draw(request):
+        nonlocal calls
+        calls += 1
+        frame = Path(request["arguments"]["filename"])
+        assert request["execute"] == "screendump" and frame.parent.parent == path.resolve()
+        if case == 26:
+            frame.symlink_to(target)
+        elif case in (30, 33) and calls == 2:
+            frame.write_bytes(good)
+        else:
+            frame.write_bytes(header + pixels)
+
+    with patch("desktop_frame.time.sleep") as delay:
+        try:
+            devices.capture_display(draw, target, size, expected, original=baseline)
+        except (ValueError, RuntimeError):
+            assert target.read_bytes() == b"previous result"
+            assert calls == (0 if case in (23, 36) else 16)
+            return 0
+        finally:
+            assert delay.call_count == max(0, calls - 1)
+    assert calls == (2 if case in (30, 33) else 1)
+    assert target.read_bytes() == (good if calls == 2 else header + pixels)
+    return 1
 
 
 def measure(case):

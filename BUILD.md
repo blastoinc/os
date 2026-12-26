@@ -271,7 +271,7 @@ python3 tests/desktop-devices.py amd64 --resize
 python3 tests/desktop-devices.py arm64 --resize
 ```
 
-The test clicks an input field, types a word and submits it in the initial mode, at 800 × 600 and after restoring the original resolution. Each time, the QEMU frame must be complete and nonblank and its size must match the GTK root window. The guest checks the active X11 output after each change. If input fails at the smaller size, the guest attempts to restore the original mode before exiting. A failed assertion stops the test. A forced VM shutdown discards the session.
+The test clicks an input field, types a word and submits it in the initial mode, at 800 × 600 and after restoring the original resolution. Each time, the QEMU frame must be complete and nonblank and its size must match the GTK root window. A window or panel can appear on an unfinished background. The test samples both sides of the stock wallpaper and waits for at least eight distinct colors on each side. On return, at least 40 of 48 samples must match the original. It tries up to 16 captures a second apart. The guest checks the active X11 output after each change. If input fails at the smaller size, the guest attempts to restore the original mode before exiting. A failed assertion stops the test. A forced VM shutdown discards the session.
 
 The same live ISO and HDA checks apply. The three screen captures stay next to the private log. A successful guest mode change leaves automatic resizing by the host window and vendor guest tools unverified.
 

@@ -7,14 +7,43 @@ import wave
 import desktop_frame
 
 
-def check_display(frame, size, expected):
-    """Match a nonblank QEMU framebuffer to the GTK root and the requested mode."""
-    if size != expected or not desktop_frame.painted(frame):
-        raise ValueError("Unexpected or blank guest display")
+def backdrop(frame, size):
+    """Sample both sides of the stock Blasto wallpaper, clear of the entry and panel."""
+    width, height = size
     with frame.open("rb") as image:
-        image.readline(16)
-        if image.readline(32) != f"{size[0]} {size[1]}\n".encode():
-            raise ValueError("QEMU and the guest disagree on the display size")
+        if (image.readline(16) != b"P6\n" or image.readline(32) != f"{width} {height}\n".encode()
+                or image.readline(16) != b"255\n"):
+            return ()
+        start = image.tell()
+        samples = []
+        for x in (width // 11, width * 10 // 11):
+            side = []
+            for n in range(4, 28):
+                y = height * n // 32
+                image.seek(start + 3 * (y * width + x))
+                side.append(image.read(3))
+            # A panel and the input window can be visible on an unfinished black or white desktop.
+            if len(set(side)) < 8 or any(len(rgb) != 3 for rgb in side):
+                return ()
+            samples.extend(side)
+        return tuple(samples)
+
+
+def capture_display(execute, target, size, expected, *, original=None):
+    if size != expected:
+        raise ValueError("GTK reports an unexpected resolution")
+    reference = None
+    if original is not None:
+        reference = backdrop(original, size)
+        if not reference:
+            raise ValueError("No baseline for the restored mode")
+
+    def ready(frame):
+        colors = backdrop(frame, size)
+        # Let the cursor or small transient overlay obscure a few samples.
+        return colors and (reference is None or sum(a == b for a, b in zip(colors, reference)) >= 40)
+
+    desktop_frame.capture(execute, target, confirm=ready)
 
 
 def pointer(width, height, x, y):
