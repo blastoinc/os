@@ -73,6 +73,7 @@ import windows_kit_fixture
 import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
+import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
 
@@ -379,6 +380,9 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "vm-desktop-frame": ("os.vm.desktop-frame.v1", {
+        "scenario": span("desktop-frame-case", 22),
+    }, span("desktop-frame-result", 2), lambda run, v: run("desktop-frame", v["scenario"])),
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
@@ -536,6 +540,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "desktop-frame":
+            return desktop_frame_fixture.measure(*args)
         if tool == "firmware":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return firmware_fixture.measure(target, policy, *args)

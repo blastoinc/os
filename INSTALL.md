@@ -250,6 +250,8 @@ python3 tests/install-vm.py arm64 --storage scsi
 # Use a fresh directory for each test. Keep both matching ISOs and checksums.
 python3 tests/install-vm.py arm64 --profile desktop --gui --storage nvme
 python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme
+python3 tests/install-vm.py amd64 --profile desktop --gui --storage sata
+python3 tests/install-vm.py arm64 --profile desktop --storage scsi
 ```
 
 The [firmware check](tests/firmware-storage.py) puts a standalone GRUB marker on a temporary EFI partition and tries each controller without an ISO or network. A difference from the [recorded results](RESULTS.md#starting-and-recovering-from-a-virtual-disk) requires investigation. It never changes installer policy.

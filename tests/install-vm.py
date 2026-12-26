@@ -23,6 +23,7 @@ import install_usb
 import online_upgrade
 import encrypted_home
 import common_guest
+import desktop_frame
 import trial_browser
 import storage
 import docker_recovery
@@ -277,13 +278,11 @@ def type_owner(console, execute, password, failure):
 def desktop_login(console, execute, password, failure, capture, link, common_phase=None):
     type_owner(console, execute, password, failure)
     desktop_ready(console, failure)
-    try:
-        if common_phase:
-            common_guest.welcome(console, common_phase, failure)
-        if link:
-            trial_browser.check(console, link, failure, execute)
-    finally:
-        execute({"execute": "screendump", "arguments": {"filename": str(capture)}})
+    if common_phase:
+        common_guest.welcome(console, common_phase, failure)
+    if link:
+        trial_browser.check(console, link, failure, execute)
+    desktop_frame.capture(execute, capture)
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
