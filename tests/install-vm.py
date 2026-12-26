@@ -337,6 +337,13 @@ def authenticate(console, password, failure):
     console.wait(b"BLASTO_ADMIN_OK")
 
 
+def require_clean_packages(console, failure):
+    # A failed audit can have empty stdout. Require success before checking its report.
+    console.send(b'audit=$(dpkg --audit) && test -z "$audit" && '
+                 b"printf 'BLASTO_%s_OK\\n' DPKG" + failure)
+    console.wait(b"BLASTO_DPKG_OK")
+
+
 def package_test(console, folder, phase, failure):
     data = (ROOT / "tests/installed-update").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -611,10 +618,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     b'test ! -e /usr/lib/blasto-live && test ! -e /usr/bin/blasto-installer && '
                     b'test -x /usr/sbin/blasto-checkpoint && test -x /usr/lib/blasto/transaction && '
                     b'apt-config dump | grep -qF "/usr/sbin/blasto-checkpoint --apt" && '
-                    b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && '
-                    b'test -z "$(dpkg --audit)" && blasto-status && ' + state +
+                    b'test "$(id -un)" = blasto && test "$(hello)" = "Hello, world!" && blasto-status && ' + state +
                     product_checks(arch, apps, link) + b"printf 'BLASTO_%s_OK\\n' INSTALLED"
                 )
+                require_clean_packages(console, failure)
                 console.send(checks + failure)
                 console.wait(b"BLASTO_INSTALLED_OK")
                 if unlock:

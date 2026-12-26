@@ -12,6 +12,7 @@ import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
+import guest_audit_fixture
 import storage_fixture
 import network_fixture
 import online_upgrade_fixture
@@ -534,6 +535,10 @@ RUNNERS = {
     "live-cpu-model": ("os.live.cpu-model.v1", {
         "scenario": span("cpu-model-case", 36),
     }, span("cpu-model-result", 5), lambda run, v: run("cpu-model", v["scenario"])),
+    "guest-audit": ("os.vm.package-audit.v1", {
+        "path": span("guest-audit-path", 7),
+        "response": span("guest-audit-response", 3),
+    }, span("guest-audit-result", 1), lambda run, v: run("guest-audit", v["path"], v["response"])),
     "nested-packages": ("os.vm.nested-packages.v1", {
         "scenario": span("nested-packages-case", 8),
     }, span("nested-packages-result", 1), lambda run, v: run("nested-packages", v["scenario"])),
@@ -743,6 +748,8 @@ def measure(path, target, *, launches=None):
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
             return live_cpu_fixture.exercise(target, *args)
+        if tool == "guest-audit":
+            return guest_audit_fixture.measure(target, *args)
         if tool == "nested-packages":
             return nested_kvm_fixture.packages(target, *args)
         if tool == "nested-kvm":

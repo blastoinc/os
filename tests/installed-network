@@ -57,7 +57,8 @@ PY
     done
     echo BLASTO_NET_SOURCES
     sudo -n apt-get -s upgrade >/dev/null
-    [[ -z $(dpkg --audit) ]]
+    audit=$(dpkg --audit)
+    [[ -z $audit ]]
     echo BLASTO_NET_SIMULATION
 fi
 echo BLASTO_NET_PASSED

@@ -105,6 +105,7 @@ def recover(console, key):
 
 def guest(console, password, restored):
     VM["authenticate"](console, password, FAIL)
+    VM["require_clean_packages"](console, FAIL)
     sentinel = (b"test ! -e /etc/blasto-marker && test -e ~/keep" if restored else
                 b"sudo -n touch /etc/blasto-marker && touch ~/keep")
     console.send(b'test -f /etc/growroot-disabled && test -f /etc/cloud/cloud-init.disabled && '
@@ -113,7 +114,7 @@ def guest(console, password, restored):
                  b'test "$(findmnt -nro FSROOT -M /home)" = /@home && '
                  b'sudo -n test -s /boot/efi/EFI/Blasto/chooser.efi && '
                  b'test ! -e /usr/lib/blasto-live && test ! -e /usr/bin/blasto-install && '
-                 b'test ! -e /etc/sudoers.d/blasto-live && test -z "$(dpkg --audit)" && ' +
+                 b'test ! -e /etc/sudoers.d/blasto-live && ' +
                  sentinel + b" && printf 'BLASTO_%s_OK\\n' SYSTEM" + FAIL)
     console.wait(b"BLASTO_SYSTEM_OK")
 

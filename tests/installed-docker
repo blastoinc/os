@@ -56,7 +56,8 @@ DEBS
     sudo -n umount "$work/media"
     sudo -n systemctl enable --now docker.service
 fi
-[[ -z $(dpkg --audit) ]]
+audit=$(dpkg --audit)
+[[ -z $audit ]]
 for _ in {1..120}; do
     if systemctl is-active --quiet docker.service && [[ -S /run/docker.sock ]]; then break; fi
     sleep 1

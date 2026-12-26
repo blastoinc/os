@@ -14,7 +14,9 @@ state=/usr/share/blasto-recovery-test/version
 if [[ ${1:?} == restored ]]; then
     sha256sum --check --strict "$HOME/status.before"
     [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
-    [[ -z $(dpkg --audit) && ! -e /var/tmp/blasto-after-snapshot ]]
+    audit=$(dpkg --audit)
+    [[ -z $audit ]]
+    [[ ! -e /var/tmp/blasto-after-snapshot ]]
     if [[ -f $HOME/check-displaced ]]; then
         # Inspect only the retained root on this disposable disk. Never
         # start a program from the interrupted system.
@@ -85,7 +87,9 @@ apt_install() {
 }
 apt_install 1 >"$work/first.log" 2>&1 || { cat "$work/first.log"; exit 1; }
 grep -F 'Blasto checkpoint ' "$work/first.log"
-[[ $(cat "$state") == 1 && -z $(dpkg --audit) ]]
+[[ $(cat "$state") == 1 ]]
+audit=$(dpkg --audit)
+[[ -z $audit ]]
 sha256sum /var/lib/dpkg/status > "$HOME/status.before"
 if [[ $mode == power-loss ]]; then
     # First try the same upgrade with too little data space. Only reserve
@@ -106,7 +110,9 @@ if [[ $mode == power-loss ]]; then
     [[ $remaining -gt 0 && $remaining -lt 512 ]]
     sha256sum --check --strict "$HOME/status.before"
     [[ $(cat "$state") == 1 && $(dpkg-query -W -f='${Version}' "$name") == 1 ]]
-    [[ ! -e /var/tmp/blasto-after-snapshot && -z $(dpkg --audit) ]]
+    [[ ! -e /var/tmp/blasto-after-snapshot ]]
+    audit=$(dpkg --audit)
+    [[ -z $audit ]]
     [[ $(sudo -n btrfs subvolume list -r /) == "$before" ]]
     rm -- "$work/reserve"
     sync -f "$work"
