@@ -54,7 +54,7 @@ def exercise(arch, scenario):
             path.symlink_to("other", target_is_directory=True)
         if scenario in (12, 13, 14):
             (early / {12: "extra.deb", 13: "blasto-stack", 14: "Extra.AppImage"}[scenario]).touch()
-        if 15 <= scenario <= 19 or scenario == 27:
+        if 15 <= scenario <= 19 or scenario in (27, 31):
             if scenario != 27:
                 env["BLASTO_INCLUDE_DOCKER"] = "1"
             folder = media / "docker-packages"
@@ -71,6 +71,23 @@ def exercise(arch, scenario):
                 file.unlink()
                 file.symlink_to("SHA256SUMS")
             if scenario == 19:
+                file.rename(folder / f"{name}_1_i386.deb")
+        if 30 <= scenario <= 36:
+            if scenario != 36:
+                env["BLASTO_INCLUDE_ENCRYPTION"] = "1"
+            folder = media / "home-packages"
+            folder.mkdir()
+            (folder / "SHA256SUMS").touch()
+            for name in sorted(main.__globals__["HOME"]):
+                file = folder / f"{name}_1_{arch}.deb"
+                file.touch()
+            if scenario == 32:
+                (folder / f"stack-installer_1_{arch}.deb").touch()
+            if scenario in (33, 34):
+                file.unlink()
+            if scenario == 34:
+                file.symlink_to("SHA256SUMS")
+            if scenario == 35:
                 file.rename(folder / f"{name}_1_i386.deb")
         if scenario == 26:
             (media / "vmlinuz").rename(root / "old")

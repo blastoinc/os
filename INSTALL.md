@@ -2,7 +2,7 @@
 
 Use the [live ISO](BUILD.md#live-iso) for your guest CPU. Choose Desktop to use a mouse or keyboard, or Core for the console. Both include the same terminal installer and offline recovery. A live session is temporary. Setup starts only when you open it.
 
-**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. These builds have no disk encryption or Secure Boot support. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
+**Development preview.** Use a private, isolated VM and one new virtual disk. Keep host disks, shared folders and personal data detached. The live session signs in automatically. An installed system asks for a local administrator password by default. Standard media leave the disk unencrypted. Special builds can [encrypt the home folder](#optional-encrypted-home). Secure Boot remains unqualified. [Host qualification](DOWNLOADS.md) is pending. The EFI loader currently selects the kernel included during installation. Keep the recovery ISO and a separate backup.
 
 ![Reviewing a blank virtual disk on Debian ARM64 in QEMU](evidence/arm64/installer.png)
 
@@ -18,6 +18,10 @@ Use the [dual-boot development guide](WINDOWS.md) for a Windows VM on the same d
 For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS.md#guest-storage-controllers) lacks the VMware PVSCSI driver.
 
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
+
+### Power settings during sign-in
+
+On a recognized VM without a battery, power supply or lid, Desktop uses [session defaults](desktop/vm-power.conf) to keep LXQt power notices from covering the installer or app guide. Idle monitoring stays on. The [login check](desktop/vm-power) runs on the current machine, so a laptop or a VM with a power device keeps normal detection. Your own LXQt settings have priority. These defaults do not change the host or turn off other notifications.
 
 ### Inspect a VM before setup
 
@@ -38,7 +42,7 @@ Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logi
 | No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
-For a [host qualification](DOWNLOADS.md#parallels-setup-to-qualify) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
+For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
 
@@ -81,6 +85,25 @@ blasto-install --docker
 
 Docker needs a local owner password. Setup verifies the packages, dependencies and storage before writing. The system service starts at boot. Use `blasto-docker` for a local status report and `sudo docker version` to check the daemon. The owner stays out of the privileged docker group.
 
+### Optional encrypted home
+
+On a [storage-enabled ISO](BUILD.md#build-with-encrypted-home), select **Encrypt my home folder with LUKS2** when reviewing a new 12–128 GiB virtual disk. The option starts off. It requires a local administrator and a separate unlock passphrase. The system reserves two thirds of the disk in whole MiB for Btrfs. After EFI and partition overhead, the remaining space holds the encrypted home filesystem. A 12 GiB test disk gives the system 8 GiB and home just under 4 GiB before filesystem overhead.
+
+![Simulated disk review with encrypted home selected and Docker left off](evidence/amd64/encrypted-home.png)
+
+**Only files stored under `/home` are encrypted at rest.** System files, account records, EFI, logs, Docker data and any copies outside that filesystem remain unencrypted. An untrusted host or modified boot files can compromise the guest. Keep separate backups and use disposable VMs without personal data for these tests.
+
+In the live terminal, run the following commands to review the layout and then request it.
+
+```sh
+blasto-install --preview --encrypt-home
+blasto-install --encrypt-home
+```
+
+The confirmation phrase now ends in `HOME`. Choose a separate passphrase of 15–128 printable US keyboard characters with no leading or trailing spaces. Use both hidden unlock fields. An empty first entry in the terminal cancels setup. Neither the login password nor a Blasto account can unlock this volume. **There is no recovery key in this preview. Losing the passphrase can mean losing all home files.**
+
+After ejecting the ISO, unlock the volume at startup and then sign in as `blasto` using your login password. Use `findmnt /home` to check the separate Btrfs mount and `df -h /home` to check its free space. The system disk budget covers the root filesystem and EFI. A [system rollback](RECOVERY.md#encrypted-home-and-rollback) leaves the home volume locked until the next installed boot.
+
 ### Local sign-in
 
 ![Local sign-in in the amd64 QEMU graphical installer, before entering a password](evidence/amd64/local-login.png)
@@ -99,7 +122,7 @@ The [native policy](src/install-action.blasto) and privileged live service are s
 
 Setup keeps the verified disk open exclusively through unmount and flush. Partitioning and formatting use a temporary Linux loop device backed by that open handle. The installer checks the kernel disk sequence, device number and capacity and stops on a detected change. Never swap a disk during setup. Recovery uses the same binding and checks the filesystem UUID before mounting.
 
-**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), prepares the boot menu and verifies a read-only checkpoint. Setup checks the installed boot files against the checkpoint and flushes the Btrfs filesystem before putting the UEFI loader on the EFI partition. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
+**After confirmation, keep the VM running.** Setup writes a GPT, a 128 MiB FAT EFI partition and a Btrfs system partition. Selecting encrypted home also creates a third partition for LUKS2. It copies the read-only base, sets up the [subvolumes](RECOVERY.md#disk-layout), prepares the boot menu and verifies a read-only checkpoint. Setup checks the installed boot files against the checkpoint and flushes the Btrfs filesystem before putting the UEFI loader on the EFI partition. If interrupted, preserve the failed disk for inspection and attach a different new disk for another attempt.
 
 Shut down, detach the ISO and boot the installed disk. Run `blasto-status`, `findmnt /` and `dpkg --audit`. Look for Btrfs mounted from `@root` and a clean package audit. The privileged live installer is absent on the installed system.
 
@@ -133,7 +156,7 @@ These estimates are for a fresh installation, rounded to the nearest MiB. Each r
 | Desktop · Firefox ESR | Already installed | Included | Already installed | Included |
 | Desktop · Chromium | 120 MiB | 389 MiB | 113 MiB | 386 MiB |
 | Desktop · GNOME Web | 73 MiB | 283 MiB | 67 MiB | 283 MiB |
-| Desktop · all 16 optional apps | 538 MiB | 2,071 MiB | 499 MiB | 2,057 MiB |
+| Desktop · all 16 optional apps | 537 MiB | 2,071 MiB | 499 MiB | 2,056 MiB |
 | Core · all 5 optional apps | 27 MiB | 128 MiB | 26 MiB | 131 MiB |
 
 Allow extra space for package indexes, temporary downloads, application data and future updates. These [APT estimates](RESULTS.md#package-estimates) use Debian 13.8. Your package versions and the security updates available at install time can change the totals.
@@ -216,18 +239,22 @@ These commands attach no host USB devices. They do not qualify physical flash dr
 
 ## Test a storage controller
 
-On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first. Keep its verified GRUB package in the cache. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
+On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first and keep its verified GRUB package in the cache. For Desktop, build the matching Desktop ISO too. Leave each `.iso.sha256` file alongside its ISO. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
 
 ```sh
 python3 tests/firmware-storage.py amd64
 python3 tests/firmware-storage.py arm64
 python3 tests/install-vm.py amd64 --storage nvme
 python3 tests/install-vm.py arm64 --storage scsi
+
+# Use a fresh directory for each test. Keep both matching ISOs and checksums.
+python3 tests/install-vm.py arm64 --profile desktop --gui --storage nvme
+python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme
 ```
 
 The [firmware check](tests/firmware-storage.py) puts a standalone GRUB marker on a temporary EFI partition and tries each controller without an ISO or network. A difference from the [recorded results](RESULTS.md#starting-and-recovering-from-a-virtual-disk) requires investigation. It never changes installer policy.
 
-Use `--storage virtio`, `--storage nvme` or `--storage scsi` on either CPU. `scsi` selects VirtIO SCSI. Use `--storage sata` only on amd64. The runner rejects unsupported combinations before creating a disk. Each run installs Core offline with an owner, verifies the boot disk, restores the first Btrfs checkpoint and checks the disk again. The new controller choices require the specific QEMU model, transport, device name and test serial checked by [Blasto](src/storage-action.blasto). A matching controller alone never permits installation.
+Use `--storage virtio`, `--storage nvme` or `--storage scsi` on either CPU. `scsi` selects VirtIO SCSI. Use `--storage sata` only on amd64. The runner rejects unsupported combinations before creating a disk. Each run installs offline with a local owner, verifies the boot disk, restores the first Btrfs checkpoint using Core and checks the disk again. Core uses a 4 GiB test disk. The Desktop storage test uses a 24 GiB disk and 4 GiB of RAM. Omit `--gui` to run the Desktop terminal installer. Both Desktop paths check that Common Apps opens at first login, stays closed after restore and can then be opened manually. The runner checks the ISO digests before and after testing. The new controller choices require the specific QEMU model, transport, device name and test serial checked by [Blasto](src/storage-action.blasto). A matching controller alone never permits installation.
 
 ## Test the installed network
 

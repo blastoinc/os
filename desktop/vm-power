@@ -1,0 +1,24 @@
+#!/bin/sh
+# Output an extra LXQt settings directory for this login only. Never use the
+# build machine's hardware or a permanent home setting to disable a watcher.
+set -eu
+[ "$#" -eq 3 ] || exit 1
+case "$1" in
+    qemu|kvm|vmware|parallels|microsoft|oracle) ;;
+    *) exit 1 ;;
+esac
+
+[ -d "$2/class" ] && [ -d "$3/self" ] || exit 1
+for devices in "$2/class/power_supply" "$3/acpi/button/lid"; do
+    if [ -e "$devices" ] || [ -L "$devices" ]; then
+        [ -d "$devices" ] && [ -r "$devices" ] && [ -x "$devices" ] || exit 1
+        for path in "$devices"/*; do
+            if [ -e "$path" ] || [ -L "$path" ]; then exit 1; fi
+        done
+    fi
+done
+
+# Keep user preferences and the configuration search order from startlxqt.
+# liblxqt creates a marker file even when no preferences were saved.
+# Qt always checks existing user keys before these system defaults.
+printf '%s\n' "${XDG_CONFIG_DIRS:-/etc:/etc/xdg:/usr/share}:/usr/share/blasto/vm-defaults"

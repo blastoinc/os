@@ -28,6 +28,12 @@ The [live test](scripts/vm) runs both virtual CPUs on one QEMU TCG thread. Earli
 
 These tests do not qualify Secure Boot, physical media or other hypervisors. Keep these development images local.
 
+### Desktop power notices
+
+On December 25, 2026 UTC, we tested the [VM power defaults](INSTALL.md#power-settings-during-sign-in) on new x86-64 and ARM64 QEMU Desktop builds. Neither virtual machine exposed a power supply or a lid. On both architectures the offline source boot and both subsequent live ISO boots started LXQt power management without writing its first-run key to the user's settings. The last configuration directory contained the VM defaults and idle monitoring remained enabled. Each live boot also rendered six distinct Common Apps activity icons.
+
+The fixture tests cover machines with a battery, an AC adapter or a lid. A separate x86-64 Qt settings test checked precedence with existing user settings. Physical laptops and the required commercial hypervisors still need direct tests.
+
 ### Native hosts and acceleration
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
@@ -163,6 +169,21 @@ On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-pr
 
 All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
 
+### Private previews with Common Apps
+
+On December 25, 2026 UTC, we made four new [VM preview ZIPs](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). Each ISO first passed two offline UEFI optical boots in QEMU. After packing, the tests reopened and extracted the ZIP, checked the file list and digests, and compared the extracted ISO byte for byte with the booted file. The two Desktop builds included the SVG loader and VM power defaults.
+
+| Edition | CPU | Build | ZIP bytes | ISO SHA-256 |
+| --- | --- | --- | ---: | --- |
+| Core | x86-64 | [7bd79f5](https://github.com/blastoinc/os/commit/7bd79f5bbe83f4fc32ec32d4e1e38a1d18c9f691) | 389,906,065 | `7609166dcc542e58169abf67a1ec6fc438d014e997c28d2f952fd7271ec93581` |
+| Core | ARM64 | [94f79e1](https://github.com/blastoinc/os/commit/94f79e1b91fa524cade0ebeddb6cef596d61de8d) | 409,734,798 | `7fc4c402fca01f4d52076afd34f15cfeb08214038de6b407f0271c07b8836813` |
+| Desktop | x86-64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 795,971,484 | `91a0dc9a3309e21428adaaff1fdcfa94b42af7814e45008807dd45286e1833bf` |
+| Desktop | ARM64 | [a17c043](https://github.com/blastoinc/os/commit/a17c0435a6be5c44b2c0d443f54b9d8d34632422) | 802,551,697 | `a8b3088c4c9bb43bde6534162633e7b299da3a0ab75345d33418bf8c49c53ce5` |
+
+Each Core ZIP listed 232 file checksums and each Desktop ZIP listed 471. We then ran the [new file check](release/preview.py) separately on the initrd read back from each archived ISO. All 30 installed Common Apps files matched the originals in contents, permissions, ownership and link count. The native catalogs had the expected ELF architecture. The [source recheck](release/INVENTORY.md#recheck-after-adding-common-apps) covers these builds and the two CLI containers.
+
+All four ZIPs are private and unsigned. Each contains the standard VM installer. Windows dual-boot media are separate. A successful local extraction cannot establish compatibility with a commercial hypervisor.
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
@@ -190,6 +211,28 @@ Two fresh Core builds from the pinned Debian inputs used `blasto-hw` 0.5.0-1. Ea
 | arm64 | Preview | Occupied | Passed | `fa26cf262bc33d458e1231592876f11d11abb7ce914f0d1cef42b9ca99d5c216` |
 
 Both runs checked the mounted root, separate home subvolume, EFI partition and NVMe driver before and after rollback. The final disk checks and media checksums passed. QEMU uses its own test disk rules. The commercial VM checks above still need direct testing on each host product.
+
+## Kernel driver files
+
+The [four private previews](#private-previews-with-common-apps) used Debian kernel package version `6.12.122-1`. On each architecture the Core and Desktop lists matched. The [file check](DOWNLOADS.md#inspect-a-local-kernel) compared each live kernel with its root copy and examined 50 driver names per ISO. For loadable modules it checked the CPU, kernel version and module name, then compared the early copy where present.
+
+| Selected driver names | amd64 | arm64 |
+| --- | --- | --- |
+| NVMe and SATA (`nvme`, `ahci`) | Early | Early |
+| VirtIO PCI | Built in | Built in |
+| VirtIO block and SCSI | Early | Early |
+| Hyper-V bus and storage | Early | Early |
+| VMware PVSCSI | Early | Absent |
+| VMware VMXNET3 and SVGA, Hyper-V network, DRM and keyboard | Module | Module |
+| Intel `i915` | Module | Absent |
+| `amdgpu`, `nouveau`, `xe` | Module | Module |
+| `iwlwifi`, `ath10k_pci`, `ath11k_pci`, `brcmfmac`, `mt7921e`, `rtw88_pci`, `rtw89_pci` | Module | Module |
+
+Read the full inventories for [Core amd64](evidence/drivers/core-amd64.json), [Core arm64](evidence/drivers/core-arm64.json), [Desktop amd64](evidence/drivers/desktop-amd64.json) and [Desktop arm64](evidence/drivers/desktop-arm64.json).
+
+**Try NVMe first on ARM64.** This kernel lacks VMware PVSCSI. Even an early driver cannot guarantee firmware will boot a particular disk. See the separate [QEMU controller trials](#guest-storage-controllers).
+
+**Physical Wi-Fi is unverified.** All four reports had an empty list of installed packages named `firmware-*`. Record the adapter model, required firmware, association and reconnection on each real computer. No device, physical GPU or commercial hypervisor passed a test just by appearing in the file inventory.
 
 ## Guest storage controllers
 
@@ -220,6 +263,19 @@ On December 25, 2026 UTC the [firmware test](https://github.com/blastoinc/os/com
 [Both NVMe runs](https://github.com/blastoinc/os/commit/ec218af91e1ca8d99e1199cf201447154f3eb094) passed after correcting the test to read the unpadded sector size. [AHCI on amd64](https://github.com/blastoinc/os/commit/ae2c8ef1f25b51e77808656b0b0e4117f1a791b9) and [VirtIO SCSI on arm64](https://github.com/blastoinc/os/commit/6f6ca569c173ba7b9a97e118688254085e4ee372) passed as well. These runs used the [earlier Core media](https://github.com/blastoinc/os/commit/6cfdf1c0eaad36554d3ce534134f39b38824b1e9). The current installer excludes the two configurations that reached the UEFI shell.
 
 The first amd64 SCSI installation booted but recovery refused the disk. A separate timing test observed a blank GPT label for the system partition before udev finished. Recovery now waits up to 30 seconds for the device queue before checking the parent, labels, filesystems and mount state. Missing metadata still blocks recovery. A [fresh amd64 SCSI install](https://github.com/blastoinc/os/commit/987ff86dc1cd9c8bef21a9a122f3b5b57c515791) with this change passed. The owner authenticated, the expected driver was present on both boots and the final image check found no errors. The firmware results apply only to the tested QEMU configurations. Mac, Windows and physical hardware still need direct tests.
+
+### Desktop on an NVMe disk
+
+On December 25–26, 2026 UTC, we extracted the [four private previews with Common Apps](#private-previews-with-common-apps) on Linux. The [storage trial](INSTALL.md#test-a-storage-controller) used two emulated CPUs, 4 GiB of RAM, one new 24 GiB NVMe disk and no network adapter. It drove the real graphical installer, signed in as the owner, restored the first checkpoint from the matching Core ISO and signed in again.
+
+| Guest | Live boot and setup | First disk boot | Core recovery | Restored disk boot | Total elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 16m 55s | 2m 35s | 1m 47s | 2m 02s | **23m 20s** |
+| ARM64 | 26m 02s | 3m 22s | 2m 30s | 3m 48s | **35m 45s** |
+
+Each disk boot checked the NVMe device, Btrfs mounts, EFI partition, user login and installed software. Common Apps appeared once on the first sign-in. It stayed closed after recovery and reopened on request. Both disk checks passed and the ISO digests stayed unchanged.
+
+These are single automated runs with QEMU TCG on a shared host. Timings include each guest startup and shutdown, with the final disk check in the total. Each duration was rounded independently. They exclude downloading and extracting the ZIPs. Measure [hands-on time separately](docs/VM-TRIALS.md) on Mac and Windows.
 
 ## Emulated Ethernet adapters
 
@@ -385,15 +441,53 @@ The preview inspection matched all 30 copies of the app guide files in those ISO
 
 For each CPU we also checked the 15 graphical launcher names from the native catalog against Debian 13.8’s signed `Contents` index. We verified package checksums, extracted each launcher and applied the guide’s file and entry checks in a temporary directory, using the extracting user as the test owner. All 30 files contained an `Exec` entry. The two bundled applications came from the Desktop build inputs. The others came from Debian main.
 
+### Install Chromium and open the shortcut
+
+On December 25, 2026 UTC, we started a disposable copy of each restored Desktop guest and used [Common Apps](INSTALL.md#choose-common-apps) to select **Browse the web**, **Chromium** and **Add to desktop**. The tests drove the GTK controls and approved the package prompt through the LXQt authorization agent. Debian's signed packages came from the read-only test disk. Both VMs remained offline.
+
+We checked `chromium` 156.0.8078.79-1~deb13u1 with `dpkg --verify`, checked package consistency and verified the user's executable shortcut matched Debian's launcher byte for byte. The temporary package cache contained no files. We removed the test source, used `gio launch` on the shortcut and verified the Chromium window title on a local HTML page. Both disposable disks passed `qemu-img check`. This tests the installed launcher and browser. It does not measure internet performance.
+
+An earlier ARM64 run reached the authorization prompt but timed out before confirming the installation. We repeated the graphical step from a clean copy of the previously restored system with more time for keyboard input and installation.
+
+### Install htop from Debian online
+
+On December 25, 2026 UTC, we ran [the connected test](INSTALL.md#run-the-internet-test-on-github) with `package_check=apps` at [fb8df88](https://github.com/blastoinc/os/commit/fb8df882ac06a220bf3fbc9e0e23963ca841191f). Each Core VM used the owner CLI, cancelled the first installation, installed htop from Debian on the next attempt and checked the APT checkpoint. After a Btrfs restore and reboot, each VM had the original packages and retained the owner's home files. Both guests verified public DNS, HTTPS, signed package indexes and an upgrade simulation before and after recovery.
+
+| Core guest and job log | Installation ISO SHA-256 |
+| --- | --- |
+| [x86-64](https://github.com/blastoinc/os/actions/runs/51848623224/job/160295961380) | `a18b8113d5bff61da8e46780b8ca03a1b6be787fb0701431c2bda52b721b208d` |
+| [ARM64](https://github.com/blastoinc/os/actions/runs/51848633447/job/160295993518) | `7804749967290ae59200725b88434798491f85d2527770f7d5c36c33cf55c136` |
+
 ### Package estimates
 
 We simulated APT with the package lists from each new image and Debian 13.8 main for that CPU. Each missing catalog app resolved on its own and all missing apps resolved together, with no removals and no recommended extras. The [size table](INSTALL.md#how-much-space-to-allow) sums Debian’s archive sizes and the declared installed sizes of new packages. It excludes package indexes, file system overhead and the existing installation. The estimate uses one signed main index. Normal online setup also reads updates and security.
 
-These checks do not establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
+We repeated the Desktop calculation with the [SVG loader](vm/desktop.packages) for the six activity icons. The 16 optional choices together required 359 new packages on x86-64 and 357 on ARM64. Debian reported 537.4 MiB to download and 2,071.1 MiB to install on x86-64, and 498.7 MiB and 2,056.2 MiB respectively on ARM64.
+
+The package estimates alone cannot establish that every app launches, that a public mirror is reachable or that a commercial VM host is supported.
 
 ## Encrypted storage package checks
 
 On December 25, 2026 UTC, the [package preparation checks](BUILD.md#encrypted-storage-packages) passed for both Trixie architectures. The three archives totaled 930,800 bytes for amd64 and 893,180 bytes for arm64. Both sets contained `cryptsetup-bin` and `libcryptsetup12` at `2:2.7.5-2` with `systemd-cryptsetup` at `257.13-1~deb13u1`. All six files matched the signed Debian index and passed the independent checksum readback. These are host package checks. They do not exercise storage encryption, account login or recovery.
+
+## Encrypted home installation
+
+On December 25, 2026 UTC, both Core terminal installers created a password-protected owner and a separate LUKS2 home volume on a fresh 12 GiB QEMU disk. Each guest prompted for the unlock passphrase before the owner password, accepted a fresh administrator authentication and created a new system checkpoint. The tests verified the Btrfs mount, the mapper device and its backing partition, the volume identifiers and package state. The two credentials were generated independently and neither appeared in the serial output.
+
+The Core recovery environment restored the initial system while the home volume stayed locked. Each installed guest then accepted the original credentials, kept a file in the user's home, matched the recorded mount and unlock configuration and created another checkpoint. Both virtual disks passed an offline image check.
+
+An earlier amd64 setup stopped before formatting home because the mapper check relied on a parent name missing from the device listing. The successful runs verified the device numbers and the kernel's mapping and backing device information instead. These checks cover [encrypted home](RECOVERY.md#encrypted-home-and-rollback) in the virtual installer. The system, EFI, logs and Docker storage remain unencrypted.
+
+Both Desktop installers then passed the same test on new 12 GiB QEMU disks using the graphical interface. Each selected encrypted home, Docker and optional apps. The owner could cancel service setup and retry a client download without repeating the completed service step. The installed and restored systems verified the home mapping, the saved file and package state. Neither test unlocked home during system recovery. All four disks passed `qemu-img check` after shutdown.
+
+| Storage-enabled private test ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `73682b154e7b03ab8a02ece25f2827303239e95ab803c14a6bfc716965663231` |
+| Core arm64 | `45f6d221c3e2b01f34087e4817ecd0d2e07603a33a6b3bce34cd9a335c34c95e` |
+| Desktop amd64 | `a92276c0948b8bfe032a15557bdc8cff14cb3ef9b5854a5c7546ccccbb0bcca7` |
+| Desktop arm64 | `22e5b61320383d98cb01a9fc9eaf2743a8fe62a9122d16f563a2640088f9a13f` |
+
+The Core images used [6a280f6](https://github.com/blastoinc/os/commit/6a280f65ea1952531a7259b038d51f6bd0f926e9). The Desktop images used [6d89616](https://github.com/blastoinc/os/commit/6d89616a09a6a9883449e814493b3d4252c8ca78) with an isolated HTTPS service and signed test packages. The test never enrolled an account or started a commercial trial. Standard preview ZIPs remain unencrypted. No Windows reservation, physical disk or commercial VM host was tested here.
 
 ## Installed upgrade recovery
 

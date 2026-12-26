@@ -67,7 +67,8 @@ def verify_source(text, profile, arch, packages, version):
         identity.add("LOGO=blasto-os")
         required = {"python3-gi": arch, "gir1.2-gtk-3.0": arch, "firefox-esr": arch,
                     "qtxdg-tools": arch, "desktop-file-utils": arch, "xdg-utils": "all",
-                    "pkexec": arch, "xdg-user-dirs": arch}
+                    "pkexec": arch, "xdg-user-dirs": arch, "adwaita-icon-theme": "all",
+                    "librsvg2-common": arch}
         for key, cpu in required.items():
             if not any(row.startswith(key + "\t") and row.endswith("\t" + cpu)
                        for row in packages.splitlines()):

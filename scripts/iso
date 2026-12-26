@@ -7,7 +7,10 @@ arch=${1:?usage: scripts/iso amd64|arm64 core|desktop}
 profile=${2:?choose core or desktop}
 [[ $# == 2 || ( $# == 3 && $3 == --windows ) ]] || { echo 'Expected [--windows]' >&2; exit 2; }
 mode=blank
-if [[ $# == 3 ]]; then mode=windows; fi
+if [[ $# == 3 ]]; then
+    [[ ! -v BLASTO_INCLUDE_ENCRYPTION ]] || { echo 'Encrypted home requires a blank virtual disk.' >&2; exit 2; }
+    mode=windows
+fi
 case "$arch" in
     amd64) efi=x86_64-efi; boot=BOOTX64.EFI; port=ttyS0 ;;
     arm64) efi=arm64-efi; boot=BOOTAA64.EFI; port=ttyAMA0 ;;
@@ -65,6 +68,7 @@ test -s "$work/iso/blasto/vmlinuz"
 python3 live/modules.py "$raw/root.img" "$version" "$work/early/modules"
 installer/stage "$arch" "$work/early" "$profile" "$mode"
 scripts/media-engine "$arch" "$work"
+scripts/media-home "$arch" "$work"
 install -m755 live/init "$work/early/init"
 install -m755 "$cache/usr/bin/busybox" "$work/early/bin/"
 ln -s busybox "$work/early/bin/sh"

@@ -37,6 +37,8 @@ import development_fixture
 import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
+import home_setup_fixture
+import home_recovery_fixture
 import recovery_fixture
 import power_update_fixture
 import restore_interruption_fixture
@@ -44,6 +46,7 @@ from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
 import controller_fixture
+import vm_power_fixture
 import ethernet_fixture
 import branding
 import exports
@@ -59,6 +62,7 @@ import download_fixture
 import signing_fixture
 import windows_signing_fixture
 import preview_fixture
+import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
 import install_usb_fixture
@@ -265,7 +269,7 @@ RUNNERS = {
         "consent": span("stack-consent", 4),
     }, span("stack-action", 10), stack_action),
     "apps-setup-download": ("os.apps.setup-download.v1", {
-        "scenario": span("setup-download-case", 39),
+        "scenario": span("setup-download-case", 48),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
         "scenario": span("services-case", 41),
@@ -280,7 +284,7 @@ RUNNERS = {
         "scenario": span("product-transfer-case", 26),
     }, span("product-transfer-result", 4), lambda run, v: run("product-feed", v["scenario"] + 42)),
     "apps-media": ("os.apps.media.v1", {
-        "scenario": span("app-media-case", 29),
+        "scenario": span("app-media-case", 36),
     }, span("app-media-result", 1), lambda run, v: run("app-media", v["scenario"])),
     "apps-qualification": ("os.apps.qualification.v1", {
         "scenario": span("qualification-case", 28),
@@ -291,6 +295,9 @@ RUNNERS = {
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
+    "recovery-encrypted-home": ("os.recovery.encrypted-home.v1", {
+        "scenario": span("protected-case", 45),
+    }, span("protected-outcome", 5), lambda run, v: home_recovery_fixture.exercise(v["scenario"])),
     "recovery-restore-interruption": ("os.recovery.restore-interruption.v1", {
         "scenario": span("restore-cut-case", 41),
     }, span("restore-cut-result", 2), lambda run, v: run("restore-interruption", v["scenario"])),
@@ -337,10 +344,10 @@ RUNNERS = {
         "width": span("logical-pixels", 65535), "height": span("logical-pixels", 65535),
     }, span("layout", 3), lambda run, v: installer_fixture.display(v["width"], v["height"])),
     "install-storage": ("os.vm.install-storage.v1", {
-        "scenario": span("storage-case", 19),
+        "scenario": span("storage-case", 41),
     }, span("storage-mode", 4), lambda run, v: run("storage", v["scenario"])),
     "install-guard": ("os.install.guard.v1", {
-        "scenario": span("guard-case", 55),
+        "scenario": span("guard-case", 61),
     }, span("guard-result", 1), lambda run, v: run("guard", v["scenario"])),
     "install-action": ("os.install.action.v1", {
         "platform": span("platform", 1), "profile": span("profile", 2), "size": MIB,
@@ -350,8 +357,11 @@ RUNNERS = {
         "profile": span("profile", 3), "size": span("mib", 4294967295), "state": span("disk-state", 4),
     }, span("plan", 7), target_plan),
     "live-clean": ("os.live.clean.v1", {
-        "scenario": span("clean-case", 53),
+        "scenario": span("clean-case", 57),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
+    "desktop-vm-power": ("os.desktop.vm-power.v1", {
+        "scenario": span("vm-power-case", 25),
+    }, span("vm-power-defaults", 1), lambda run, v: run("vm-power", v["scenario"])),
     "live-source": ("os.live.source.v1", {
         "scenario": span("source-case", 10),
     }, span("source-result", 1), lambda run, v: run("source", v["scenario"])),
@@ -417,8 +427,11 @@ RUNNERS = {
     "docker-recovery": ("os.docker.recovery.v1", {
         "scenario": span("docker-recovery-case", 18),
     }, span("docker-recovery-result", 1), lambda run, v: run("docker-recovery", v["scenario"])),
+    "install-encrypted-home": ("os.install.encrypted-home.v1", {
+        "scenario": span("home-case", 48),
+    }, span("home-result", 4), lambda run, v: run("encrypted-home", v["scenario"])),
     "install-home-packages": ("os.install.home-packages.v1", {
-        "scenario": span("home-package-case", 22),
+        "scenario": span("home-package-case", 24),
     }, span("home-package-result", 1), lambda run, v: run("home-packages", v["scenario"])),
     "docker-packages": ("os.docker.packages.v1", {
         "scenario": span("docker-package-case", 23),
@@ -432,11 +445,17 @@ RUNNERS = {
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
     "release-portable": ("os.release.portable.v1", {
-        "scenario": span("portable-case", 39),
+        "scenario": span("portable-case", 40),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 44),
+        "scenario": span("preview-case", 60),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "kernel-drivers": ("os.vm.kernel-drivers.v1", {
+        "scenario": span("driver-case", 39),
+    }, span("driver-state", 4), lambda run, v: run("kernel-drivers", v["scenario"])),
+    "release-owner-files": ("os.release.owner-files.v1", {
+        "scenario": span("owner-file-case", 20),
+    }, span("owner-files-match", 1), lambda run, v: run("owner-files", v["scenario"])),
     "release-cli-inventory": ("os.release.cli-inventory.v1", {
         "scenario": span("cli-report-case", 26),
     }, span("cli-report-result", 3), lambda run, v: run("cli-inventory", v["scenario"])),
@@ -444,7 +463,7 @@ RUNNERS = {
         "scenario": span("device-case", 40),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
     "windows-kit": ("os.windows.kit.v1", {
-        "scenario": span("windows-kit-case", 30),
+        "scenario": span("windows-kit-case", 38),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
     "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
         "scenario": span("reserved-bytes-case", 21),
@@ -453,8 +472,8 @@ RUNNERS = {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
-        "scenario": span("windows-live-case", 58),
-    }, span("windows-live-result", 8), lambda run, v: run("windows-live", v["scenario"])),
+        "scenario": span("windows-live-case", 63),
+    }, span("windows-live-result", 9), lambda run, v: run("windows-live", v["scenario"])),
     "windows-action": ("os.windows.action.v1", {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
@@ -481,7 +500,7 @@ RUNNERS = {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
     "release-guest-sources": ("os.release.guest-sources.v1", {
-        "scenario": span("guest-source-case", 34),
+        "scenario": span("guest-source-case", 48),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
@@ -513,6 +532,8 @@ def measure(path, target):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "encrypted-home":
+            return home_setup_fixture.exercise(target, *args)
         if tool == "home-packages":
             return home_bundle_fixture.exercise(target, *args)
         if tool == "docker-packages":
@@ -596,6 +617,8 @@ def measure(path, target):
             return controller_fixture.measure(target, *args)
         if tool == "manifest":
             return manifest_fixture.measure(target, *args)
+        if tool == "vm-power":
+            return vm_power_fixture.measure(target, *args)
         if tool == "vm":
             return connection(target, *args)
         if tool == "clean":
@@ -628,6 +651,10 @@ def measure(path, target):
             return removable_fixture.measure(target, *args)
         if tool == "portable":
             return portable_fixture.exercise(target, run, *args)
+        if tool == "kernel-drivers":
+            return kernel_inventory_fixture.measure(target, *args)
+        if tool == "owner-files":
+            return preview_fixture.owner_payload(target, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":

@@ -1,6 +1,6 @@
 # Build the Blasto OS tools
 
-Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. Install e2fsprogs and put /usr/sbin on the build account’s PATH.
+Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/`. The reference host uses Debian 13 with gcc, gcc-aarch64-linux-gnu, libc6-dev-arm64-cross, binutils, dpkg-dev, Python 3, curl, xz-utils, qemu-user and qemu-utils. The BlastoSpec disk tests need qemu-img, qemu-io, mkfs.ext4 and debugfs. The transfer checks use GNU cpio to inspect the owner files before export. Install cpio and e2fsprogs and put /usr/sbin on the build account’s PATH.
 
 The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages. For an unsigned Windows wizard and matching ISO in one ZIP, [build a Windows kit](WINDOWS.md#build-one-windows-kit). The [dual-boot VM exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) uses a separate ISO, GNU EFI test program, NTFS tools and disposable UEFI variables.
 
@@ -113,7 +113,20 @@ scripts/home-packages arm64 --fetch
 (cd out/home-packages-arm64 && sha256sum --check --strict SHA256SUMS)
 ```
 
-Omit `--fetch` to use the existing cache offline. Each invocation requires a new `out/home-packages-CPU` directory. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+Omit `--fetch` to use the existing cache offline. A standalone export requires a new `out/home-packages-CPU` directory. With `--cache-only`, the tool rechecks the cached inputs without writing an export. The tool rechecks the pinned, signed Trixie index, verifies copied bytes, reads the archives and compares Debian control fields. It preserves the epoch in the installed version even though Debian omits it from the filename. Use the matching [upstream refresh procedure](UPDATES.md) and check security updates before distributing any packages. The staged set alone cannot establish dependency compatibility, encryption or a successful unlock.
+
+### Build with encrypted home
+
+Use a clean build tree with the [live ISO prerequisites](#live-iso). The following commands build private test media with the offline storage option. Use `arm64` instead of `amd64` for ARM.
+
+```sh
+BLASTO_INCLUDE_ENCRYPTION=1 scripts/build-iso amd64 core
+BLASTO_INCLUDE_ENCRYPTION=1 scripts/build-iso amd64 desktop
+```
+
+Each build revalidates the same signed Debian inputs. The builder unpacks the cryptsetup program and its library for the live session and copies the three verified packages to the read-only ISO. [Setup](INSTALL.md#optional-encrypted-home) verifies the inventory and solves dependencies offline before accepting a protected install. Users can still choose the ordinary layout. Leave the variable unset for standard builds. Keep storage test images separate from standard [preview folders](DOWNLOADS.md#make-a-private-vm-test-folder).
+
+For a powered-off, provisioned guest with the other [ISO inputs](#live-iso) already prepared, run `scripts/home-packages amd64 --fetch --cache-only` and `BLASTO_INCLUDE_ENCRYPTION=1 scripts/iso amd64 core` in a directory without a prior ISO at that path. Use the matching Core media for offline recovery. See the [VM test procedure](RECOVERY.md#encrypted-home-and-rollback).
 
 ### Docker Engine guest
 

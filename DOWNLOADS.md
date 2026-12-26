@@ -60,7 +60,7 @@ scripts/preview-kit arm64 desktop
 (cd out/previews/desktop-arm64 && sha256sum --check --quiet SHA256SUMS)
 ```
 
-If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache and tool packages in place. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
+If the standard ISO already passed its two live boots, start at the second command. Keep the original powered-off build guest, local package cache, installer sources and compiled tools in place. The transfer check compares each Common Apps file in the ISO with that build, including the native catalog for the chosen CPU. Rebuild from one revision if the files differ. Allow space for a second copy of the ISO and several GiB of temporary storage. Use an ordinary account. The [tool](release/preview.py) leaves any previous folder untouched.
 
 Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA-256 value printed on the build host for comparison. The folder contains the ISO, a plain-text setup guide, package list, [notice inventory](release/INVENTORY.md) and checksums. It excludes the source disk, seed, machine logs and optional product packages. Standard Desktop media can still offer [opt-in product and trial links](APPS.md). The service determines trial terms.
 
@@ -69,6 +69,8 @@ On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUM
 The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
 
 ## Parallels setup to qualify
+
+Use the [Mac and Windows test sheet](docs/VM-TRIALS.md) to record the exact host versions, CPU, controller, installation, recovery and repeat run for each product.
 
 These steps are for a test release after the ISO and installer have been validated on the intended Mac.
 
@@ -106,6 +108,28 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 ```
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
+
+## Inspect a local kernel
+
+The [kernel inventory](tests/kernel_inventory.py) checks 50 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
+
+```sh
+python3 -I tests/kernel_inventory.py amd64 core
+python3 -I tests/kernel_inventory.py amd64 desktop
+python3 -I tests/kernel_inventory.py arm64 core
+python3 -I tests/kernel_inventory.py arm64 desktop
+```
+
+For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller on an ARM64 guest. The [measured files](RESULTS.md#kernel-driver-files) explain why NVMe is the better first test on that kernel.
+
+| JSON value | What was verified |
+| --- | --- |
+| `built-in` | The matching kernel lists the driver in `modules.builtin`. |
+| `early` | The live initial RAM filesystem lists the module for early loading. Its bytes match the module on the root filesystem. |
+| `module` | The root filesystem has the module. The live early loader does not list it. |
+| `absent` | Neither kernel index lists this name. |
+
+An unreadable or inconsistent indexed file stops the command. The report includes the ISO digest, kernel version and installed package names starting with `firmware-`. Device tests are a separate step. An empty firmware package list does not establish which firmware files a device needs or whether they are available.
 
 ## Storage controller tests
 

@@ -7,9 +7,11 @@ import subprocess
 import tempfile
 
 from bootmenu import HOOKS, publish
-from checkpoints import KERNEL, Store, SUBVOLUMES, UUID, boot_files, require, run
+from checkpoints import (HOME_INPUT, HOME_MOUNT, HOME_UNIT, KERNEL, Store, SUBVOLUMES, UUID,
+                         boot_files, crypttab, require, run)
 from efi_file import publish as publish_loader
 import owner
+import home_setup
 from products import apply
 import delivery
 from target import LIVE, detect, verified_disk
@@ -66,7 +68,16 @@ def copy_system(top):
     (root / "var/lib/dbus").mkdir(parents=True, exist_ok=True)
     (root / "var/lib/dbus/machine-id").symlink_to("/etc/machine-id")
     (root / "etc/cloud/cloud-init.disabled").touch()
-    home = top / "@home/blasto"
+    # A generic VM must work even when the NIC address changes.
+    netplan = root / "etc/netplan/90-blasto.yaml"
+    if not netplan.exists():
+        netplan.write_text("network:\n  version: 2\n  ethernets:\n    ethernet:\n"
+                           "      match: {name: 'e*'}\n      dhcp4: true\n")
+        netplan.chmod(0o600)
+
+
+def populate_home(root, volume):
+    home = volume / "@home/blasto"
     home.mkdir(mode=0o750)
     run("cp", "-a", root / "etc/skel/.", home.parent / "skeleton")
     for path in (home.parent / "skeleton").iterdir():
@@ -77,15 +88,9 @@ def copy_system(top):
         if config.is_dir():
             shutil.copytree(config, home / ".config" / part)
     run("chown", "-R", "blasto:blasto", home)
-    # A generic VM must work even when the NIC address changes.
-    netplan = root / "etc/netplan/90-blasto.yaml"
-    if not netplan.exists():
-        netplan.write_text("network:\n  version: 2\n  ethernets:\n    ethernet:\n"
-                           "      match: {name: 'e*'}\n      dhcp4: true\n")
-        netplan.chmod(0o600)
 
 
-def layout(top, uuid, esp_uuid):
+def layout(top, uuid, esp_uuid, protected=None):
     root = top / "@root"
     require(UUID.fullmatch(uuid) and len(esp_uuid) == 9, "Invalid filesystem identifiers")
     mounts = {"@root": "/", "@home": "/home", "@log": "/var/log",
@@ -93,12 +98,29 @@ def layout(top, uuid, esp_uuid):
     entries = []
     for subvol, path in mounts.items():
         (root / path.lstrip("/")).mkdir(exist_ok=True, parents=True)
-        entries.append(f"UUID={uuid} {path} btrfs defaults,subvol={subvol},compress=zstd:1 0 0")
+        if protected and subvol == "@home":
+            # Without the encrypted mount, never fall back to a writable home.
+            (root / "home").chmod(0)
+            (top / "@home").chmod(0)
+            entries.append(HOME_MOUNT)
+        else:
+            entries.append(f"UUID={uuid} {path} btrfs defaults,subvol={subvol},compress=zstd:1 0 0")
     (root / "boot/efi").mkdir(exist_ok=True, parents=True)
     entries.append(f"UUID={esp_uuid} /boot/efi vfat umask=0077 0 2")
     (root / "etc/fstab").write_text("\n".join(entries) + "\n")
     (top / ".blasto-layout").write_text(f"btrfs-root-v1 {uuid}\n")
     (root / "etc/blasto-root").write_text(uuid + "\n")
+    if protected:
+        luks, home = protected
+        require(UUID.fullmatch(home) and len({uuid, luks, home}) == 3, "Invalid home identifiers.")
+        (root / "etc/crypttab").write_text(crypttab(luks))
+        unit = root / HOME_UNIT
+        unit.parent.mkdir(parents=True, exist_ok=True)
+        with unit.open("x") as stream:
+            stream.write(HOME_INPUT)
+        for file in (top / ".blasto-home", root / "etc/blasto-home"):
+            with file.open("x") as stream:
+                stream.write(f"{luks} {home}\n")
 
 
 EFI = {"amd64": ("x86_64-efi", "BOOTX64.EFI"), "arm64": ("arm64-efi", "BOOTAA64.EFI")}
@@ -174,22 +196,33 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial, account, docker=False, *, development=False):
+def install(confirmation, progress, actions, trial, account, docker=False, secure=None, *, development=False):
     kernel, arch = preflight()
     disk = detect()
     require(confirmation == disk.confirmation, "The disk selection changed.")
     with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress,
-                            development=development) as plan:
+                            encrypted=secure is not None, development=development) as plan:
+        if secure:
+            require(secure.system_mib == plan.system_mib and secure.password and account.mode == "owner",
+                    "Review the encrypted home choices again.")
+            home_setup.preflight()
         progress("Checking every block of the virtual disk")
         with verified_disk(disk, confirmation) as view:
-            return initialize(view, kernel, arch, progress, plan, account)
+            return initialize(view, kernel, arch, progress, plan, account, secure)
 
 
-def initialize(view, kernel, arch, progress, plan, account):
+def partition_table(secure):
+    header = ("label: gpt\n"
+              "start=2048, size=262144, type=U, name=BLASTO-EFI\n")
+    if secure:
+        return (header + f"size={secure.system_mib * 2048}, type=L, name=BLASTO-SYSTEM\n"
+                "type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=BLASTO-HOME\n")
+    return header + "type=L, name=BLASTO-SYSTEM\n"
+
+
+def initialize(view, kernel, arch, progress, plan, account, secure=None):
     progress("Creating the EFI partition and Btrfs filesystem")
-    table = ("label: gpt\n"
-             "start=2048, size=262144, type=U, name=BLASTO-EFI\n"
-             "type=L, name=BLASTO-SYSTEM\n")
+    table = partition_table(secure)
     view.check()
     subprocess.run(["sfdisk", "--lock=yes", "--no-tell-kernel", view.path], input=table, text=True,
                    stdout=subprocess.DEVNULL, check=True)
@@ -200,11 +233,12 @@ def initialize(view, kernel, arch, progress, plan, account):
     for part in (efi, system):
         require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name,
                 "Missing or unexpected virtual partition")
-    return populate(view, efi, system, kernel, arch, progress, plan, account)
+    return populate(view, efi, system, kernel, arch, progress, plan, account, secure=secure)
 
 
-def populate(view, efi, system, kernel, arch, progress, plan, account, *, windows=None):
-    """Only operate on the two filesystems selected by the caller."""
+def populate(view, efi, system, kernel, arch, progress, plan, account, *, windows=None, secure=None):
+    """Populate a verified target. Only fresh disks can have a separate encrypted home."""
+    require(windows is None or secure is None, "Encrypted home requires a blank virtual disk.")
     view.check()
     run("mkfs.fat", "-F", "32", "-n", "BLASTO_EFI", efi)
     view.check()
@@ -220,7 +254,18 @@ def populate(view, efi, system, kernel, arch, progress, plan, account, *, window
             (top / "@snapshots").chmod(0o700)
             progress("Copying Debian and the Blasto tools from the read-only image")
             copy_system(top)
-            layout(top, uuid, esp_uuid)
+            if secure:
+                progress("Creating and checking the encrypted home partition")
+                with home_setup.unlock(view, secure) as (mapper, luks, home):
+                    with mounted(mapper, Path(work) / "data",
+                                 "subvolid=5,compress=zstd:1,nodev,nosuid,noexec") as volume:
+                        run("btrfs", "subvolume", "create", volume / "@home")
+                        populate_home(top / "@root", volume)
+                        run("sync", "-f", volume)
+                layout(top, uuid, esp_uuid, (luks, home))
+            else:
+                populate_home(top / "@root", top)
+                layout(top, uuid, esp_uuid)
             if windows:
                 require(esp_uuid != windows.fat, "The boot filesystem IDs collide.")
                 from windows_install import protect

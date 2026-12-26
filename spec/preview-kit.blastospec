@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.preview.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Check that a private VM transfer folder contains one reviewed standard build and its checksums.",
   "inputs": {
-    "scenario": {"min":0,"max":44,"unit":"preview-case"}
+    "scenario": {"min":0,"max":60,"unit":"preview-case"}
   },
   "output": {"min":0,"max":2,"unit":"preview-state"},
   "examples": [
@@ -52,6 +52,22 @@
     {"id":"windows-mode","rule":"Refuse a Windows installer marker in a standard export.","inputs":{"scenario":41},"expected":0},
     {"id":"windows-policy","rule":"Exclude the dual-boot write policy from ordinary previews.","inputs":{"scenario":42},"expected":0},
     {"id":"efi-test","rule":"Keep EFI test programs out of the initramfs.","inputs":{"scenario":43},"expected":0},
-    {"id":"windows-exe","rule":"Keep Windows executables outside OS media.","inputs":{"scenario":44},"expected":0}
+    {"id":"windows-exe","rule":"Keep Windows executables outside OS media.","inputs":{"scenario":44},"expected":0},
+    {"id":"guide-core","rule":"Accept the complete owner guide and first-login hint on Core.","inputs":{"scenario":45},"expected":1},
+    {"id":"guide-desktop","rule":"Accept the Common Apps menu and owner welcome step on Desktop.","inputs":{"scenario":46},"expected":1},
+    {"id":"missing-command","rule":"Require the terminal app guide.","inputs":{"scenario":47},"expected":0},
+    {"id":"missing-catalog","rule":"Require the native Blasto app catalog.","inputs":{"scenario":48},"expected":0},
+    {"id":"missing-logic","rule":"Require the app selection implementation.","inputs":{"scenario":49},"expected":0},
+    {"id":"missing-helper","rule":"Require the package installation helper.","inputs":{"scenario":50},"expected":0},
+    {"id":"missing-sources","rule":"Require the list of Debian sources.","inputs":{"scenario":51},"expected":0},
+    {"id":"missing-hint","rule":"Require the interactive Core login hint.","inputs":{"scenario":52},"expected":0},
+    {"id":"missing-picker","rule":"Require the graphical app picker on Desktop.","inputs":{"scenario":53},"expected":0},
+    {"id":"missing-shortcuts","rule":"Require the per-user desktop shortcut writer.","inputs":{"scenario":54},"expected":0},
+    {"id":"missing-menu","rule":"Require the menu entry for later use.","inputs":{"scenario":55},"expected":0},
+    {"id":"missing-welcome","rule":"Require the owner first-login entry on Desktop.","inputs":{"scenario":56},"expected":0},
+    {"id":"duplicate-guide","rule":"Refuse two copies of a native catalog at the same location.","inputs":{"scenario":57},"expected":0},
+    {"id":"core-welcome","rule":"Do not offer the graphical welcome on Core.","inputs":{"scenario":58},"expected":0},
+    {"id":"desktop-hint","rule":"Do not add the Core first-login hint to Desktop.","inputs":{"scenario":59},"expected":0},
+    {"id":"live-welcome","rule":"Keep the Common Apps autostart out of the live session.","inputs":{"scenario":60},"expected":0}
   ]
 }

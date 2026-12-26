@@ -188,6 +188,8 @@ def build_options(root, arch, case):
     env = {k: v for k, v in os.environ.items() if not k.startswith("BLASTO_")}
     if case == 33:
         env["BLASTO_PRODUCT_URL"] = "https://example.invalid"
+    if case == 40:
+        env["BLASTO_INCLUDE_ENCRYPTION"] = "1"
     if case == 34:
         env["BLASTO_INCLUDE_DOCKER"] = "1"
     args = {35: ["--other"], 36: ["--preview-zip", "--other"]}.get(case, ["--preview-zip"])
@@ -199,7 +201,7 @@ def build_options(root, arch, case):
 def exercise(arch, run, case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
-        if 33 <= case <= 36:
+        if 33 <= case <= 36 or case == 40:
             return build_options(root, arch, case)
         try:
             return measure(root, arch, run, case)

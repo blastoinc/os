@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "operation": "os.release.owner-files.v1",
+  "revision": 1,
+  "purpose": "Check the installed Common Apps files in a newc archive against the original build.",
+  "inputs": {
+    "scenario": {"min":0,"max":20,"unit":"owner-file-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"owner-files-match"},
+  "examples": [
+    {"id":"core","rule":"Match all six Core owner files to the current build.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Match all nine Desktop owner files to the current build.","inputs":{"scenario":1},"expected":1},
+    {"id":"changed-catalog","rule":"Refuse a modified native Common Apps catalog with the right size.","inputs":{"scenario":2},"expected":0},
+    {"id":"non-executable-helper","rule":"Refuse the install helper without execute permissions.","inputs":{"scenario":3},"expected":0},
+    {"id":"changed-apt-sources","rule":"Compare the packaged Debian source list with the original.","inputs":{"scenario":4},"expected":0},
+    {"id":"changed-hint","rule":"Compare the Core login hint with the original.","inputs":{"scenario":5},"expected":0},
+    {"id":"changed-writer","rule":"Compare the Desktop shortcut writer with the original.","inputs":{"scenario":6},"expected":0},
+    {"id":"symlink-owner","rule":"Require a regular program module for Common Apps.","inputs":{"scenario":7},"expected":0},
+    {"id":"changed-menu","rule":"Refuse changes to the menu entry in the packaged copy.","inputs":{"scenario":8},"expected":0},
+    {"id":"changed-first-login","rule":"Refuse changes to the first-login command.","inputs":{"scenario":9},"expected":0},
+    {"id":"foreign-catalog","rule":"Reject an owner catalog from the other CPU.","inputs":{"scenario":10},"expected":0},
+    {"id":"unowned","rule":"Refuse owner files with a non-root archive owner.","inputs":{"scenario":11},"expected":0},
+    {"id":"group","rule":"Require root group ownership.","inputs":{"scenario":12},"expected":0},
+    {"id":"empty","rule":"Refuse a zero-length helper.","inputs":{"scenario":13},"expected":0},
+    {"id":"executable-list","rule":"The Debian source list is data and must not be executable.","inputs":{"scenario":14},"expected":0},
+    {"id":"extra-link","rule":"Require a single hard link for each owner file.","inputs":{"scenario":15},"expected":0},
+    {"id":"command","rule":"Compare the blasto-apps command with the checked-out file.","inputs":{"scenario":16},"expected":0},
+    {"id":"selection","rule":"Compare the selection module with the original.","inputs":{"scenario":17},"expected":0},
+    {"id":"blank-script","rule":"Refuse a truncated graphical guide.","inputs":{"scenario":18},"expected":0},
+    {"id":"mislabeled-build","rule":"Refuse another CPU even when the local and staged catalogs match.","inputs":{"scenario":19},"expected":0},
+    {"id":"not-elf","rule":"Both native catalogs must be ELF64 little-endian files.","inputs":{"scenario":20},"expected":0}
+  ]
+}

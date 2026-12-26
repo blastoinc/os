@@ -1,6 +1,8 @@
 """Windows and Linux handoff measured on sparse files and private firmware data."""
 from dataclasses import replace
 from functools import lru_cache
+from io import BytesIO
+import json
 import os
 from pathlib import Path
 import struct
@@ -227,7 +229,41 @@ def mapping(layout, case):
     return 8
 
 
+def desktop_monitor(case):
+    """Exercise the real keyboard and display calls using an in-memory QMP conversation."""
+    import windows_guest
+
+    phase = "restored" if case in (60, 63) else "installed"
+    credential = b"cafe"
+    sent, requests, prompts = [], [], []
+    keys = len("blasto") + len(credential) + 2
+    greeting = {} if case == 61 else {"QMP": {}}
+    replies = [greeting, {"return": {}}] + [{"return": {}}] * (keys + 1)
+    if case in (62, 63):
+        replies[2 if case == 62 else -1] = {"error": {}}
+    stream = BytesIO(b"".join(json.dumps(row).encode() + b"\n" for row in replies))
+    parent = SimpleNamespace(settimeout=lambda _: None, makefile=lambda _: stream,
+                             sendall=lambda row: requests.append(json.loads(row)))
+    console = SimpleNamespace(send=sent.append, wait=prompts.append)
+    try:
+        windows_guest.show_desktop(console, parent, Path("."), phase, credential)
+    except RuntimeError as error:
+        if case == 61:
+            assert str(error) == "QMP handshake failed" and not requests
+        else:
+            assert error.args == ("QMP command failed", "input-send-event" if case == 62 else "screendump")
+        assert stream.closed and not any(b"lxqt-leave" in line for line in sent)
+        return 0
+    assert stream.closed and prompts == [b"BLASTO_TTY_READY"] * 2 + [b"BLASTO_PANEL_OK"]
+    assert [m["execute"] for m in requests] == ["qmp_capabilities"] + ["input-send-event"] * keys + ["screendump"]
+    assert requests[-1]["arguments"] == {"filename": phase + ".ppm"}
+    assert sent[-1] == b"DISPLAY=:0 lxqt-leave --shutdown"
+    return 9
+
+
 def measure(arch, case):
+    if case >= 59:
+        return desktop_monitor(case)
     try:
         layout, code = inspect(arch, case)
         if case < 20 or case == 58:
