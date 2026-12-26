@@ -242,11 +242,24 @@ def desktop_monitor(case):
     if case in (62, 63):
         replies[2 if case == 62 else -1] = {"error": {}}
     stream = BytesIO(b"".join(json.dumps(row).encode() + b"\n" for row in replies))
-    parent = SimpleNamespace(settimeout=lambda _: None, makefile=lambda _: stream,
-                             sendall=lambda row: requests.append(json.loads(row)))
+    frame = b"P6\n8 8\n255\n" + bytes(range(192))
+
+    def respond(row):
+        request = json.loads(row)
+        requests.append(request)
+        if request["execute"] == "screendump":
+            path = Path(request["arguments"]["filename"])
+            assert path.parent.parent == folder and path.name == phase + ".ppm"
+            if case != 63:
+                path.write_bytes(frame)
+
+    parent = SimpleNamespace(settimeout=lambda _: None, makefile=lambda _: stream, sendall=respond)
     console = SimpleNamespace(send=sent.append, wait=prompts.append)
     try:
-        windows_guest.show_desktop(console, parent, Path("."), phase, credential)
+        with TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            windows_guest.show_desktop(console, parent, folder, phase, credential)
+            assert (folder / (phase + ".ppm")).read_bytes() == frame
     except RuntimeError as error:
         if case == 61:
             assert str(error) == "QMP handshake failed" and not requests
@@ -256,7 +269,6 @@ def desktop_monitor(case):
         return 0
     assert stream.closed and prompts == [b"BLASTO_TTY_READY"] * 2 + [b"BLASTO_PANEL_OK"]
     assert [m["execute"] for m in requests] == ["qmp_capabilities"] + ["input-send-event"] * keys + ["screendump"]
-    assert requests[-1]["arguments"] == {"filename": phase + ".ppm"}
     assert sent[-1] == b"DISPLAY=:0 lxqt-leave --shutdown"
     return 9
 
