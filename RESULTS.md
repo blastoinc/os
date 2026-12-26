@@ -60,6 +60,21 @@ The live ISO SHA-256 was `6949337b43dc37b4cdb17d4c466485d971258f449b6579e2d969ea
 
 Follow the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to reproduce each check. These results do not qualify an installed Blasto OS system as a nested VM host or verify a commercial hypervisor.
 
+### Virtual Machine Manager inside Desktop
+
+Both [private Desktop previews](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) ran as offline QEMU guests. Each provided a second, software-emulated machine of the same CPU family on December 26, 2026 UTC. The outer guest used two vCPUs, 2.5 GiB of RAM and a disposable Btrfs disk. The inner guest used one vCPU, 384 MiB of RAM and a read-only test disk containing just a UEFI program.
+
+| Desktop guest | Inner machine | Firmware | Debian packages checked | Inner boot evidence |
+| --- | --- | --- | ---: | --- |
+| amd64 | q35, qemu64 | OVMF | 69 | `BLASTO_VM_HOST_amd64` |
+| ARM64 | virt, cortex-a57 | AAVMF | 67 | `BLASTO_VM_HOST_arm64` |
+
+The owner began without a system emulator, `virsh` or `virt-manager`. We verified the [per-user package set](VM-HOST.md#optional-graphical-management) against Debian's signed Trixie index and installed it from a read-only drive on a separate test overlay. The package simulation excluded the system daemon package and the default virtual network. APT's dependency check and `dpkg --audit` passed. The test used QEMU 10.0.13, libvirt 11.3.0, Virtual Machine Manager 5.0.0 and EFI firmware 2025.02.
+
+ARM64 had no KVM device and the adviser reported the limitation of the outer VM. The amd64 guest exposed a KVM device. Its presence alone cannot establish acceleration. We selected software emulation on both CPUs. The owner checked `virsh -c qemu:///session capabilities` and opened Connection Details in Virtual Machine Manager. The test then used `virsh create --paused` to start a temporary domain. It verified the running XML specified QEMU, one read-only disk, no network interface and no host-device passthrough before resuming. The firmware program wrote the expected marker to a serial file and shut down. No domain remained. The management window stayed open through the check. The outer VM shut down cleanly and both disk images passed `qemu-img check`.
+
+This checks the session window and firmware handoff. Creating a VM through the graphical wizard, using its graphical console, installing a full inner guest, ARM64 KVM and nested hardware acceleration still need direct tests. The [Mac and Windows trials](docs/VM-TRIALS.md) are separate.
+
 ### Emulated USB boot
 
 On December 25, 2026 UTC, the [removable media test](BUILD.md#boot-the-iso-from-emulated-usb-storage) booted the following Core images from a read-only USB mass storage device on an emulated xHCI controller. Each guest had two virtual CPUs, 2 GiB of RAM, new firmware variables and no network interface, optical drive or writable system disk.
