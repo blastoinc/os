@@ -101,7 +101,7 @@ See [goals](GOALS.md) and [open questions](QUESTIONS.md). Check a milestone only
 - [x] Verify [Debian firmware lookup and offline package checks](RESULTS.md#offline-wi-fi-firmware-check) for both CPU catalogs and both installed Core guests. Keep optional firmware separate from the OS.
 - [ ] Verify wireless hardware and firmware on physical amd64 and ARM64 machines. The [kernel file inventory](RESULTS.md#kernel-driver-files) is available for selecting adapters to test.
 - [x] Exercise LXQt and a local Firefox page on two disposable [Debian guests](RESULTS.md).
-- [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures.
+- [x] Check [Desktop input and sound](RESULTS.md#desktop-input-and-sound) through an emulated USB keyboard, tablet and HDA output on both QEMU architectures. Verify [guest resolution changes](RESULTS.md#changing-resolution-in-lxqt), keyboard input and pointer accuracy at 800 × 600 and after switching back.
 - [x] Boot the [UEFI live ISO](RESULTS.md#live-iso) twice per architecture and profile without an attached hard disk or network.
 - [x] Exercise the [CLI and graphical installer](INSTALL.md) and boot a new virtual disk in [QEMU](RESULTS.md#virtual-disk-installation).
 - [x] Offer an [optional last step](INSTALL.md#choose-common-apps) for the owner. Ask about the first activity, let people select browsers and common apps individually, then request separate desktop shortcuts. Keep a standalone entry point on both editions. See the [QEMU installation and restore results](RESULTS.md#common-apps-after-installation).
