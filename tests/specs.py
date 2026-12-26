@@ -81,6 +81,7 @@ import desktop_devices_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
+import blastospec_coverage_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -545,6 +546,9 @@ RUNNERS = {
     "resources-comparison": ("os.resources.comparison.v1", {
         "scenario": span("comparison-case", 35),
     }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
+    "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
+        "scenario": span("coverage-case", 58),
+    }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
     "resources-budget": ("os.resources.budget.v1", {
         "profile": span("profile", 1), "total": KIB, "available": KIB, "disk": KIB,
     }, span("budget-status", 4), budget),
@@ -716,6 +720,8 @@ def measure(path, target, *, launches=None):
             return source_review_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
+        if tool == "blastospec-coverage":
+            return blastospec_coverage_fixture.measure(target, *args)
         if tool == "artwork":
             return branding.exercise(target, *args)
         return execute(*TARGETS[target], OUT / f"{tool}-{target}", *args)

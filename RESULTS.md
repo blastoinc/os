@@ -51,6 +51,26 @@ QEMU uses software emulation and can omit processor extensions. For EPYC-v1, QEM
 
 ### Native hosts and acceleration
 
+#### All 23 Blasto programs on ARM64
+
+On December 26, 2026 UTC, two Linux runners built fresh Core media at [`46085a9`](https://github.com/blastoinc/os/commit/46085a97f78cf1a55ee62574dbeccd5780eac56f). On ARM64, the native Blasto compiler produced the same Rust source digest as the x86-64 reference build. The runner directly executed all 23 Blasto programs. All 616 examples across [23 selected operations](tests/arm_host.py) matched, including local accounts, disk checks, Docker choices, firmware advice and recovery. Each operation also had to launch every program assigned to it.
+
+| Linux runner | Provision disk | Start disk offline | Two live ISO boots with TCG | Two more with KVM |
+| --- | ---: | ---: | ---: | ---: |
+| [amd64](https://github.com/blastoinc/os/actions/runs/51889294936/job/160426695252) | 208.3 s | 39.5 s | 52.6 s and 51.0 s | 10.5 s and 10.4 s |
+| [arm64](https://github.com/blastoinc/os/actions/runs/51889261708/job/160428812790) | 543.6 s | 93.3 s | 145.1 s and 145.5 s | Not requested |
+
+The live boots ran offline. Each runner recorded its ISO digest before the first boot and verified it after each pair of boots. On amd64 the QEMU monitor reported KVM present and enabled on both accelerated starts. The ARM64 guest ran under software emulation even though the compiler and program checks ran directly on the ARM64 host. These times include the guest checks and shutdown and apply only to these runners.
+
+| Test ISO | SHA-256 |
+| --- | --- |
+| Core amd64 | `9677e6b156b3dd9a534f1df9c1b0a56e89f78b1ea71bd02b3a319bcaf06abc0b` |
+| Core arm64 | `8505ff4970675fa724cbb173b30e1bbec9bdfc74577259db1786dd98bb460f96` |
+
+These tests produced no public downloads. ARM64 KVM, nested acceleration, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
+
+#### Earlier host checks
+
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.
 
 | Core amd64 on the same runner | First boot | Second boot | Evidence |
