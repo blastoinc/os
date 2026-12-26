@@ -276,7 +276,7 @@ RUNNERS = {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
-        "scenario": span("vm-observation", 55),
+        "scenario": span("vm-observation", 63),
     }, span("vm-advice", 16), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),

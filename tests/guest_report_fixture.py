@@ -64,7 +64,7 @@ def measure(arch, policy, case, identity=None):
         media = {10: "iso9660 /dev/sda ro", 11: "iso9660 /dev/sr0 rw", 12: "", 35: "ext4 /dev/sr0 ro",
                  38: f"iso9660 /dev/sr0{private} ro"}
         mount = media.get(case, f"iso9660 /dev/sr0 ro,relatime,{private}") + " 11:0"
-        if case >= 40:
+        if 40 <= case <= 55:
             mount = {50: "iso9660 /dev/sda1 ro 8:1", 51: "iso9660 /dev/sda rw 8:0",
                      52: "ext4 /dev/sda ro 8:0"}.get(case, "iso9660 /dev/sda ro,relatime 8:0")
         if identity:
@@ -93,20 +93,37 @@ def measure(arch, policy, case, identity=None):
             start.touch()
         for category, name, kind in (("drm", "card0", display), ("net", private, "hv_netvsc")):
             path = sysfs / "class" / category
+            if category == "drm" and case == 57:
+                continue
             path.mkdir(parents=True)
+            if category == "drm" and case >= 56 and case != 62:
+                continue
             if category == "net" and case == 32:
                 continue
             (path / name).mkdir()
             device = sysfs / "devices" / category / private
             attach(device, private if case == 28 else kind)
             (path / name / "device").symlink_to(device)
+        if case >= 56:
+            path = sysfs / "class/graphics"
+            path.mkdir(parents=True)
+            if case != 59:
+                fb = path / ("fb1" if case == 61 else "fb0")
+                fb.mkdir()
+                device = sysfs / "devices/graphics" / private
+                if case == 63:
+                    device = base / "outside"
+                attach(device, private if case == 58 else "efi-framebuffer")
+                (fb / "device").symlink_to(device)
+                if case == 60:
+                    (path / "fb1").mkdir()
         block = sysfs / "block"
         if case != 33:
             block.mkdir()
             (block / "loop0").mkdir()
             (block / "sr0").mkdir()
         bus = {2: "nvme", 3: "hv_storvsc", 4: "ahci", 28: private, 37: "virtio_scsi"}.get(case, "virtio_blk")
-        if case >= 40 and case != 54:
+        if 40 <= case <= 55 and case != 54:
             adapter = sysfs / "devices/usb/host"
             if case != 47:
                 attach(adapter, {41: "uas", 48: "ahci"}.get(case, "usb-storage"))
@@ -160,7 +177,9 @@ def measure(arch, policy, case, identity=None):
             assert f" | {bus} | 4096 MiB | 512 byte sectors" in lines[2]
         if case in (28, 29):
             assert " | unknown | " in lines[2]
-        assert lines[3] == "Graphics | " + ("unknown" if case == 28 else display)
+        expected = {28: "unknown", 56: "efi-framebuffer", 57: "efi-framebuffer", 58: "unknown",
+                    59: "none", 60: "unknown", 61: "unknown", 63: "unknown"}
+        assert lines[3] == "Graphics | " + expected.get(case, display)
         assert lines[4] == "Network | " + {28: "unknown", 32: "none"}.get(case, "hv_netvsc")
         if case in (23, 24):
             assert ("4096 MiB" if case == 23 else "8192 MiB") in lines[5]

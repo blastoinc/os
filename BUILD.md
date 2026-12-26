@@ -286,7 +286,7 @@ python3 tests/desktop-devices.py amd64 --ramfb
 python3 tests/desktop-devices.py arm64 --ramfb
 ```
 
-The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
+The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the graphics line in `blasto-guest`, the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
 
 ## Evidence and measurements
 

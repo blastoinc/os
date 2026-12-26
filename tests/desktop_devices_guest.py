@@ -56,6 +56,9 @@ def framebuffer():
                        rw=os.access(node, os.R_OK | os.W_OK),
                        cards=list(Path("/sys/class/drm").glob("card[0-9]*")),
                        log=(Path.home() / ".local/share/xorg/Xorg.0.log").read_text(errors="replace"))
+    report = subprocess.check_output(["blasto-guest"], text=True, timeout=30)
+    if "Graphics | efi-framebuffer" not in report.splitlines():
+        raise ValueError("The live VM report did not identify the EFI framebuffer")
     print("BLASTO_EFI_DISPLAY", flush=True)
 
 
