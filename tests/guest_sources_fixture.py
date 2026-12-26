@@ -12,13 +12,17 @@ REVISION = "d" * 40
 
 
 def dataset(case):
-    modules = ("src/plan.blasto", "src/adviser.blasto", "src/common-app.blasto")
+    modules = ("src/plan.blasto", "src/adviser.blasto", "src/common-app.blasto", "src/firmware-action.blasto")
     files = dict.fromkeys(source.NOTICES + modules, "100644")
     if case in (46, 48):
         files["src/next.blasto"] = "100644"
     files.update(dict.fromkeys(source.SCRIPTS, "100755"))
     if 1 <= case <= 5:
         del files[("LICENSE", "NOTICE", "scripts/build-tools", "src/plan.blasto", "src/adviser.blasto")[case - 1]]
+    if case == 49:
+        del files["scripts/blasto-firmware"]
+    if case == 50:
+        del files["src/firmware-action.blasto"]
     if case == 35:
         del files["src/common-app.blasto"]
     if 6 <= case <= 12:
@@ -53,11 +57,13 @@ def packages(root, work, arch, case, inputs):
             shutil.copyfile(root / name, work / name)
         if current == arch and case == 27:
             (work / name).write_bytes(b"changed")
-    programs = ['adviser', 'common-app']
+    programs = ['adviser', 'common-app', 'firmware-action']
     if case in (47, 48):
         programs.append('next')
     for name in programs:
         if (name == "adviser" and case == 31) or (name == "common-app" and case == 36):
+            continue
+        if name == "firmware-action" and case == 51:
             continue
         rust = f"out/{name}.rs"
         (root / rust).write_bytes(b"generated")
@@ -67,6 +73,8 @@ def packages(root, work, arch, case, inputs):
             data = (name + "-" + cpu).encode()
             (root / item).write_bytes(data)
             (work / item).write_bytes(data)
+    if case == 52:
+        (work / f"out/firmware-action-{arch}").write_bytes(b"unmatched")
     program = f"out/common-app-{arch}"
     if case in (37, 38, 40, 41):
         missing, other = (root, work) if case in (37, 40) else (work, root)
@@ -141,7 +149,7 @@ def measure(arch, case):
                 return archive(inputs, work, case)
             version, outputs = packages(root, work, arch, case, inputs)
             expected = set(source.PACKAGES)
-            programs = ("adviser", "common-app", "next") if case == 48 else ("adviser", "common-app")
+            programs = ("adviser", "common-app", "firmware-action") + (("next",) if case == 48 else ())
             for tool in programs:
                 expected.add(f"out/{tool}.rs")
                 expected.update(f"out/{tool}-{cpu}" for cpu in source.ARCHES)

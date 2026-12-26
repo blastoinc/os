@@ -1,0 +1,50 @@
+// All file names and signed index data are checked by the collector.
+// Only an explicit preparation request can fetch an optional firmware package.
+function action(cpu: string, mode: string, matches: u64, pkg: string, payload: string): string {
+    if (cpu !== "amd64" && cpu !== "arm64") {
+        return "refuse";
+    }
+    if (mode !== "lookup" && mode !== "prepare" && mode !== "verify") {
+        return "refuse";
+    }
+    if (matches !== 1) {
+        return "refuse";
+    }
+    if (pkg !== "firmware-iwlwifi" && pkg !== "firmware-atheros" &&
+        pkg !== "firmware-brcm80211" && pkg !== "firmware-mediatek" && pkg !== "firmware-realtek") {
+        return "refuse";
+    }
+    if (payload === "pending") {
+        if (mode === "lookup") {
+            return "describe";
+        }
+        if (mode === "prepare") {
+            return "download";
+        }
+        return "local";
+    }
+    if (payload === "checked" && mode === "prepare") {
+        return "save";
+    }
+    if (payload === "checked" && mode === "verify") {
+        return "verified";
+    }
+    return "refuse";
+}
+
+function main(cpu: string, mode: string, matches: u64, pkg: string, payload: string): void {
+    console.log(action(cpu, mode, matches, pkg, payload));
+}
+
+test(action("amd64", "lookup", 1, "firmware-iwlwifi", "pending") === "describe");
+test(action("arm64", "prepare", 1, "firmware-brcm80211", "pending") === "download");
+test(action("arm64", "prepare", 1, "firmware-realtek", "checked") === "save");
+test(action("amd64", "verify", 1, "firmware-atheros", "pending") === "local");
+test(action("arm64", "verify", 1, "firmware-mediatek", "checked") === "verified");
+test(action("arm64", "lookup", 1, "firmware-iwlwifi", "checked") === "refuse");
+test(action("amd64", "verify", 0, "firmware-atheros", "checked") === "refuse");
+test(action("arm64", "prepare", 2, "firmware-atheros", "pending") === "refuse");
+test(action("amd64", "prepare", 1, "firmware-misc-nonfree", "pending") === "refuse");
+test(action("amd64", "prepare", 1, "firmware-realtek", "failed") === "refuse");
+test(action("amd64", "install", 1, "firmware-iwlwifi", "pending") === "refuse");
+test(action("i386", "lookup", 1, "firmware-iwlwifi", "pending") === "refuse");
