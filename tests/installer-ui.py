@@ -287,6 +287,7 @@ while time.monotonic() < deadline and not window.meter.get_mapped():
 assert window.meter.get_mapped() and window.meter.get_fraction() == 0.35
 assert window.activity.get_text() == "Checking the virtual disk · 35%"
 assert window.explanation.get_mapped() and not window.spinner.get_mapped()
+assert window.explanation.get_text() == "This checks for existing data. Setup continues after 100%."
 for dark in (False, True):
     settings.set_property("gtk-application-prefer-dark-theme", dark)
     for _ in range(12):
@@ -295,8 +296,14 @@ for dark in (False, True):
         time.sleep(0.01)
     check_display(window)
     within(window.meter, window.area.get_child())
+    within(window.explanation, window.area.get_child())
     picture(window, "setup-scan-dark" if dark else "setup-scan")
 settings.set_property("gtk-application-prefer-dark-theme", False)
+for region, percent, expected in (("boot", 100, "Checking the Blasto boot partition · 100%"),
+                                  ("system", 5, "Checking the Blasto system partition · 5%")):
+    window.update_activity(*ui["progress_details"]({"region": region, "percent": percent}))
+    assert window.activity.get_text() == expected and window.meter.get_fraction() == percent / 100
+    assert window.meter.get_visible() and window.explanation.get_visible() and not window.spinner.get_visible()
 window.update_activity("Copying the system", None)
 assert not window.meter.get_visible() and not window.explanation.get_visible() and window.spinner.get_visible()
 advance.set()

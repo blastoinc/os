@@ -479,7 +479,7 @@ class Installer(Gtk.Window):
         self.meter.get_accessible().set_name("Disk check")
         self.meter.set_no_show_all(True)
         self.body.pack_start(self.meter, False, False, 0)
-        self.explanation = text("This checks for existing data. Copying the system comes next.")
+        self.explanation = text("This checks for existing data. Setup continues after 100%.")
         self.explanation.set_no_show_all(True)
         self.body.pack_start(self.explanation, False, False, 0)
         self.spinner = Gtk.Spinner()
