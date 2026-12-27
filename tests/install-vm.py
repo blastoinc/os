@@ -778,8 +778,8 @@ def main():
                         help="Install and restore a new offline VM from read-only virtual USB media")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
-                        help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi", "adapters"),
+                        default="offline", help="Test DHCP, five isolated NICs, a Debian mirror, HTTPS or virtual Wi-Fi")
     parser.add_argument("--test-common-apps", action="store_true",
                         help="Select htop on Core or Calculator on Desktop, verify a checkpoint and restore")
     parser.add_argument("--test-debian-upgrade", action="store_true",
@@ -821,6 +821,8 @@ def main():
         except ValueError as error:
             parser.error(str(error))
         args.owner = args.recover = True
+    if args.network_test == "adapters":
+        args.recover = True
     if args.network_test == "mirror":
         if args.profile != "core":
             parser.error("Debian mirror tests require a fresh Core disk")

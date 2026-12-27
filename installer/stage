@@ -36,7 +36,7 @@ if [[ $3 == desktop ]]; then
     install -D -m644 installer/blasto-welcome.desktop "$installed/etc/xdg/autostart/blasto-welcome.desktop"
     install -D -m644 installer/blasto-guest.desktop "$root/install/usr/local/share/applications/blasto-guest.desktop"
     install -m755 installer/blasto-products "$root/install/usr/lib/blasto-live/"
-    install -m644 installer/layout.py "$root/install/usr/lib/blasto-live/"
+    install -m644 installer/layout.py installer/guest_window.py "$root/install/usr/lib/blasto-live/"
     install -m755 installer/blasto-installer "$root/install/usr/bin/"
     shortcut=installer/blasto-installer.desktop
     if [[ $mode == windows ]]; then shortcut=installer/blasto-windows.desktop; fi

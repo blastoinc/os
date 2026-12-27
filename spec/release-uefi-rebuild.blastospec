@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.release.uefi-rebuild.v1",
+  "revision": 1,
+  "purpose": "Use the matching Debian GRUB inputs and the standard optical boot configuration to reproduce the UEFI boot program before publishing the boot review.",
+  "inputs": {
+    "scenario": {"min":0,"max":25,"unit":"uefi-rebuild-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"uefi-reproduced"},
+  "examples": [
+    {"id":"core","rule":"Rebuild Core for the ISO CPU and check the complete UEFI executable.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Check both boot choices using the standard Desktop configuration.","inputs":{"scenario":1},"expected":1},
+    {"id":"absent","rule":"Stop if the UEFI input is missing from the inventory.","inputs":{"scenario":2},"expected":0},
+    {"id":"pin","rule":"Stop if the boot package pin disagrees with the signed index.","inputs":{"scenario":3},"expected":0},
+    {"id":"empty-pin","rule":"Require a boot package pin.","inputs":{"scenario":4},"expected":0},
+    {"id":"cpu","rule":"Reject an archive recorded for the other architecture.","inputs":{"scenario":5},"expected":0},
+    {"id":"control","rule":"Check control metadata against the indexed version.","inputs":{"scenario":6},"expected":0},
+    {"id":"debian","rule":"Refuse changed package bytes even if the length matches.","inputs":{"scenario":7},"expected":0},
+    {"id":"module","rule":"Require the packaged Linux module.","inputs":{"scenario":8},"expected":0},
+    {"id":"link","rule":"Refuse a module directory with a symbolic link.","inputs":{"scenario":9},"expected":0},
+    {"id":"extra-dir","rule":"Require ordinary module files.","inputs":{"scenario":10},"expected":0},
+    {"id":"host-version","rule":"Require a recognized builder version.","inputs":{"scenario":11},"expected":0},
+    {"id":"absent-output","rule":"A successful build command without a file cannot pass.","inputs":{"scenario":12},"expected":0},
+    {"id":"target-link","rule":"Do not use a linked builder output.","inputs":{"scenario":13},"expected":0},
+    {"id":"target-arch","rule":"Reject a rebuild targeting the wrong CPU.","inputs":{"scenario":14},"expected":0},
+    {"id":"target-header","rule":"Refuse an incomplete rebuilt PE header.","inputs":{"scenario":15},"expected":0},
+    {"id":"iso-arch","rule":"Require the correct CPU in the ISO boot program.","inputs":{"scenario":16},"expected":0},
+    {"id":"stale","rule":"A valid header with different contents cannot match.","inputs":{"scenario":17},"expected":0},
+    {"id":"truncated","rule":"Compare the complete length of a valid executable.","inputs":{"scenario":18},"expected":0},
+    {"id":"extra-byte","rule":"Reject unexpected trailing data.","inputs":{"scenario":19},"expected":0},
+    {"id":"output-size","rule":"Refuse a larger image than the entire live EFI partition.","inputs":{"scenario":20},"expected":0},
+    {"id":"empty-builder","rule":"Reject a zero length output.","inputs":{"scenario":21},"expected":0},
+    {"id":"name","rule":"Require the indexed GRUB package name for the requested CPU.","inputs":{"scenario":22},"expected":0},
+    {"id":"desktop-stale","rule":"Reject a Desktop ISO built with the direct Core boot program.","inputs":{"scenario":23},"expected":0},
+    {"id":"changed-config","rule":"Check even a one-byte difference in the embedded configuration.","inputs":{"scenario":24},"expected":0},
+    {"id":"symlink-module-dir","rule":"Do not read a redirected module tree.","inputs":{"scenario":25},"expected":0}
+  ]
+}

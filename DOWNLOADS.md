@@ -36,7 +36,7 @@ There is no official signed release yet. The local [private VM test folder](#mak
 
 Use this for a **private, unsigned VM test**. Build on a [prepared Linux host](BUILD.md#host-prerequisites). Pick one row. A fresh build checks the native tools, assembles standard media, boots the ISO twice in QEMU and verifies the archive.
 
-For the private previews, see the [Desktop ZIP and ISO checksums with firmware display support](RESULTS.md#desktop-on-a-firmware-display) and the [Core and earlier Desktop checksums](RESULTS.md#private-previews-with-a-disk-check-indicator). Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
+See the [Core and Desktop checksums for VM Check](RESULTS.md#private-previews-with-vm-check). For earlier builds, see the [Desktop ZIP and ISO checksums with firmware display support](RESULTS.md#desktop-on-a-firmware-display) and the [Core and earlier Desktop checksums](RESULTS.md#private-previews-with-a-disk-check-indicator). Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
 
 | Target computer | Fresh build command | File in `out/previews/` |
 | --- | --- | --- |

@@ -1,6 +1,34 @@
 // Live VM observations only. The installer makes its own privileged checks.
 import { minimumMiB } from "./plan.blasto";
 
+function windowsStep(media: string, disk: string, sizeMiB: u64, sector: u64): string {
+    if (media !== "optical") {
+        return "[media] Start the Windows test VM from the matching read-only ISO.";
+    }
+    if (disk === "absent") {
+        return "[absent] No virtual disk detected. Check the controller and disk attachment.";
+    }
+    if (disk === "multiple") {
+        return "[multiple] Stop and check the Windows test VM. It needs one virtual disk.";
+    }
+    if (disk === "readonly") {
+        return "[readonly] The virtual disk is read-only. Check the Windows test VM.";
+    }
+    if (disk === "removable") {
+        return "[removable] Use the fixed virtual disk from the Windows test VM.";
+    }
+    if ((disk !== "occupied" && disk !== "candidate" && disk !== "model") || sizeMiB === 0 || sector === 0) {
+        return "[unknown] Could not read the Windows test disk properties. Stop before setup.";
+    }
+    if (sector !== 512) {
+        return "[sector] The Windows test disk must use 512-byte logical sectors.";
+    }
+    if (disk !== "occupied") {
+        return "[reservation] No partitions detected. Stop and check which disk the Windows wizard used.";
+    }
+    return "[windows] Run blasto-install --preview and compare the disk and sizes with the Windows wizard.";
+}
+
 function nextStep(cpu: string, vm: string, firmware: string, media: string, profile: string, disk: string, sizeMiB: u64, sector: u64): string {
     if (cpu !== "amd64" && cpu !== "arm64") {
         return "[cpu] Use a 64-bit x86 or ARM guest with matching media.";
@@ -8,11 +36,17 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     if (firmware !== "uefi") {
         return "[firmware] Select UEFI in the VM settings.";
     }
+    if (vm === "none" && profile === "windows") {
+        return "[physical] Test dual boot inside a disposable Windows VM. Keep physical disks detached.";
+    }
     if (vm === "none") {
         return "[physical] Installation on a physical disk is unavailable.";
     }
     if (vm !== "qemu" && vm !== "kvm" && vm !== "parallels" && vm !== "vmware" && vm !== "microsoft" && vm !== "oracle") {
         return "[platform] This virtual machine type is unrecognized.";
+    }
+    if (profile === "windows") {
+        return windowsStep(media, disk, sizeMiB, sector);
     }
     if (media !== "optical" && media !== "usb") {
         return "[media] Use a read-only virtual CD or a read-only removable USB image.";
@@ -70,6 +104,9 @@ function main(cpu: string, vm: string, firmware: string, media: string, profile:
     console.log(nextStep(cpu, vm, firmware, media, profile, disk, sizeMiB, sector));
 }
 
+test(nextStep("arm64", "parallels", "uefi", "optical", "windows", "occupied", 262144, 512) === "[windows] Run blasto-install --preview and compare the disk and sizes with the Windows wizard.");
+test(nextStep("amd64", "microsoft", "uefi", "optical", "windows", "candidate", 32768, 512) === "[reservation] No partitions detected. Stop and check which disk the Windows wizard used.");
+test(nextStep("arm64", "vmware", "uefi", "optical", "windows", "model", 32768, 4096) === "[sector] The Windows test disk must use 512-byte logical sectors.");
 test(nextStep("arm64", "parallels", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
 test(nextStep("amd64", "microsoft", "uefi", "optical", "desktop", "candidate", 8191, 512) === "[small] This edition requires at least 8192 MiB.");
 test(nextStep("amd64", "vmware", "uefi", "optical", "core", "occupied", 16384, 512) === "[occupied] Partitions found. Use another blank virtual disk for setup.");

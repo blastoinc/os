@@ -12,7 +12,7 @@ import source_review as review
 
 
 @contextmanager
-def opened(path, sha, label, packages):
+def opened(path, sha, label, packages, *, expected_loader=None):
     edition, cpu = label.split("-")
     require(path.resolve() == path, "Provide a regular, local ISO")
     with tempfile.TemporaryDirectory() as tmp:
@@ -21,7 +21,7 @@ def opened(path, sha, label, packages):
         copy = scratch / "checked.iso"
         shutil.copyfile(source, copy)
         require(preview.digest(copy) == sha, "ISO checksum mismatch")
-        image = preview.extract(copy, cpu, edition, scratch)
+        image = preview.extract(copy, cpu, edition, scratch, expected_loader=expected_loader)
         (scratch / "status").write_bytes(preview.read(image, "/var/lib/dpkg/status"))
         require(inv.records(scratch, cpu) == sorted(packages), "ISO differs from the inventoried package set")
         yield image, scratch / "media"
