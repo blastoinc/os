@@ -13,6 +13,7 @@ import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
+import cypress_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -443,6 +444,9 @@ RUNNERS = {
     "hardware-ath9k": ("os.hardware.ath9k.v1", {
         "scenario": span("ath9k-case", 24),
     }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
+    "hardware-cypress": ("os.hardware.cypress.v1", {
+        "scenario": span("cypress-case", 63),
+    }, span("firmware-action", 5), lambda run, v: run("cypress", v["scenario"])),
     "hardware-firmware": ("os.hardware.firmware.v1", {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
@@ -668,6 +672,9 @@ def measure(path, target, *, launches=None):
     def run(tool, *args):
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
+        if tool == "cypress":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return cypress_fixture.measure(target, policy, *args)
         if tool == "firmware":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return firmware_fixture.measure(target, policy, *args)
