@@ -45,7 +45,7 @@ def check(console, mode, phase, failure):
         payload = base64.encodebytes(gzip.compress(body, mtime=0))
         console.send(b"set -o pipefail; base64 -d <<'BLASTOWIFI' | gzip -d | python3 -I -" +
                      failure + b"\n" + payload + b"BLASTOWIFI")
-        for stage in ("RADIOS", "AP", "CONNECTED", "RECONNECTED", "CLEAN"):
+        for stage in ("RADIOS", "DISABLED", "ENABLED", "AP", "CONNECTED", "RECONNECTED", "CLEAN"):
             console.wait(b"BLASTO_WIFI_" + stage.encode())
             print(f"{phase} virtual Wi-Fi {stage.lower()}", flush=True)
         return

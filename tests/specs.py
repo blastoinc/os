@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import installed_metrics_fixture
+import host_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
 import pressure_kvm_fixture
@@ -364,7 +365,7 @@ RUNNERS = {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
     "vm-export-identity": ("os.vm.export-identity.v1", {
-        "scenario": span("export-identity-case", 41),
+        "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
         "scenario": span("export-boot-case", 24),
@@ -402,7 +403,7 @@ RUNNERS = {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
-        "scenario": span("wifi-case", 22),
+        "scenario": span("wifi-case", 51),
     }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
@@ -693,6 +694,9 @@ RUNNERS = {
     "resources-workload": ("os.resources.workload.v1", {
         "scenario": span("workload-case", 46),
     }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-host-samples": ("os.resources.host-samples.v1", {
+        "scenario": span("host-sample-case", 63),
+    }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
@@ -793,6 +797,8 @@ def measure(path, target, *, launches=None):
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
             return reduced_memory_fixture.exercise(target, *args)
+        if tool == "host-samples":
+            return host_samples_fixture.measure(target, run, *args)
         if tool == "installed-metrics":
             return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":

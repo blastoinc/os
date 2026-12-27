@@ -412,7 +412,7 @@ python3 tests/install-vm.py amd64 --profile desktop --network-test virtual-wifi 
 python3 tests/install-vm.py arm64 --profile desktop --network-test virtual-wifi --recover
 ```
 
-QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
+QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. Before each power change, the test checks for exactly two simulated radios and their two Wi-Fi switches. It turns Wi-Fi off, then on. Each time it waits for NetworkManager, the kernel switches and `blasto-hw` to agree. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
 
 This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
 

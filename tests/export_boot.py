@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 
+import export_identity
 import install_usb
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,8 +27,7 @@ def formats(arch, profile):
             selected.append(fmt)
         elif answer != "unplanned-platform":
             raise ValueError("Unexpected export name from the native selector.")
-    required = {"qcow2"} if arch == "arm64" else {"qcow2", "vmdk", "vhdx", "vdi"}
-    if set(selected) != required:
+    if set(selected) != export_identity.planned(arch):
         raise ValueError("Check the planned disk formats before running this trial.")
     return selected
 
@@ -66,12 +66,17 @@ def exercise(path, fmt, size, boot):
         raise ValueError("The base disk changed during the boot trial.")
 
 
-def test_exports(arch, profile, timeout, *, check_identity=False):
+def test_exports(arch, profile, timeout, *, check_identity=False, check_all_identities=False):
+    if check_identity and check_all_identities:
+        raise ValueError("Choose one copy test.")
     selected = formats(arch, profile)
     if check_identity:
         selected = [fmt for fmt in selected if fmt == "qcow2"]
         if selected != ["qcow2"]:
             raise ValueError("One QCOW2 conversion is required for the identity trial.")
+    trial = None
+    if check_identity or check_all_identities:
+        trial = export_identity.Trial(arch, profile, selected, all_formats=check_all_identities)
     images = install_usb.media(ROOT, arch, profile)
     vm = runpy.run_path(str(ROOT / "tests/install-vm.py"))
 
@@ -95,14 +100,13 @@ def test_exports(arch, profile, timeout, *, check_identity=False):
         for fmt in selected:
             subprocess.run([script, source, arch, profile, fmt], check=True)
             path = root / "out/exports" / f"blasto-{profile}-{arch}.{fmt}"
-            if check_identity:
-                import export_identity
-                export_identity.compare(vm, path, size, arch, profile, timeout, exercise)
+            if trial is not None:
+                trial.compare(vm, path, size, fmt, timeout, exercise)
             else:
                 exercise(path, fmt, size, guest)
             if digest(source) != original:
                 raise ValueError("The original installation changed during conversion.")
-            if not check_identity:
+            if trial is None:
                 print(f"{profile} {arch} {fmt} passed both disk boots and retained both test files", flush=True)
             path.unlink()
     if images != install_usb.media(ROOT, arch, profile):
@@ -114,9 +118,13 @@ if __name__ == "__main__":
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("--profile", choices=("core", "desktop"), default="core")
     parser.add_argument("--timeout", type=int, default=3600, help="Timeout in seconds for each VM run")
-    parser.add_argument("--check-identity", action="store_true",
-                        help="Use two independent copies of the QCOW2 export and check identity across restarts")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-identity", action="store_true",
+                      help="Use two independent copies of the QCOW2 export and check identity across restarts")
+    mode.add_argument("--check-all-identities", action="store_true",
+                      help="Boot two independent copies per planned format and compare across the entire trial")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("Set a positive timeout for each VM run.")
-    test_exports(args.arch, args.profile, args.timeout, check_identity=args.check_identity)
+    test_exports(args.arch, args.profile, args.timeout, check_identity=args.check_identity,
+                 check_all_identities=args.check_all_identities)
