@@ -224,6 +224,20 @@ On December 27, 2026 UTC, we extracted the [Core](#private-previews-with-a-disk-
 
 The [amd64](evidence/amd64/usb-controllers.csv) and [arm64](evidence/arm64/usb-controllers.csv) records include elapsed time, the ISO and ZIP hashes and the base revision of the test runner. A local copy of that revision substituted the controller on the existing USB bus and read the PCI and USB attributes in sysfs. The link rates describe the negotiated connection. They do not measure file transfer speeds. These tests cover startup. Installation, physical removable media and the controllers in commercial VMs require separate checks.
 
+### Three USB controller models
+
+On December 27, 2026 UTC, the [controller selection test](BUILD.md#boot-the-iso-from-emulated-usb-storage) passed **24 of 24 offline boots**. For each row, we started both Core and Desktop twice on amd64 and twice on arm64. We used the same four preview ISOs as in the [previous test](#two-more-usb-controllers). These are fresh starts, independent of the earlier 16.
+
+| Controller | PCI ID | Class | Driver | USB link | Core boots | Desktop boots |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `usb-ehci` | `8086:24cd` | `0x0c0320` | `ehci-pci` | 480 Mbit/s | 4/4 | 4/4 |
+| `nec-usb-xhci` | `1033:0194` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+| `qemu-xhci` | `1b36:000d` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+
+The [test runner](https://github.com/blastoinc/os/commit/1bb290ffae5a1cbef910b029605664f8a4c5ec81) traced the live drive back to its controller in each guest. Every drive used `usb-storage`. Each guest started from read-only media with fresh UEFI variables, no other drive and no network adapter. We checked the transcript hash, controller observation, offline startup markers and elapsed time for every boot.
+
+The [amd64](evidence/amd64/usb-model-boots.csv) and [arm64](evidence/arm64/usb-model-boots.csv) rows identify the exact ISO and ZIP. Elapsed time includes the automated live checks. The link rate describes the emulated bus. Physical drives, hubs and commercial hypervisors still need their own tests.
+
 ### Installation from emulated USB
 
 On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
