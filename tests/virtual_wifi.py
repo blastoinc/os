@@ -42,8 +42,14 @@ def radios(interfaces):
 
 def simulated_interfaces():
     paths = [p for p in NET.iterdir() if (p / "phy80211").is_dir()]
-    return radios({p.name: ((p / "phy80211").resolve(strict=True),
-                            (p / "phy80211/device/driver/module").resolve(strict=True)) for p in paths})
+    interfaces = {p.name: ((p / "phy80211").resolve(strict=True),
+                           (p / "phy80211/device/driver/module").resolve(strict=True)) for p in paths}
+    names = radios(interfaces)
+    # A PHY can exist without an interface or an rfkill entry.
+    phys = [p.resolve(strict=True) for p in (SYS / "ieee80211").iterdir()]
+    require(len(phys) == 2 and set(phys) == {phy for phy, _ in interfaces.values()},
+            "Unexpected wireless radio")
+    return names
 
 
 def switches(names):
