@@ -14,16 +14,12 @@ on:
         type: choice
         default: simulate
         options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm]
-  pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
   windows-setup:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -57,7 +53,7 @@ jobs:
       generated: ${{ steps.reference.outputs.generated }}
     steps:
       - name: Require main for connected guest tests
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && inputs.package_check != 'simulate'
         run: |
           echo "::error::Select main to run a connected guest."
           exit 1
