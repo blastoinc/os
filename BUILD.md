@@ -328,6 +328,14 @@ Only ten complete trials produce `out/core-workload-amd64.csv` or `out/core-work
 
 Linux reports each `/proc/pressure/memory` total in whole microseconds. Subtracting two readings can give a `full_us` change one microsecond larger than `some_us`. For example, if 1,100 and 900 nanoseconds rise to 1,300 and 1,100, the reported values move from (1, 0) to (1, 1). Keep both changes as observed. The [pressure check](tests/core_pressure.py) still requires nondecreasing counters, `full` at most `some` at both endpoints and `full_us` no greater than `some_us + 1`.
 
+#### Repeat the Core workload with KVM
+
+Use a Linux host with the [matching CPU and an accessible KVM device](VM-HOST.md#check-the-running-system). Build the same Core ISO as above. For an x86-64 host, run `python3 -IS tests/measure-core-pressure.py amd64 --kvm`. On ARM64 substitute `arm64`. The runner uses a fixed offline configuration. It stops if acceleration is missing, the guest has a network adapter or a sample cannot be restored.
+
+The monitor must confirm active KVM in 31 separate QEMU processes. These cover one installation, ten measurements, ten restores and ten logins after recovery. The [guest checks](tests/installed-update) allow only the package failure and verification steps on the 4 GiB pressure disk. This run keeps its own file, such as `out/core-workload-kvm-amd64.csv`. Record the host, CPU and run date alongside it. Keep software emulation, KVM and physical machine results separate.
+
+For an optional hosted run, choose **Actions → Test Blasto OS → Run workflow**, select `main`, select the guest CPU and choose `pressure-kvm`. The build host downloads inputs. Every guest runs offline. A complete run prints the table header and ten checked rows with the prefix `KVM_CSV ` in the public log. No guest disk, console transcript or owner password is uploaded. An unavailable device stops the job before media preparation. Keep ARM64 marked unverified until a host exposes the device and the test passes.
+
 #### Collect a Debian reference
 
 Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.

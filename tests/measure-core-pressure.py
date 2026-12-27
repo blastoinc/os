@@ -13,12 +13,18 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
+
+# Hosted KVM runs use an isolated interpreter without site packages.
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import core_pressure as pressure
 import install_usb
 import installed_metrics
+import live_kvm
 
 ROOT = Path(__file__).resolve().parents[1]
 VM = runpy.run_path(str(ROOT / "tests/install-vm.py"))
@@ -55,11 +61,11 @@ def payload():
     return script.replace(b"INSERT_UPDATE_HERE", base64.b64encode(update))
 
 
-def sample(folder, arch, password, setting, timeout):
+def sample(folder, arch, password, setting, timeout, *, kvm=False):
     parent, channel = socket.socketpair()
     with parent, channel, BytesIO() as log:
         start = time.monotonic()
-        proc = VM["launch"](arch, "core", folder, False, channel, network=["-nic", "none"])
+        proc = VM["launch"](arch, "core", folder, False, channel, network=["-nic", "none"], kvm=kvm)
         channel.close()
         try:
             console = VM["Serial"](proc, log, timeout)
@@ -73,7 +79,7 @@ def sample(folder, arch, password, setting, timeout):
             VM["authenticate"](console, password, failure)
             VM["require_clean_packages"](console, failure)
             data = base64.encodebytes(gzip.compress(payload(), mtime=0))
-            args = f"{arch} core blasto {setting}".encode()
+            args = f"{arch} core blasto {setting}".encode() + (b" kvm" if kvm else b"")
             console.send(b"set -o pipefail; base64 -d <<'BLASTOSAMPLE' | gzip -d | bash -s -- " +
                          args + failure + b"\n" + data + b"BLASTOSAMPLE")
             console.wait(b"BLASTO_SAMPLE_READY")
@@ -82,7 +88,7 @@ def sample(folder, arch, password, setting, timeout):
             console.wait(b"BLASTO_SAMPLE_DONE")
             print(arch, setting, "idle sample completed", flush=True)
             console.wait(b"BLASTO_WORKLOAD_DONE")
-            VM["poweroff"](parent)
+            VM["poweroff"](parent, require_kvm=kvm)
             console.wait()
             if proc.wait(timeout=30) or password in log.getvalue():
                 raise RuntimeError("Shutdown or credential check failed")
@@ -92,6 +98,8 @@ def sample(folder, arch, password, setting, timeout):
             record, key = pressure.parse(setting, transcript, idle, (folder / "checkpoint").read_bytes())
             with (folder / "update-checkpoint").open("xb") as fh:
                 fh.write(key)
+            if kvm:
+                print(arch, setting, "sample verified active KVM via QMP", flush=True)
             return record
         finally:
             if proc.poll() is None:
@@ -114,12 +122,16 @@ def check_disk(disk):
     subprocess.run(["qemu-img", "check", "-q", "-f", "qcow2", disk], check=True)
 
 
-def compare(arch, timeout):
+def compare(arch, timeout, *, kvm=False):
     """Run five pairs. Each boot uses an independent copy of the first owner installation."""
     order = pressure.plan(arch)
+    if kvm:
+        live_kvm.preflight(arch)
+    pressure.require("," not in str(ROOT), "Use a build path without commas for QEMU")
     media = install_usb.media(ROOT, arch, "core")
     out = ROOT / "out"
-    target = out / f"core-workload-{arch}.csv"
+    prefix = "core-workload-kvm" if kvm else "core-workload"
+    target = out / f"{prefix}-{arch}.csv"
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
 
@@ -132,7 +144,7 @@ def compare(arch, timeout):
         disk = base / "test.qcow2"
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "4G"], check=True)
         password = secrets.token_hex(16).encode()
-        VM["run"](arch, "core", base, "install", timeout, password=password, network="offline")
+        VM["run"](arch, "core", base, "install", timeout, password=password, network="offline", kvm=kvm)
         check_disk(disk)
         files = {p: digest(p) for p in (disk, base / "vars.fd", base / "checkpoint")}
         for p in files:
@@ -148,26 +160,33 @@ def compare(arch, timeout):
                                check=True)
                 for name in ("vars.fd", "checkpoint"):
                     shutil.copyfile(base / name, folder / name)
-                row = sample(folder, arch, password, mode, timeout)
+                row = sample(folder, arch, password, mode, timeout, kvm=kvm)
                 verify()
                 for phase in ("recover", "restored"):
-                    VM["run"](arch, "core", folder, phase, timeout, password=password, apt=True, network="offline")
+                    VM["run"](arch, "core", folder, phase, timeout, password=password, network="offline",
+                              apt=not kvm, kvm=kvm, pressure_restore=kvm)
                 check_disk(overlay)
                 verify()
                 rows.append(dict(row, recovery=True, iso=media["core"], arch=arch, index=index))
         check_disk(disk)
         result = base / "measurements.csv"
-        result.write_text(pressure.table(arch, media["core"], rows), encoding="ascii")
+        report = pressure.table(arch, media["core"], rows)
+        result.write_text(report, encoding="ascii")
         os.link(result, target)
     print("Saved", target)
+    if kvm:
+        # Only validated rows are public. Do not retain disks, logs or transient owner credentials.
+        for line in report.splitlines():
+            print("KVM_CSV", line, flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=("amd64", "arm64"))
+    parser.add_argument("--kvm", action="store_true", help="Require KVM in every guest process")
     parser.add_argument("--timeout", type=int, default=3600, help="Seconds per guest stage (900–7200)")
     args = parser.parse_args()
     if os.getuid() == 0 or os.getuid() != os.geteuid() or not 900 <= args.timeout <= 7200:
         parser.error("Use an unprivileged build account and a timeout from 900 to 7200 seconds")
     os.umask(0o077)
-    compare(args.arch, args.timeout)
+    compare(args.arch, args.timeout, kvm=args.kvm)

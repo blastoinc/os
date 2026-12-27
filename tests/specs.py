@@ -9,6 +9,7 @@ import installer_fixture
 import installed_metrics_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
+import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
@@ -595,6 +596,9 @@ RUNNERS = {
     "resources-memory-stalls": ("os.resources.memory-stalls.v1", {
         "scenario": span("memory-counter-case", 19),
     }, span("memory-counter-result", 2), lambda run, v: run("memory-stalls", v["scenario"])),
+    "resources-pressure-kvm": ("os.resources.pressure-kvm.v1", {
+        "scenario": span("pressure-kvm-case", 63),
+    }, span("pressure-kvm-result", 1), lambda run, v: run("pressure-kvm", v["scenario"])),
     "resources-core-pressure": ("os.resources.core-pressure.v1", {
         "scenario": span("pressure-case", 63),
     }, span("pressure-result", 5), lambda run, v: run("core-pressure", v["scenario"])),
@@ -678,6 +682,8 @@ def measure(path, target, *, launches=None):
             return comparison_fixture.exercise(run, *args)
         if tool == "memory-stalls":
             return core_pressure_fixture.counters(target, run, *args)
+        if tool == "pressure-kvm":
+            return pressure_kvm_fixture.exercise(target, run, *args)
         if tool == "core-pressure":
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
