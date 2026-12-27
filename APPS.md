@@ -56,7 +56,7 @@ blasto-install --app-and-trial-link vibe --app pulse --link command-center
 1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
 2. **Confirm the OS installation.** Setup downloads only the pinned Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
 3. **Sign in as the local owner.** Open **Finish Blasto setup** from the app menu or run `blasto-products` in a terminal. Use `blasto-products --review` to view the selection without starting setup.
-4. **Decide about the whole stack.** Stack Installer sets up Blasto Core with safety checks, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
+4. **Decide about the whole stack.** Stack Installer sets up Blasto Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
 5. **Finish the selected clients.** A successful Stack Installer exit enables the selected desktop downloads. No other desktop apps install. If a download fails, reopen setup and type `INSTALL APPS` to retry missing apps. No operation grants trial access.
 
 After a service error or interruption, inspect progress in Stack Installer before retrying. A partial deployment can outlive the VM. A successful run records a digest of the chosen release metadata on the separate home volume. It prevents automatic provisioning after a client failure or OS rollback. It contains no credentials and proves neither entitlement nor service health. Restoring a system checkpoint does not reverse cloud changes.
@@ -101,6 +101,19 @@ The [feed builder](vm/product_catalog.py) verifies each signature or signed chec
 `out/delivery-amd64/downloads/` contains only the requested release inputs named by SHA-256. `out/delivery-amd64/products.json` records the approved origin, versions, lengths, installed sizes, library requirements and digests. The script does not upload files or change any ISO. Review the [redistribution terms](THIRD_PARTY_LICENSES.md), notices, sources and release authorization for the downloads separately. Never publish CI fixtures or a commercial release without authorization.
 
 Use an immutable HTTPS directory with no redirects, URL parameters or embedded credentials. The [download client](apps/product_feed.py) sends only the digest filename under that directory. It enforces time and size limits and verifies the entire package before installation. A product mirror cannot provide its own new trust key or change the approved version.
+
+### Check every client combination
+
+On the Linux build host, add `--check-desktop` to the feed command to check dependencies before the delivery directory appears. Build and shut down a clean Desktop guest for the same CPU first. Run `scripts/manifest amd64 desktop` after a successful build if its manifest is missing. Use the same trusted checkout, publisher keyring and inputs as in the preceding workflow. Allow enough temporary space for the guest filesystem and archives.
+
+```sh
+scripts/product-feed amd64 --check-desktop --keyring /path/to/authorized-publishers.pgp \
+  --url https://packages.example.invalid/release/amd64
+```
+
+The [offline check](vm/product_matrix.py) locks the local build, verifies its manifest and reads the package database without mounting the guest disk. It requires a clean baseline without the packages and runtime libraries being staged. APT first simulates Stack Installer and its Debian libraries. The check then models that installation in a temporary database and tries each combination of the available clients. Five clients give 31 combinations. A missing dependency or a conflict stops staging, even if each app works on its own.
+
+This is a build-host simulation. It does not run package scripts, test upgrades, start services or check accounts and trial eligibility. It cannot predict system changes made later by the user or by Stack Installer. Keep the checks and consent prompts on the actual device. The same option works with the [private development workflow](#unsigned-development-only) and keeps its separate warning and checksum requirements.
 
 ### Configure the Desktop build
 
@@ -164,6 +177,8 @@ xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 ```
 
 The tests cover mixed choices, skip, cancellation, signatures, modified packages, wrong CPU, missing dependencies, low space and recovery. A local browser substitute records the exact URL handed to `xdg-open` and exercises a failed handoff. No account is created.
+
+The [GTK test](tests/installer-ui.py) simulates a catalog with all five clients. It checks the Core requirement for all 32 subsets, the three available product signup links and the separate general signup link. It reviews the service list before confirmation, goes back to remove a client and checks that a link alone leaves offline setup available. No real package, signup or service is used in this check.
 
 The HTTPS test requires OpenSSL, curl and a temporary loopback listener. It generates a disposable certificate and tests valid downloads, untrusted TLS, modified files and a missing object. The signed fixtures use an inert CLI simulator and data-only clients. No account or service is involved.
 

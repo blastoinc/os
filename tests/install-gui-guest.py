@@ -16,9 +16,12 @@ assert not (windows and protected)
 disk = "vda"
 serial, size = ((b"BLASTO-WINDOWS", 256 << 30) if windows else (b"BLASTO-TARGET", capacity << 30))
 controllers = [v.split("=", 1)[1] for v in sys.argv if v.startswith("--controller=")]
+cancelling = "--cancel" in sys.argv
+if cancelling and sys.argv[1:] != ["--controller=nvme", "--cancel"]:
+    raise ValueError("Only cancel the new NVMe test")
 if controllers:
     mode, = controllers
-    assert set(sys.argv[1:]) == {"--owner", "--controller=" + mode}
+    assert set(sys.argv[1:]) == {"--cancel" if cancelling else "--owner", "--controller=" + mode}
     assert subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() == b"qemu"
     disk, serial = {"virtio": ("vda", b"BLASTO-TARGET"), "nvme": ("nvme0n1", b"BST-TARGET-NVME"),
                     "sata": ("sda", b"BST-TARGET-SATA"), "scsi": ("sda", b"BST-TARGET-SCSI")}[mode]
@@ -69,6 +72,8 @@ def show(button, stage):
                     candidate.get_mapped()):
                 ready = ready or time.monotonic()
                 if time.monotonic() - ready > 2:
+                    if cancelling:
+                        return candidate
                     print("BLASTO_GUI_SHOW", stage, flush=True)
                     with open("/dev/tty") as tty:
                         if tty.readline().strip() != stage:
@@ -156,6 +161,17 @@ def submit(attempt):
     if protected:
         assert any("LUKS2 protects /home only" in label and "8192 MiB" in label for label in labels())
     assert not confirm.get_sensitive()
+    if cancelling:
+        assert not entry.get_text()
+        cancel, = (button for button in widgets(window) if isinstance(button, Gtk.Button)
+                   and button.get_label() == "Cancel" and button.get_mapped() and button.get_sensitive())
+        closed = []
+        window.connect("destroy", lambda *_: closed.append(True))
+        cancel.clicked()
+        if closed != [True] or window.busy:
+            raise RuntimeError("Setup did not close after cancellation")
+        print("BLASTO_CANCEL_OK", flush=True)
+        sys.exit(0)
     entry.set_text("INSTALL " + disk + " WRONG")
     assert not confirm.get_sensitive()
     entry.set_text(phrase)

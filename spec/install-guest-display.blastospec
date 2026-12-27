@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.install.guest-display.v1",
+  "revision": 1,
+  "purpose": "Check the graphics line against bound DRM adapters and VirtIO PCI devices without changing disk advice.",
+  "inputs": {
+    "scenario": {"min":0,"max":23,"unit":"display-tree"}
+  },
+  "output": {"min":0,"max":3,"unit":"display-observation"},
+  "examples": [
+    {"id":"pci-gpu","rule":"Report the single bound VirtIO GPU under the DRM adapter's PCI transport.","inputs":{"scenario":0},"expected":1},
+    {"id":"pci-number","rule":"Accept a multi-digit child number and a nonzero card index.","inputs":{"scenario":1},"expected":1},
+    {"id":"pci-empty","rule":"A PCI transport alone cannot identify a graphics driver.","inputs":{"scenario":2},"expected":0},
+    {"id":"pci-no-binding","rule":"Ignore an unbound VirtIO child even when the GPU driver exists.","inputs":{"scenario":3},"expected":0},
+    {"id":"pci-other-driver","rule":"Do not infer graphics from a bound network device.","inputs":{"scenario":4},"expected":0},
+    {"id":"pci-redirect","rule":"Refuse a linked child outside the transport directory.","inputs":{"scenario":5},"expected":0},
+    {"id":"pci-ambiguous","rule":"Do not choose between two children even when both bind to the GPU driver.","inputs":{"scenario":6},"expected":0},
+    {"id":"pci-mixed","rule":"One bound GPU and one unbound child are ambiguous.","inputs":{"scenario":7},"expected":0},
+    {"id":"pci-name","rule":"Refuse extra text after the child number.","inputs":{"scenario":8},"expected":0},
+    {"id":"pci-broken","rule":"Keep a dangling GPU driver link unconfirmed.","inputs":{"scenario":9},"expected":0},
+    {"id":"pci-elsewhere","rule":"Reject a similarly named driver on another bus.","inputs":{"scenario":10},"expected":0},
+    {"id":"pci-wrong-parent","rule":"Require the transport to bind the VirtIO PCI driver.","inputs":{"scenario":11},"expected":0},
+    {"id":"pci-unrelated","rule":"Do not borrow the child of a neighboring adapter.","inputs":{"scenario":12},"expected":0},
+    {"id":"pci-outside","rule":"Refuse a transport outside the kernel device tree.","inputs":{"scenario":13},"expected":0},
+    {"id":"pci-no-fallback","rule":"An unbound card still takes precedence over an available EFI display.","inputs":{"scenario":14},"expected":0},
+    {"id":"pci-direct","rule":"Keep a directly bound VMware display driver even with a GPU child.","inputs":{"scenario":15},"expected":2},
+    {"id":"pci-pair","rule":"Report both an independent VMware display and a bound VirtIO GPU in sorted order.","inputs":{"scenario":16},"expected":3},
+    {"id":"pci-parent-bus","rule":"Reject the PCI transport name on the wrong bus.","inputs":{"scenario":17},"expected":0},
+    {"id":"pci-child-loop","rule":"Handle a child driver link loop without stopping the report.","inputs":{"scenario":18},"expected":0},
+    {"id":"pci-absent-link","rule":"A directory at the child driver path is not a driver binding.","inputs":{"scenario":19},"expected":0},
+    {"id":"pci-wrong-suffix","rule":"Reject a child name that only looks numeric in Unicode.","inputs":{"scenario":20},"expected":0},
+    {"id":"pci-indirect","rule":"Do not descend into an unrelated bus to find a graphics device.","inputs":{"scenario":21},"expected":0},
+    {"id":"pci-network","rule":"Read only DRM devices when identifying graphics.","inputs":{"scenario":22},"expected":0},
+    {"id":"pci-real-path","rule":"Accept kernel-style relative links to the bound GPU.","inputs":{"scenario":23},"expected":1}
+  ]
+}
