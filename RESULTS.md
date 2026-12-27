@@ -867,6 +867,22 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 
 See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. The tests below cover a separate interruption during APT. Neither test qualifies a Mac or Windows host.
 
+### Signed tool upgrade on an earlier Core installation
+
+On December 27, 2026 UTC, two offline QEMU guests installed **`blasto-hw` 0.6.1-1**, upgraded to **0.6.2-1** and restored the older version. The older package came from the [earlier standard Core media](#private-previews-with-a-disk-check-indicator). The newer package was built from [the firmware change](https://github.com/blastoinc/os/commit/6195b548ca32c8b5ec1a55fcde9970c393aed079). Both runs used a new local owner, a fresh 6 GiB disk and no virtual network adapter.
+
+| SHA-256 input | amd64 | arm64 |
+| --- | --- | --- |
+| Standard Core ISO | `d2aa69d766f4c27d0245df413e521be3a153af2083cdcf6ba084ab7279332738` | `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38` |
+| 0.6.1-1 package in the build record | `7327ea9b11f108ed08d4488e3f3b32c65d3a175da97bee29a592cc065881a51b` | `ca8ec4dffeb72a1e0a0b4892bd91d3f114bf02ea3fa0c05b18dfa1d2fdc65c1a` |
+| 0.6.2-1 package in the test archive | `0dea6540f21b614e40648bd91b65d58e6b886898c1a9a4c7c2803036cc8ce18f` | `42bfd12d1c95bb816bf2612af7a8665a942054ccf309be61f6d06b02bd691465` |
+
+The test channel carried a temporary public certificate and the local repository on read-only media. APT rejected it with the Debian keyring alone. A source under `/run` then named that test certificate in `Signed-By`. Both guests verified `InRelease`, simulated a change to exactly one package and reported a new pre-upgrade checkpoint.
+
+After ejecting the archive, both machines booted the upgraded package. In the first trial, `blasto-firmware` and its native `firmware-action` matched the new build. A request for `firmware-ath9k-htc` reached the description step. The test left firmware uninstalled. Each guest booted the original ISO, cancelled recovery once, restored the APT checkpoint and started from disk again. Both original tool hashes returned, the request was refused again, the dpkg status hash matched the pre-upgrade value and the owner's file survived. The later system marker was gone. Package audit and disk checks passed on both CPUs.
+
+We repeated the [five-boot exercise](release/README.md#upgrade-a-previous-core-installation) with another fresh installation on each CPU. This time the guest also checked the content and modes of every installed tool file and the symbolic link destinations against the new package. Both runs passed. Elapsed test times were **10 min 8 s** on amd64 and **16 min 17 s** on arm64, including archive staging and disk checks under shared software emulation. These timings exclude the ISO and package builds. This is a local publisher test. Production signing and delivery over a public update service remain unverified.
+
 ### Power loss during APT
 
 On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-and-power-loss-during-apt) ran offline on fresh 4 GiB Core disks using the [same ISOs as the setup interruption test](#power-loss-during-setup).

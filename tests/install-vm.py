@@ -38,7 +38,13 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False):
+           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None):
+    if tool_digest is not None:
+        if (live or profile != "core" or network != ["-nic", "none"] or controller is not None
+                or product_server is not None or restore_disk is not None or
+                any((swap, kernel_media, docker_media, usb, windows, desktop_disk, reduced, kvm, desktop_kvm,
+                     nested_boot))):
+            raise ValueError("Attach the test publisher only to an isolated installed Core guest")
     if nested_boot and (live or not desktop_kvm):
         raise ValueError("The nested ISO needs an offline installed KVM desktop.")
     if kvm or desktop_kvm:
@@ -119,6 +125,9 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
         if live or profile != "core" or swap or kernel_media or docker_media or controller or network is not None:
             raise ValueError("An offline restore exercise needs its own isolated Core VM")
         command += restore_interruption.device(folder, restore_disk)
+    if tool_digest is not None:
+        import tool_upgrade
+        command += tool_upgrade.drive(folder, tool_digest)
     if docker_media:
         command += docker_recovery.command(ROOT, arch)
     if kernel_media:
@@ -410,7 +419,13 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
-        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False):
+        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None):
+    if tools is not None:
+        import tool_upgrade
+        other = controller is not None or nested is not None or any((
+            gui, apps, apt, kernel, docker, engine, mirror, efi, link, download_test, debian_upgrade, unlock,
+            usb, common_apps, kvm, desktop_iso, desktop_kvm, pressure_restore))
+        tool_upgrade.validate(tools, arch, phase, profile, network, password, fresh, other)
     if nested is not None:
         nested_kvm.validate(nested, arch, phase, profile=profile, network=network, owner=bool(password),
                             fresh=fresh, accelerated=desktop_kvm,
@@ -442,7 +457,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         apt = True
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
-    update = apt or kernel or docker or debian_upgrade or common_apps
+    update = apt or kernel or docker or debian_upgrade or common_apps or tools is not None
     if phase in ("recover", "repair") and not desktop_iso:
         # By default use the smaller, matching Core ISO for both editions.
         profile = "core"
@@ -460,6 +475,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         proc = launch(arch, profile, folder, live, channel, kvm=kvm, desktop_kvm=desktop_kvm,
                       nested_boot=nested is not None and phase == "unchanged",
                       product_server=server, kernel_media=kernel and phase == "installed",
+                      tool_digest=tools[2] if tools is not None and phase == "installed" else None,
                       network=options, controller=controller,
                       docker_media=docker and phase == "installed", usb=usb and live,
                       desktop_disk=controller is not None and requested_profile == "desktop")
@@ -657,6 +673,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     nested_kvm.check(console, arch, nested, failure)
                 if common_apps:
                     common_guest.check(console, profile, phase, failure, folder)
+                if tools is not None:
+                    tool_upgrade.check(console, phase, failure, folder, tools)
                 if debian_upgrade:
                     online_upgrade.check(console, phase, failure, folder)
                 if apt:
