@@ -822,7 +822,8 @@ def measure(path, target, *, launches=None):
     # measured answers first and the required direct invocations second.
     if launches is not None:
         launches.verify(arm_host.POLICIES[path.stem])
-    print(f"{path.name} | {target} | {len(results)} matched")
+    # Some fixtures also write checksums to stdout. Finish this result before launching the next one.
+    print(f"{path.name} | {target} | {len(results)} matched", flush=True)
 
 
 def main():
