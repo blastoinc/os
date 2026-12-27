@@ -48,8 +48,27 @@ def drivers(sysfs, category, allowed):
                  if (category == "net" and item.name != "lo") or
                  (category == "drm" and re.fullmatch("card[0-9]+", item.name))}
         return ", ".join(sorted(items)) or "none"
+    except FileNotFoundError:
+        return "none" if category == "drm" else "unknown"
     except OSError:
         return "unknown"
+
+
+def graphics(sysfs):
+    # Keep a DRM adapter's own result, even if we do not recognize its name.
+    cards = drivers(sysfs, "drm", DISPLAY)
+    if cards != "none":
+        return cards
+    try:
+        outputs = [entry for entry in (sysfs / "class/graphics").iterdir()
+                   if re.fullmatch("fb[0-9]+", entry.name)]
+    except OSError:
+        return "unknown"
+    if not outputs:
+        return "none"
+    if len(outputs) != 1 or outputs[0].name != "fb0":
+        return "unknown"
+    return driver(outputs[0] / "device", sysfs / "devices", {"efi-framebuffer"})
 
 
 @dataclass(frozen=True)
@@ -142,7 +161,7 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
         f"Blasto OS | {profile} | {cpu} | VM {vm}",
         f"Boot | {firmware} | {media}",
         f"Disk | {state} | {disk.bus} | {capacity} | {sector}",
-        "Graphics | " + drivers(sysfs, "drm", DISPLAY),
+        "Graphics | " + graphics(sysfs),
         "Network | " + drivers(sysfs, "net", NETWORK),
         action,
         "Read-only observations. Disk contents and host compatibility remain unverified.",

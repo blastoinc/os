@@ -1,0 +1,3 @@
+# Grant the active local seat access only to the primary EFI framebuffer.
+# Leave DRM devices and other video hardware under Debian's usual rules.
+SUBSYSTEM=="graphics", KERNEL=="fb0", DRIVERS=="efi-framebuffer", ATTR{name}=="EFI VGA", TAG+="uaccess"

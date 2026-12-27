@@ -4,9 +4,11 @@ import math
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import wave
 
 import desktop_devices as devices
@@ -41,10 +43,11 @@ def launch(root, arch, case):
                BLASTO_PROFILE=profile, BLASTO_DISPLAY="none")
     if case != 2:
         env["BLASTO_QMP_FD"] = "7" if case != 3 else "invalid"
-    # Only the USB and sound test takes a capture directory.
+    # Only the USB and sound test takes a capture directory and optional fixed display.
     command = ["scripts/vm", arch, mode]
     if mode == "live-devices":
         command.append(name)
+        command.extend({41: ["ramfb"], 42: ["bochs-display"], 43: ["ramfb", "extra"], 44: [""]}.get(case, []))
     result = subprocess.run(command, cwd=root, env=env,
                             timeout=10, capture_output=True)
     if result.returncode:
@@ -56,6 +59,8 @@ def launch(root, arch, case):
     drives = [args[i+1] for i, s in enumerate(args) if s == "-drive" and "if=pflash" not in args[i+1]]
     assert drives == ["if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + str(image.relative_to(root))]
     attached = [args[i+1] for i, s in enumerate(args) if s == "-device"]
+    assert [a for a in attached if a in ("ramfb", "virtio-gpu-pci")] == [
+        "ramfb" if case == 41 else "virtio-gpu-pci"]
     if "-audiodev" not in args:
         assert args[args.index("-cpu")+1] == "max" and not (folder / name).exists()
         assert {"virtio-keyboard-pci", "virtio-tablet-pci"}.issubset(attached)
@@ -117,9 +122,38 @@ def audio(file, case):
         return 0
 
 
+def framebuffer(case):
+    if not 45 <= case <= 63:
+        raise ValueError("Unknown device case")
+    mode = {53: stat.S_IFLNK, 54: stat.S_IFREG}.get(case, stat.S_IFCHR)
+    device = SimpleNamespace(st_mode=mode | (0o666 if case == 55 else 0o660),
+                             st_uid=1000 if case == 56 else 0, st_gid=123 if case == 57 else 44,
+                             st_rdev=os.makedev(29, 1 if case == 58 else 0))
+    props = {50: "TAGS=:uaccess:", 51: "CURRENT_TAGS=:uaccess-fake:"}
+    log = []
+    if case != 60:
+        log.append("(II) systemd-logind: took control of session /org/freedesktop/login1/session/_31")
+    if case != 61:
+        log.append("(II) FBDEV(0): using default device")
+    try:
+        guest.verify_framebuffer(
+            name="VESA VGA" if case == 46 else "EFI VGA",
+            driver="simple-framebuffer" if case == 47 else "efi-framebuffer",
+            outputs={48: ["fb0", "fb1"], 62: [], 63: ["fb1"]}.get(case, ["fb0"]),
+            cards=["card0"] if case == 49 else [], device=device, video=44,
+            groups={1000, 44} if case == 59 else {1000},
+            props=props.get(case, "CURRENT_TAGS=:seat:uaccess:"), rw=case != 52,
+            log="\n".join(log))
+    except ValueError:
+        return 0
+    return 1
+
+
 def measure(arch, case):
     with TemporaryDirectory() as tmp:
-        if case < 8:
+        if case >= 45:
+            return framebuffer(case)
+        if case < 8 or 41 <= case <= 44:
             return launch(Path(tmp), arch, case)
         if case < 20:
             return input_events(case)

@@ -275,6 +275,19 @@ The test clicks an input field, types a word and submits it in the initial mode,
 
 The same live ISO and HDA checks apply. The three screen captures stay next to the private log. A successful guest mode change leaves automatic resizing by the host window and vendor guest tools unverified.
 
+#### Test the firmware display
+
+When Linux exposes only the primary EFI VGA framebuffer, Desktop can use Debian’s `xserver-xorg-video-fbdev` driver. The [udev rule](desktop/71-blasto-display.rules) lets logind grant the active local user access to that display. It matches only `fb0` under `efi-framebuffer`. It does not grant video group membership or change the rules for DRM devices. Processes in that session can read and modify the screen. Use a dedicated VM for testing. An existing open device descriptor can outlive a session change.
+
+Rebuild the Desktop cache, provision a fresh guest and rebuild the ISO after adding the driver. QEMU needs `ramfb` and firmware that initializes it. Run the following checks separately from `--resize`.
+
+```sh
+python3 tests/desktop-devices.py amd64 --ramfb
+python3 tests/desktop-devices.py arm64 --ramfb
+```
+
+The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the graphics line in `blasto-guest`, the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
