@@ -2,7 +2,7 @@
 
 `blasto-firmware` can find a file by its exact name, prepare one Debian firmware package on a connected Linux computer and recheck the copy offline. It never installs software, changes APT sources, starts a radio scan or writes a system disk image.
 
-Use this with `blasto-hw` 0.6.0-1 or newer on Debian 13. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The earlier preview ZIPs use 0.5.0-1 and lack this command.
+Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#atheros-usb-adapters) need 0.6.2-1 or newer. Check the installed version with `dpkg-query -W blasto-hw`. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The earlier preview ZIPs use 0.5.0-1 and lack this command.
 
 ## Check the connection first
 
@@ -20,7 +20,7 @@ Use this with `blasto-hw` 0.6.0-1 or newer on Debian 13. On a [prepared Linux bu
 
 ## On a connected Linux computer
 
-Choose the target CPU, `amd64` for Intel or AMD x86-64, or `arm64` for 64-bit ARM. Run without sudo. The first command requests the signed release and two small indexes from Debian. The filename lookup happens locally.
+Choose the target CPU, `amd64` for Intel or AMD x86-64, or `arm64` for 64-bit ARM. Run without sudo. For the Realtek example, the first command requests the signed release and two small indexes from Debian. The filename lookup happens locally.
 
 ```sh
 blasto-firmware amd64 rtw89/rtw8852a_fw.bin
@@ -32,7 +32,7 @@ Check the package name, version, size and index date. If you want a copy for you
 blasto-firmware amd64 rtw89/rtw8852a_fw.bin --prepare wifi-kit
 ```
 
-Copy the entire `wifi-kit` folder to storage you control. The folder contains one `.deb`, `InRelease`, `Contents-all.gz` and `Packages.xz`. Use the same CPU and filename when checking it.
+Copy the entire `wifi-kit` folder to storage you control. For this example the folder contains one `.deb`, `InRelease`, `Contents-all.gz` and `Packages.xz`. Use the same CPU and filename when checking it.
 
 ## On the disconnected computer
 
@@ -46,8 +46,31 @@ Verification stays offline, including on failure. Stop if it reports a mismatch.
 
 A successful check identifies one exact package. Review its terms and the proposed package changes separately. The check leaves package installation to the owner. A live session is temporary. Check the adapter, radio switch, network association and reconnection after reboot on the intended hardware before claiming support.
 
+## Atheros USB adapters
+
+If the `ath9k_htc` driver requested one of the two names below, use the exact name in every step. A request for a different version does not qualify.
+
+| Adapter | File under `/usr/lib/firmware/` |
+| --- | --- |
+| AR7010 | `ath9k_htc/htc_7010-1.4.0.fw` |
+| AR9271 | `ath9k_htc/htc_9271-1.4.0.fw` |
+
+For example, on the connected computer, prepare a folder for an ARM64 target with the AR9271 request.
+
+```sh
+blasto-firmware arm64 ath9k_htc/htc_9271-1.4.0.fw --prepare ath9k-kit
+```
+
+Copy the whole folder and check it on the disconnected computer.
+
+```sh
+blasto-firmware arm64 ath9k_htc/htc_9271-1.4.0.fw --verify ath9k-kit
+```
+
+Debian ships `firmware-ath9k-htc` in `main`. The connected computer needs the target CPU’s larger `Packages.xz` index, about 10 MB for Debian 13.8. These two names have a known candidate, so there is no `Contents-all.gz` in this folder. A lookup without `--prepare` only reports the candidate package. Preparation checks the actual file inside the package. Stop if it is missing or the checker refuses the copy. Neither step installs the package or changes the target’s APT configuration.
+
 ## What the check covers
 
-The [reader](../scripts/blasto-firmware) uses Debian's local archive keyring and `sqv` to authenticate the Trixie release. It checks the release identity, date and any stated expiry, then verifies both index sizes and SHA-256 values. The selected architecture index must list the package as architecture `all`. [Blasto](../src/firmware-action.blasto) requires one supported package and an explicit preparation request before allowing a package download. Verification checks the package size, digest and the presence of the requested regular file and copyright notice.
+The [reader](../scripts/blasto-firmware) uses Debian's local archive keyring and `sqv` to authenticate the Trixie release. It checks the release identity, date and any stated expiry, then verifies the size and SHA-256 of each required index. The selected architecture index must list the package as architecture `all`. [Blasto](../src/firmware-action.blasto) requires one supported package and an explicit preparation request before allowing a package download. Verification checks the package size, digest and the presence of the requested regular file and copyright notice.
 
-The initial list covers `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. Other packages, ambiguous entries, links in place of a file and some board names with special characters cannot be resolved by this version. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
+In addition to the two Atheros USB files in `main`, the checker supports `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. The checker refuses other packages, ambiguous entries and links in place of a regular file. Some board names with special characters are unsupported. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
