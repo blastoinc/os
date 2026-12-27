@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.export-identity.v1",
-  "revision": 1,
-  "purpose": "Check independent machine identities and per-copy state on two fresh QEMU copies of an unstarted QCOW2 export.",
+  "revision": 2,
+  "purpose": "Check independent machine identities and per-copy state across two independent QEMU copies of each unstarted disk format.",
   "inputs": {
-    "scenario": {"min":0,"max":41,"unit":"export-identity-case"}
+    "scenario": {"min":0,"max":63,"unit":"export-identity-case"}
   },
   "output": {"min":0,"max":1,"unit":"export-identity-result"},
   "examples": [
@@ -49,6 +49,28 @@
     {"id":"unsupported","rule":"Refuse to run without a QCOW2 output.","inputs":{"scenario":38},"expected":0},
     {"id":"ordinary","rule":"Preserve the regular export boot path for all selected formats.","inputs":{"scenario":39},"expected":1},
     {"id":"archive-changed","rule":"Check the source after the two-copy trial.","inputs":{"scenario":40},"expected":0},
-    {"id":"media-changed","rule":"Recheck installation media after identity checks.","inputs":{"scenario":41},"expected":0}
+    {"id":"media-changed","rule":"Recheck installation media after identity checks.","inputs":{"scenario":41},"expected":0},
+    {"id":"all-core","rule":"Run the same copy trial for every planned Core disk format.","inputs":{"scenario":42},"expected":1},
+    {"id":"all-desktop","rule":"Test two copies per planned Desktop format after one installation.","inputs":{"scenario":43},"expected":1},
+    {"id":"all-modes","rule":"Decline conflicting copy trial options before installation.","inputs":{"scenario":44},"expected":0},
+    {"id":"all-empty","rule":"Refuse an empty conversion plan before starting the guest.","inputs":{"scenario":45},"expected":0},
+    {"id":"all-duplicate","rule":"Refuse repeated selector replies before installation.","inputs":{"scenario":46},"expected":0},
+    {"id":"all-unplanned","rule":"Reject an unexpected raw format before conversion.","inputs":{"scenario":47},"expected":0},
+    {"id":"all-base","rule":"Stop if the source disk changes after a conversion.","inputs":{"scenario":48},"expected":0},
+    {"id":"all-media","rule":"Verify the original installer digest after testing every planned format.","inputs":{"scenario":49},"expected":0},
+    {"id":"all-independent","rule":"Keep every copy distinct and use one comparison challenge across all four x86 disk formats.","inputs":{"scenario":50},"expected":1},
+    {"id":"reuse-first","rule":"Refuse the first QCOW2 identity on the first VMDK copy.","inputs":{"scenario":51},"expected":0},
+    {"id":"reuse-second","rule":"Refuse a prior VMDK identity on the second VHDX copy.","inputs":{"scenario":52},"expected":0},
+    {"id":"reuse-nonadjacent","rule":"Refuse reuse from the first pair at the end of the trial.","inputs":{"scenario":53},"expected":0},
+    {"id":"same-vdi","rule":"Reject identical identities on two VDI copies.","inputs":{"scenario":54},"expected":0},
+    {"id":"suffix","rule":"Reject a format and file suffix mismatch before boot.","inputs":{"scenario":55},"expected":0},
+    {"id":"twice","rule":"Refuse to repeat the same format in a trial.","inputs":{"scenario":56},"expected":0},
+    {"id":"changed-vhdx","rule":"Reject a VHDX identity that changes on the second boot.","inputs":{"scenario":57},"expected":0},
+    {"id":"lost-vmdk","rule":"Refuse missing comparison data on a later VMDK boot.","inputs":{"scenario":58},"expected":0},
+    {"id":"only-qcow","rule":"Reject an unrequested export in a QCOW2-only check.","inputs":{"scenario":59},"expected":0},
+    {"id":"arm-products","rule":"Keep x86-only disk formats outside the ARM64 plan.","inputs":{"scenario":60},"expected":0},
+    {"id":"missing-vdi","rule":"Require every planned format for the full x86 trial.","inputs":{"scenario":61},"expected":0},
+    {"id":"bad-profile","rule":"Refuse an unknown edition before testing a disk.","inputs":{"scenario":62},"expected":0},
+    {"id":"out-of-order","rule":"Compare all copies when the selector returns a different valid order.","inputs":{"scenario":63},"expected":1}
   ]
 }
