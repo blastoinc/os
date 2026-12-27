@@ -165,6 +165,8 @@ xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 
 The tests cover mixed choices, skip, cancellation, signatures, modified packages, wrong CPU, missing dependencies, low space and recovery. A local browser substitute records the exact URL handed to `xdg-open` and exercises a failed handoff. No account is created.
 
+The [GTK test](tests/installer-ui.py) simulates a catalog with all five clients. It checks the Core requirement for all 32 subsets, the three available product signup links and the separate general signup link. It reviews the service list before confirmation, goes back to remove a client and checks that a link alone leaves offline setup available. No real package, signup or service is used in this check.
+
 The HTTPS test requires OpenSSL, curl and a temporary loopback listener. It generates a disposable certificate and tests valid downloads, untrusted TLS, modified files and a missing object. The signed fixtures use an inert CLI simulator and data-only clients. No account or service is involved.
 
 ### Exercise the whole flow in an isolated VM
