@@ -14,6 +14,8 @@ Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#ather
 
 ## First identify the file
 
+For the tested kernel versions, compare the [wireless firmware results](../RESULTS.md#wireless-firmware-names-in-two-debian-kernels) with your exact request. If the table reports a link, stop. Checking its target separately cannot verify the original request. Avoid renaming firmware or substituting a similar board’s file.
+
 1. Run `blasto-hw`. Check for hardware and software radio blocks. An absent interface alone cannot identify missing firmware.
 2. On your own test machine, review the kernel's firmware messages locally. A driver may request multiple versions before one loads. Only pursue a missing file if the device still fails and you have confirmed which firmware it requires. Keep device names, identifiers and logs private.
 3. Use the relative path under `/usr/lib/firmware/` exactly as requested, including case. The examples below use one Realtek file. Substitute the name for your device.
