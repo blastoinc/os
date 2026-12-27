@@ -129,6 +129,31 @@ The checker verifies size and digest before passing a private copy to `dpkg-deb`
 
 Preserve the notice files themselves, Debian common licenses and any required attribution outside the package database. These reports support the [licensing review](../LICENSING.md). They cannot establish that all installed files are unchanged or grant redistribution rights.
 
+### Check common license files
+
+Debian package notices can refer to texts in `/usr/share/common-licenses`. Check the names and contents supplied by the exact Debian `base-files` version for each image. [The checker](common_licenses.py) runs offline and rechecks the saved signed indexes. Complete the package notice step first so the cache contains the binary packages.
+
+Use the original build tree with the matching owner tools in `out/`. Keep the trusted Linux build hashes separately from the ISOs being checked. Provide the standard local ISO and the original SHA-256 for each Core or Desktop inventory. The example uses the Bash arrays from the previous step. Set each digest variable from the build record. Use an empty output location and leave space in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
+
+```bash
+scripts/common-licenses "${common[@]}" --output out/license-check \
+  --iso out/amd64/blasto-core-amd64.iso "${CORE_AMD64_SHA256:?}" \
+  --iso out/arm64/blasto-core-arm64.iso "${CORE_ARM64_SHA256:?}" \
+  --iso out/desktop-amd64/blasto-desktop-amd64.iso "${DESKTOP_AMD64_SHA256:?}" \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  "${inputs[@]}"
+```
+
+For CLI alone, use `scripts/common-licenses "${common[@]}" --output out/cli-license-check out/inventory-cli/{amd64,arm64}`. The CLI comparison uses the regular copies captured by the [container inventory](#cli-containers), including copies of link targets. Regenerate that inventory from the exact container archives before review.
+
+For installer media, the checker compares the package database with the inventory and reads each required text and direct link inside the ISO without mounting it. It refuses different contents, missing names, mismatched alias targets and changed package versions. It also checks the Common Apps files against the original build tree. It leaves the images untouched.
+
+- `common-licenses.tsv` records the image, package version and digest, name, alias target if applicable, size and text digest.
+- `texts/` stores each distinct original text once, named by SHA-256.
+- `summary.json` ties the table to the indexes, inventories and ISO digests. Keep it with the exact media.
+
+A match covers the files supplied by `base-files`. Additional local texts, references in individual notices, separate boot components and the obligations for each work still require review. The supplied disk digest identifies the original build inventory. The checker hashes the ISO directly. It does not reconstruct the original build disk.
+
 ### December 26 preview check
 
 The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.
