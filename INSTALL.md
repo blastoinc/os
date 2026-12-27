@@ -248,6 +248,25 @@ python3 tests/interrupted-install.py arm64
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
 
+### Check cancellation and two sign-ins
+
+Use a fresh build folder for each run. Build the [standard ISO](BUILD.md#live-iso) and its checksum file for the selected edition and CPU. These commands create and install on new disposable QEMU disks. Substitute `arm64` for `amd64` when testing an ARM64 build.
+
+```sh
+python3 tests/install-vm.py amd64 --test-first-use
+python3 tests/install-vm.py amd64 --profile desktop --test-first-use
+```
+
+The five offline starts use one ISO and an emulated NVMe disk. The guest has no network adapter. Core uses 4 GiB and terminal setup. Desktop uses 24 GiB and the graphical installer.
+
+1. Compare the VM report and installation preview before and after cancelling at the confirmation prompt. Require an unchanged preview, no partitions and zero completed writes or discards. Only then start setup again and install with a temporary owner.
+2. Eject the virtual DVD and verify the owner can sign in. Record a file in home and another in the system. On Desktop, check that Common Apps opens once.
+3. Restart from the disk and sign in again. Both files should remain. Common Apps should stay closed.
+4. Check the original ISO digest again before using it to restore the first Btrfs checkpoint.
+5. Boot the restored system. The home file should survive and the later system change should be gone. On Desktop, reopen Common Apps manually.
+
+Keep VM disks, raw logs and screenshots private. This is a local rehearsal for part of the [host test sheet](docs/VM-TRIALS.md). Record tests on actual Mac and Windows products separately.
+
 ### Test setup and recovery with one Desktop ISO
 
 Use a clean build folder and the standard [Desktop ISO](BUILD.md#live-iso) with its checksum file. Keep production disks detached. The following test creates a disposable QEMU guest with a 24 GiB NVMe disk and 4 GiB of RAM.

@@ -86,6 +86,7 @@ import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
 import install_usb_fixture
+import first_use_fixture
 import kvm_fixture
 import install_kvm_fixture
 import desktop_kvm_fixture
@@ -560,6 +561,9 @@ RUNNERS = {
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
+    "install-first-use": ("os.install.first-use.v1", {
+        "scenario": span("first-use-case", 63),
+    }, span("first-use-path", 2), lambda run, v: run("first-use", v["scenario"])),
     "install-usb": ("os.install.usb.v1", {
         "scenario": span("install-usb-case", 35),
     }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
@@ -807,6 +811,8 @@ def measure(path, target, *, launches=None):
             return desktop_efi_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
+        if tool == "first-use":
+            return first_use_fixture.measure(target, *args)
         if tool == "install-usb":
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
