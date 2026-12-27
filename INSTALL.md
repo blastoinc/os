@@ -35,7 +35,11 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
+On a current Desktop ISO, **Blasto VM Check** opens a window. You can also start it with `blasto-guest --gui`. **Refresh** reads the hardware again and discards the old report even if the new check fails. **Copy report** copies the seven lines from the terminal view. Review them first, especially with a shared VM clipboard. Paste while the window is open. Nothing is copied automatically. Press Escape or choose **Close** to leave. Older media may open the same report in a terminal.
+
 Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
+
+`Graphics | virtio_gpu` means Linux reports the display driver directly or through a single VirtIO device bound below the graphics card’s PCI transport. Still check the display, keyboard, pointer and resizing in the actual VM. An `unknown` result leaves the driver unconfirmed.
 
 If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmware display without a DRM card. Expect a fixed screen size. This line describes the kernel driver. Confirm that the Desktop is visible and that you can use the pointer and keyboard. Use the VM’s normal graphics adapter for resizing.
 
@@ -340,6 +344,19 @@ python3 tests/install-vm.py arm64 --network-test internet --recover
 Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+
+### Check five Ethernet adapters after restore
+
+Use a standard Core ISO for the guest CPU. For a graphical test, build the matching Desktop ISO as well. Start each trial with a fresh output directory. Do not attach host disks, a bridge or an external network.
+
+```sh
+python3 tests/install-vm.py amd64 --network-test adapters --timeout 4200
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test adapters --timeout 4200
+```
+
+Use either architecture with either edition. This mode always runs an offline installation with a temporary owner, a disk boot, a restore from the offline Core ISO and a second disk boot. During each disk boot, QEMU supplies VirtIO, Intel E1000, E1000E, VMXNET3 and RTL8139 on five separate restricted IPv4 networks. The test replaces all five MAC addresses and changes all five subnets after restore. It checks the bound drivers, carrier, assigned dynamic addresses and absence of a default IPv4 route.
+
+Expect five `installed isolated DHCP` lines and five `restored isolated DHCP` lines, followed by a clean disk check. This tests the guest network configuration across recovery. A QEMU device model cannot qualify VMware, Parallels or physical hardware. This trial does not check DNS, internet access, IPv6 or throughput.
 
 ### Install a common app and restore the previous system
 
