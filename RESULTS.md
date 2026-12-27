@@ -1327,6 +1327,25 @@ During the first amd64 console installation, Debian Installer selected an extra 
 
 The [earlier build comparison](evidence/earlier-installed-boots.csv) uses 20 additional Blasto boots with the **same** 20 Debian readings. The two files contain 60 distinct boots altogether. Do not average them together. Run the [comparison tool](BUILD.md#rebuild-the-comparison-tables) on each file separately.
 
+### Five starts on each VM Check preview
+
+We tested the [four VM Check previews](#private-previews-with-vm-check) in offline QEMU with software emulation. In this run, **16 of 20** starts met both goals. All 20 met the disk goal. The Core x86-64 median was 267,368 KiB and exceeded the 256 MiB goal by 5,224 KiB. See the [earlier memory experiments](#memory-on-the-x86-64-console-edition) before choosing a different kernel setting.
+
+| Guest | Ready, s | RAM, MiB | RAM range, MiB | Disk, MiB | CPU busy, % | Peak sampled swap, KiB | Within both goals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 55.15 | 261.1 | 247.6–268.1 | 448.7 | 0.35 | 0 | 1 of 5 |
+| Core ARM64 | 76.32 | 175.3 | 171.6–176.4 | 470.7 | 0.85 | 0 | 5 of 5 |
+| Desktop x86-64 | 88.75 | 391.8 | 386.1–394.9 | 988.2 | 0.50 | 0 | 5 of 5 |
+| Desktop ARM64 | 112.04 | 304.9 | 297.7–308.5 | 1071.8 | 1.30 | 0 | 5 of 5 |
+
+The [20 individual readings](evidence/host-samples.csv) use the same units and thresholds as the earlier comparison. Ready time, used RAM, disk use and CPU activity are medians. The test recorded RAM and swap 120 seconds after readiness and CPU activity over the last ten seconds. The disk number counts installed filesystems. It does not describe the space needed to install packages or retain snapshots.
+
+Each fresh installation used Btrfs, two virtual CPUs, 2,560 MiB of RAM and one blank VirtIO disk of 4 GiB for Core or 8 GiB for Desktop. The test signed in from the installed disk before measuring five cold starts. We left Debian's memory settings unchanged. We did not run another VM during these readings. Other build tasks ran on the host, so the elapsed times include scheduling delays.
+
+We used the [single-machine method](BUILD.md#measure-a-single-machine) with the [QEMU harness](tests/measure-installed.py) adapted locally to request numbered samples. Timing included sign-in, sending the script and waiting for the ready marker. On the first x86-64 Core attempt the recorder failed to isolate one complete report. We made the recorder check the full nine-line record, discarded the incomplete series and repeated the test on a new disk. The [host reader](tests/host_samples.py) and the original parser agreed on all five measured fields for each start. The native Blasto program confirmed every budget decision.
+
+This run checks the collection method in QEMU. Repeat measurements on the actual VM product or machine before estimating its performance. The [Debian comparison](#installed-footprints-compared-with-debian) above uses a different build.
+
 ### Memory on the x86-64 console edition
 
 The median of 262,152 KiB missed the [256 MiB goal](GOALS.md#what-success-means) by 8 KiB. Three of the five individual boots exceeded the limit. Core occupied 52.0% less disk space than the Debian console installation on this CPU and reported 74.2 MiB **more** memory in use at idle. ARM64 Core occupied 54.9% less disk space and reported 43.0 MiB more RAM.
