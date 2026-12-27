@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "operation": "os.resources.memory-stalls.v1",
+  "revision": 1,
+  "purpose": "Preserve measured changes to the kernel memory pressure counters at microsecond resolution.",
+  "inputs": {
+    "scenario": {"min":0,"max":19,"unit":"memory-counter-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"memory-counter-result"},
+  "examples": [
+    {"id":"idle","rule":"Keep two zero changes when neither counter moved.","inputs":{"scenario":0},"expected":1},
+    {"id":"normal","rule":"Keep the observed starts and the two changes in each report row.","inputs":{"scenario":1},"expected":1},
+    {"id":"both-increment","rule":"Accept equal nonzero changes.","inputs":{"scenario":2},"expected":1},
+    {"id":"one-microsecond","rule":"Keep a zero some change and a one microsecond full change when both totals stay ordered.","inputs":{"scenario":3},"expected":2},
+    {"id":"one-tick-offset","rule":"Keep both positive deltas when the full delta is one microsecond higher.","inputs":{"scenario":4},"expected":2},
+    {"id":"full-at-start","rule":"Refuse an initial full total above the some total.","inputs":{"scenario":5},"expected":0},
+    {"id":"full-at-end","rule":"Refuse a final full total above the some total.","inputs":{"scenario":6},"expected":0},
+    {"id":"regression-some","rule":"Reject a decreasing some total.","inputs":{"scenario":7},"expected":0},
+    {"id":"regression-full","rule":"Reject a decreasing full total.","inputs":{"scenario":8},"expected":0},
+    {"id":"two-microseconds","rule":"Reject a discrepancy of two microseconds even when both endpoints are ordered.","inputs":{"scenario":9},"expected":0},
+    {"id":"negative-total","rule":"Refuse a negative total.","inputs":{"scenario":10},"expected":0},
+    {"id":"limit","rule":"Accept the maximum stage duration in microseconds.","inputs":{"scenario":11},"expected":1},
+    {"id":"above-limit","rule":"Reject a total above the maximum stage duration.","inputs":{"scenario":12},"expected":0},
+    {"id":"short-read","rule":"Require both totals at the beginning and the end.","inputs":{"scenario":13},"expected":0},
+    {"id":"extra-total","rule":"Reject a fifth value in the pressure report.","inputs":{"scenario":14},"expected":0},
+    {"id":"missing-start","rule":"Reject a completed series with one start value missing.","inputs":{"scenario":15},"expected":0},
+    {"id":"boolean-start","rule":"Reject a true or false value in place of a start counter.","inputs":{"scenario":16},"expected":0},
+    {"id":"report-bad-delta","rule":"Refuse inconsistent changes found in the final report.","inputs":{"scenario":17},"expected":0},
+    {"id":"report-total","rule":"Refuse a reconstructed end total above the maximum.","inputs":{"scenario":18},"expected":0},
+    {"id":"report-full","rule":"Refuse a reconstructed end total that reverses the two counters.","inputs":{"scenario":19},"expected":0}
+  ]
+}
