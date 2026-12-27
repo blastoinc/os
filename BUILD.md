@@ -217,6 +217,16 @@ python3 tests/boot.py arm64 --live-usb
 
 Each command runs two offline UEFI boots with a fresh firmware state. It attaches only the matching ISO as a read-only removable drive on an emulated xHCI controller. The guest requires the whole USB device as its ISO source, checks the read-only and removable flags and repeats the standard live session tests. Add `--profile desktop` for the corresponding Desktop image. The launcher passes no physical USB device or writable system disk to QEMU.
 
+To test a specific emulated USB controller, add `--usb-controller` with one of the names below. For example, use `python3 tests/boot.py arm64 --profile desktop --live-usb --usb-controller usb-ehci`. Use the same command with `amd64` for x86-64. Leave out `--profile desktop` to try Core.
+
+| Controller | PCI vendor and device | Linux driver | Expected USB link |
+| --- | --- | --- | ---: |
+| `usb-ehci` | `8086:24cd` | `ehci-pci` | 480 Mbit/s |
+| `nec-usb-xhci` | `1033:0194` | `xhci_hcd` | 5,000 Mbit/s |
+| `qemu-xhci` | `1b36:000d` | `xhci_hcd` | 5,000 Mbit/s |
+
+Both starts must find the requested controller in the actual path to the live drive in sysfs. The [probe](tests/usb_path.py) checks its PCI class and identity, the host controller driver, the `usb-storage` interface and negotiated link speed. The speed describes the USB connection. It cannot predict file transfer time. Each selected controller gets two separate logs, for example `live-usb-ehci.log` and `live-usb-ehci-repeat.log`. Omitting the option keeps the existing xHCI launch and checks.
+
 This tests a temporary session. Use the [USB installation and recovery exercise](INSTALL.md#test-installation-from-virtual-usb) to attach a separate virtual target disk. Earlier media with the optical-only check require a fresh build. Physical USB drives and firmware on real machines need separate testing.
 
 #### Test a private ZIP after transfer
