@@ -14,6 +14,8 @@ import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_report_fixture
+import guest_window_fixture
+import guest_windows_fixture
 import guest_audit_fixture
 import storage_fixture
 import network_fixture
@@ -282,6 +284,12 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-window": ("os.install.guest-window.v1", {
+        "scenario": span("guest-window-case", 35),
+    }, span("guest-window-heading", 9), lambda run, v: run("guest-window", v["scenario"])),
+    "install-guest-windows": ("os.install.guest-windows.v1", {
+        "scenario": span("guest-windows-case", 39),
+    }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
     "install-guest-model": ("os.install.guest-model.v1", {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
@@ -677,6 +685,12 @@ def measure(path, target, *, launches=None):
             return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-window":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_window_fixture.measure(target, policy, *args)
+        if tool == "guest-windows":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_windows_fixture.measure(target, policy, *args)
         if tool == "guest-model":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure_model(target, policy, *args)
