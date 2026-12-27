@@ -127,7 +127,7 @@ def span(unit, maximum):
 
 def wifi(run, values):
     args = (
-        ("present", "absent", "unknown")[values["device"]],
+        ("present", "absent", "unknown", "radio")[values["device"]],
         ("open", "blocked", "unknown", "disabled")[values["radio"]],
         ("passed", "failed", "untested")[values["scan"]],
         ("verified-usb", "missing", "unknown")[values["firmware"]],
@@ -451,7 +451,7 @@ RUNNERS = {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
-        "device": span("device-state", 2), "radio": span("radio-state", 3),
+        "device": span("device-state", 3), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 9), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {

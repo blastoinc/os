@@ -17,7 +17,7 @@ def run(*cmd, **kwargs):
 
 def compare():
     domains = [
-        ("present", "absent", "unknown"),
+        ("present", "absent", "unknown", "radio"),
         ("open", "blocked", "unknown", "disabled"),
         ("passed", "failed", "untested"),
         ("verified-usb", "missing", "unknown"),
@@ -36,7 +36,13 @@ def compare():
         results.add(code)
         if "invalid" in args:
             assert code == "[invalid]"
-        if args[1] == "disabled":
+        if args[0] == "radio":
+            if args[2:] != ("untested", "unknown"):
+                assert code == "[conflict]"
+            else:
+                assert code == {"disabled": "[disabled]", "blocked": "[switch]"}.get(args[1], "[absent]")
+                assert "No Wi-Fi interface" in native
+        elif args[1] == "disabled":
             expected = "[disabled]" if args[0] == "present" and args[2] != "passed" and args[3] == "unknown" else "[conflict]"
             assert code == expected, args
         if code == "[disabled]":
@@ -224,6 +230,56 @@ def probe(root):
     return [line.split()[0] for line in lines]
 
 
+def platform_switches(root):
+    # A platform switch may be visible before the interface appears.
+    net = root / "class/net"
+    switch = root / "class/rfkill/rfkill2"
+    switch.mkdir(parents=True)
+    (switch / "type").write_text("wlan\n")
+    (switch / "name").write_text("private laptop model\n")
+    (switch / "hard").write_text("1\n")
+    (switch / "soft").write_text("1\n")
+    assert probe(root) == ["[unavailable]"]
+    (net / "lo").mkdir(parents=True)
+    assert probe(root) == ["[switch]"]
+    for hard, soft, expected in (
+        ("1", "0", "[switch]"), ("1", "?", "[switch]"), ("0", "1", "[disabled]"),
+        ("0", "0", "[absent]"), ("?", "1", "[absent]"), ("1/0", "0", "[absent]"),
+        ("0", "0/1", "[absent]"), ("0", "yes", "[absent]"), ("0", "1\n0", "[absent]"),
+    ):
+        (switch / "hard").write_text(hard + "\n")
+        (switch / "soft").write_text(soft + "\n")
+        assert probe(root) == [expected], (hard, soft)
+    (switch / "hard").unlink()
+    (switch / "soft").write_text("1\n")
+    assert probe(root) == ["[absent]"]
+    (switch / "hard").write_text("1\n")
+    (switch / "soft").unlink()
+    assert probe(root) == ["[switch]"]
+    (switch / "type").write_text("bluetooth\n")
+    assert probe(root) == ["[absent]"]
+    other = root / "class/rfkill/rfkill9"
+    other.mkdir()
+    (other / "type").write_text("wlan\n")
+    (other / "soft").write_text("1\n")
+    (other / "hard").write_text("0\n")
+    assert probe(root) == ["[disabled]"]
+    (switch / "type").unlink()
+    assert probe(root) == ["[absent]"]
+    (switch / "type").write_text("wlan\n")
+    assert probe(root) == ["[absent]"]
+    (switch / "type").write_text("wwan\n")
+    (net / "private1/wireless").mkdir(parents=True)
+    assert probe(root) == ["[untested]"]
+    local = net / "private1/phy80211/rfkill2"
+    local.mkdir(parents=True)
+    (local / "hard").write_text("1/0\n")
+    (local / "soft").write_text("0/1\n")
+    assert probe(root) == ["[untested]"]
+    (local / "hard").write_text("1\n")
+    assert probe(root) == ["[switch]"]
+
+
 def fixtures(root):
     net = root / "class/net"
     assert probe(root) == ["[unavailable]"]
@@ -273,6 +329,7 @@ if __name__ == "__main__":
     install_plans()
     with tempfile.TemporaryDirectory() as folder:
         fixtures(pathlib.Path(folder))
+        platform_switches(pathlib.Path(folder) / "switches")
         disk_states(pathlib.Path(folder) / "block")
         status_reports(pathlib.Path(folder))
         vm_hosts(pathlib.Path(folder) / "hosting")
