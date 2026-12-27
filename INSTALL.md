@@ -35,9 +35,17 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
+On a current Desktop ISO, **Blasto VM Check** opens a window. You can also start it with `blasto-guest --gui`. **Refresh** reads the hardware again and discards the old report even if the new check fails. **Copy report** copies the seven lines from the terminal view. Review them first, especially with a shared VM clipboard. Paste while the window is open. Nothing is copied automatically. Press Escape or choose **Close** to leave. Older media may open the same report in a terminal.
+
 Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
+`Graphics | virtio_gpu` means Linux reports the display driver directly or through a single VirtIO device bound below the graphics card’s PCI transport. Still check the display, keyboard, pointer and resizing in the actual VM. An `unknown` result leaves the driver unconfirmed.
+
 If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmware display without a DRM card. Expect a fixed screen size. This line describes the kernel driver. Confirm that the Desktop is visible and that you can use the pointer and keyboard. Use the VM’s normal graphics adapter for resizing.
+
+On the dedicated [Windows dual-boot ISO](WINDOWS.md), the report looks for an existing partitioned disk in your test VM. If it suggests comparing the preview with the Windows wizard, check the start and size of both reserved partitions. The report cannot confirm the reservation. If you see no partitions, stop and check the VM disk attachment.
+
+The table below applies to **standard media for a fresh installation**.
 
 | Observation | What to check |
 | --- | --- |
@@ -52,6 +60,10 @@ If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmwa
 For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
+
+If the graphical session fails to start on an automatic login, the live session pauses. When you can see the console, press **Enter** for one more attempt. After a successful start, check `~/desktop.log` for the earlier error. Keep the log private. An installed system with password login ends a failed session and asks you to sign in again.
+
+If the display is frozen, a retry prompt may be invisible. Shut down the VM before changing its virtual display adapter. If the boot menu offers **Basic graphics**, try it for one boot.
 
 To change the resolution inside the VM, open **Monitor** from the LXQt menu or run `lxqt-config-monitor` from a terminal in the desktop session. Choose a mode listed for your screen. Give the desktop time to redraw before starting setup. If dragging the VM window leaves the guest at its original size, check the guest resolution separately. We [tested changes inside LXQt](RESULTS.md#changing-resolution-in-lxqt) on both QEMU targets.
 
@@ -240,6 +252,25 @@ python3 tests/interrupted-install.py arm64
 
 The test pauses and terminates only the new offline VM when setup starts the first checkpoint. It checks the temporary disk, reads the EFI partition without mounting it and requires an empty directory listing. It then retries setup on an overlay. Setup must report that the disk contains data, and the two logical disks must compare equal. The test does not simulate a power failure during a FAT write. Use a fresh disk for any real retry.
 
+### Check cancellation and two sign-ins
+
+Use a fresh build folder for each run. Build the [standard ISO](BUILD.md#live-iso) and its checksum file for the selected edition and CPU. These commands create and install on new disposable QEMU disks. Substitute `arm64` for `amd64` when testing an ARM64 build.
+
+```sh
+python3 tests/install-vm.py amd64 --test-first-use
+python3 tests/install-vm.py amd64 --profile desktop --test-first-use
+```
+
+The five offline starts use one ISO and an emulated NVMe disk. The guest has no network adapter. Core uses 4 GiB and terminal setup. Desktop uses 24 GiB and the graphical installer.
+
+1. Compare the VM report and installation preview before and after cancelling at the confirmation prompt. Require an unchanged preview, no partitions and zero completed writes or discards. Only then start setup again and install with a temporary owner.
+2. Eject the virtual DVD and verify the owner can sign in. Record a file in home and another in the system. On Desktop, check that Common Apps opens once.
+3. Restart from the disk and sign in again. Both files should remain. Common Apps should stay closed.
+4. Check the original ISO digest again before using it to restore the first Btrfs checkpoint.
+5. Boot the restored system. The home file should survive and the later system change should be gone. On Desktop, reopen Common Apps manually.
+
+Keep VM disks, raw logs and screenshots private. This is a local rehearsal for part of the [host test sheet](docs/VM-TRIALS.md). Record tests on actual Mac and Windows products separately.
+
 ### Test setup and recovery with one Desktop ISO
 
 Use a clean build folder and the standard [Desktop ISO](BUILD.md#live-iso) with its checksum file. Keep production disks detached. The following test creates a disposable QEMU guest with a 24 GiB NVMe disk and 4 GiB of RAM.
@@ -313,6 +344,19 @@ python3 tests/install-vm.py arm64 --network-test internet --recover
 Both modes require a fresh local owner install and keep the live installer and recovery ISO offline. Both check the expected Ethernet adapter and a dynamic IPv4 lease. A guest with a default route must resolve its gateway. The restricted test reports a missing default route separately. Internet mode requires a route and a gateway. On the restored boot QEMU assigns a different network adapter address. The separate product, failed-upgrade, hot-replacement and kernel tests stay disconnected.
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
+
+### Check five Ethernet adapters after restore
+
+Use a standard Core ISO for the guest CPU. For a graphical test, build the matching Desktop ISO as well. Start each trial with a fresh output directory. Do not attach host disks, a bridge or an external network.
+
+```sh
+python3 tests/install-vm.py amd64 --network-test adapters --timeout 4200
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test adapters --timeout 4200
+```
+
+Use either architecture with either edition. This mode always runs an offline installation with a temporary owner, a disk boot, a restore from the offline Core ISO and a second disk boot. During each disk boot, QEMU supplies VirtIO, Intel E1000, E1000E, VMXNET3 and RTL8139 on five separate restricted IPv4 networks. The test replaces all five MAC addresses and changes all five subnets after restore. It checks the bound drivers, carrier, assigned dynamic addresses and absence of a default IPv4 route.
+
+Expect five `installed isolated DHCP` lines and five `restored isolated DHCP` lines, followed by a clean disk check. This tests the guest network configuration across recovery. A QEMU device model cannot qualify VMware, Parallels or physical hardware. This trial does not check DNS, internet access, IPv6 or throughput.
 
 ### Install a common app and restore the previous system
 
