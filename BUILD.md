@@ -298,6 +298,19 @@ python3 tests/desktop-devices.py arm64 --ramfb
 
 The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the graphics line in `blasto-guest`, the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
 
+### Check offline video playback in Firefox
+
+Install Debian’s `ffmpeg` on the **test host**. Use an ordinary Desktop ISO and the default VirtIO display. These tests attach no network interface or target disk.
+
+```sh
+python3 tests/desktop-devices.py amd64 --video
+python3 tests/desktop-devices.py arm64 --video
+```
+
+After the USB input and sound checks, the [test](tests/desktop_video.py) sends a short, silent VP8 WebM to the live user. Firefox ESR opens it in a temporary profile. Three colored bands rotate every two seconds. The host samples the virtual monitor and requires two complete rotations. Look for `Firefox showed two full VP8 color cycles` and the final stereo check. The seven private `video-*.ppm` files in `out/desktop-ARCH/devices-*/` show the transitions.
+
+The existing sound check uses two separate tones. This video test measures neither audio synchronization nor smoothness. It does not test other codecs, streaming, hardware decoding or playback in another VM product. Use `--basic`, `--resize` and `--ramfb` in separate runs.
+
 ## Evidence and measurements
 
 Run `scripts/manifest amd64 core` after a clean shutdown to check the QCOW2 image, export the installed package inventory including held packages and packages selected for future removal, and record the disk, seed and inventory digests. The records are unsigned. Booting a writable VM changes its digest.
