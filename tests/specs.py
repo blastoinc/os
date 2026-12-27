@@ -282,7 +282,7 @@ RUNNERS = {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
     "install-guest-check": ("os.install.guest-check.v1", {
-        "scenario": span("vm-observation", 63),
+        "scenario": span("vm-observation", 68),
     }, span("vm-advice", 16), lambda run, v: run("guest-check-fixture", v["scenario"])),
     "apps-development": ("os.apps.development.v1", {
         "scenario": span("development-case", 59),
@@ -502,7 +502,7 @@ RUNNERS = {
         "scenario": span("preview-case", 60),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
-        "scenario": span("driver-case", 39),
+        "scenario": span("driver-case", 45),
     }, span("driver-state", 4), lambda run, v: run("kernel-drivers", v["scenario"])),
     "release-owner-files": ("os.release.owner-files.v1", {
         "scenario": span("owner-file-case", 20),

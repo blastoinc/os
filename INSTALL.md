@@ -37,6 +37,8 @@ blasto-guest
 
 Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
+A disk line showing `sym53c8xx` or `mptsas` identifies an LSI SCSI or SAS controller. Linux can see the disk. Keep the standard optical drive for startup and run the separate setup preview to check whether the installer accepts the virtual disk. See the [disk and boot tests](RESULTS.md#seven-disks-and-two-scsi-optical-drives).
+
 If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmware display without a DRM card. Expect a fixed screen size. This line describes the kernel driver. Confirm that the Desktop is visible and that you can use the pointer and keyboard. Use the VM’s normal graphics adapter for resizing.
 
 | Observation | What to check |

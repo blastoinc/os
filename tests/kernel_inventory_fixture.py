@@ -9,6 +9,9 @@ def probe(arch, case):
     other = "arm64" if arch == "amd64" else "amd64"
     cpu = {"amd64": 62, "arm64": 183}
     name = "virtio_blk"
+    if 40 <= case <= 45:
+        name = "mptsas" if case % 2 else "sym53c8xx"
+        assert name in inventory.GROUPS["storage"].split()
     wanted = "6.12-test-" + arch
     kernel = SimpleNamespace(name="linux-image-" + wanted, arch=arch)
     meta = SimpleNamespace(name="linux-image-" + arch, arch=arch)
@@ -36,7 +39,7 @@ def probe(arch, case):
         path = "kernel/bad name/virtio_blk.ko"
     if case == 17:
         path += ".bad"
-    if case in (3, 4, 6, 26):
+    if case in (3, 4, 6, 26, 40, 41, 42, 43, 44, 45):
         path += ".xz"
     built = path if case in (1, 8, 10, 13) else ""
     modules = "" if case in (0, 1, 7, 8, 13) else path + ":"
@@ -53,7 +56,7 @@ def probe(arch, case):
     entries = inventory.index(built, modules)
 
     order = ["loop"]
-    if case in (4, 6, 7, 8, 28):
+    if case in (4, 6, 7, 8, 28, 42, 43, 44, 45):
         order.append(name)
     paths = ["modules/" + n + ".ko" for n in order]
     if case == 29:
@@ -90,8 +93,8 @@ def probe(arch, case):
         return content
 
     def initial(request):
-        assert request == "modules/virtio_blk.ko" and name in early
-        return content + b"other" if case == 28 else content
+        assert request == f"modules/{name}.ko" and name in early
+        return content + b"other" if case in (28, 44, 45) else content
 
     result = inventory.classify(name, arch, version, entries, early, fetch, initial)
     return {"absent": 1, "built-in": 2, "module": 3, "early": 4}[result]

@@ -19,7 +19,7 @@ from source import require
 
 # Driver names in /sys/module normalize hyphens to underscores.
 GROUPS = {
-    "storage": "nvme ahci ata_piix uas usb_storage sd_mod sr_mod xhci_pci",
+    "storage": "nvme ahci ata_piix uas usb_storage sd_mod sr_mod xhci_pci sym53c8xx mptsas",
     "virtio": "virtio_pci virtio_blk virtio_scsi virtio_net virtio_gpu virtio_input",
     "hyperv": "hv_vmbus hv_storvsc hv_netvsc hyperv_keyboard hyperv_fb hyperv_drm",
     "vmware": "vmw_pvscsi vmxnet3 vmwgfx mptspi mpt3sas",

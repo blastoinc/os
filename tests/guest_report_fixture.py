@@ -60,7 +60,7 @@ def measure(arch, policy, case, identity=None):
         private = "PRIVATE_IDENTIFIER"
         display = "vmwgfx"
         machines = {1: "parallels", 2: "vmware", 3: "microsoft", 4: "oracle", 5: "kvm", 8: "none",
-                    9: private, 36: "qemu\n" + private, 55: "none"}
+                    9: private, 36: "qemu\n" + private, 55: "none", 66: "vmware"}
         media = {10: "iso9660 /dev/sda ro", 11: "iso9660 /dev/sr0 rw", 12: "", 35: "ext4 /dev/sr0 ro",
                  38: f"iso9660 /dev/sr0{private} ro"}
         mount = media.get(case, f"iso9660 /dev/sr0 ro,relatime,{private}") + " 11:0"
@@ -96,7 +96,7 @@ def measure(arch, policy, case, identity=None):
             if category == "drm" and case == 57:
                 continue
             path.mkdir(parents=True)
-            if category == "drm" and case >= 56 and case != 62:
+            if category == "drm" and 56 <= case <= 63 and case != 62:
                 continue
             if category == "net" and case == 32:
                 continue
@@ -104,7 +104,7 @@ def measure(arch, policy, case, identity=None):
             device = sysfs / "devices" / category / private
             attach(device, private if case == 28 else kind)
             (path / name / "device").symlink_to(device)
-        if case >= 56:
+        if 56 <= case <= 63:
             path = sysfs / "class/graphics"
             path.mkdir(parents=True)
             if case != 59:
@@ -122,7 +122,8 @@ def measure(arch, policy, case, identity=None):
             block.mkdir()
             (block / "loop0").mkdir()
             (block / "sr0").mkdir()
-        bus = {2: "nvme", 3: "hv_storvsc", 4: "ahci", 28: private, 37: "virtio_scsi"}.get(case, "virtio_blk")
+        scsi = {64: "sym53c8xx", 65: "mptsas", 66: "mptsas", 67: "sym53c8xx", 68: "mptsas"}
+        bus = {2: "nvme", 3: "hv_storvsc", 4: "ahci", 28: private, 37: "virtio_scsi", **scsi}.get(case, "virtio_blk")
         if 40 <= case <= 55 and case != 54:
             adapter = sysfs / "devices/usb/host"
             if case != 47:
@@ -138,10 +139,13 @@ def measure(arch, policy, case, identity=None):
                 (block / "sdb").mkdir()
         if case not in (13, 33, 42):
             device = sysfs / "devices/storage" / private
+            if case in scsi:
+                attach(device, bus)
+                device = device / "host2/target2:0:1/2:0:1:0"
             disk = device / "block/drive"
             (disk / "queue").mkdir(parents=True)
             if case != 29:
-                attach(device, bus)
+                attach(device, "sd" if case in scsi else bus)
             if identity:
                 machine, model, vendor, special = identity
                 attrs = device if special != "outside" else base / "other"
@@ -153,13 +157,15 @@ def measure(arch, policy, case, identity=None):
                         if name == "model" and special == "link":
                             field.symlink_to(base / "named")
                         field.write_text(value + "\n", encoding="utf-8")
-            (block / {2: "nvme0n1", 3: "sda"}.get(case, "vda")).symlink_to(disk)
+            label = "sda" if case in scsi else {2: "nvme0n1", 3: "sda"}.get(case, "vda")
+            (block / label).symlink_to(disk)
             if case == 14:
                 (block / "sda").mkdir()
-            if case in (15, 44):
-                (disk / "vda1").mkdir()
-                (disk / "vda1/partition").write_text("1")
-            (disk / "ro").write_text({16: "1", 31: "2"}.get(case, "0"))
+            if case in (15, 44, 68):
+                part = disk / (label + "1")
+                part.mkdir()
+                (part / "partition").write_text("1")
+            (disk / "ro").write_text({16: "1", 31: "2", 67: "1"}.get(case, "0"))
             (disk / "removable").write_text("1" if case == 17 else "0")
             size = {23: 4095, 24: 8191, 25: 8192, 26: 131072, 27: 131073}.get(case, 4096)
             if case != 18:
@@ -173,7 +179,9 @@ def measure(arch, policy, case, identity=None):
         assert len(lines) == 7 and "unverified" in lines[-1]
         if case in (40, 41, 42, 43, 44, 55):
             assert lines[1] == "Boot | uefi | usb"
-        if case in (0, 2, 3, 4, 37, 40, 41):
+        if case in scsi:
+            assert target.storage_driver(disk, sysfs / "devices") == "unknown"
+        if case in (0, 2, 3, 4, 37, 40, 41) or case in scsi:
             assert f" | {bus} | 4096 MiB | 512 byte sectors" in lines[2]
         if case in (28, 29):
             assert " | unknown | " in lines[2]
