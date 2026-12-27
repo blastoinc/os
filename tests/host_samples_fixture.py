@@ -19,9 +19,11 @@ findmnt() {
     case "$*" in
         '-nro FSTYPE -M /boot/efi') echo "$EFI" ;;
         '-nro FSTYPE,FSROOT -M /') echo "$LAYOUT" ;;
-        '-nro MAJ:MIN -T /home') echo "$HOME_DEVICE" ;;
-        '-nro MAJ:MIN -T /'|'-nro MAJ:MIN -T /usr'|'-nro MAJ:MIN -T /var'|'-nro MAJ:MIN -T /var/log')
-            echo 8:1 ;;
+        '-nro SOURCE --nofsroot -T /home')
+            echo "$HOME_DEVICE" > "$BASE/observed-home"
+            echo "$HOME_DEVICE" ;;
+        '-nro SOURCE --nofsroot -T /'|'-nro SOURCE --nofsroot -T /usr'|\
+        '-nro SOURCE --nofsroot -T /var'|'-nro SOURCE --nofsroot -T /var/log') echo /dev/test ;;
         *) return 1 ;;
     esac
 }
@@ -69,7 +71,7 @@ def collect(root, arch, case):
                ARCH="unknown" if case == 21 else arch, LAYOUT="overlay /" if case == 25 else layout,
                RESULT="2" if case == 12 else "1" if case == 3 else "0",
                CONTAINER="docker" if case == 13 else "none", CONTAINER_RESULT="0" if case in (13, 14) else "1",
-               HOME_DEVICE="8:2" if case == 24 else "8:1", EFI="ext4" if case == 26 else "vfat",
+               HOME_DEVICE="/dev/extra" if case == 24 else "/dev/test", EFI="ext4" if case == 26 else "vfat",
                UID_FIXTURE="0" if case == 20 else "1000", PANEL="no" if case == 27 else "yes",
                CHANGED="yes" if case == 19 else "no")
     body = SAMPLER.read_text()
@@ -85,7 +87,11 @@ def collect(root, arch, case):
         assert "BLASTO_SAMPLE_DONE" not in result.stdout
         if case == 19:
             assert "BLASTO_SAMPLE_READY" in result.stdout
+        if case == 24:
+            assert (root / "observed-home").read_text() == "/dev/extra\n"
+            assert "BLASTO_SAMPLE_READY" not in result.stdout
         return 0
+    assert (root / "observed-home").read_text() == "/dev/test\n"
     lines = result.stdout.splitlines()
     assert lines[:2] == [f"BLASTO_SAMPLE_HOST {host} {args[-1]} 1048576", "BLASTO_SAMPLE_READY"]
     assert lines[-1] == "BLASTO_SAMPLE_DONE" and machine in lines[5]

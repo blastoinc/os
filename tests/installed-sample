@@ -29,7 +29,8 @@ if [[ ${4-} == --host ]]; then
     [[ $2 == core || $2 == desktop ]]
     [[ $3 == blasto || $3 == debian ]]
     [[ $(id -u) =~ ^[1-9][0-9]*$ ]]
-    unset BLASTO_BUDGET
+    unset BLASTO_BUDGET GLOBIGNORE
+    set +f
     shopt -s dotglob
     check_host "$5"
     manual=true
@@ -85,10 +86,10 @@ fi
 if $manual; then
     # The default disk calculation includes root, a separate /boot and EFI.
     # Reject other filesystems under the main installation directories.
-    root_device=$(findmnt -nro MAJ:MIN -T /)
-    [[ $root_device =~ ^[0-9]+:[0-9]+$ ]]
+    root_device=$(findmnt -nro SOURCE --nofsroot -T /)
+    [[ $root_device == /dev/?* ]]
     for directory in /usr /var /var/log /home; do
-        [[ $(findmnt -nro MAJ:MIN -T "$directory") == "$root_device" ]]
+        [[ $(findmnt -nro SOURCE --nofsroot -T "$directory") == "$root_device" ]]
     done
     total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
     [[ $total =~ ^[1-9][0-9]*$ ]]

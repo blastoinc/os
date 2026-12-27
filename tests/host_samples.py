@@ -2,6 +2,7 @@
 """Summarize five offline starts on one observed Linux guest or machine."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -31,10 +32,12 @@ def series(arch, profile, system, host, starts, run):
     headers = set()
     readings = set()
     for number, (time, report) in enumerate(starts, 1):
-        if not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", time) or not 0 < float(time) < float("inf"):
+        if (not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", time) or not math.isfinite(float(time))
+                or float(time) <= 0):
             raise ValueError("Give positive seconds with up to two decimal places")
         lines = report.removesuffix("\n").split("\n")
-        if any(c != "\n" and not 32 <= ord(c) <= 126 for c in report) or len(lines) != (9 if system == "blasto" else 8):
+        if (any(c != "\n" and not 32 <= ord(c) <= 126 for c in report) or
+                len(lines) != (9 if system == "blasto" else 8)):
             raise ValueError("Expected one complete observation per input")
         tag = re.fullmatch(rf"BLASTO_SAMPLE_HOST {host} {number} ([1-9][0-9]{{0,19}})", lines[0])
         if not tag or lines[1] != "BLASTO_SAMPLE_READY" or lines[-1] != "BLASTO_SAMPLE_DONE":
