@@ -292,7 +292,7 @@ For every feature, show the proposed data and destination before sending anythin
 
 Check the publisher, CPU and integrity before use. In an explicitly enabled unsigned development build, require independently reviewed checksums over HTTPS, a prominent warning in both installers and a distinct approval before downloading. Show the warning again during service setup and retries. Never switch to unsigned mode on a signature failure.
 
-After sign-in, show the [full service list](APPS.md#confirm-services-separately) even for a single desktop app. The current stack includes Core, safety checks, Admin, Bots, Pulse, Vibe, Command Center and shared billing. Ask separately before starting Stack Installer. Explain local or cloud destinations and any charges. Wait for success before installing the selected clients. If deployment stops partway, inspect service state before retrying. Declining must leave the OS usable.
+After sign-in, show the [full service list](APPS.md#confirm-services-separately) even for a single desktop app. The current stack includes Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing. Ask separately before starting Stack Installer. Explain local or cloud destinations and any charges. Wait for success before installing the selected clients. If deployment stops partway, inspect service state before retrying. Declining must leave the OS usable.
 
 Offer trial links only for supported plans. Visiting a page, installing software and accepting a trial are separate decisions. The service owns eligibility, start, duration, expiry and billing. Never hard-code a 14-day entitlement or use an OS restore to restart one.
 
