@@ -76,6 +76,7 @@ import download_fixture
 import signing_fixture
 import windows_signing_fixture
 import preview_fixture
+import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
@@ -489,6 +490,9 @@ RUNNERS = {
     "release-portable": ("os.release.portable.v1", {
         "scenario": span("portable-case", 40),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
+    "preview-page": ("os.release.preview-page.v1", {
+        "scenario": span("comparison-case", 43),
+    }, span("comparison-kits", 4), lambda run, v: run("preview-page", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 60),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
@@ -791,6 +795,8 @@ def measure(path, target, *, launches=None):
             return kernel_inventory_fixture.measure(target, *args)
         if tool == "owner-files":
             return preview_fixture.owner_payload(target, *args)
+        if tool == "preview-page":
+            return preview_page_fixture.exercise(target, run, *args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
