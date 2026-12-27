@@ -97,6 +97,7 @@ import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_resize_fixture
 import desktop_restore_fixture
+import desktop_usb_fixture
 import desktop_efi_fixture
 import desktop_frame_fixture
 import browser_fixture
@@ -557,6 +558,9 @@ RUNNERS = {
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
     }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
+    "install-desktop-usb": ("os.install.desktop-usb.v1", {
+        "scenario": span("desktop-usb-case", 34),
+    }, span("desktop-usb-result", 2), lambda run, v: run("desktop-usb", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
@@ -805,6 +809,8 @@ def measure(path, target, *, launches=None):
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)
+        if tool == "desktop-usb":
+            return desktop_usb_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
         if tool == "install-usb":

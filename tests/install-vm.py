@@ -439,8 +439,13 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 or any((apps, apt, kernel, docker, engine, mirror, link, download_test, debian_upgrade,
                         unlock, usb, common_apps, kvm, desktop_kvm, pressure_restore))):
             raise ValueError("Desktop EFI repair needs its own offline disk, owner and Desktop ISO")
-    elif desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
-        raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
+    elif desktop_iso:
+        if phase != "recover" or profile != "desktop" or network != "offline" or gui or kvm:
+            raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
+        if usb and (not password or not fresh or controller is not None or
+                    any((apps, apt, kernel, docker, engine, mirror, link, download_test, debian_upgrade,
+                         unlock, common_apps, desktop_kvm, pressure_restore))):
+            raise ValueError("USB Desktop recovery needs a new owner VM and no extra devices or apps")
     if kvm or desktop_kvm:
         edition = "desktop" if desktop_kvm else "core"
         if ((kvm and desktop_kvm) or profile != edition or not password or not fresh or
@@ -533,7 +538,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 install_usb.report(console, phase, failure)
             if desktop_iso:
                 desktop_ready(console, failure)
-                desktop_restore.report(console, arch, failure, kvm=desktop_kvm)
+                desktop_restore.report(console, arch, failure, kvm=desktop_kvm, usb=usb)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
@@ -751,7 +756,7 @@ def main():
     parser.add_argument("--encrypt-home", action="store_true",
                         help="Exercise a separate LUKS2 home, owner sign-in and locked-home recovery")
     parser.add_argument("--usb-media", action="store_true",
-                        help="Install and restore a new offline VM from read-only virtual USB media")
+                        help="Use read-only virtual USB media. Add --desktop-recovery to reuse a Desktop ISO.")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install and recover on one emulated storage controller")
     parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
@@ -806,15 +811,10 @@ def main():
         if transaction or args.efi_repair or args.test_trial_link or args.storage:
             parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
         args.owner = True
-    if args.usb_media:
+    if args.usb_media or args.storage or args.desktop_recovery:
         try:
-            install_usb.validate(args)
-            digests = install_usb.media(ROOT, args.arch, args.profile)
-        except (OSError, ValueError) as error:
-            parser.error(str(error))
-        args.owner = args.recover = True
-    if args.storage or args.desktop_recovery:
-        try:
+            if args.usb_media:
+                install_usb.validate(args)
             if args.storage:
                 storage.validate_options(args)
             digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=args.desktop_recovery)
