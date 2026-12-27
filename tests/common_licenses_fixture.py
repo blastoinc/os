@@ -149,7 +149,8 @@ def run(root, cpu, case):
         return {"images": {tag: {}}, "indexes": {}, "unresolved": int(case == 14),
                 "binary_records": {"unresolved": int(case == 15)}}
 
-    def extracted(copy, arch, profile, destination):
+    def extracted(copy, arch, profile, destination, *, expected_loader):
+        assert expected_loader is None
         assert arch == cpu and profile == "core" and copy.parent == destination and copy != images[0][0]
         return copy
 

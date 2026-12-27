@@ -2,7 +2,7 @@
 
 These results describe individual development builds. A QEMU pass applies to the guest and settings tested. See the [release plan](PLAN.md#work-remaining-for-the-first-release) for tests still needed in Parallels, VMware and Hyper-V and on physical machines.
 
-[Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+[VM preview checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
 
 ## Initial guest tests
 
@@ -56,6 +56,16 @@ The [boot test](BUILD.md#test-an-emulated-cpu-model) checks the identity of both
 QEMU uses software emulation and can omit processor extensions. For EPYC-v1, QEMU reported six unavailable features on each processor in every run. They were `fxsr-opt`, `misalignsse`, `osvw`, `topoext`, `nrip-save` and `xsavec`. The results cover live startup. They do not qualify a physical CPU, ARM board, storage controller or commercial hypervisor.
 
 ### Native hosts and acceleration
+
+#### Windows setup advice on a native ARM64 host
+
+On December 27, 2026 UTC, the [three-job run](https://github.com/blastoinc/os/actions/runs/52098845132) at [`40fb454`](https://github.com/blastoinc/os/commit/40fb4541adfae7924d4443c6e3fb985d427d8dfb) finished in 38 minutes 30 seconds, including job scheduling and build setup.
+
+- The [x86-64 runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161094763508) recorded 4,228 matching examples in 123 suites for each CPU. It ran amd64 programs directly and used QEMU user emulation for ARM64 programs.
+- The [native ARM64 runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161098484360) used Blasto 0.8.0, matched the x86-64 build’s generated Rust output and executed all 23 native programs. The [selected operations](https://github.com/blastoinc/os/blob/40fb4541adfae7924d4443c6e3fb985d427d8dfb/tests/arm_host.py) covered 689 examples across 25 operations, including Windows reservation advice, wireless firmware selection and EFI recovery.
+- The [Windows runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161094763241) accepted an intact setup pair and rejected a modified image before opening storage. The Windows storage test created and read back both reservations on a temporary virtual disk while preserving existing partitions. These checks leave actual Windows startup and dual boot unverified.
+
+On the ARM64 host, the [Core guest](https://github.com/blastoinc/os/actions/runs/52098845132/job/161098484360) used QEMU software emulation. Provisioning took 795.0 seconds. An offline disk start took 142.1 seconds. The live ISO passed twice in 218.5 and 216.2 seconds. The ISO SHA-256 was `6cc7ee5996a6b720badb8d4e144106fecd0dc50b9d0714f29f09084f764f4c9d` before and after the live tests. The job published no installer. ARM64 KVM and the Mac and Windows VM products still need separate tests.
 
 #### All 23 Blasto programs on ARM64
 
@@ -396,6 +406,55 @@ On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-pr
 | Core | amd64 | 2 of 2 | `d457b763b9ca158c2cd995e703d9218b7f11755f9477f6299c0f7451d4737a7e` |
 
 All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
+
+### Private previews with VM Check
+
+On December 27, 2026 UTC, we built [four unsigned previews](https://github.com/blastoinc/os/pull/163) from [the same commit](https://github.com/blastoinc/os/commit/d35a7bcd4fe937418f32bc860b8402161c289906). All four booted offline in QEMU, installed to a new virtual NVMe disk, accepted two owner sign-ins and restored a Btrfs checkpoint. Each image carries `blasto-hw 0.6.2-1`. For a first [Parallels or VMware trial](docs/VM-TRIALS.md), use ARM64 on Apple silicon or x86-64 on an Intel Mac.
+
+**Before installation** we ran `blasto-guest` and `blasto-install --preview`, cancelled the installer and repeated both commands. The reports matched. The target had no partitions and Linux reported zero completed writes or discards before and after cancellation. In Desktop we left every product skipped, reached the final review and verified that Install stayed disabled with an empty confirmation. In Core we cancelled at the terminal prompt. These results concern fresh disks. They do not establish that an unfamiliar disk is safe to erase.
+
+**In the live Desktop** we opened Blasto VM Check through its installed launcher with the guest desktop API. Copy put the seven lines of the command-line report on the guest clipboard. We checked Refresh, another copy and Escape. A separate run checked the report with the installation disk attached. Core kept the command-line tool. No product account or external service was involved.
+
+**Display identification has a limitation in these ZIPs.** On both Desktop builds the report showed `Graphics | unknown` even though the desktop worked. The DRM card pointed at the PCI transport, with `virtio_gpu` bound to a child. We tested USB clicks and typing at 1280 × 800, at 800 × 600 and back at the original size. Both channels of the emulated audio device passed the separate tone check. Check the screen and input devices on the intended host.
+
+**After installation** we started each guest from disk twice. Common Apps opened for the first Desktop sign-in and stayed closed on the next. We returned to the live ISO to test cancellation and confirmed recovery, then signed in from disk again. The system change was gone and the owner's home file survived.
+
+#### Five offline starts per preview
+
+Each value is elapsed seconds in QEMU software emulation. Setup includes the initial preview, cancellation and installation. Recovery uses the live ISO of the same edition. Totals sum the five displayed values. These measurements include guest startup, checks and shutdown. They exclude image building, downloads and optional app installation. See [the budget](PLAN.md#time-and-budget) for the separate estimate of hands-on time.
+
+| Guest | Setup | First sign-in | Second sign-in | Recovery | Restored start | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 388.7 | 67.8 | 79.7 | 92.0 | 66.2 | 694.4 |
+| Core ARM64 | 402.2 | 125.7 | 115.4 | 112.1 | 101.8 | 857.2 |
+| Desktop x86-64 | 783.0 | 120.4 | 106.6 | 131.6 | 117.7 | 1259.3 |
+| Desktop ARM64 | 1095.3 | 164.8 | 137.7 | 179.2 | 153.9 | 1730.9 |
+
+#### Image preparation and checks
+
+We used an offline package cache. The table gives the installed package count, the number of regular installer files compared against a fresh staging directory, and elapsed seconds for each preparation run. Both live starts used the finished ISO. These four starts per build are separate from the NVMe trial.
+
+| Guest | Packages | Installer files | Provision | Offline disk | Live 1 | Live 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 325 | 52 | 212.8 | 51.9 | 72.3 | 78.7 |
+| Core ARM64 | 324 | 52 | 393.1 | 81.7 | 79.0 | 83.1 |
+| Desktop x86-64 | 692 | 61 | 514.0 | 111.0 | 136.7 | 108.9 |
+| Desktop ARM64 | 690 | 61 | 828.7 | 151.3 | 194.2 | 174.8 |
+
+We read every ZIP member back, checked its manifest and extracted the ISO for the disk trial. The installer bytes and modes matched. The kernel, BusyBox and 49 x86-64 or 48 ARM64 modules matched Debian packages. The EFI boot program matched a separate GRUB build. These checks support review of the selected files. A digest match alone cannot authenticate a publisher.
+
+| Preview file | ZIP bytes | SHA-256 |
+| --- | ---: | --- |
+| Core x86-64 ZIP | 390,693,926 | `467a2053f287692b274cde0329e7556a0a02e4bf0115916a8fb234f8015bfc7e` |
+| Core x86-64 ISO | — | `8500819ba585f81f67cea48ac32cedbb6f61eb95193fc2629e16e6c82d8307d1` |
+| Core ARM64 ZIP | 410,246,189 | `3adb7e887f8eb69dab5d4ef1af3ccf76d9953631442c6424479ecfc9c1f7e732` |
+| Core ARM64 ISO | — | `677b36c042beaaa1ee62d39b608fa55c78995c51618c5b18eea7f14312717aae` |
+| Desktop x86-64 ZIP | 796,754,456 | `cef59b4fdf5f77d11b84638f7e12ea4b422bbc26d020706eeb57d8aabf8efb73` |
+| Desktop x86-64 ISO | — | `13dd018b7a8ed50fc97d1b20083d1f2c3e7471d214daa9a6aba84c12d1c99c03` |
+| Desktop ARM64 ZIP | 803,256,860 | `84571db10d6cd7efc77107fff3e3a61d7e7d195ee2be283bedc3c80d5b597dc1` |
+| Desktop ARM64 ISO | — | `d64d9ed1211aebabb3cb279773593c1f9fd00dd2194b65002202dd2f90b48332` |
+
+These are private development artifacts. Real Parallels Desktop, VMware Fusion, VMware Workstation, Hyper-V, physical USB boot, Windows dual boot and signing remain open. The [ARM64 host test](#windows-setup-advice-on-a-native-arm64-host) used a different commit and software emulation.
 
 ### Private previews with Common Apps
 

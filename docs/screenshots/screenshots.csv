@@ -446,3 +446,38 @@ Number,Section,Screen,View,Width,Height,File,SHA256
 445,Setup at 800 × 600,Choose apps at first sign-in,ARM64 · QEMU,800,600,22-Firmware/445-arm64-installed.png,42d4d0d49cea60a47f792bd2bec9c3544ed5cf7def67eee9fa2aaa4b4cd64600
 446,Setup at 800 × 600,Return to the live desktop,ARM64 · QEMU,800,600,22-Firmware/446-arm64-recover.png,05b2a483f2d1f0b2ecfcc864181f7503592f4846022e0e5558662b9adf058e1c
 447,Setup at 800 × 600,Use Common Apps after recovery,ARM64 · QEMU,800,600,22-Firmware/447-arm64-restored.png,ef587f4e0a59321b86043c0891c3ab079c937a3bfa0121199e8557e5232fb85a
+448,Blasto VM Check,Open VM Check,x86-64 · QEMU,1280,800,23-VM-Check/448-amd64-open.png,9f7b9e1f3a5c47cce7d611781e3f379e4acbd4c000bd4424903c31207108dd3c
+449,Blasto VM Check,Copy the current report,x86-64 · QEMU,1280,800,23-VM-Check/449-amd64-copied.png,799c07e816d2e4343283d4a2fe671cd71d12bd169db649ded952d53c912c9d66
+450,Blasto VM Check,Identify a new NVMe disk,x86-64 · QEMU,1280,800,23-VM-Check/450-amd64-candidate.png,c0826a652d52cb8d1161ecde4de034d76df67cc091647bcb2df5284988c284cd
+451,Blasto VM Check,Copy a report before setup,x86-64 · QEMU,1280,800,23-VM-Check/451-amd64-candidate-copy.png,af87ff25190980770e89f7663d5e4208617d83be7d8afbdd02d61a29dee93f11
+452,Blasto VM Check,Identify the VirtIO driver,x86-64 · QEMU,1280,800,23-VM-Check/452-amd64-driver.png,60be01a43be1311a1ce206ff41d2e553d2b7e5a0b5bcdeec474f2036b4494c15
+453,Blasto VM Check,Open VM Check,ARM64 · QEMU,1280,800,23-VM-Check/453-arm64-open.png,8e47923060653e153abe282bb202291e325b82e5d25ecd99632701fbe872f147
+454,Blasto VM Check,Copy the current report,ARM64 · QEMU,1280,800,23-VM-Check/454-arm64-copied.png,94605fcdfa7511a6512ea2549feca13b0ddf1d508e55e6f2afc8549d83992d1d
+455,Blasto VM Check,Identify a new NVMe disk,ARM64 · QEMU,1280,800,23-VM-Check/455-arm64-candidate.png,b7ea82626e0a67162be0762343b53235c0c7162272e96bb5e392d13eff591956
+456,Blasto VM Check,Copy a report before setup,ARM64 · QEMU,1280,800,23-VM-Check/456-arm64-candidate-copy.png,ba4bae45597eb013242b3cd6efd4dc30e28331078786c2bcd3c88b6717177251
+457,Blasto VM Check,Identify the VirtIO driver,ARM64 · QEMU,1280,800,23-VM-Check/457-arm64-driver.png,410249001a714ff735a50d64ede45f277748e4e3cbfba7e70ebe468114848a71
+458,Blasto VM Check,Consider an empty disk,Sample data · GTK,696,500,23-VM-Check/458-standard-standard.png,87d889b90ceabfe7db54400af20c5d3fe3b91017eebe621e0ea1a334c9c47348
+459,Blasto VM Check,Stop for existing partitions,Sample data · GTK,696,500,23-VM-Check/459-standard-partitions.png,678ba74e61f8ed41d53d3f5f164bc657f339c817e65ae125e73e4de39531d5b8
+460,Blasto VM Check,Check a Windows reservation,Sample data · GTK,696,500,23-VM-Check/460-standard-windows.png,38bac9a83355a881ed7a847e2549b53d9712ef71b573348ce797f400ec0b02b9
+461,Blasto VM Check,Handle a failed refresh,Sample data · GTK,696,500,23-VM-Check/461-standard-unavailable.png,082949888a7d25f89ea9585197cbbc68900d722f6b0e3d30ebceacdc8a32bbb4
+462,Blasto VM Check,Consider an empty disk,Sample data · GTK,600,384,23-VM-Check/462-dark-standard.png,f3229083f7e7c1b6370aac1e9704ac89e6b0b4c80604ce0947facddfc391a1b1
+463,Blasto VM Check,Stop for existing partitions,Sample data · GTK,600,384,23-VM-Check/463-dark-partitions.png,bc4a7569e18f2df2ef88861cb98216eca775657096dfae8bf2de876183383fb0
+464,Blasto VM Check,Check a Windows reservation,Sample data · GTK,600,384,23-VM-Check/464-dark-windows.png,e504b3efa551331f64eb0c72218e35ed93132226f3bd99b102bb9a168858f74c
+465,Blasto VM Check,Handle a failed refresh,Sample data · GTK,600,384,23-VM-Check/465-dark-unavailable.png,32c8cd799dd2d7cb7a2d8692857fc1f787f23771bd3ca9007e25c9d641de1b1a
+466,Restart the desktop,Pause after a startup failure,x86-64 · QEMU,1280,800,24-Startup/466-amd64-wait.png,d4542aea2cae74834f4d1e6e17ed4ac5f1268f331a270a0131496eddf281f8c6
+467,Restart the desktop,Try the desktop again,x86-64 · QEMU,1280,800,24-Startup/467-amd64-retry.png,544e0216178f5f6461a8d0597af8977539f5a298e3511cb54e75045a6ade2c9e
+468,Restart the desktop,Pause after a startup failure,ARM64 · QEMU,1280,800,24-Startup/468-arm64-wait.png,fa38758569948ac7849d213fd60304391e6c266c197e307049ea65596cd9552a
+469,Restart the desktop,Return to the desktop,ARM64 · QEMU,1280,800,24-Startup/469-arm64-retry.png,a44c8ae5a554d5d8bfa37d9ff1f9e989f7f87452d4d92d6446b0c167a917b565
+470,Start the previous kernel,Check the two kernel entries,x86-64 · QEMU,1280,800,25-Kernels/470-amd64-kernel-boot.png,53b0f2e72d61651b6a99f8da53b208a0872bb3f60cddd59a90209258fa6e0b63
+471,Start the previous kernel,Choose the previous kernel,x86-64 · QEMU,1280,800,25-Kernels/471-amd64-kernel-selected.png,446dbbf48614ab8b031748b7cf7d0b018bfb3c3de26725ecfdd4a6de39f1e98e
+472,Start the previous kernel,Sign in with the older kernel,x86-64 · QEMU,1280,800,25-Kernels/472-amd64-kernel-previous.png,3659650ee5c6d2b9294c4b00cee8338300a31adcd3731f5732eaf334deb94d79
+473,Start the previous kernel,Start normally on the next boot,x86-64 · QEMU,1280,800,25-Kernels/473-amd64-kernel-current.png,a6177e3548bb54115e0cf67cb72ce68194ae001d2bcbef72befb13c5b4e4e399
+474,Start the previous kernel,Sign in again after recovery,x86-64 · QEMU,1280,800,25-Kernels/474-amd64-kernel-restored.png,8e846394544277f08da53922f103c79aa2caf272a6becb20e68450c445dd22ea
+475,Start the previous kernel,Check the two kernel entries,ARM64 · QEMU,1280,800,25-Kernels/475-arm64-kernel-boot.png,dd04cb0d0cf48510d6d29805cea617b5c26eb32459b8c8e36bb8e62a84fe8ea2
+476,Start the previous kernel,Choose the previous kernel,ARM64 · QEMU,1280,800,25-Kernels/476-arm64-kernel-selected.png,af2c5aa2491f759c17aa4623b0e418822b68485cd0c26091bfd5134e2ff807a0
+477,Start the previous kernel,Sign in with the older kernel,ARM64 · QEMU,1280,800,25-Kernels/477-arm64-kernel-previous.png,d00e576e27b74490601a289631414b78e5abb75ffe7375aeb047b4970424019a
+478,Start the previous kernel,Start normally on the next boot,ARM64 · QEMU,1280,800,25-Kernels/478-arm64-kernel-current.png,281b899d8a5881e3d6cf11c8035a0dcea71095f9b13b11dd0c4a60ccaf2dbe4a
+479,Start the previous kernel,Sign in again after recovery,ARM64 · QEMU,1280,800,25-Kernels/479-arm64-kernel-restored.png,4bf082796bd686aa240dabbbcd0fca9538355b40a30e1bf0ce6b8ee2e2bd9c17
+480,Play a local video,"Red, green and blue",x86-64 · QEMU,1280,800,26-Video/480-amd64-video-1.png,56d59080b7ee17e8eac5cf7317124726be30c724510cff52a5f749a507833a3a
+481,Play a local video,"Green, blue and red",x86-64 · QEMU,1280,800,26-Video/481-amd64-video-2.png,86cf656de991dd615abf07b6613fca6f50dd4fc1b24e7ac7ec935c301df0b466
+482,Play a local video,"Blue, red and green",x86-64 · QEMU,1280,800,26-Video/482-amd64-video-3.png,81f413a18e64eb4cb6ec0036098e6fb78d48311b5c2886f811bcd542e891689b

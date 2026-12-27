@@ -1,10 +1,10 @@
 # Blasto OS screenshots
 
-[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 449 pages · 56.8 MiB
+[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 484 pages · 62.3 MiB
 
-On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 22 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 26 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
 
-[**Download all 447 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 52.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
+[**Download all 482 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 57.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
 Extract the [ZIP](Blasto-OS-Screenshots.zip) and open `index.html` to browse offline. To see one image at full size on GitHub, choose a preview or a folder below.
 
@@ -60,6 +60,14 @@ The [firmware display tests](../../RESULTS.md#desktop-on-a-firmware-display) kep
 | --- | --- | --- |
 | [![Review the disk](22-Firmware/442-arm64-review.png)](22-Firmware/442-arm64-review.png) | [![Check the disk](22-Firmware/438-amd64-scan.png)](22-Firmware/438-amd64-scan.png) | [![Common Apps after recovery](22-Firmware/447-arm64-restored.png)](22-Firmware/447-arm64-restored.png) |
 
+## Check the guest and recover a desktop
+
+Use [VM Check](../../INSTALL.md) on the live desktop. The guest reports marked **Sample data** use simulated devices. The remaining new captures come from QEMU. A test forces one failed desktop start. The kernel test uses a disposable disk with a second Debian kernel installed for the exercise.
+
+| Check the guest | Choose an older kernel | Restart the live desktop |
+| --- | --- | --- |
+| [![VM Check in QEMU](23-VM-Check/448-amd64-open.png)](23-VM-Check/448-amd64-open.png) | [![Second kernel highlighted in GRUB](25-Kernels/471-amd64-kernel-selected.png)](25-Kernels/471-amd64-kernel-selected.png) | [![A simulated startup failure in QEMU](24-Startup/468-arm64-wait.png)](24-Startup/468-arm64-wait.png) |
+
 ## All captures
 
 This collection from December 25–27, 2026 includes development builds, interface tests and earlier prototypes. The [test results](../../RESULTS.md) describe which features have been exercised. No installer or disk image is included in the gallery.
@@ -88,14 +96,18 @@ This collection from December 25–27, 2026 includes development builds, interfa
 | 414–425 | [Hosting a Core VM](20-Hosting/) | The wizard, console and second start |
 | 426–435 | [Virtual display drivers](21-Displays/) | Firmware video, basic graphics and input |
 | 436–447 | [Setup at 800 × 600](22-Firmware/) | From disk selection through Btrfs recovery |
+| 448–465 | [Blasto VM Check](23-VM-Check/) | Read the report before installing |
+| 466–469 | [Restart the desktop](24-Startup/) | What a failed start looks like |
+| 470–479 | [Start the previous kernel](25-Kernels/) | One boot followed by a normal restart |
+| 480–482 | [Play a local video](26-Video/) | Three color bands in Firefox ESR |
 
 ## Verify a download
 
 The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works without a checkout. For a local clone with Git LFS installed, run `git lfs pull --include="docs/screenshots/Blasto-OS-Screenshots.pdf"` from the repository root.
 
-The PDF and ZIP contain the same 447 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
+The PDF and ZIP contain the same 482 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
 
 ```text
-4dbaf1493ad35f73b28e2f6482a0ca4d25ede5e3f3a46fd94e3aba6fcddc8278  Blasto-OS-Screenshots.pdf
-58370a5d3d082de7d8f1d3c32b23a225e3a81edbaf18054fc53929d015397166  Blasto-OS-Screenshots.zip
+a330a67c8af546f73e4e5a5ae8910afee3bfcf85c474b72d4c637dd487c7c451  Blasto-OS-Screenshots.pdf
+571f3b3ac2656623c617b4da0d8a1b220d4cd58e109f070af25de03ad9b38098  Blasto-OS-Screenshots.zip
 ```
