@@ -2,6 +2,7 @@
 # Run the actual CLI payload without a network or writable root.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tests/container-wifi.sh
 opts=(--rm --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges)
 for arch in amd64 arm64; do
     tag="blasto-os:local-$arch"
@@ -15,9 +16,7 @@ for arch in amd64 arm64; do
     "${run[@]}" /usr/bin/cat /usr/lib/blasto/adviser | cmp - "out/adviser-$arch"
     "${run[@]}" /usr/bin/cat /usr/bin/blasto-hw | cmp - scripts/blasto-hw
     "${run[@]}" /usr/bin/cat /usr/bin/blasto-status | cmp - container/status
-    "${run[@]}" /usr/lib/blasto/adviser present open passed unknown | grep -F '[scanned]'
-    "${run[@]}" /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
-    "${run[@]}" /usr/lib/blasto/adviser present blocked untested unknown | grep -F '[switch]'
+    check_adviser "${run[@]}"
     "${run[@]}" /bin/sh /usr/bin/blasto-status | grep -F "Debian 13 container | $arch"
     "${run[@]}" /bin/sh -ec 'cd /usr/share/doc/blasto-hw/rust && test -r COPYRIGHT-library.html && test -r licenses/MIT.txt && test -r licenses/Apache-2.0.txt'
     "${run[@]}" /bin/sh -ec 'test -r /usr/share/doc/blasto-hw/copyright && test -r /usr/share/doc/blasto-hw/NOTICE && test ! -e /usr/bin/blasto-recovery && test ! -e /usr/bin/blasto-plan'
