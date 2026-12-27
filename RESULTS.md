@@ -489,6 +489,39 @@ On December 26 we installed a fresh Core build with `blasto-hw` 0.6.0-1 on a dis
 This checks the offline tool in QEMU. It cannot show that a particular device loads the file, that Wi-Fi works or that we can redistribute a package. The OS images contain neither the optional firmware downloads nor the private test drive.
 
 
+### Wireless firmware names in two Debian kernels
+
+For a specific missing file, search the [declarations table](evidence/drivers/wireless-declarations.csv) for the exact name reported by the kernel. Check the [offline firmware guide](docs/WIFI-FIRMWARE.md) before downloading anything. A module can name many alternatives, load a different version or construct a board name at runtime. **No physical adapter was tested.**
+
+On December 27, 2026 UTC we compared 27 selected drivers and helper modules per CPU from Debian `linux-image-6.12.122+deb13-*`, version `6.12.122-1`. The kernel package hashes matched those in the Core and Desktop preview inventories. We checked the [amd64](evidence/drivers/wireless-modules-amd64.csv) and [arm64](evidence/drivers/wireless-modules-arm64.csv) modules with `modinfo -F firmware`. Both architectures gave the same results.
+
+| Result for a distinct declaration | Count | What we observed |
+| --- | ---: | --- |
+| Verified | 90 | The offline checker found the exact regular file and copyright notice in the authenticated package. Two files are in Debian main and 88 in non-free-firmware. |
+| Link refused | 19 | The requested Broadcom name was a symbolic link in `firmware-brcm80211`. The checker refused all 19. |
+| Other package | 1 | The only match for `brcm/brcmfmac43456-sdio.bin` was `raspi-firmware`, outside the supported set. |
+| Pattern | 11 | These names contain a wildcard. We did not guess the filename. |
+| No exact match | 59 | No entry in the tested non-free-firmware file index and neither of the two specific Atheros USB names checked in main. We did not search all Debian components. |
+
+The module tables count all **183 declarations** from 12 modules on each CPU. The other 15 reported none. Intel's `iwlwifi` repeated `iwlwifi-sc-a0-hr-b0-93.ucode` and two MediaTek names appeared in both `mt7921e` and `mt7921u`. Counting each string once gives **180**. This sample measures file lookup only.
+
+We read the 19 link texts as archive metadata and confirmed that each named a different regular Cypress file in the same package. We gave each [target name](evidence/drivers/wireless-targets.csv) separately to the offline checker. Both CPUs verified all 19 targets. No filesystem links were followed. The original 19 requests remain refused.
+
+#### How the files were checked
+
+We authenticated the Debian security index dated December 26 and the Trixie 13.8 indexes dated November 21. For each CPU we checked the kernel archive against the security package list. The module paths in the tables are relative to `kernel/drivers/net/wireless/`. We read the files without loading modules. The [input hashes](evidence/drivers/wireless-inputs.csv) identify the catalogs, kernel packages and checker programs. The [package table](evidence/drivers/wireless-packages.csv) lists the six architecture-independent packages and the counts of matching declarations, excluding the separate target checks.
+
+We used [blasto-hw 0.6.2-1](https://github.com/blastoinc/os/commit/6195b548ca32c8b5ec1a55fcde9970c393aed079) on an amd64 Linux host, running the ARM64 policy executable through QEMU. After checking the package hashes we disabled downloads in the test process and called the checker’s verification routine for each candidate. Each CPU used its own package indexes. The real Atheros preparation test also rejected the opposite CPU’s main index and a changed package byte on each target.
+
+#### Atheros and Realtek inside installed Core
+
+| Private test ISO | Bytes | SHA-256 |
+| --- | ---: | --- |
+| amd64 | 389,818,368 | `7b8a23e08fb12b2b8c0ca889117f56361a10ea5c9aec6a59172b71ffa686e3e5` |
+| arm64 | 409,331,712 | `30c856277978ccb0680b09b145f04ba2d070937b763a897b898847b7c7afc0ca` |
+
+On each architecture, we installed Core from the test ISO on a new 4 GiB virtual disk. We signed in offline. A separate read-only disk held both packages and their indexes. The installed checker verified the AR7010 and AR9271 names and the Realtek `rtw89/rtw8852a_fw.bin` file. It refused an altered copy of each package, a missing name and an Atheros request with the Realtek indexes. Neither package was installed. Both package audits were clean, both owners could sign in after we removed the test disk and both virtual disks passed `qemu-img check`. These are QEMU results. The packages remain separate from the OS.
+
 ## Guest storage controllers
 
 The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
