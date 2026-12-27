@@ -1,11 +1,12 @@
 # Runs after the standard Core reading in an offline, disposable VM only.
 set -euo pipefail
-[[ $# == 4 && $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu && $(ls /sys/class/net) == lo ]]
+[[ $(id -un) == blasto && $(ls /sys/class/net) == lo ]]
+[[ ( $# == 4 && $vm == qemu ) || ( $# == 5 && $5 == kvm && ( $vm == qemu || $vm == kvm ) ) ]]
 [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
 [[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET && $(sudo -n blockdev --getsize64 /dev/vda) == 4294967296 ]]
 [[ $(findmnt -nro FSROOT -M /home) == /@home && ! -e /var/tmp/blasto-after-snapshot ]]
 export LC_ALL=C
-python3 -I - "$4" <<'CORE_PRESSURE'
+python3 -I - "$4" "${5-qemu}" <<'CORE_PRESSURE'
 import base64
 import gzip
 import mmap
@@ -81,7 +82,8 @@ with mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS) as pages:
     (home / "after-snapshot").write_bytes(b"survived")
     update = base64.b64decode(b"INSERT_UPDATE_HERE", validate=True)
     start = time.monotonic_ns()
-    proc = subprocess.run(["bash", "-s", "--", "installed"], input=update, capture_output=True, timeout=480)
+    flags = ["kvm"] if sys.argv[2] == "kvm" else []
+    proc = subprocess.run(["bash", "-s", "--", "installed", *flags], input=update, capture_output=True, timeout=480)
     package_ms = elapsed(start)
     need(proc.returncode == 0, "package")
     key, = re.findall(rb"^BLASTO_APT_INTERRUPTED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})$", proc.stdout, re.M)
