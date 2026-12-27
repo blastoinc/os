@@ -54,6 +54,7 @@ from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
 import controller_fixture
+import early_scsi_fixture
 import vm_power_fixture
 import ethernet_fixture
 import branding
@@ -457,6 +458,9 @@ RUNNERS = {
     "vm-ethernet": ("os.vm.ethernet.v1", {
         "scenario": span("ethernet-case", 20),
     }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
+    "live-scsi": ("os.live.scsi.v1", {
+        "scenario": span("early-scsi-case", 35),
+    }, span("early-scsi-result", 1), lambda run, v: run("early-scsi", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
         "scenario": span("controller-case", 26),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
@@ -739,6 +743,8 @@ def measure(path, target, *, launches=None):
             return ethernet_fixture.measure(target, *args)
         if tool == "docker-recovery":
             return docker_recovery_fixture.measure(target, *args)
+        if tool == "early-scsi":
+            return early_scsi_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
         if tool == "manifest":

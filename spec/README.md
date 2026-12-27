@@ -46,6 +46,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Virtual Wi-Fi](virtual-wifi.blastospec) | Check the simulated radio pair and active peer inside one offline VM | Test environment accepted or refused |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
+| [Early SCSI media](live-scsi.blastospec) | Load LSI drivers for optical startup and check media discovery | Verified Linux live overlay or refusal |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
@@ -211,6 +212,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Controller tests
 
 [os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
+
+[os.live.scsi.v1](live-scsi.blastospec) checks early media support. Cases 0–8 run [module assembly](../live/modules.py) with simulated Debian metadata and compressed fixtures. Cases 9–22 check direct Linux startup with an isolated read-only SCSI disc. Cases 23–35 check the device and live overlay markers. Output 1 accepts a check and 0 refuses it. The [media test](../INSTALL.md#check-early-scsi-media-discovery) requires a real Core ISO.
 
 [os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
 
