@@ -132,7 +132,25 @@ Each interval covers guest launch, checks and shutdown. The third interval **inc
 
 The administrator authorized the owner's test processes to use the existing KVM device group. The test left device permissions and account groups unchanged. After rollback, the ordinary owner saw restricted access to `/dev/kvm`. The optional emulator and later system file were gone. The home file survived. The outer disk passed its consistency check and the ISO retained SHA-256 `359f30882ea15b1185d081ce4db2592325cef34925d297a798c8d0dfb2a0235e`.
 
-This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, native KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+
+#### Core inside an emulated ARM64 machine
+
+On December 27, 2026 UTC, we ran two ARM64 Core live sessions inside an installed copy of Core. **The outer CPU was emulated in software.** The inner VM used the Linux KVM interface provided by that emulated machine. This run checks the guest kernel and boot path. It cannot establish native ARM64 acceleration or predict its speed.
+
+We used the [Core build](https://github.com/blastoinc/os/commit/1764dfaa70eb6a79720d67f1594be762778657b2) with ISO SHA-256 `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38`. The outer QEMU 10.0.13 used `-accel tcg,thread=single -machine virt,gic-version=3,virtualization=on -cpu max`. Turning off the virtual CPU's hypervisor mode (EL2) in a separate live test removed `/dev/kvm`. With EL2 enabled, the kernel reported that it had initialized the virtualization host extensions. The device belonged to `root:kvm` with mode `0660`.
+
+| Stage | Observation |
+| --- | --- |
+| Install Core | A new 8 GiB VirtIO disk started the installed system. |
+| Add optional VM software | APT installed 27 packages from a separate read-only disk. We checked the Debian-signed package list, versions and package audit. |
+| Check firmware | The inner QEMU monitor confirmed active KVM and UEFI started a small test image with the default controller and with GICv3 selected explicitly. |
+| Start Core twice | The inner live sessions took 247.4 s and 309.2 s including checks and shutdown. |
+| Recheck the disks | All four completed test disks passed `qemu-img check`. The backing images and original ISO retained their hashes. |
+
+The last two stages used separate overlays of the same installed system with the package disk detached. The administrator gave only the test processes access to the existing KVM group. The owner stayed unprivileged and the device permissions did not change. For the two live starts we gave the outer machine two virtual CPUs and 4 GiB RAM. Each inner machine had two virtual CPUs, 2 GiB RAM, a checked ISO copy and no target disk. Both layers stayed offline.
+
+Inside Core, [the live test](https://github.com/blastoinc/os/blob/9376a4207ac8a9949cdf616a5ccb6feecdde733a/tests/boot.py) ran as `python3 -ISu tests/boot.py arm64 --profile core --live-kvm --timeout 1360`. Both launches had to confirm active KVM through QMP. Each checked the live overlay, guest report, clean base, ready session and offline state. These were direct Core launches with a local test harness. The [normal hardware test](VM-HOST.md#install-and-recover-core-with-kvm) and the separate Desktop test still need a native ARM64 host with KVM access.
 
 #### Earlier host checks
 
@@ -488,6 +506,39 @@ On December 26 we installed a fresh Core build with `blasto-hw` 0.6.0-1 on a dis
 
 This checks the offline tool in QEMU. It cannot show that a particular device loads the file, that Wi-Fi works or that we can redistribute a package. The OS images contain neither the optional firmware downloads nor the private test drive.
 
+
+### Wireless firmware names in two Debian kernels
+
+For a specific missing file, search the [declarations table](evidence/drivers/wireless-declarations.csv) for the exact name reported by the kernel. Check the [offline firmware guide](docs/WIFI-FIRMWARE.md) before downloading anything. A module can name many alternatives, load a different version or construct a board name at runtime. **No physical adapter was tested.**
+
+On December 27, 2026 UTC we compared 27 selected drivers and helper modules per CPU from Debian `linux-image-6.12.122+deb13-*`, version `6.12.122-1`. The kernel package hashes matched those in the Core and Desktop preview inventories. We checked the [amd64](evidence/drivers/wireless-modules-amd64.csv) and [arm64](evidence/drivers/wireless-modules-arm64.csv) modules with `modinfo -F firmware`. Both architectures gave the same results.
+
+| Result for a distinct declaration | Count | What we observed |
+| --- | ---: | --- |
+| Verified | 90 | The offline checker found the exact regular file and copyright notice in the authenticated package. Two files are in Debian main and 88 in non-free-firmware. |
+| Link refused | 19 | The requested Broadcom name was a symbolic link in `firmware-brcm80211`. The checker refused all 19. |
+| Other package | 1 | The only match for `brcm/brcmfmac43456-sdio.bin` was `raspi-firmware`, outside the supported set. |
+| Pattern | 11 | These names contain a wildcard. We did not guess the filename. |
+| No exact match | 59 | No entry in the tested non-free-firmware file index and neither of the two specific Atheros USB names checked in main. We did not search all Debian components. |
+
+The module tables count all **183 declarations** from 12 modules on each CPU. The other 15 reported none. Intel's `iwlwifi` repeated `iwlwifi-sc-a0-hr-b0-93.ucode` and two MediaTek names appeared in both `mt7921e` and `mt7921u`. Counting each string once gives **180**. This sample measures file lookup only.
+
+We read the 19 link texts as archive metadata and confirmed that each named a different regular Cypress file in the same package. We gave each [target name](evidence/drivers/wireless-targets.csv) separately to the offline checker. Both CPUs verified all 19 targets. No filesystem links were followed. The original 19 requests remain refused.
+
+#### How the files were checked
+
+We authenticated the Debian security index dated December 26 and the Trixie 13.8 indexes dated November 21. For each CPU we checked the kernel archive against the security package list. The module paths in the tables are relative to `kernel/drivers/net/wireless/`. We read the files without loading modules. The [input hashes](evidence/drivers/wireless-inputs.csv) identify the catalogs, kernel packages and checker programs. The [package table](evidence/drivers/wireless-packages.csv) lists the six architecture-independent packages and the counts of matching declarations, excluding the separate target checks.
+
+We used [blasto-hw 0.6.2-1](https://github.com/blastoinc/os/commit/6195b548ca32c8b5ec1a55fcde9970c393aed079) on an amd64 Linux host, running the ARM64 policy executable through QEMU. After checking the package hashes we disabled downloads in the test process and called the checker’s verification routine for each candidate. Each CPU used its own package indexes. The real Atheros preparation test also rejected the opposite CPU’s main index and a changed package byte on each target.
+
+#### Atheros and Realtek inside installed Core
+
+| Private test ISO | Bytes | SHA-256 |
+| --- | ---: | --- |
+| amd64 | 389,818,368 | `7b8a23e08fb12b2b8c0ca889117f56361a10ea5c9aec6a59172b71ffa686e3e5` |
+| arm64 | 409,331,712 | `30c856277978ccb0680b09b145f04ba2d070937b763a897b898847b7c7afc0ca` |
+
+On each architecture, we installed Core from the test ISO on a new 4 GiB virtual disk. We signed in offline. A separate read-only disk held both packages and their indexes. The installed checker verified the AR7010 and AR9271 names and the Realtek `rtw89/rtw8852a_fw.bin` file. It refused an altered copy of each package, a missing name and an Atheros request with the Realtek indexes. Neither package was installed. Both package audits were clean, both owners could sign in after we removed the test disk and both virtual disks passed `qemu-img check`. These are QEMU results. The packages remain separate from the OS.
 
 ## Guest storage controllers
 

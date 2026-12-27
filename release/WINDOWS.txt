@@ -47,6 +47,8 @@ IN WINDOWS
    using the VM's UEFI menu. Do not attach the ordinary preview ISO.
 
 IN BLASTO OS
+   If the desktop fails to start on the live ISO, press Enter at the
+   retry prompt. On a password-protected installation, sign in again.
 6. On Desktop choose Install alongside Windows. In Core first run
    blasto-install --preview and then blasto-install. Check the exact
    reservation. Skip optional products to stay offline. Set the password
