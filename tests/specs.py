@@ -67,6 +67,7 @@ import inventory_fixture
 import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
+import boot_inputs_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -585,6 +586,9 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-boot-inputs": ("os.release.boot-inputs.v1", {
+        "scenario": span("startup-file-case", 49),
+    }, span("startup-file-count", 5), lambda run, v: run("boot-inputs", v["scenario"])),
     "release-common-licenses": ("os.release.common-licenses.v1", {
         "scenario": span("common-license-case", 46),
     }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
@@ -815,6 +819,8 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "boot-inputs":
+            return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
             return common_licenses_fixture.measure(target, *args)
         if tool == "notice-review":

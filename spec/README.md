@@ -95,6 +95,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Offline comparison](preview-page.blastospec) | Check original ZIP and ISO digests for private transfers | Native download selector, archive reader, page generator and output checks |
+| [Early boot files](release-boot-inputs.blastospec) | Match live Linux, BusyBox and early drivers with Debian packages | Per-file SHA-256, archive paths and module order |
 | [Debian common licenses](release-common-licenses.blastospec) | Match common license texts and aliases to Debian base-files | Count verified names or refuse mismatched media |
 | [Debian package notices](release-notices.blastospec) | Compare saved notices to checked Debian packages | Count verified direct and shared references in the test inventory |
 | [Debian binary review](release-binaries.blastospec) | Match binary records, direct and linked sources and boot package hashes | Refusal, exact records, unresolved versions or a source-only report |
@@ -467,6 +468,10 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Debian binary review
 
 [os.release.binaries.v1](release-binaries.blastospec) revision 1 checks the [binary and source index reader](../release/binary_review.py). The [fixture](../tests/binary_review_fixture.py) uses small Debian indexes and temporary inventories. Cases 0–21 exercise exact names, versions, source relationships, architectures, suite conflicts, sizes and digests. Cases 22–36 and 46–48 check early boot inputs, the local tool exception, duplicate records and shared architecture-independent packages. Cases 37–45 and 49 cover index integrity, a folded source field and a source-only run. Case 50 accepts a matching `Built-Using` field. Result 0 means refusal, 1 means all requested records matched, 2 preserves unresolved versions and 3 confirms that the optional binary check was omitted. These are test outcomes. The [real six-inventory exercise](../release/INVENTORY.md#december-26-preview-check) checks signed releases outside the fixture.
+
+### Debian startup files
+
+[os.release.boot-inputs.v1](release-boot-inputs.blastospec) revision 1 checks [the offline review](../release/boot_inputs.py) for the live kernel, BusyBox and early modules. The [fixture](../tests/boot_inputs_fixture.py) creates disposable Debian archives, an ext4 root, a package database, a compressed newc archive and XZ modules. It substitutes the signed index results and the initial ISO extraction. Other suites cover those inputs. Output counts verified Debian files. Zero means no report was published.
 
 ### Debian package notices
 
