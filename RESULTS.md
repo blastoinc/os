@@ -132,7 +132,25 @@ Each interval covers guest launch, checks and shutdown. The third interval **inc
 
 The administrator authorized the owner's test processes to use the existing KVM device group. The test left device permissions and account groups unchanged. After rollback, the ordinary owner saw restricted access to `/dev/kvm`. The optional emulator and later system file were gone. The home file survived. The outer disk passed its consistency check and the ISO retained SHA-256 `359f30882ea15b1185d081ce4db2592325cef34925d297a798c8d0dfb2a0235e`.
 
-This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, native KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+
+#### Core inside an emulated ARM64 machine
+
+On December 27, 2026 UTC, we ran two ARM64 Core live sessions inside an installed copy of Core. **The outer CPU was emulated in software.** The inner VM used the Linux KVM interface provided by that emulated machine. This run checks the guest kernel and boot path. It cannot establish native ARM64 acceleration or predict its speed.
+
+We used the [Core build](https://github.com/blastoinc/os/commit/1764dfaa70eb6a79720d67f1594be762778657b2) with ISO SHA-256 `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38`. The outer QEMU 10.0.13 used `-accel tcg,thread=single -machine virt,gic-version=3,virtualization=on -cpu max`. Turning off the virtual CPU's hypervisor mode (EL2) in a separate live test removed `/dev/kvm`. With EL2 enabled, the kernel reported that it had initialized the virtualization host extensions. The device belonged to `root:kvm` with mode `0660`.
+
+| Stage | Observation |
+| --- | --- |
+| Install Core | A new 8 GiB VirtIO disk started the installed system. |
+| Add optional VM software | APT installed 27 packages from a separate read-only disk. We checked the Debian-signed package list, versions and package audit. |
+| Check firmware | The inner QEMU monitor confirmed active KVM and UEFI started a small test image with the default controller and with GICv3 selected explicitly. |
+| Start Core twice | The inner live sessions took 247.4 s and 309.2 s including checks and shutdown. |
+| Recheck the disks | All four completed test disks passed `qemu-img check`. The backing images and original ISO retained their hashes. |
+
+The last two stages used separate overlays of the same installed system with the package disk detached. The administrator gave only the test processes access to the existing KVM group. The owner stayed unprivileged and the device permissions did not change. For the two live starts we gave the outer machine two virtual CPUs and 4 GiB RAM. Each inner machine had two virtual CPUs, 2 GiB RAM, a checked ISO copy and no target disk. Both layers stayed offline.
+
+Inside Core, [the live test](https://github.com/blastoinc/os/blob/9376a4207ac8a9949cdf616a5ccb6feecdde733a/tests/boot.py) ran as `python3 -ISu tests/boot.py arm64 --profile core --live-kvm --timeout 1360`. Both launches had to confirm active KVM through QMP. Each checked the live overlay, guest report, clean base, ready session and offline state. These were direct Core launches with a local test harness. The [normal hardware test](VM-HOST.md#install-and-recover-core-with-kvm) and the separate Desktop test still need a native ARM64 host with KVM access.
 
 #### Earlier host checks
 
