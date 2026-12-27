@@ -8,6 +8,8 @@ import subprocess
 import installer_fixture
 import installed_metrics_fixture
 import reduced_memory_fixture
+import core_pressure_fixture
+import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
@@ -64,6 +66,7 @@ import clean_fixture
 import inventory_fixture
 import binary_review_fixture
 import notice_review_fixture
+import common_licenses_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -564,7 +567,7 @@ RUNNERS = {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
     "release-signing": ("os.release.signing.v1", {
-        "scenario": span("signing-case", 12),
+        "scenario": span("signing-case", 27),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),
@@ -578,6 +581,9 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-common-licenses": ("os.release.common-licenses.v1", {
+        "scenario": span("common-license-case", 46),
+    }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
         "scenario": span("notice-review-case", 48),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
@@ -587,6 +593,15 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-memory-stalls": ("os.resources.memory-stalls.v1", {
+        "scenario": span("memory-counter-case", 19),
+    }, span("memory-counter-result", 2), lambda run, v: run("memory-stalls", v["scenario"])),
+    "resources-pressure-kvm": ("os.resources.pressure-kvm.v1", {
+        "scenario": span("pressure-kvm-case", 63),
+    }, span("pressure-kvm-result", 1), lambda run, v: run("pressure-kvm", v["scenario"])),
+    "resources-core-pressure": ("os.resources.core-pressure.v1", {
+        "scenario": span("pressure-case", 63),
+    }, span("pressure-result", 5), lambda run, v: run("core-pressure", v["scenario"])),
     "resources-workload": ("os.resources.workload.v1", {
         "scenario": span("workload-case", 46),
     }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
@@ -665,6 +680,12 @@ def measure(path, target, *, launches=None):
             return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "compare-installed":
             return comparison_fixture.exercise(run, *args)
+        if tool == "memory-stalls":
+            return core_pressure_fixture.counters(target, run, *args)
+        if tool == "pressure-kvm":
+            return pressure_kvm_fixture.exercise(target, run, *args)
+        if tool == "core-pressure":
+            return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
             return reduced_memory_fixture.exercise(target, *args)
         if tool == "installed-metrics":
@@ -788,6 +809,8 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "common-licenses":
+            return common_licenses_fixture.measure(target, *args)
         if tool == "notice-review":
             return notice_review_fixture.measure(target, *args)
         if tool == "source-review":
@@ -816,7 +839,8 @@ def measure(path, target, *, launches=None):
     # measured answers first and the required direct invocations second.
     if launches is not None:
         launches.verify(arm_host.POLICIES[path.stem])
-    print(f"{path.name} | {target} | {len(results)} matched")
+    # Some fixtures also write checksums to stdout. Finish this result before launching the next one.
+    print(f"{path.name} | {target} | {len(results)} matched", flush=True)
 
 
 def main():

@@ -2,7 +2,14 @@
 # Invoked over the local test console in a new offline VM. Never run on a host.
 set -euo pipefail
 trap 'echo "BLASTO_PACKAGE_CHECK_FAILED $LINENO" >&2' ERR
-[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(id -un) == blasto ]]
+vm=$(systemd-detect-virt --vm)
+if [[ $# == 2 ]]; then
+    [[ $2 == kvm && ( $1 == installed || $1 == restored ) && ( $vm == kvm || $vm == qemu ) ]]
+    [[ $(ls /sys/class/net) == lo && $(sudo -n blockdev --getsize64 /dev/vda) == 4294967296 ]]
+else
+    [[ $# == 1 && $vm == qemu ]]
+fi
 [[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" ]]
 [[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET ]]
 sudo -n true

@@ -1,5 +1,7 @@
 """Sign Linux release artifacts and APT metadata with the Blasto GPG key."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -89,8 +91,8 @@ def checksum_bytes(directory, files):
     return "".join(rows).encode("ascii")
 
 
-def reviewed_sums(directory, files):
-    sums = ordinary(directory / "SHA256SUMS", LIMIT)
+def reviewed_sums(directory, files, sums=None):
+    sums = ordinary(sums if sums is not None else directory / "SHA256SUMS", LIMIT)
     data = sums.read_bytes()
     require(data.endswith(b"\n"), "SHA256SUMS does not match the ISO and VM images")
     listed = {}
@@ -113,11 +115,12 @@ def reviewed_sums(directory, files):
     return sums
 
 
-def checksums(directory, files):
+def checksums(directory, files, stage):
     sums = directory / "SHA256SUMS"
     if sums.exists() or sums.is_symlink():
         return reviewed_sums(directory, files)
     encoded = checksum_bytes(directory, files)
+    sums = stage / "SHA256SUMS"
     with sums.open("xb") as dest:
         dest.write(encoded)
     return sums
@@ -166,9 +169,13 @@ class KeySession:
         self.public = root / "public"
         self.private.mkdir(mode=0o700)
         self.public.mkdir(mode=0o700)
-        gpg(self.private, "--import", stdin=os.environ["LINUX_GPG_PRIVATE_KEY"].encode())
-        require(self.fingerprint in listed_fingerprints(self.private, True),
-                "The private key does not match LINUX_GPG_FINGERPRINT.")
+        try:
+            gpg(self.private, "--import", stdin=os.environ["LINUX_GPG_PRIVATE_KEY"].encode())
+            require(self.fingerprint in listed_fingerprints(self.private, True),
+                    "The private key does not match LINUX_GPG_FINGERPRINT.")
+        except BaseException:
+            self.__exit__()
+            raise
         return self
 
     def __exit__(self, *exc):
@@ -186,8 +193,7 @@ class KeySession:
 
     def detach(self, source, dest):
         ordinary(source)
-        if dest.exists() or dest.is_symlink():
-            dest.unlink()
+        require(not os.path.lexists(dest), "Use an empty signing workspace.")
         gpg(self.private, "--pinentry-mode", "loopback", "--passphrase-fd", "0",
             "--local-user", self.fingerprint, "--digest-algo", "SHA512", "--armor",
             "--detach-sign", "--output", str(dest), str(source), stdin=self.passphrase())
@@ -195,8 +201,7 @@ class KeySession:
 
     def clearsign(self, source, dest):
         ordinary(source, LIMIT)
-        if dest.exists() or dest.is_symlink():
-            dest.unlink()
+        require(not os.path.lexists(dest), "Use an empty signing workspace.")
         gpg(self.private, "--pinentry-mode", "loopback", "--passphrase-fd", "0",
             "--local-user", self.fingerprint, "--digest-algo", "SHA512",
             "--clearsign", "--output", str(dest), str(source), stdin=self.passphrase())
@@ -207,7 +212,8 @@ class KeySession:
         exported = gpg(self.private, "--armor", "--export", self.fingerprint).stdout
         require(exported.startswith(b"-----BEGIN PGP PUBLIC KEY BLOCK-----"),
                 "Could not export the public release key")
-        dest.write_bytes(exported)
+        with dest.open("xb") as stream:
+            stream.write(exported)
         self.import_public(exported)
 
     def import_public(self, exported):
@@ -234,35 +240,69 @@ class KeySession:
         return ordinary(clear, LIMIT).read_bytes()
 
 
-def remove_outputs(paths):
-    for path in paths:
-        if path.exists() or path.is_symlink():
-            path.unlink()
+@contextmanager
+def staging(directory):
+    """Keep incomplete outputs private. Cooperating signers use the same directory lock."""
+    handle = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with TemporaryDirectory(prefix=".sign-", dir=directory) as tmp:
+            yield Path(tmp)
+    finally:
+        os.close(handle)
+
+
+def publish(directory, stage, names):
+    """Install complete files without replacing previous work, including on a failed retry."""
+    linked = []
+    try:
+        for name in (PUBLIC_KEY, *names):
+            source = ordinary(stage / name, LIMIT)
+            target = directory / name
+            # APT and the image list may share a directory and one publisher.
+            if name == PUBLIC_KEY and os.path.lexists(target):
+                require(ordinary(target, LIMIT).read_bytes() == source.read_bytes(),
+                        "The existing publisher key differs. Use a fresh release directory.")
+                continue
+            os.link(source, target)
+            linked.append((source, target))
+    except BaseException:
+        # Undo only links to this run's private files. Never remove a replacement.
+        for source, target in reversed(linked):
+            try:
+                if os.path.samestat(source.lstat(), target.lstat()):
+                    target.unlink()
+            except FileNotFoundError:
+                pass
+        raise
 
 
 def sign_artifacts(directory):
-    files = downloads(directory)
-    images = [path for path in files if ARTIFACT.fullmatch(path.name)]
-    sums = checksums(directory, files)
-    outputs = [directory / f"{path.name}.asc" for path in (*images, sums)]
-    outputs.append(directory / PUBLIC_KEY)
-    try:
+    with staging(directory) as stage:
+        files = downloads(directory)
+        images = [path for path in files if ARTIFACT.fullmatch(path.name)]
+        names = [path.name + ".asc" for path in images] + ["SHA256SUMS.asc"]
+        if any(os.path.lexists(directory / name) for name in names):
+            # A retry may verify a complete set. Never fill in or replace a partial set.
+            return verify_artifacts(directory)
+        sums = checksums(directory, files, stage)
         with KeySession() as keys:
             for path in (*images, sums):
-                keys.detach(path, directory / f"{path.name}.asc")
-            keys.export_public(directory / PUBLIC_KEY)
-            verify_artifacts(directory, keys)
-    except Exception:
-        remove_outputs(outputs)
-        raise
+                keys.detach(path, stage / (path.name + ".asc"))
+            keys.export_public(stage / PUBLIC_KEY)
+            verify_artifacts(directory, keys, stage, sums)
+        if sums.parent == stage:
+            names.insert(0, sums.name)
+        publish(directory, stage, names)
     print(f"Signed {len(images)} ISO or VM image(s) and SHA256SUMS with {require_credentials()}.")
 
 
-def verify_artifacts(directory, keys=None):
+def verify_artifacts(directory, keys=None, stage=None, sums=None):
+    outputs = stage if stage is not None else directory
     files = downloads(directory)
     images = [path for path in files if ARTIFACT.fullmatch(path.name)]
-    sums = reviewed_sums(directory, files)
-    public = ordinary(directory / PUBLIC_KEY, LIMIT)
+    sums = reviewed_sums(directory, files, sums)
+    public = ordinary(outputs / PUBLIC_KEY, LIMIT)
     owned = keys is None
     session = KeySession() if owned else None
     active = session.__enter__() if owned else keys
@@ -273,37 +313,39 @@ def verify_artifacts(directory, keys=None):
             require(public.read_bytes().startswith(b"-----BEGIN PGP PUBLIC KEY BLOCK-----"),
                     "Expected the armored public release key")
         for path in (*images, sums):
-            active.verify_detached(directory / f"{path.name}.asc", path)
-        subprocess.run(["sha256sum", "--check", "--strict", "SHA256SUMS"], cwd=directory,
+            active.verify_detached(outputs / f"{path.name}.asc", path)
+        subprocess.run(["sha256sum", "--check", "--strict", sums.absolute()], cwd=directory,
                        check=True, timeout=120, stdin=subprocess.DEVNULL)
     finally:
         if owned:
             session.__exit__(None, None, None)
-    print(f"Verified ISO, VM image and checksum signatures against {require_credentials()}.")
+    if owned:
+        print(f"Verified ISO, VM image and checksum signatures against {require_credentials()}.")
 
 
-def apt_paths(release):
+def apt_paths(release, stage=None):
     release = ordinary(release, LIMIT)
-    folder = release.parent
+    require(release.name not in ("InRelease", "Release.gpg", PUBLIC_KEY), "Use the unsigned APT Release file.")
+    folder = stage if stage is not None else release.parent
     return release, folder / "InRelease", folder / "Release.gpg", folder / PUBLIC_KEY
 
 
 def sign_apt(release):
-    source, inrelease, detached, public = apt_paths(release)
-    try:
+    with staging(release.parent) as stage:
+        source, inrelease, detached, _ = apt_paths(release)
+        if any(os.path.lexists(path) for path in (inrelease, detached)):
+            return verify_apt(source)
         with KeySession() as keys:
-            keys.clearsign(source, inrelease)
-            keys.detach(source, detached)
-            keys.export_public(public)
-            verify_apt(source, keys)
-    except Exception:
-        remove_outputs((inrelease, detached, public))
-        raise
+            keys.clearsign(source, stage / inrelease.name)
+            keys.detach(source, stage / detached.name)
+            keys.export_public(stage / PUBLIC_KEY)
+            verify_apt(source, keys, stage)
+        publish(source.parent, stage, [detached.name, inrelease.name])
     print(f"Signed APT Release metadata as InRelease and Release.gpg with {require_credentials()}.")
 
 
-def verify_apt(release, keys=None):
-    source, inrelease, detached, public = apt_paths(release)
+def verify_apt(release, keys=None, stage=None):
+    source, inrelease, detached, public = apt_paths(release, stage)
     owned = keys is None
     session = KeySession() if owned else None
     active = session.__enter__() if owned else keys
@@ -318,7 +360,8 @@ def verify_apt(release, keys=None):
     finally:
         if owned:
             session.__exit__(None, None, None)
-    print(f"Verified InRelease and Release.gpg against {require_credentials()}.")
+    if owned:
+        print(f"Verified InRelease and Release.gpg against {require_credentials()}.")
 
 
 def main():

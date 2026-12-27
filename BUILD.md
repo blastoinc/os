@@ -324,6 +324,31 @@ python3 tests/measure-installed.py amd64 --profile desktop --reduced-memory
 
 Setup uses 2,560 MiB. Two offline starts then use 512 MiB for Core or 1 GiB for Desktop. Each runs the [workload](tests/installed-workload) after the ordinary idle check. The [reader](tests/reduced_memory.py) checks both observations and writes a separate report such as `out/workload-core-amd64.json`. Keep this file separate from the five-start comparison. See the [eight measured boots](RESULTS.md#a-short-workload-with-less-memory).
 
+#### Measure Core recovery under memory load
+
+Use a fresh, unmodified Core ISO from this tree. The [runner](tests/measure-core-pressure.py) needs QEMU, UEFI firmware, room for a temporary 4 GiB disk plus an overlay, and enough host RAM for a 2,560 MiB guest. Run one CPU at a time for timing comparisons.
+
+```sh
+python3 tests/measure-core-pressure.py amd64
+python3 tests/measure-core-pressure.py arm64
+```
+
+This is a destructive **guest test** confined to new offline VM disks. It installs Core once and makes ten independent starts from that installation. Each pair compares the Debian default (`always`) with `transparent_hugepage=never` for one boot. The test edits the current GRUB entry over the QEMU console and checks the kernel arguments and active policy. It alternates the order after each pair and starts the two CPUs in opposite orders. Every trial gets a new disk overlay and a separate copy of the UEFI settings.
+
+After the usual 120-second idle sample, the [guest](tests/core-pressure-guest) holds 1,792 MiB, writes a marker every 4 KiB, then compresses and reads back 32 MiB of repeated package metadata. While that memory remains allocated, [an intentional package setup failure](tests/installed-update) tests the pre-upgrade checkpoint. The guest checks every marker before releasing the buffer. The runner boots the same ISO, restores the checkpoint, then signs back in to check the package database, installed version, package audit and retained home file.
+
+Only ten complete trials produce `out/core-workload-amd64.csv` or `out/core-workload-arm64.csv`. Keep previous results elsewhere before repeating. The report records the boot order, [native memory decision](src/budget.blasto), available memory, process huge pages, elapsed guest times and the starting memory pressure counters and their changes in microseconds. `miss` marks a memory budget miss. `recovery` records a successful restore and sign-in. Timing excludes recovery. Compare the readings only under similar test conditions. A lower idle reading alone cannot establish better application performance.
+
+Linux reports each `/proc/pressure/memory` total in whole microseconds. Subtracting two readings can give a `full_us` change one microsecond larger than `some_us`. For example, if 1,100 and 900 nanoseconds rise to 1,300 and 1,100, the reported values move from (1, 0) to (1, 1). Keep both changes as observed. The [pressure check](tests/core_pressure.py) still requires nondecreasing counters, `full` at most `some` at both endpoints and `full_us` no greater than `some_us + 1`.
+
+#### Repeat the Core workload with KVM
+
+Use a Linux host with the [matching CPU and an accessible KVM device](VM-HOST.md#check-the-running-system). Build the same Core ISO as above. For an x86-64 host, run `python3 -IS tests/measure-core-pressure.py amd64 --kvm`. On ARM64 substitute `arm64`. The runner uses a fixed offline configuration. It stops if acceleration is missing, the guest has a network adapter or a sample cannot be restored.
+
+The monitor must confirm active KVM in 31 separate QEMU processes. These cover one installation, ten measurements, ten restores and ten logins after recovery. The [guest checks](tests/installed-update) allow only the package failure and verification steps on the 4 GiB pressure disk. This run keeps its own file, such as `out/core-workload-kvm-amd64.csv`. Record the host, CPU and run date alongside it. Keep software emulation, KVM and physical machine results separate.
+
+For an optional hosted run, choose **Actions → Test Blasto OS → Run workflow**, select `main`, select the guest CPU and choose `pressure-kvm`. The build host downloads inputs. Every guest runs offline. A complete run prints the table header and ten checked rows with the prefix `KVM_CSV ` in the public log. No guest disk, console transcript or owner password is uploaded. An unavailable device stops the job before media preparation. Keep ARM64 marked unverified until a host exposes the device and the test passes.
+
 #### Collect a Debian reference
 
 Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.

@@ -13,17 +13,13 @@ on:
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, apps, tcg, kvm, desktop-kvm, nested-kvm]
-  pull_request:
-  push:
-    branches: [main]
+        options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm]
 
 permissions:
   contents: read
 
 jobs:
   windows-setup:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -57,7 +53,7 @@ jobs:
       generated: ${{ steps.reference.outputs.generated }}
     steps:
       - name: Require main for connected guest tests
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && inputs.package_check != 'simulate'
         run: |
           echo "::error::Select main to run a connected guest."
           exit 1
@@ -107,13 +103,13 @@ jobs:
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
       - name: Record reference Rust digest for the ARM64 host
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
         id: reference
         run: |
           digest=$(python3 tests/arm_host.py digest)
           echo "generated=$digest" >> "$GITHUB_OUTPUT"
       - name: Run the selected guest test
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm'))
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
@@ -134,7 +130,7 @@ jobs:
           tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
 
   native-arm64:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
     needs: check
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
@@ -169,7 +165,7 @@ jobs:
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
       - name: Check for a usable native KVM device before building media
-        if: inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm'
+        if: inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
@@ -217,6 +213,14 @@ jobs:
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 nested
+      - name: Measure Core memory and restore ten interrupted package updates with active KVM
+        if: inputs.package_check == 'pressure-kvm'
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: |
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+          python3 -IS tests/live_kvm.py --hosted arm64 pressure
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
       - name: Verify Core live boots, installation and recovery with active KVM
         if: inputs.package_check == 'kvm'
         env:

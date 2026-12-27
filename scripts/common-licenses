@@ -1,0 +1,4 @@
+#!/bin/bash
+# Offline only. Read existing Debian indexes, base-files packages and local media.
+set -euo pipefail
+exec python3 -I "$(dirname "$0")/../release/common_licenses.py" "$@"

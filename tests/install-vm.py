@@ -344,11 +344,11 @@ def require_clean_packages(console, failure):
     console.wait(b"BLASTO_DPKG_OK")
 
 
-def package_test(console, folder, phase, failure):
+def package_test(console, folder, phase, failure, *, pressure_restore=False):
     data = (ROOT / "tests/installed-update").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     console.send(b"set -o pipefail; base64 -d <<'BLASTOAPT' | gzip -d | bash -s -- " +
-                 phase.encode() + failure + b"\n" + payload + b"BLASTOAPT")
+                 phase.encode() + (b" kvm" if pressure_restore else b"") + failure + b"\n" + payload + b"BLASTOAPT")
     if phase == "installed":
         key = console.wait(rb"BLASTO_APT_INTERRUPTED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
         if key == (folder / "checkpoint").read_bytes():
@@ -410,7 +410,7 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
-        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None):
+        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False):
     if nested is not None:
         nested_kvm.validate(nested, arch, phase, profile=profile, network=network, owner=bool(password),
                             fresh=fresh, accelerated=desktop_kvm,
@@ -428,6 +428,11 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 any((apps, apt, kernel, docker, engine, mirror, efi, link, download_test,
                      debian_upgrade, unlock, usb, common_apps))):
             raise ValueError("Use the isolated KVM installation test with a new owner.")
+    if pressure_restore:
+        # The pressure guest already installed the fixture. Allow only its offline recovery and audit.
+        if not kvm or phase not in ("recover", "restored"):
+            raise ValueError("Use the isolated KVM Core recovery test after a pressure sample.")
+        apt = True
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
     update = apt or kernel or docker or debian_upgrade or common_apps
@@ -648,7 +653,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if debian_upgrade:
                     online_upgrade.check(console, phase, failure, folder)
                 if apt:
-                    package_test(console, folder, phase, failure)
+                    package_test(console, folder, phase, failure, pressure_restore=pressure_restore)
                 if docker:
                     docker_recovery.check(console, ROOT, arch, folder, phase, failure)
                 if kernel:

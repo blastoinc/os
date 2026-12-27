@@ -43,9 +43,10 @@ If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmwa
 | --- | --- |
 | No disk | Shut down and check that a controller and a new virtual disk are connected. Try NVMe for ARM64 if available. |
 | Multiple disks or removable storage | Shut down, detach extra disks and boot from the read-only virtual optical drive. |
+| 4,096-byte logical sectors | Use another blank VM disk with 512-byte logical sectors. A disk with 4,096-byte physical sectors may still have 512-byte logical sectors. |
 | Partitions found | Keep the disk intact. For a fresh installation use a new disk. See [recovery](#restore-a-checkpoint) for an existing Blasto system. |
 | Model unconfirmed | Check the virtual disk type. For example, an NVMe controller may omit the vendor field the VMware rule needs. Use `blasto-install --preview` for the final read-only check. If it refuses the disk, stop. Never change a disk label or attach a physical disk to pass setup. |
-| No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. |
+| No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. In the [final-byte test](RESULTS.md#cancellations-and-disks-the-installer-refused), the full check stopped setup even though the preview found no partitions. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 
 For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.

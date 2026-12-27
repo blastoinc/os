@@ -2,7 +2,15 @@
 # Invoked only inside an installed, isolated guest. Never emit profile or machine IDs.
 set -euo pipefail
 trap 'echo "BLASTO_SAMPLE_ERROR line $LINENO" >&2' ERR
-[[ $(id -un) == blasto && $(systemd-detect-virt --vm) == qemu ]]
+[[ $(id -un) == blasto ]]
+vm=$(systemd-detect-virt --vm)
+if [[ ${5-} == kvm ]]; then
+    [[ $# == 5 && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
+    # QEMU can still identify itself as qemu on ARM. The host checks query-kvm on every launch.
+    [[ $vm == kvm || $vm == qemu ]]
+else
+    [[ $vm == qemu ]]
+fi
 [[ $(ls /sys/class/net) == lo && $(dpkg --print-architecture) == "$1" ]]
 [[ $(findmnt -nro FSTYPE -M /boot/efi) == vfat ]]
 source_os=${3:-blasto}
