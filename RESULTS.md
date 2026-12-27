@@ -499,6 +499,21 @@ On December 26, 2026 UTC we ran a [separate first-start test](DOWNLOADS.md#check
 
 All eight guests had a valid machine ID and a D-Bus link to it. Each began without the test file, wrote its own and kept it across shutdown. We also checked the offline Btrfs mounts, locked account restrictions and Desktop sessions. The guest checks retained no machine IDs or comparison values. The test does not qualify a disk for public reuse. Accounts, other identifiers, random seeds, logs and first sign-in still require [release review](LICENSING.md#before-distributing-an-image).
 
+### Two independent copies of every planned format
+
+We installed the [VM Check previews](#private-previews-with-vm-check) on four fresh disks. For each guest, the [copy test](DOWNLOADS.md#check-two-copies-of-a-vm-disk) converted the disk and compared the sectors and virtual size with the installed source. We started two writable copies of every planned format in offline QEMU, shut each one down and started it again. All **40 starts** passed.
+
+| Guest | Disk formats | Copies | Starts | Elapsed seconds |
+| --- | --- | ---: | ---: | ---: |
+| Core x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 1315.3 |
+| Core ARM64 | QCOW2 | 2 | 4 | 730.7 |
+| Desktop x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 2406.0 |
+| Desktop ARM64 | QCOW2 | 2 | 4 | 1409.3 |
+
+Within each installation trial, each new copy had its own machine identity, including across formats. Each copy started without the other copy’s file and retained its own identity and home file after a restart. We used fresh UEFI variables and a private overlay for each copy. The comparison ran in memory. No machine IDs or guest console logs are included here.
+
+Each elapsed time includes setup, conversion, the two starts per copy and the final file checks. Some jobs ran together, so adding the rows overstates the wait. QEMU presented each disk through VirtIO. These checks do not cover native import into a Mac or Windows VM product or authorize distribution of installed disks.
+
 ## Live VM advice
 
 On December 25, 2026 UTC, [Blasto VM Check](INSTALL.md#inspect-a-vm-before-setup) ran without administrator access on Core media [built from this revision](https://github.com/blastoinc/os/commit/dbd73f845215aaddd346c9f0fc758639b02ed974). Each offline QEMU guest booted twice from a read-only optical drive with no hard disk. Both runs reported the missing disk. A separate install used one new 4 GiB virtual disk with 512-byte logical sectors.
