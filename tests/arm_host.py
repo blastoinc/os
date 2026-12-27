@@ -25,6 +25,7 @@ POLICIES = {
     "install-encrypted-home": ("home-action", "account-action"),
     "install-guard": ("install-action", "storage-action"),
     "install-guest-check": ("guest-check",),
+    "install-guest-windows": ("guest-check",),
     "install-target": ("plan-fixture",),
     "kernel-menu": ("kernel-action",),
     "recovery-checkpoint": ("snapshot",),

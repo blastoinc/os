@@ -35,9 +35,17 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
+On a current Desktop ISO, **Blasto VM Check** opens a window. You can also start it with `blasto-guest --gui`. **Refresh** reads the hardware again and discards the old report even if the new check fails. **Copy report** copies the seven lines from the terminal view. Review them first, especially with a shared VM clipboard. Paste while the window is open. Nothing is copied automatically. Press Escape or choose **Close** to leave. Older media may open the same report in a terminal.
+
 Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
+`Graphics | virtio_gpu` means Linux reports the display driver directly or through a single VirtIO device bound below the graphics card’s PCI transport. Still check the display, keyboard, pointer and resizing in the actual VM. An `unknown` result leaves the driver unconfirmed.
+
 If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmware display without a DRM card. Expect a fixed screen size. This line describes the kernel driver. Confirm that the Desktop is visible and that you can use the pointer and keyboard. Use the VM’s normal graphics adapter for resizing.
+
+On the dedicated [Windows dual-boot ISO](WINDOWS.md), the report looks for an existing partitioned disk in your test VM. If it suggests comparing the preview with the Windows wizard, check the start and size of both reserved partitions. The report cannot confirm the reservation. If you see no partitions, stop and check the VM disk attachment.
+
+The table below applies to **standard media for a fresh installation**.
 
 | Observation | What to check |
 | --- | --- |
@@ -52,6 +60,10 @@ If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmwa
 For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, VM product and version, host OS version, guest CPU, ISO checksum and actual test results. Review what you share. Keep installation prompts and serial logs private.
 
 ## Use graphical or terminal setup
+
+If the graphical session fails to start on an automatic login, the live session pauses. When you can see the console, press **Enter** for one more attempt. After a successful start, check `~/desktop.log` for the earlier error. Keep the log private. An installed system with password login ends a failed session and asks you to sign in again.
+
+If the display is frozen, a retry prompt may be invisible. Shut down the VM before changing its virtual display adapter. If the boot menu offers **Basic graphics**, try it for one boot.
 
 To change the resolution inside the VM, open **Monitor** from the LXQt menu or run `lxqt-config-monitor` from a terminal in the desktop session. Choose a mode listed for your screen. Give the desktop time to redraw before starting setup. If dragging the VM window leaves the guest at its original size, check the guest resolution separately. We [tested changes inside LXQt](RESULTS.md#changing-resolution-in-lxqt) on both QEMU targets.
 

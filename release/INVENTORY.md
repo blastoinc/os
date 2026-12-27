@@ -197,7 +197,7 @@ To check one build, supply one `--iso` pair and the matching inventory. Leave CL
 - `boot-inputs.tsv` lists BusyBox, the kernel and every module from `modules/load` in load order. It gives the file size and SHA-256, package name and version, package archive SHA-256 and original member path. The module hashes identify the uncompressed bytes passed to Linux. Match the package and version to the source and linked source records in the same inventory.
 - `summary.json` records ISO, index and build identities, the kernel release, driver counts and digests of the table, initramfs, module list and local `live/init`. The [reader](early_files.py) checks the init script and BusyBox shell link separately from the Debian file count.
 
-Use a new output directory. Investigate a mismatch before proceeding. A match establishes the origin of these files. The report does not check every driver the hardware might need, prove that any module loaded, compare the generated GRUB executable with its inputs or cover every installer file. Keep the separate boot, source, licensing and signing checks.
+Use a new output directory. Investigate a mismatch before proceeding. A match establishes the origin of these files. The default check does not inspect every driver the hardware might need, prove that any module loaded, rebuild the GRUB executable or cover every installer file. Keep the separate boot, source, licensing and signing checks.
 
 #### December 27 boot file comparison
 
@@ -209,6 +209,36 @@ We checked the [private Core](../RESULTS.md#private-previews-with-a-disk-check-i
 | arm64 | `6.12.122+deb13-arm64` | 46 | 96 |
 
 The additional x86-64 module was `vmw_pvscsi`. The [controller tests](../RESULTS.md#guest-storage-controllers) record the separate observations about what the guest could read. These 194 file comparisons count the copy on each ISO. There are no firmware packages or installation instructions in the report.
+
+### Rebuild the UEFI boot program
+
+For an independent comparison of the complete EFI application on a standard ISO, add `--uefi` to [the boot file check](#check-the-live-kernel-and-early-drivers). Use the exact checkout and Debian GRUB builder that produced the media. The cache must also include `grub-efi-amd64-bin` or `grub-efi-arm64-bin` for each image. On a Debian 13 build host with `grub-mkstandalone` available, a single-image check looks like this.
+
+```bash
+scripts/boot-inputs "${common[@]}" --uefi --output out/desktop-arm64-boot \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-desktop-arm64
+```
+
+The [rebuild](boot_loader.py) checks the package record and pin against the signed Debian index before extracting the archive to a temporary directory. It uses that CPU's GRUB modules and independently generates the standard five-line configuration from the [ISO build](../scripts/iso). The host builds a new executable and compares every byte with the fallback file from the ISO. Nothing from the ISO is executed. A change to the boot script, build tools or module set may change the executable. Resolve differences without replacing the original checksums.
+
+On success, `images.<edition>-<cpu>.uefi` in `summary.json` identifies the file, size, SHA-256, configuration digest, package, package digest and host builder version. The generated executable stays separate from the Debian file count in `boot-inputs.tsv`. An exact match does not qualify the installed bootloader, validate Secure Boot, sign the ISO or show that the firmware can start it. Test installation and recovery on the target separately.
+
+### Compare the staged installer
+
+Use the original clean checkout and its native builds under `out/`. Record the Git commit, tools, ISO checksums and build inputs separately. The tools package version alone cannot identify the installer scripts. Use [the boot check inputs](#check-the-live-kernel-and-early-drivers) above. For example, to check one standard Desktop ISO and its UEFI application together, use a new output directory.
+
+```bash
+scripts/boot-inputs "${common[@]}" --installer --uefi --output out/desktop-arm64-checked \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-desktop-arm64
+```
+
+The [installer comparison](installer_files.py) builds a fresh tree with the checkout's [staging script](../installer/stage) as an ordinary user. It runs no program from the image. It checks a standard blank-disk Core or Desktop archive, including its directory layout, the shell link and the early files. The paths, types, permissions and contents under `install/` must match the new tree. This includes the privileged installer action, its sudoers policy, the selected setup interface and the files copied to the installed system. The 15 native program paths must also match the local builds for that CPU.
+
+Use `--installer` by itself if the separate GRUB rebuild is unnecessary. Under `images.<edition>-<cpu>.installer`, `summary.json` gives the count of staged entries and native paths and a file map with byte lengths, modes and SHA-256 hashes. These files are not added to the Debian rows in `boot-inputs.tsv`. A mismatch stops the report. Check the build revision and inputs before repeating the comparison.
+
+This checks reproducibility against trusted local files. It does not authenticate the checkout or compiler, test the installed system, approve distribution or cover the private Windows installation path.
 
 ### December 26 preview check
 

@@ -57,6 +57,11 @@ def unchanged(console):
 
 
 def check_consent(console, password, code):
+    console.send(b'report=$(blasto-guest) && grep -qF "[windows] Run blasto-install --preview" <<<"$report" && '
+                 b'grep -qF "Windows reservation and host compatibility remain unverified." <<<"$report" && '
+                 b'! grep -qi "blank" <<<"$report" && printf \'BLASTO_%s_HINT\\n\' DUAL' + FAIL)
+    console.wait(b"BLASTO_DUAL_HINT")
+    unchanged(console)
     console.send(b"blasto-install --preview && printf 'BLASTO_%s_PREVIEW\\n' DUAL" + FAIL)
     console.wait(b"INSTALL ALONGSIDE WINDOWS")
     console.wait(b"Format only /dev/vda5")
