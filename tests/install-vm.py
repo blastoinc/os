@@ -417,7 +417,14 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                             other=controller is not None or any((gui, apps, apt, kernel, docker, engine, mirror,
                                                                 efi, link, download_test, debian_upgrade, unlock,
                                                                 usb, common_apps, kvm, desktop_iso)))
-    if desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
+    if profile == "desktop" and efi:
+        if (not password or not fresh or phase not in ("install", "installed", "repair", "repaired")
+                or desktop_iso != (phase == "repair") or (gui and phase != "install")
+                or network != "offline" or controller is not None or nested is not None
+                or any((apps, apt, kernel, docker, engine, mirror, link, download_test, debian_upgrade,
+                        unlock, usb, common_apps, kvm, desktop_kvm, pressure_restore))):
+            raise ValueError("Desktop EFI repair needs its own offline disk, owner and Desktop ISO")
+    elif desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
         raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
     if kvm or desktop_kvm:
         edition = "desktop" if desktop_kvm else "core"
@@ -508,12 +515,12 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                                profile=requested_profile, desktop_iso=desktop_iso)
             if usb and live:
                 install_usb.report(console, phase, failure)
+            if desktop_iso:
+                desktop_ready(console, failure)
+                desktop_restore.report(console, arch, failure, kvm=desktop_kvm)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
-                if desktop_iso:
-                    desktop_ready(console, failure)
-                    desktop_restore.report(console, arch, failure, kvm=desktop_kvm)
                 if unlock:
                     encrypted_home.locked(console, failure)
                 key = (folder / ("update-checkpoint" if update else "checkpoint")).read_bytes()
@@ -716,7 +723,7 @@ def main():
                         help="Select Docker in setup, check the owner and test the restricted daemon")
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument("--efi-repair", action="store_true",
-                          help="Remove and rebuild the fallback loader on a fresh disposable Core disk")
+                          help="Remove and rebuild the fallback loader on a fresh disposable Core or Desktop disk")
     recovery.add_argument("--apt-recover", action="store_true",
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
@@ -740,10 +747,13 @@ def main():
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
-    if args.desktop_recovery:
+    desktop_efi = args.efi_repair and args.profile == "desktop"
+    if args.desktop_recovery or desktop_efi:
         try:
-            desktop_restore.validate(args)
-        except ValueError as error:
+            desktop_restore.validate(args, efi=desktop_efi)
+            if desktop_efi:
+                digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=True)
+        except (OSError, ValueError) as error:
             parser.error(str(error))
     if args.fixture_apps or args.fixture_outage:
         if args.usb_media:
@@ -794,8 +804,8 @@ def main():
             parser.error(str(error))
         args.owner = args.recover = True
     if args.efi_repair:
-        if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
-            parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
+        if args.recover or args.boot_only or args.network_test != "offline":
+            parser.error("EFI repair needs a new offline VM without snapshot recovery")
         args.owner = True
     if args.test_common_apps:
         try:
@@ -862,9 +872,16 @@ def main():
                 size = "12G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
             run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
+        if desktop_efi:
+            # Verify the repair disc again before the first disk boot removes the test loader.
+            desktop_restore.require_same(ROOT, args.arch, digests)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
         if args.efi_repair:
-            run(args.arch, args.profile, folder, "repair", args.timeout, **extra)
+            if desktop_efi:
+                desktop_restore.require_same(ROOT, args.arch, digests)
+            run(args.arch, args.profile, folder, "repair", args.timeout, desktop_iso=desktop_efi, **extra)
+            if desktop_efi:
+                desktop_restore.require_same(ROOT, args.arch, digests)
             run(args.arch, args.profile, folder, "repaired", args.timeout, **extra)
         if args.kernel_recover:
             run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
@@ -875,7 +892,7 @@ def main():
             run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=args.desktop_recovery, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        if args.desktop_recovery:
+        if args.desktop_recovery or desktop_efi:
             desktop_restore.require_same(ROOT, args.arch, digests)
         elif (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
             raise RuntimeError("The installation media changed")

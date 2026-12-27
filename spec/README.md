@@ -59,6 +59,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Nested Desktop boots](nested-kvm.blastospec) | Check two isolated KVM starts inside Desktop after connected package setup | Separate guest checks, stage order and refusal |
 | [Native Core installation](install-kvm.blastospec) | Run five offline setup, disk and recovery stages | Isolation, active KVM or refusal |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [Desktop EFI repair](install-desktop-efi.blastospec) | Test boot file repair on one offline Desktop VM with a matching ISO | Trial stages, drive selection and refusals |
 | [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical boot checks |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [VM power defaults](desktop-vm-power.blastospec) | Keep first sign-in clear on VMs without batteries or lids | Session settings search path or unchanged LXQt detection |
@@ -272,6 +273,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 `os.live.boot.v1` revision 2 inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Core and Desktop each require two virtual CPUs on one TCG thread on both architectures. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
 ### Removable live media
+
+[os.install.desktop-efi.v1](install-desktop-efi.blastospec) revision 1 checks the [EFI drill](../RECOVERY.md) separately. The [fixture](../tests/desktop_efi_fixture.py) exercises the argument parser and intercepts the final QEMU launch before any virtual machine starts. Results are refusal (0), a Desktop sequence or command (1), and the original Core sequence (2). Only a separate end-to-end VM run demonstrates a working repair.
 
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
 
