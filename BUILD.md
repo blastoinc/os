@@ -374,6 +374,36 @@ bash installed-sample arm64 desktop debian
 
 Pick one command per VM and substitute the matching CPU and profile. Stop timing at `BLASTO_SAMPLE_READY` and collect the sample through `BLASTO_SAMPLE_DONE`. The same 120-second window and CPU counters apply to both distributions. The Debian mode reads kernel and filesystem statistics directly without installing Blasto tools. It requires ext4 and checks the Debian version. The [reader](tests/installed_metrics.py) accepts these records with `source="debian"`. Keep them separate from the Btrfs measurements and record the package selection, storage layout, shutdown method and any remaining differences.
 
+#### Measure a single machine
+
+Use this procedure inside an installed Linux system. It works with one edition and CPU at a time. To compare Blasto with Debian, repeat the five starts on a matching Debian 13 system using the [same selection and layout](#collect-a-debian-reference). Keep test media, personal disks and data detached. Use a disposable VM for installation. This measurement does not add a physical installer.
+
+1. Record the model family, host OS, VM product and version, firmware, kernel, ISO digest, package choices, guest tools, RAM, disk and display settings. Document differences between systems. Use root, optional separate `/boot` and a FAT EFI partition. Keep `/home`, `/usr` and `/var` on the root filesystem. Exclude encrypted home and other split layouts.
+2. Copy [installed-sample](tests/installed-sample) to the guest before timing. Check the copy against the trusted checkout. Sign in once, dismiss any welcome screens and shut down. Disconnect networking and keep adapters down. Never change a machine’s network settings from a remote shell.
+3. On each cold start, time power-on through sign-in and readiness with a separate stopwatch. From a local console as the unprivileged test user run the matching command. Use `core` for the console edition, `amd64` for x86-64 and `debian` for the reference. Replace `parallels` and the final number as appropriate. For Desktop, sign in to LXQt as the same user and leave it idle. Use the same sequence on every boot.
+4. Stop the timer at `BLASTO_SAMPLE_READY`. Let the sample finish. The script waits 120 seconds and measures CPU activity over the last ten. Keep only the output from `BLASTO_SAMPLE_HOST` through `BLASTO_SAMPLE_DONE`. If either marker is missing or an app interrupts the reading, discard the incomplete series and note why.
+5. Save each report privately off the measured system. Record the time separately in seconds, to at most two decimal places. Shut down completely and repeat on starts 2 through 5. Keep manual timings separate from the automated QEMU results. Include any time needed to type commands in the description of your method.
+
+```sh
+set -o pipefail
+file=$(mktemp "${XDG_RUNTIME_DIR:?}/sample.XXXXXXXX")
+bash installed-sample arm64 desktop blasto --host parallels 1 | tee "$file"
+```
+
+Copy the completed file named by `$file` to your private test records before signing out. The example uses the local session’s temporary directory to avoid writing the report to the measured filesystem.
+
+Use the value from `systemd-detect-virt --vm`. Expected values include `parallels`, `vmware` for Fusion or Workstation, `microsoft` for Hyper-V, `qemu` and `kvm`. Check the actual product separately. The label `none` means systemd detected no VM. It cannot identify physical hardware. A `kvm` label cannot establish acceleration. The sampler checks the label, container status and inactive links at the start and end. It cannot prove that the machine stayed isolated in between.
+
+On a trusted Linux build host, run `scripts/build-tools` and summarize the five files in order. Replace these example times with the measured values.
+
+```sh
+python3 tests/host_samples.py arm64 desktop blasto --host parallels \
+    --start 48.3 run-1.txt --start 50.2 run-2.txt --start 47.8 run-3.txt \
+    --start 49.1 run-4.txt --start 48.7 run-5.txt
+```
+
+The JSON includes all readings, medians, minima and maxima. For Blasto it also rechecks each memory and disk decision using the local native budget tool. Keep individual misses. Confirm that all five starts used the same hardware, edition and configuration. Numbers and labels alone cannot establish that. Share the measurements and relevant configuration after review. Keep raw records, device identifiers and login information private.
+
 #### Compare the Desktop package lists
 
 Before timing the Debian guest, record its package-list digest and installed package sizes. Run the first command unchanged to match the [input hashes](evidence/input-digests.csv). It includes every entry returned by dpkg. The second command keeps only installed packages. Keep its output off the measured filesystems.
