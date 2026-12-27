@@ -105,6 +105,28 @@ class Storage:
     mib: int = 0
     sector: int = 0
 
+    def terminal(self):
+        state = {"candidate": "no partitions seen", "model": "model unconfirmed"}.get(self.state, self.state)
+        capacity = f"{self.mib} MiB" if self.mib else "unknown size"
+        sector = f"{self.sector} byte sectors" if self.sector else "unknown sectors"
+        return f"{state} | {self.bus} | {capacity} | {sector}"
+
+    def description(self):
+        if self.state == "absent":
+            return "No target detected"
+        if self.state == "multiple":
+            return "Multiple targets detected"
+        state = {"occupied": "Partitions found", "candidate": "No partitions seen",
+                 "model": "Model unconfirmed", "readonly": "Read-only",
+                 "removable": "Removable"}.get(self.state, "State unknown")
+        driver = {"nvme": "NVMe", "virtio_blk": "VirtIO block", "virtio_scsi": "VirtIO SCSI",
+                  "ahci": "AHCI", "unknown": "Driver unknown"}.get(self.bus, self.bus)
+        capacity = f"{self.mib} MiB" if self.mib else "Size unknown"
+        if self.mib and self.mib % 1024 == 0:
+            capacity = f"{self.mib // 1024} GiB"
+        sector = f"{self.sector}-byte sectors" if self.sector else "Sector size unknown"
+        return " · ".join((state, driver, capacity, sector))
+
 
 def number(path):
     raw = path.read_text().strip()
@@ -180,7 +202,74 @@ def media_kind(path=Path("/usr/lib/blasto-live/target-kind")):
     return value[:-1].decode("ascii")
 
 
-def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
+@dataclass(frozen=True)
+class Snapshot:
+    profile: str
+    cpu: str
+    vm: str
+    firmware: str
+    media: str
+    disk: Storage
+    display: str
+    network: str
+    action: str
+    kind: str
+
+    @property
+    def note(self):
+        if self.kind == "windows":
+            return "Read-only observations. The Windows reservation and host compatibility remain unverified."
+        return "Read-only observations. Disk contents and host compatibility remain unverified."
+
+    def summary(self):
+        match = re.fullmatch(r"\[([a-z]+)\] (.+)", self.action)
+        if not match or not match[2].isprintable():
+            raise ValueError("Unavailable VM advice")
+        code, message = match.groups()
+        if ((self.kind == "windows" and code in ("occupied", "preview"))
+                or (self.kind == "blank" and code in ("windows", "reservation"))
+                or self.kind not in ("windows", "blank")):
+            raise ValueError("Advice does not match the live installer")
+        heading = {
+            "preview": "Preview the installation",
+            "windows": "Compare the Windows reservation",
+            "reservation": "Check the Windows disk",
+            "occupied": "This disk has partitions",
+            "absent": "No virtual disk found",
+            "model": "Check the disk model",
+            "multiple": "More than one disk found",
+            "firmware": "Check the firmware",
+        }.get(code, "Check the VM settings")
+        return heading, message
+
+    def rows(self):
+        machine = {"vmware": "VMware", "parallels": "Parallels", "microsoft": "Hyper-V",
+                   "oracle": "VirtualBox", "qemu": "QEMU", "kvm": "KVM",
+                   "none": "No VM detected", "unknown": "VM unknown"}.get(self.vm, self.vm)
+        boot = {"uefi": "UEFI"}.get(self.firmware, self.firmware)
+        source = {"optical": "read-only ISO", "usb": "read-only USB"}.get(self.media, self.media)
+        route = "Windows dual boot" if self.kind == "windows" else "standard setup"
+        return (
+            ("Guest", f"Blasto OS {self.profile.title()} · {self.cpu} · {machine}"),
+            ("Boot", f"{boot} · {source} · {route}"),
+            ("Disk", self.disk.description()),
+            ("Graphics", self.display),
+            ("Network", self.network),
+        )
+
+    def text(self):
+        return "\n".join((
+            f"Blasto OS | {self.profile} | {self.cpu} | VM {self.vm}",
+            f"Boot | {self.firmware} | {self.media}",
+            f"Disk | {self.disk.terminal()}",
+            "Graphics | " + self.display,
+            "Network | " + self.network,
+            self.action,
+            self.note,
+        ))
+
+
+def collect(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
     if kind not in ("blank", "windows"):
         raise ValueError("Unknown installer media")
     cpu = observe("/usr/bin/dpkg", "--print-architecture")
@@ -196,16 +285,9 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind=
     action = subprocess.check_output(
         [*policy, cpu, vm, firmware, media, route, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
-    capacity = f"{disk.mib} MiB" if disk.mib else "unknown size"
-    sector = f"{disk.sector} byte sectors" if disk.sector else "unknown sectors"
-    state = {"candidate": "no partitions seen", "model": "model unconfirmed"}.get(disk.state, disk.state)
-    return "\n".join((
-        f"Blasto OS | {profile} | {cpu} | VM {vm}",
-        f"Boot | {firmware} | {media}",
-        f"Disk | {state} | {disk.bus} | {capacity} | {sector}",
-        "Graphics | " + graphics(sysfs),
-        "Network | " + drivers(sysfs, "net", NETWORK),
-        action,
-        ("Read-only observations. The Windows reservation and host compatibility remain unverified."
-         if kind == "windows" else "Read-only observations. Disk contents and host compatibility remain unverified."),
-    ))
+    return Snapshot(profile, cpu, vm, firmware, media, disk,
+                    graphics(sysfs), drivers(sysfs, "net", NETWORK), action, kind)
+
+
+def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
+    return collect(sysfs, live, observe, policy, kind=kind).text()

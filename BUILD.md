@@ -259,6 +259,18 @@ printf 'Private test evidence in %s\n' "$dir"
 
 Check `live-usb.log` and `live-usb-repeat.log` for `BLASTO_USB_READY`, `BLASTO_SESSION_READY` and `BLASTO_OFFLINE_OK`. Keep raw logs and captures private. See the [boot results](RESULTS.md#booting-the-extracted-isos).
 
+### Exercise the VM Check window
+
+Run `scripts/build-tools` on an amd64 host first. Use the GTK 3, Inkscape, Xvfb and Xauth packages from the [UI checks](.github/workflows/ci.yml). Use a separate display so **Copy report** never changes your desktop clipboard.
+
+```sh
+xvfb-run -a -s '-screen 0 800x568x24 -nolisten tcp' /usr/bin/python3 tests/guest-window-ui.py
+BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' \
+  /usr/bin/python3 tests/guest-window-ui.py
+```
+
+This checks keyboard navigation, manual copy, errors, closing during refresh and the standard and Windows views with simulated devices. The separate [live guest check](tests/guest-check) opens the actual window on current Desktop images with no target disk and compares its report to `blasto-guest`. It does not use the clipboard. Core keeps the terminal command.
+
 ### Test Desktop input and sound
 
 Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.

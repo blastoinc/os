@@ -35,6 +35,8 @@ In the live session, open **Blasto VM Check** in LXQt or run the following comma
 blasto-guest
 ```
 
+On a current Desktop ISO, **Blasto VM Check** opens a window. You can also start it with `blasto-guest --gui`. **Refresh** reads the hardware again and discards the old report even if the new check fails. **Copy report** copies the seven lines from the terminal view. Review them first, especially with a shared VM clipboard. Paste while the window is open. Nothing is copied automatically. Press Escape or choose **Close** to leave. Older media may open the same report in a terminal.
+
 Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logical sector size, storage driver and detected network and display drivers. The report reads mount and virtual hardware information. On Parallels, VMware, Hyper-V and VirtualBox it compares the disk attributes Linux exposes with the installer's model rules. The report omits the raw model and vendor strings. It never opens a disk, checks a password or contacts a service. It omits serial numbers, disk identifiers, network addresses and host names. It is available only on the live ISO.
 
 `Graphics | virtio_gpu` means Linux reports the display driver directly or through a single VirtIO device bound below the graphics card’s PCI transport. Still check the display, keyboard, pointer and resizing in the actual VM. An `unknown` result leaves the driver unconfirmed.
