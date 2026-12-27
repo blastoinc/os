@@ -143,6 +143,17 @@ Then read `source-groups.tsv`. It lists every indexed Debian source and version.
 
 The `groups` entry in `summary.json` records the SHA-256 of each table, the total number of Debian source versions and how many appear only in links. Review the local Blasto tools, licenses outside the package database, source obligations, modifications and marks separately. Identical text helps plan the reading. It does not grant permission to distribute any of the packages or establish that their obligations match.
 
+On December 27, 2026 UTC, we tested [grouping](https://github.com/blastoinc/os/commit/664a4f6cbb3da0ff8024e4b7bbee24a076c4cc77) on the [firmware display Desktop previews](../RESULTS.md#desktop-on-a-firmware-display), the [Core previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both [CLI containers](../CONTAINERS.md#standard-library-notices-in-the-cli), all with `blasto-hw` 0.6.1-1. The four reports from the download and offline runs matched byte for byte. The detailed notice table matched the original ungrouped check of 2,191 Debian records from 1,270 distinct archives.
+
+| Identical notice text seen in | Distinct notices |
+| --- | ---: |
+| CLI, Core and Desktop | 55 |
+| Core and Desktop only | 166 |
+| Desktop only | 240 |
+| Total across both CPUs | 461 |
+
+Of 534 Debian source versions, 461 appeared only as direct sources, three appeared both directly and in build references, and 70 appeared only in build references. For example, the kernel package points to `linux` 6.12.122-1 through `Built-Using`. We checked every grouped row against the original inventories and excluded the six local Blasto entries from these Debian counts. The table hashes were `8e5f9cce64abe8003a9fdcb7beedb531991c03f48cdb084974ea0666eab017d4` for notices and `2a7820d30a9e4f2683d38a8199b887676bbd93d90d3eb18becbfb8df87ceb508` for sources.
+
 ### Check common license files
 
 Debian package notices can refer to texts in `/usr/share/common-licenses`. Check the names and contents supplied by the exact Debian `base-files` version for each image. [The checker](common_licenses.py) runs offline and rechecks the saved signed indexes. Complete the package notice step first so the cache contains the binary packages.
