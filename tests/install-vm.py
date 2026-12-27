@@ -20,6 +20,7 @@ import time
 from boot import confirm_kvm, poweroff
 import guest_network
 import install_usb
+import first_use
 import live_kvm
 import nested_kvm
 import online_upgrade
@@ -429,7 +430,11 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
-        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None):
+        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
+        cancel_setup=False):
+    if cancel_setup and (phase != "install" or controller != "nvme" or not fresh or network != "offline"
+                         or not password or gui != (profile == "desktop")):
+        raise ValueError("Cancellation needs a fresh offline NVMe owner installation")
     if tools is not None:
         import tool_upgrade
         other = controller is not None or nested is not None or any((
@@ -553,6 +558,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if controller is not None and phase in ("install", "recover"):
                 storage.report(console, controller, arch, phase, failure,
                                profile=requested_profile, desktop_iso=desktop_iso)
+            if cancel_setup:
+                if gui:
+                    desktop_ready(console, failure)
+                first_use.cancel(console, arch, profile, failure)
             if usb and live:
                 install_usb.report(console, phase, failure)
             if desktop_iso:
@@ -788,7 +797,14 @@ def main():
                         help="Check a signup shortcut in Firefox after offline installation and rollback")
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
+    parser.add_argument("--test-first-use", action="store_true",
+                        help="Cancel, preview again, install offline on NVMe, sign in twice and restore the checkpoint")
     args = parser.parse_args()
+    if args.test_first_use:
+        try:
+            first_use.prepare(args)
+        except ValueError as error:
+            parser.error(str(error))
     desktop_efi = args.efi_repair and args.profile == "desktop"
     desktop_kernel = args.kernel_recover and args.profile == "desktop"
     if desktop_kernel:
@@ -922,11 +938,14 @@ def main():
             if args.encrypt_home:
                 size = "12G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
-            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
+            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps,
+                cancel_setup=args.test_first_use, **extra)
         if desktop_efi:
             # Verify the repair disc again before the first disk boot removes the test loader.
             desktop_restore.require_same(ROOT, args.arch, digests)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
+        if args.test_first_use:
+            run(args.arch, args.profile, folder, "unchanged", args.timeout, **extra)
         if args.efi_repair:
             if desktop_efi:
                 desktop_restore.require_same(ROOT, args.arch, digests)
@@ -939,7 +958,9 @@ def main():
             run(args.arch, args.profile, folder, "current", args.timeout, **extra)
         if args.recover:
             use_desktop = args.desktop_recovery or desktop_kernel
-            if use_desktop:
+            if args.test_first_use:
+                first_use.same_media(ROOT, args.arch, args.profile, digests)
+            elif use_desktop:
                 desktop_restore.require_same(ROOT, args.arch, digests)
             run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=use_desktop, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
