@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.notices.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check saved copyright notices against the exact Debian packages identified by verified source and binary indexes.",
   "inputs": {
-    "scenario": {"min":0,"max":48,"unit":"notice-review-case"}
+    "scenario": {"min":0,"max":63,"unit":"notice-review-case"}
   },
   "output": {"min":0,"max":8,"unit":"notice-review-records"},
   "examples": [
@@ -56,6 +56,21 @@
     {"id":"eight","rule":"Resolve a chain of eight packages ending in an ordinary file.","inputs":{"scenario":45},"expected":8},
     {"id":"nine","rule":"Stop before accepting a ninth package in a documentation chain.","inputs":{"scenario":46},"expected":0},
     {"id":"limit","rule":"Accept a notice exactly at the configured size limit.","inputs":{"scenario":47},"expected":1},
-    {"id":"oversized","rule":"Reject a package notice one byte over the configured size limit.","inputs":{"scenario":48},"expected":0}
+    {"id":"oversized","rule":"Reject a package notice one byte over the configured size limit.","inputs":{"scenario":48},"expected":0},
+    {"id":"group-one","rule":"Group a direct notice and place its statically linked source first.","inputs":{"scenario":49},"expected":1},
+    {"id":"group-shared","rule":"Count both packages sharing one notice and keep the local tool separate.","inputs":{"scenario":50},"expected":2},
+    {"id":"group-boot","rule":"Include disk, early userspace and UEFI packages in the same review.","inputs":{"scenario":51},"expected":3},
+    {"id":"group-chain","rule":"Retain all eight records in the longest valid documentation chain.","inputs":{"scenario":52},"expected":8},
+    {"id":"group-repeat","rule":"Require byte-identical grouped reports when replaying from the cache.","inputs":{"scenario":53},"expected":1},
+    {"id":"group-mismatch","rule":"Publish no group when the shared documentation differs from the inventory.","inputs":{"scenario":54},"expected":0},
+    {"id":"group-existing","rule":"Keep an existing output directory intact even with grouping requested.","inputs":{"scenario":55},"expected":0},
+    {"id":"group-missing","rule":"A missing local notice still stops a grouped check before package inspection.","inputs":{"scenario":56},"expected":0},
+    {"id":"group-index","rule":"Reject grouping when a source index does not cover the inventory.","inputs":{"scenario":57},"expected":0},
+    {"id":"group-editions","rule":"Group one all-architecture archive across two editions and count two references.","inputs":{"scenario":58},"expected":2},
+    {"id":"group-both","rule":"Recognize a source version used both directly and by another package.","inputs":{"scenario":59},"expected":2},
+    {"id":"group-fields","rule":"Count a binary once when both link fields name the same source version.","inputs":{"scenario":60},"expected":1},
+    {"id":"group-versions","rule":"Separate two versions of one source even with matching notice text.","inputs":{"scenario":61},"expected":2},
+    {"id":"group-separate","rule":"Retain two different notices for packages from the same source.","inputs":{"scenario":62},"expected":2},
+    {"id":"group-coverage","rule":"Stop if grouping misses a signed source version.","inputs":{"scenario":63},"expected":0}
   ]
 }

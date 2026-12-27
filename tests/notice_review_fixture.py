@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import inventory as inv
+import notice_groups as groups
 import notice_review as check
 import source_review as review
 import source_review_fixture as sources
@@ -138,7 +139,77 @@ def prepare(root, image, tables, cache, dest, arch, case):
     return files
 
 
+def grouped_files(dest, summary, packages, arch, cli):
+    count = len(packages)
+    group = summary["groups"]
+    assert (group["source_versions"], group["linked_only"]) == (2, 1)
+    for label in ("source", "notice"):
+        assert group[label + "_groups_sha256"] == inv.sha((dest / f"{label}-groups.tsv").read_bytes())
+    image = ("cli-" if cli else "core-") + arch
+    scope = "container" if cli else "disk"
+    example = min((r[1], r[2]) for r in packages)
+    notices = list(review.rows(dest, "notice-groups.tsv", groups.NOTICE))
+    assert notices == [(inv.sha(NOTE), str(count), str(count), "1", image, image, *example)]
+    sources = list(review.rows(dest, "source-groups.tsv", groups.SOURCE))
+    assert sources == [
+        ("support", "1", "0", "1", "0", image, image, scope, "sample", "Static-Built-Using"),
+        ("libsample", "1:2.0-1", str(count), "0", "1", image, image, *example, "source"),
+    ]
+
+
+def grouped_records(arch, case):
+    """Probe grouping across inventories separately from the archive checks."""
+    b = review.BinaryReview()
+    core, desktop = "core-" + arch, "desktop-" + arch
+    package = inv.Package("sample", "1", "all", "source", "1")
+    second = package
+    if case == 59:
+        second = inv.Package("other", "1", arch, "library", "2", (("Built-Using", "source", "1"),))
+    if case == 60:
+        package = inv.Package("sample", "1", arch, "source", "1",
+                              tuple((field, "extra", "3") for field in inv.LINK_FIELDS))
+    if case == 61:
+        second = inv.Package("sample", "2", "all", "source", "2")
+    if case == 62:
+        second = inv.Package("other", "1", arch, "source", "1")
+    pairs = [(core, package, NOTE)]
+    if case != 60:
+        pairs.append((desktop, second, b"Different" if case == 62 else NOTE))
+    for label, item, text in reversed(pairs):
+        key = (label, "disk", item.name)
+        b.entries[key] = arch, item, ""
+        b.notices[key] = None, inv.sha(text)
+    count = 1 if case in (58, 62) else 2
+    checked = {"indexed": count, "binary_records": {"indexed": len(pairs)}}
+    try:
+        notices, sources, indirect = groups.summarize(b, checked, 2 if case == 62 else 1)
+    except ValueError as exc:
+        if case != 63 or "Incomplete source groups" not in str(exc):
+            raise
+        return 0
+    n = [row.split("\t") for row in notices.decode().splitlines()[1:]]
+    s = [row.split("\t") for row in sources.decode().splitlines()[1:]]
+    assert len(s) == count and indirect == (case == 60)
+    if case == 58:
+        assert n == [[inv.sha(NOTE), "2", "1", "1", core + "," + desktop, core, "disk", "sample"]]
+    if case == 59:
+        assert n[0][1:4] == ["2", "2", "2"]
+        assert s[1] == ["source", "1", "1", "1", "1", core + "," + desktop, core, "disk", "sample", "source"]
+    if case == 60:
+        assert s[0] == ["extra", "3", "0", "1", "0", core, core, "disk", "sample", "Built-Using"]
+    if case == 61:
+        assert [row[:3] for row in s] == [["source", "1", "1"], ["source", "2", "1"]]
+    if case == 62:
+        assert len(n) == 2 and n == sorted(n) and s[0][:5] == ["source", "1", "2", "0", "2"]
+    return sum(int(row[1]) for row in n)
+
+
 def measure(arch, case):
+    if case >= 58:
+        return grouped_records(arch, case)
+    group = case >= 49
+    if group:
+        case = (0, 3, 41, 45, 32, 38, 35, 28, 40)[case - 49]
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         image, tables, cache = root / "inventory", root / "indexes", root / "cache"
@@ -160,7 +231,7 @@ def measure(arch, case):
                 patch.object(review, "verify", side_effect=lambda path, _: path.read_text()) as verify, \
                 patch.object(review, "download", side_effect=transfer) as download, redirect_stdout(StringIO()):
             try:
-                summary = check.build([image], None if case == 43 else tables, dest, cache, fetch)
+                summary = check.build([image], None if case == 43 else tables, dest, cache, fetch, group=group)
             except ValueError as error:
                 if case in (6, 46):
                     assert "Cyclic or long documentation link" in str(error)
@@ -186,9 +257,10 @@ def measure(arch, case):
             assert download.call_count == (case in (32, 44))
             if case == 32:
                 second = root / "repeat"
-                assert check.build([image], tables, second, cache, False) == summary
+                assert check.build([image], tables, second, cache, False, group=group) == summary
                 assert verify.call_count == 6 and download.call_count == 1
-                for name in ("summary.json", "archive-notices.tsv"):
+                assert sorted(f.name for f in second.iterdir()) == sorted(f.name for f in dest.iterdir())
+                for name in (f.name for f in dest.iterdir()):
                     assert (second / name).read_bytes() == (dest / name).read_bytes()
         assert json.loads((dest / "summary.json").read_text()) == summary
         assert summary["distinct_notices"] == 1 and summary["local_records"] == 1
@@ -205,4 +277,11 @@ def measure(arch, case):
             assert row[7] == ",".join(chain[chain.index(row[2]):])
         assert summary["shared"] == sum("," in row[7] for row in table)
         assert summary["direct"] + summary["shared"] == len(table)
+        names = {"archive-notices.tsv", "summary.json"}
+        if group:
+            grouped_files(dest, summary, table, arch, case != 41)
+            names.update(("source-groups.tsv", "notice-groups.tsv"))
+        else:
+            assert "groups" not in summary
+        assert {p.name for p in dest.iterdir()} == names
         return len(table)

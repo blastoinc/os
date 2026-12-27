@@ -129,6 +129,20 @@ The checker verifies size and digest before passing a private copy to `dpkg-deb`
 
 Preserve the notice files themselves, Debian common licenses and any required attribution outside the package database. These reports support the [licensing review](../LICENSING.md). They cannot establish that all installed files are unchanged or grant redistribution rights.
 
+### Group notices for a human review
+
+Use `--group` with either package check above to add two tables to the same report. The checker still checks each Debian package and each inventory copy before writing either table. To run from the local cache, use the same `inputs` and `common` arrays and a new directory.
+
+```bash
+scripts/package-notices "${common[@]}" --offline --group --output out/grouped "${inputs[@]}"
+```
+
+Start with `notice-groups.tsv`. Each row identifies a distinct copyright file by SHA-256. Rows that occur in more images appear first. Read the file under `notices/<copyright_sha256>.txt` in the example inventory. Match the digest in `archive-notices.tsv` to see **every** affected package. One record means one image, scope and binary package. Two images can use the same archive. The direct source count includes exact versions and excludes additional build references.
+
+Then read `source-groups.tsv`. It lists every indexed Debian source and version. Rows with no direct record appear first. For those rows, use the example package and field in `linked-sources.tsv` to find the build reference. Use `binary-packages.tsv` for direct sources. If both link fields name the same version in one package, the linked count includes that record once. A source may have both direct and linked references. Only direct records contribute to its notice count. A zero there means the source needs separate attention.
+
+The `groups` entry in `summary.json` records the SHA-256 of each table, the total number of Debian source versions and how many appear only in links. Review the local Blasto tools, licenses outside the package database, source obligations, modifications and marks separately. Identical text helps plan the reading. It does not grant permission to distribute any of the packages or establish that their obligations match.
+
 ### Check common license files
 
 Debian package notices can refer to texts in `/usr/share/common-licenses`. Check the names and contents supplied by the exact Debian `base-files` version for each image. [The checker](common_licenses.py) runs offline and rechecks the saved signed indexes. Complete the package notice step first so the cache contains the binary packages.
