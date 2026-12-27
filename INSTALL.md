@@ -314,6 +314,19 @@ Both modes require a fresh local owner install and keep the live installer and r
 
 **Isolated** uses QEMU's restricted user network. **Internet** allows outbound traffic from the installed guest, including guest services. Enable it only on a test network you trust. There are no inbound port forwards. The internet test asks Debian for a signed Trixie release over HTTPS with the guest's normal CA store, refreshes the configured signed APT indexes and simulates an upgrade. By default, it leaves packages and trust settings unchanged. DNS, TLS or APT failures stop the test. Record failures separately from DHCP results. A working virtual Ethernet interface cannot establish Wi-Fi or physical hardware support.
 
+### Check five Ethernet adapters after restore
+
+Use a standard Core ISO for the guest CPU. For a graphical test, build the matching Desktop ISO as well. Start each trial with a fresh output directory. Do not attach host disks, a bridge or an external network.
+
+```sh
+python3 tests/install-vm.py amd64 --network-test adapters --timeout 4200
+python3 tests/install-vm.py arm64 --profile desktop --gui --network-test adapters --timeout 4200
+```
+
+Use either architecture with either edition. This mode always runs an offline installation with a temporary owner, a disk boot, a restore from the offline Core ISO and a second disk boot. During each disk boot, QEMU supplies VirtIO, Intel E1000, E1000E, VMXNET3 and RTL8139 on five separate restricted IPv4 networks. The test replaces all five MAC addresses and changes all five subnets after restore. It checks the bound drivers, carrier, assigned dynamic addresses and absence of a default IPv4 route.
+
+Expect five `installed isolated DHCP` lines and five `restored isolated DHCP` lines, followed by a clean disk check. This tests the guest network configuration across recovery. A QEMU device model cannot qualify VMware, Parallels or physical hardware. This trial does not check DNS, internet access, IPv6 or throughput.
+
 ### Install a common app and restore the previous system
 
 Use a fresh owner VM with the [common app guide](#choose-common-apps). This test permits Debian internet access after installation. Run one command per clean test directory.

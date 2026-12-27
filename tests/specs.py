@@ -17,6 +17,7 @@ import guest_report_fixture
 import guest_audit_fixture
 import storage_fixture
 import network_fixture
+import installed_ethernet_fixture
 import online_upgrade_fixture
 import tool_upgrade_fixture
 import virtual_wifi_fixture
@@ -372,6 +373,9 @@ RUNNERS = {
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
     }, span("outage-result", 2), lambda run, v: run("product-outage", v["scenario"])),
+    "installed-ethernet": ("os.vm.installed-ethernet.v1", {
+        "scenario": span("adapter-case", 53),
+    }, span("adapter-result", 3), lambda run, v: run("installed-ethernet", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
         "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
@@ -750,6 +754,8 @@ def measure(path, target, *, launches=None):
             return virtual_wifi_fixture.measure(target, *args)
         if tool == "product-outage":
             return outage_fixture.measure(target, *args)
+        if tool == "installed-ethernet":
+            return installed_ethernet_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
