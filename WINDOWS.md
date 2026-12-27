@@ -23,6 +23,8 @@ Choose `amd64` for Intel or AMD x86-64 Windows guests. Choose `arm64` for ARM64 
 
 Find the private ZIP under `out/windows-kits/`. Keep the printed ZIP hash separately. For a dedicated ISO already built and tested in this workspace, `scripts/windows-kit amd64 desktop` runs only the packaging checks. This command audits the guest, EFI architecture, live installer mode and kernel, embeds the exact ISO digest in the wizard and reads the Windows resource back before packaging. It reopens every archive entry and checks its hash. It does not start a VM, publish a release or contact a signing service.
 
+Before handing off the kit, [compare the live dual-boot installer](release/INVENTORY.md#check-dedicated-dual-boot-media) with the original checkout. Use the private ISO digest and matching guest inventory. This read-only check covers the Linux installer. Keep the separate wizard pairing and disposable VM checks.
+
 ## Prepare the disposable Windows guest
 
 1. Verify the ZIP against the original build output before using it. In PowerShell, for example, run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64-windows.zip`. Stop on any difference. Only use a build you trust.

@@ -11,9 +11,23 @@ import boot_inputs_fixture as boot
 import installer_files as review
 
 
-@lru_cache(maxsize=4)
-def staged(cpu, profile):
-    return review.stage(cpu, profile)
+@lru_cache(maxsize=8)
+def staged(cpu, profile, windows=False):
+    return review.stage(cpu, profile, windows=windows)
+
+
+def write_stage(tree, cpu, profile, *, windows=False):
+    for name in (".", "bin", "dev", "proc", "sys", "run", "newroot", "modules"):
+        (tree / name).mkdir(exist_ok=True)
+        (tree / name).chmod(0o700)
+    (tree / "modules/load").chmod(0o600)
+    for name, (mode, payload) in staged(cpu, profile, windows).items():
+        target = tree / name
+        if stat.S_ISDIR(mode):
+            target.mkdir(exist_ok=True)
+        else:
+            target.write_bytes(payload)
+        target.chmod(stat.S_IMODE(mode))
 
 
 class TestMedia:
@@ -24,17 +38,7 @@ class TestMedia:
 
     def prepare(self, tree):
         case = self.case
-        for name in (".", "bin", "dev", "proc", "sys", "run", "newroot", "modules"):
-            (tree / name).mkdir(exist_ok=True)
-            (tree / name).chmod(0o700)
-        (tree / "modules/load").chmod(0o600)
-        for name, (mode, payload) in staged(self.cpu, self.profile).items():
-            target = tree / name
-            if stat.S_ISDIR(mode):
-                target.mkdir(exist_ok=True)
-            else:
-                target.write_bytes(payload)
-            target.chmod(stat.S_IMODE(mode))
+        write_stage(tree, self.cpu, self.profile)
         live = tree / "install/usr/lib/blasto-live"
         command = tree / "install/usr/bin/blasto-install"
         owner = live / "installed"

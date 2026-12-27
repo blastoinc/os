@@ -106,7 +106,7 @@ def package(root, cache, name, cpu, version, modules, case):
     return checksum, size
 
 
-def run(root, cpu, case, *, loader=None, installer=None):
+def run(root, cpu, case, *, loader=None, installer=None, dual=False):
     modules = dict(MODULES)
     if case == 2:
         modules["loop"] = b"loop"
@@ -148,7 +148,8 @@ def run(root, cpu, case, *, loader=None, installer=None):
         return {"images": {label: {}}, "indexes": {}, "unresolved": int(case == 32),
                 "binary_records": {"unresolved": int(case == 33)}}
 
-    def extracted(copy, arch, edition, scratch, *, expected_loader):
+    def extracted(copy, arch, edition, scratch, *, expected_loader, windows):
+        assert windows == dual
         if loader is None:
             assert expected_loader is None
         else:
@@ -162,7 +163,7 @@ def run(root, cpu, case, *, loader=None, installer=None):
             patch.object(check.preview, "extract", side_effect=extracted):
         try:
             summary = check.build([inventory], indexes, cache, args, dest, uefi=loader is not None,
-                                  installer=installer is not None)
+                                  installer=installer is not None and not dual, windows=dual)
         except ValueError:
             if case == 37:
                 assert (dest / "original").read_bytes() == b"saved"
@@ -187,6 +188,7 @@ def run(root, cpu, case, *, loader=None, installer=None):
     else:
         assert "uefi" not in details
     if installer:
+        assert details["installer"].get("target") == ("windows" if dual else None)
         installer.report(details["installer"])
     else:
         assert "installer" not in details
