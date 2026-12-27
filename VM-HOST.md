@@ -132,6 +132,10 @@ For the [nested test](#boot-desktop-inside-an-installed-desktop-with-kvm) choose
 
 ### ARM64 on GitHub
 
+For a pull request in this repository, choose **Actions → Test Blasto OS → Run workflow**. Select the review branch, **arm64** and **simulate**. Choose a branch you have inspected. Confirm that the run shows the commit you intend to review. The x86-64 job builds the reference. The ARM64 job then builds the compiler, compares the generated Rust and runs the selected BlastoSpec operations with native binaries. Record the run link, commit, operation count and program count in the PR. A skipped job or a different commit leaves that revision unverified.
+
+The review branch check stops before building or starting a guest. The unsigned Windows tests still run. The following guest options require **main**.
+
 Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
 
 [Core booted twice inside a software-emulated ARM64 machine](RESULTS.md#core-inside-an-emulated-arm64-machine). That test shows how the guest kernel handles KVM when QEMU supplies EL2. Keep physical ARM64 KVM results separate.
