@@ -62,6 +62,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Native Core installation](install-kvm.blastospec) | Run five offline setup, disk and recovery stages | Isolation, active KVM or refusal |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Desktop EFI repair](install-desktop-efi.blastospec) | Test boot file repair on one offline Desktop VM with a matching ISO | Trial stages, drive selection and refusals |
+| [Desktop kernel menu](install-desktop-kernel-menu.blastospec) | Check two normal entries and one movement before selecting the older kernel | Simulated framebuffer and key events |
+| [Desktop kernel fallback](install-desktop-kernel.blastospec) | Select the previous kernel once and restore both menu entries on Desktop | Refused, Desktop or separate Core path |
 | [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical boot checks |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [Desktop startup](desktop-session.blastospec) | Stop automatic login from repeating after an X failure | Launcher result, private terminal input, unchanged owner logout and session log |
@@ -291,6 +293,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Removable live media
 
 [os.install.desktop-efi.v1](install-desktop-efi.blastospec) revision 1 checks the [EFI drill](../RECOVERY.md) separately. The [fixture](../tests/desktop_efi_fixture.py) exercises the argument parser and intercepts the final QEMU launch before any virtual machine starts. Results are refusal (0), a Desktop sequence or command (1), and the original Core sequence (2). Only a separate end-to-end VM run demonstrates a working repair.
+
+[os.install.desktop-kernel.v1](install-desktop-kernel.blastospec) uses the [kernel fixture](../tests/desktop_kernel_fixture.py) to check the six-stage runner, QEMU disk and media commands. Values are 0 for refusal, 1 for a Desktop path and 2 for the original Core route. [os.install.desktop-kernel-menu.v1](install-desktop-kernel-menu.blastospec) uses the same fixture to check menu recognition and movement. It returns 1 for a matching menu or successful selection and 0 for refusal. No virtual machine starts in the fixture. Check both [real kernel tests](../RECOVERY.md#installed-kernel-fallback) separately.
 
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
 

@@ -38,7 +38,13 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None):
+           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None,
+           firmware_keyboard=False):
+    if firmware_keyboard and (profile != "desktop" or live or arch != "arm64" or
+                              network != ["-nic", "none"] or controller or tool_digest is not None
+                              or any((swap, kernel_media, docker_media, usb, windows, desktop_disk, reduced,
+                                      kvm, desktop_kvm, nested_boot, product_server, restore_disk))):
+        raise ValueError("The firmware keyboard belongs to an offline installed ARM64 Desktop guest")
     if tool_digest is not None:
         if (live or profile != "core" or network != ["-nic", "none"] or controller is not None
                 or product_server is not None or restore_disk is not None or
@@ -137,6 +143,10 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     if profile == "desktop":
         command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                     "-device", "virtio-tablet-pci"]
+        if firmware_keyboard:
+            # AAVMF does not read our VirtIO keyboard. Keep it for the guest's
+            # passphrase prompt and attach a separate USB keyboard for GRUB.
+            command += ["-device", "qemu-xhci,id=keys", "-device", "usb-kbd,bus=keys.0"]
     if live or nested_boot:
         images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
         if windows:
@@ -377,12 +387,12 @@ def kernel_digest(arch):
     return found[0].encode()
 
 
-def kernel_test(console, arch, folder, phase, failure):
+def kernel_test(console, arch, folder, phase, failure, profile):
     data = (ROOT / "tests/installed-kernel").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     digest = b" " + kernel_digest(arch) if phase == "installed" else b""
     console.send(b"set -o pipefail; base64 -d <<'BLASTOKERNEL' | gzip -d | bash -s -- " +
-                 phase.encode() + digest + failure + b"\n" + payload + b"BLASTOKERNEL")
+                 phase.encode() + b" " + profile.encode() + digest + failure + b"\n" + payload + b"BLASTOKERNEL")
     if phase == "installed":
         key = console.wait(rb"BLASTO_KERNEL_SAVED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
         if key == (folder / "checkpoint").read_bytes():
@@ -432,6 +442,15 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                             other=controller is not None or any((gui, apps, apt, kernel, docker, engine, mirror,
                                                                 efi, link, download_test, debian_upgrade, unlock,
                                                                 usb, common_apps, kvm, desktop_iso)))
+    if profile == "desktop" and kernel:
+        if (not password or not fresh or phase not in ("install", "installed", "previous", "current",
+                                                      "recover", "restored")
+                or desktop_iso != (phase == "recover") or network != "offline" or controller is not None
+                or nested is not None or tools is not None
+                or any((gui, apps, apt, docker, engine, mirror, efi, link, download_test,
+                        debian_upgrade, unlock, usb, common_apps, kvm, desktop_kvm,
+                        pressure_restore))):
+            raise ValueError("Desktop kernel tests need a fresh offline guest and matching Desktop recovery ISO")
     if profile == "desktop" and efi:
         if (not password or not fresh or phase not in ("install", "installed", "repair", "repaired")
                 or desktop_iso != (phase == "repair") or (gui and phase != "install")
@@ -475,6 +494,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         proc = launch(arch, profile, folder, live, channel, kvm=kvm, desktop_kvm=desktop_kvm,
                       nested_boot=nested is not None and phase == "unchanged",
                       product_server=server, kernel_media=kernel and phase == "installed",
+                      firmware_keyboard=(kernel and phase == "previous" and
+                                         profile == "desktop" and arch == "arm64"),
                       tool_digest=tools[2] if tools is not None and phase == "installed" else None,
                       network=options, controller=controller,
                       docker_media=docker and phase == "installed", usb=usb and live,
@@ -483,7 +504,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         try:
             private = BytesIO() if password else None
             console = Serial(proc, private or log, timeout)
-            if kernel and phase == "previous":
+            if profile == "core" and kernel and phase == "previous":
                 # Down and Enter in GRUB on the UEFI serial console. No change
                 # to the config, so the next boot must use the newer kernel.
                 match = console.wait(rb"Blasto OS  \|  Linux 6\.12\.117|Linux version ")
@@ -495,6 +516,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 keyboard = None
                 if profile == "desktop":
                     execute = controls.enter_context(monitor(parent, require_kvm=desktop_kvm))
+                    if kernel and phase == "previous":
+                        import desktop_kernel_input
+                        desktop_kernel_input.select(execute, folder, console.deadline)
 
                     def keyboard(secret):
                         # Wait for both virtual drivers, then capture the screen
@@ -682,7 +706,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if docker:
                     docker_recovery.check(console, ROOT, arch, folder, phase, failure)
                 if kernel:
-                    kernel_test(console, arch, folder, phase, failure)
+                    kernel_test(console, arch, folder, phase, failure, profile)
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
@@ -766,6 +790,13 @@ def main():
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     args = parser.parse_args()
     desktop_efi = args.efi_repair and args.profile == "desktop"
+    desktop_kernel = args.kernel_recover and args.profile == "desktop"
+    if desktop_kernel:
+        try:
+            desktop_restore.validate(args, kernel=True)
+            digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=True)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
     if args.desktop_recovery or desktop_efi:
         try:
             desktop_restore.validate(args, efi=desktop_efi)
@@ -847,7 +878,7 @@ def main():
             parser.error(str(error))
     if transaction:
         args.owner = args.recover = True
-        if args.profile != "core":
+        if args.profile != "core" and not desktop_kernel:
             parser.error("These package recovery tests need a new Core VM")
     if args.owner and args.boot_only:
         parser.error("Owner sign-in test needs a new VM")
@@ -907,12 +938,13 @@ def main():
             run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
             run(args.arch, args.profile, folder, "current", args.timeout, **extra)
         if args.recover:
-            if args.desktop_recovery:
+            use_desktop = args.desktop_recovery or desktop_kernel
+            if use_desktop:
                 desktop_restore.require_same(ROOT, args.arch, digests)
-            run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=args.desktop_recovery, **extra)
+            run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=use_desktop, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        if args.desktop_recovery or desktop_efi:
+        if args.desktop_recovery or desktop_efi or desktop_kernel:
             desktop_restore.require_same(ROOT, args.arch, digests)
         elif (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
             raise RuntimeError("The installation media changed")
