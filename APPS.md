@@ -102,6 +102,19 @@ The [feed builder](vm/product_catalog.py) verifies each signature or signed chec
 
 Use an immutable HTTPS directory with no redirects, URL parameters or embedded credentials. The [download client](apps/product_feed.py) sends only the digest filename under that directory. It enforces time and size limits and verifies the entire package before installation. A product mirror cannot provide its own new trust key or change the approved version.
 
+### Check every client combination
+
+On the Linux build host, add `--check-desktop` to the feed command to check dependencies before the delivery directory appears. Build and shut down a clean Desktop guest for the same CPU first. Run `scripts/manifest amd64 desktop` after a successful build if its manifest is missing. Use the same trusted checkout, publisher keyring and inputs as in the preceding workflow. Allow enough temporary space for the guest filesystem and archives.
+
+```sh
+scripts/product-feed amd64 --check-desktop --keyring /path/to/authorized-publishers.pgp \
+  --url https://packages.example.invalid/release/amd64
+```
+
+The [offline check](vm/product_matrix.py) locks the local build, verifies its manifest and reads the package database without mounting the guest disk. It requires a clean baseline without the packages and runtime libraries being staged. APT first simulates Stack Installer and its Debian libraries. The check then models that installation in a temporary database and tries each combination of the available clients. Five clients give 31 combinations. A missing dependency or a conflict stops staging, even if each app works on its own.
+
+This is a build-host simulation. It does not run package scripts, test upgrades, start services or check accounts and trial eligibility. It cannot predict system changes made later by the user or by Stack Installer. Keep the checks and consent prompts on the actual device. The same option works with the [private development workflow](#unsigned-development-only) and keeps its separate warning and checksum requirements.
+
 ### Configure the Desktop build
 
 After the approved files are available at their digest URLs, use the same verified publisher keyring and HTTPS directory to build a new image.

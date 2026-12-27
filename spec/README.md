@@ -13,6 +13,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Common applications](apps-common-catalog.blastospec) | Select a native Debian offer by activity and edition | Exact package, launcher or terminal-only flag, or refusal |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
+| [Desktop product combinations](apps-product-matrix.blastospec) | Simulate both installation stages before staging a feed | Local package inventory, missing dependencies and client conflicts |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
 | [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
@@ -364,6 +365,8 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 [os.apps.services.v1](apps-services.blastospec) tests the [owner handoff](../tests/service_fixture.py). It replaces external service execution and package changes with recorded calls. Outputs 0–10 mean refusal, cancellation, service failure, initial success, resume, user command, installed, absent, selective download, no client needed and restricted APT plan. Results 11 and 12 use real APT and dpkg in a temporary unprivileged database for one or two local archives. A successful run with a fixture cannot qualify a commercial service.
 
+
+[os.apps.product-matrix.v1](apps-product-matrix.blastospec) measures the optional [Desktop check](../vm/product_matrix.py) with the [offline fixture](../tests/product_matrix_fixture.py). A rejection returns zero. A successful matrix counts the Stack Installer simulation and every nonempty client group. The isolated disk reader case returns one for the exact expected status data. Synthetic packages and a disposable filesystem exercise the real APT solver and guest reader without starting a service. See [Check every client combination](../APPS.md#check-every-client-combination).
 
 [os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
 
