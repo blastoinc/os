@@ -224,6 +224,22 @@ The [rebuild](boot_loader.py) checks the package record and pin against the sign
 
 On success, `images.<edition>-<cpu>.uefi` in `summary.json` identifies the file, size, SHA-256, configuration digest, package, package digest and host builder version. The generated executable stays separate from the Debian file count in `boot-inputs.tsv`. An exact match does not qualify the installed bootloader, validate Secure Boot, sign the ISO or show that the firmware can start it. Test installation and recovery on the target separately.
 
+### Compare the staged installer
+
+Use the original clean checkout and its native builds under `out/`. Record the Git commit, tools, ISO checksums and build inputs separately. The tools package version alone cannot identify the installer scripts. Use [the boot check inputs](#check-the-live-kernel-and-early-drivers) above. For example, to check one standard Desktop ISO and its UEFI application together, use a new output directory.
+
+```bash
+scripts/boot-inputs "${common[@]}" --installer --uefi --output out/desktop-arm64-checked \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-desktop-arm64
+```
+
+The [installer comparison](installer_files.py) builds a fresh tree with the checkout's [staging script](../installer/stage) as an ordinary user. It runs no program from the image. It checks a standard blank-disk Core or Desktop archive, including its directory layout, the shell link and the early files. The paths, types, permissions and contents under `install/` must match the new tree. This includes the privileged installer action, its sudoers policy, the selected setup interface and the files copied to the installed system. The 15 native program paths must also match the local builds for that CPU.
+
+Use `--installer` by itself if the separate GRUB rebuild is unnecessary. Under `images.<edition>-<cpu>.installer`, `summary.json` gives the count of staged entries and native paths and a file map with byte lengths, modes and SHA-256 hashes. These files are not added to the Debian rows in `boot-inputs.tsv`. A mismatch stops the report. Check the build revision and inputs before repeating the comparison.
+
+This checks reproducibility against trusted local files. It does not authenticate the checkout or compiler, test the installed system, approve distribution or cover the private Windows installation path.
+
 ### December 26 preview check
 
 The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.

@@ -95,7 +95,7 @@ def compare_archive(binaries, cache, identity, kernel, files):
     return {key: (pkg.name, pkg.version, sha, name) for key, name in names.items()}
 
 
-def compare(label, path, checksum, binaries, cache, init, *, uefi):
+def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=False):
     cpu = label.split("-")[1]
     disk = {k: v[1] for k, v in binaries.entries.items() if k[:2] == (label, "disk")}
     kernels = [k for k in disk if re.fullmatch(r"linux-image-[0-9][0-9a-zA-Z.+~-]+-" + cpu, k[2])]
@@ -110,7 +110,12 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi):
     with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader) as (image, folder):
         linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()
         require(linux == preview.read(image, "/boot/vmlinuz-" + kernel), "Kernel differs from the live root")
-        early, order = early_files.startup(folder / "initrd", init)
+        items = early_files.entries(folder / "initrd")
+        early, order = early_files.checked(items, init)
+        if installer:
+            import installer_files
+            stage = installer_files.verify(items, early, cpu, label.split("-")[0])
+        del items
         initrd_hash = preview.digest(folder / "initrd")
 
     # Follow the actual insmod order, which can differ between architectures.
@@ -124,10 +129,12 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi):
                "load_sha256": inv.sha(order), "modules": len(early)}
     if uefi:
         details["uefi"] = grub
+    if installer:
+        details["installer"] = stage
     return rows, details
 
 
-def build(folders, indexes, cache, args, output, *, uefi=False):
+def build(folders, indexes, cache, args, output, *, uefi=False, installer=False):
     require(indexes and cache.is_dir() and cache.resolve() == cache, "Use signed indexes and a local cache")
     require(output.parent.resolve() == output.parent and output.name not in ("", ".", "..")
             and not os.path.lexists(output) and not output.is_relative_to(cache), "Choose a new report directory")
@@ -140,7 +147,7 @@ def build(folders, indexes, cache, args, output, *, uefi=False):
     init = (ROOT / "live/init").read_bytes()
     rows, results = [HEADER], {}
     for label, (path, checksum) in sorted(images.items()):
-        lines, details = compare(label, path, checksum, binaries, cache, init, uefi=uefi)
+        lines, details = compare(label, path, checksum, binaries, cache, init, uefi=uefi, installer=installer)
         rows.extend(lines)
         results[label] = {**inputs["images"][label], **details}
     table = ("\n".join(rows) + "\n").encode("ascii")
@@ -162,6 +169,8 @@ def main():
     parser.add_argument("--cache", type=Path, default=ROOT / "out/deb-cache", help="Debian package cache")
     parser.add_argument("--iso", nargs=2, metavar=("PATH", "SHA256"), action="append", required=True,
                         help="One standard ISO and its known checksum per inventory")
+    parser.add_argument("--installer", action="store_true",
+                        help="Also stage and compare every standard installer file from this checkout")
     parser.add_argument("--uefi", action="store_true",
                         help="Also rebuild and compare the complete live UEFI application")
     parser.add_argument("--output", required=True, type=Path, help="New local report directory")
@@ -170,8 +179,11 @@ def main():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     summary = build([p.absolute() for p in args.inventory], args.indexes, args.cache.absolute(),
-                    args.iso, args.output.absolute(), uefi=args.uefi)
+                    args.iso, args.output.absolute(), uefi=args.uefi, installer=args.installer)
     count = len(summary["images"])
+    if args.installer:
+        total = sum(len(img["installer"]["files"]) for img in summary["images"].values())
+        print(f"Verified {total} staged installer files and the live archive layout.")
     if args.uefi:
         print(f"Reproduced {count} UEFI boot program{'s' if count != 1 else ''} byte for byte.")
     print(f"Matched {summary['records']} Debian startup files on {count} image{'s' if count != 1 else ''}. "
