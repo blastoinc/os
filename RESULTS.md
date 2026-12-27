@@ -1184,6 +1184,64 @@ The lower readings with `transparent_hugepage=never` reflect the kernel's estima
 
 In a separate two-boot test on the same image we [edited the selected GRUB entry for one start](INSTALL.md#try-one-memory-setting-for-a-single-boot). Linux reported `[never]` and 136,360 KiB in use (133.2 MiB). A normal restart restored `[always]` and reported 270,704 KiB (264.4 MiB). Both boots had zero swap use. On each, the signed-in owner ran `blasto-status` and verified a new Btrfs checkpoint. The menu checksum matched across the two starts. This short test does not contribute to either five-boot median.
 
+### Core under load during an interrupted upgrade
+
+On December 27, 2026 UTC the [Core test runner](https://github.com/blastoinc/os/blob/d30c18fb501df7b1fb866b9c0a8c966cadad6c27/tests/measure-core-pressure.py) compared the Debian default for transparent huge pages with a one-boot change to `never` in 20 offline Core trials. **All 20 restored the last usable package version and retained the home file.** Each table row gives the median across five independent starts. Parentheses show the full range. The [x86-64 readings](evidence/amd64/core-workload.csv) and [ARM64 readings](evidence/arm64/core-workload.csv) retain every individual result in execution order.
+
+| CPU | Policy | Idle used, MiB | Within 256 MiB | Available with buffer, MiB | Available after failed upgrade, MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Debian default | 267.0 (262.4–272.3) | 0 of 5 | 416.9 (406.1–426.0) | 368.3 (366.6–377.0) |
+| amd64 | One boot with `never` | 134.8 (132.1–136.9) | 5 of 5 | 523.1 (514.1–530.2) | 499.7 (495.0–501.6) |
+| arm64 | Debian default | 172.6 (166.2–184.9) | 5 of 5 | 497.7 (478.1–506.3) | 463.8 (438.7–484.4) |
+| arm64 | One boot with `never` | 114.8 (111.0–117.1) | 5 of 5 | 525.9 (521.6–542.2) | 512.4 (506.4–519.4) |
+
+Each CPU used one fresh [Core preview](#private-previews-with-a-disk-check-indicator) installation on a 4 GiB Btrfs test disk. Each start used its own copy-on-write overlay and fresh copies of the saved UEFI variables. QEMU used software emulation, two virtual CPUs and 2,560 MiB of RAM. We reversed the order of settings after each pair and started the two CPU series in opposite orders. We verified the kernel arguments and active policy on every boot. The [temporary setting](INSTALL.md#try-one-memory-setting-for-a-single-boot) never changed the original boot menu.
+
+After sign-in we took the usual idle reading at 120 seconds. The workload then sampled available RAM again, reserved 1,792 MiB of anonymous memory and wrote a short marker every 4 KiB. With the allocation held, the guest compressed and read back 32 MiB of repeated dpkg status data using gzip level 3. We ran the [package recovery test](tests/installed-update) with a local version 1 package and a version 2 whose setup deliberately fails. The guest checked every marker and took the last memory sample before releasing the buffer.
+
+| CPU | Policy | Allocate and touch, s | Compress and verify, s | Package test, s | Any memory stalls, µs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Debian default | 10.83 (7.52–11.30) | 6.16 (5.27–6.56) | 22.37 (20.69–26.45) | 242 (0–452) |
+| amd64 | One boot with `never` | 10.73 (9.81–14.04) | 6.37 (5.22–6.73) | 24.71 (17.50–25.77) | 248 (0–461) |
+| arm64 | Debian default | 5.56 (5.22–6.45) | 3.18 (3.13–5.00) | 26.66 (23.64–39.67) | 0 (0–79) |
+| arm64 | One boot with `never` | 13.18 (10.89–20.48) | 3.29 (3.13–5.59) | 23.32 (22.33–31.27) | 0 (0–0) |
+
+The guest timed each step using its monotonic clock. The package interval includes preparing the test packages and the expected failure. Recovery and the subsequent reboot are outside these timings. The last column measures the change in the kernel's `some` counter in `/proc/pressure/memory` during the workload. The largest change was 461 µs for `some` and 461 µs for `full`. The lowest final available reading was 375,384 KiB. There was no configured swap or observed out-of-memory kill.
+
+For each run we booted the same ISO, restored the pre-upgrade checkpoint and signed back in. We checked the original dpkg database digest, version 1 package and payload, a clean package audit, removal of the failed upgrade's marker and survival of the home file. The virtual disks passed their consistency checks. The base disk, UEFI variables and ISO hashes matched their original values.
+
+On amd64, the one-boot setting increased median available memory with the buffer held by 106.2 MiB. Allocating and touching the buffer took 0.9% less time at the median. On arm64, the one-boot setting increased median available memory with the buffer held by 28.2 MiB. Allocating and touching the buffer took 136.9% more time at the median. These timings include variation from other workloads on the emulation host.
+
+#### Core on an accelerated x86-64 guest
+
+We repeated the paired test on December 27, 2026 UTC in a [Linux x86-64 job](https://github.com/blastoinc/os/actions/runs/52049379701/job/160936527563) at [revision 6bb5676](https://github.com/blastoinc/os/commit/6bb5676a36fe6912a609ad48e75657b1d60daed3). **All ten restores passed.** The guest verified the earlier package, the retained home file and the package database. QEMU reported active KVM for all 31 starts in the experiment. These comprised the base installation, ten workload starts, ten starts from recovery media and ten restored systems. The two earlier live media checks ran separately.
+
+The [ten individual readings](evidence/amd64/core-workload-kvm.csv) used a fresh Core ISO with SHA-256 `0f28992c252415e15387121983d0222786df5373b1ea9048c9919a8e3cbc9402`. The workload used the same 2,560 MiB guest, 120-second idle interval, allocation and offline package test. Each result below is the median and full range from five runs with that setting.
+
+| Policy | Idle used, MiB | Within 256 MiB | Available with buffer, MiB | Available after failed upgrade, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Debian default | 274.6 (262.0–286.3) | 0 of 5 | 409.4 (403.2–415.2) | 309.5 (294.6–312.8) |
+| One boot with `never` | 134.5 (133.2–135.2) | 5 of 5 | 529.0 (526.0–530.4) | 483.2 (467.0–491.5) |
+
+| Policy | Allocate and touch, s | Compress and verify, s | Package test, s | Any memory stalls, µs |
+| --- | ---: | ---: | ---: | ---: |
+| Debian default | 0.165 (0.163–0.167) | 0.427 (0.425–0.429) | 1.085 (1.013–1.117) | 0 (0–0) |
+| One boot with `never` | 0.769 (0.763–0.785) | 0.436 (0.431–0.476) | 1.101 (1.040–1.150) | 0 (0–0) |
+
+On this host, the one-boot setting reduced the median idle reading by 140.1 MiB and left about 120 MiB more available while the guest held the buffer. Allocating the buffer and writing one marker per 4 KiB page took an extra 0.604 seconds at the median. The process reported 1,792 MiB in anonymous huge pages on the default and zero with `never`. Neither policy recorded a change in the kernel's `some` or `full` memory pressure counters during the workload.
+
+This test and the software emulation tests used separate builds and hosts. Compare the policies within each test. The timing difference on this host does not predict the effect on a specific application or physical machine. The accelerated trial covered x86-64 only.
+
+#### Earlier trials and the memory counters
+
+The first [amd64](evidence/amd64/core-workload-pilot.csv) and [ARM64](evidence/arm64/core-workload-pilot.csv) trials completed ten restores per CPU with a development version of the test. The [first checked-in runner](https://github.com/blastoinc/os/blob/99862dbeccc926d9a9f3b332eabbe221c7e23475/tests/measure-core-pressure.py) also completed [ten amd64 restores](evidence/amd64/core-workload-initial.csv). Those measurements are separate from the comparison tables. Their idle readings put all ten earlier amd64 default starts over 256 MiB. All ten one-boot starts on amd64 stayed within budget. Both ARM64 settings met the limit in the pilot.
+
+The first ARM64 run with that checked-in runner stopped during its first workload. The check rejected the change in the memory stall counters. It had discarded the starting values, so the exact cause remains unknown. That attempt produced no complete row.
+
+Linux 6.12 reports each cumulative pressure total in whole microseconds. The difference between two truncated totals can make the change in `full` one microsecond greater than the change in `some`. The [updated check](BUILD.md#measure-core-recovery-under-memory-load) records the starts and deltas, checks both endpoints and allows that one microsecond in the changes. None of the 20 repeat trials needed this allowance. The earlier CSV files contain deltas alone.
+
+**Keep Debian's default for now.** The change affected the guest's estimate of available RAM. The allocating process reported 1,835,008 KiB in anonymous huge pages at the default and none with the one-boot setting. These short intervals cannot establish application performance on hardware. Repeat with ordinary applications and sustained memory pressure on physical systems before changing the default.
+
 ### A short workload with less memory
 
 All four [private preview images](#private-previews-with-common-apps) installed with 2,560 MiB of RAM. We signed in as the local owner and shut down. We then gave Core 512 MiB and Desktop 1 GiB for [two more disk starts](BUILD.md#try-a-smaller-guest-after-installation) in QEMU. The guests stayed offline. The disk layout and kernel settings were unchanged.
