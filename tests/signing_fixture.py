@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
@@ -35,6 +36,106 @@ def keys(folder):
     }, env
 
 
+def snapshot(folder):
+    """Byte content and file identity both matter when checking retries."""
+    return {p.name: (p.lstat().st_ino, p.lstat().st_mtime_ns,
+                     os.readlink(p) if p.is_symlink() else p.read_bytes()) for p in folder.iterdir()}
+
+
+def retained(folder, action):
+    before = snapshot(folder)
+    try:
+        action()
+        accepted = 1
+    except (OSError, ValueError, subprocess.SubprocessError):
+        accepted = 0
+    assert snapshot(folder) == before
+    return accepted
+
+
+def retry(folder, outputs, arch, scenario):
+    release = outputs / "Release"
+    release.write_text("Origin: Blasto\nSuite: trixie\n")
+    disk = outputs / f"blasto-desktop-{arch}.iso"
+    key = outputs / signing.PUBLIC_KEY
+
+    def images():
+        signing.sign_artifacts(outputs)
+
+    def apt():
+        signing.sign_apt(release)
+
+    if scenario in (13, 14):
+        first, second = (images, apt) if scenario == 13 else (apt, images)
+        first()
+        before = snapshot(outputs)
+        second()
+        assert before.items() <= snapshot(outputs).items()
+        signing.verify_artifacts(outputs)
+        signing.verify_apt(release)
+        return 1
+    if scenario in (15, 16, 17, 18, 19, 20):
+        action = images if scenario % 2 else apt
+        action()
+        if scenario in (17, 18):
+            os.environ.pop("LINUX_GPG_PRIVATE_KEY")
+        if scenario in (19, 20):
+            (disk if scenario == 19 else release).write_bytes(b"new build\n")
+        return retained(outputs, action)
+    if scenario == 21:
+        disk.with_suffix(".iso.asc").write_bytes(b"previous attempt")
+        return retained(outputs, images)
+    if scenario == 22:
+        (outputs / "InRelease").write_bytes(b"previous attempt")
+        return retained(outputs, apt)
+    if scenario == 23:
+        key.write_bytes(b"different publisher")
+        return retained(outputs, images)
+    if scenario == 24:
+        existing = folder / "existing"
+        existing.write_bytes(b"keep")
+        key.symlink_to(existing)
+        accepted = retained(outputs, apt)
+        assert existing.read_bytes() == b"keep"
+        return accepted
+    if scenario == 25:
+        before = snapshot(outputs)
+        with signing.staging(outputs):
+            try:
+                images()
+            except BlockingIOError:
+                accepted = 0
+            else:
+                accepted = 1
+        assert snapshot(outputs) == before
+        return accepted
+    if scenario == 26:
+        def stop(*args):
+            raise ValueError("Stopped while checking the staged candidate")
+
+        (outputs / "SHA256SUMS").write_bytes(signing.checksum_bytes(outputs, signing.downloads(outputs)))
+        with patch.object(signing, "verify_artifacts", side_effect=stop) as check:
+            accepted = retained(outputs, images)
+            check.assert_called_once()
+            return accepted
+    if scenario == 27:
+        with signing.staging(outputs) as stage:
+            names = ["Release.gpg", "InRelease"]
+            for name in [*names, signing.PUBLIC_KEY]:
+                (stage / name).write_text("new")
+            # Another producer has placed the last name. Earlier links from
+            # this candidate must be undone without removing the other file.
+            last = outputs / names[-1]
+            last.write_text("other")
+            try:
+                signing.publish(outputs, stage, names)
+            except FileExistsError:
+                assert last.read_text() == "other" and not key.exists() and not (outputs / names[0]).exists()
+                return 0
+            return 1
+    raise AssertionError("Unknown retry fixture")
+
+
 def measure(arch, scenario):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -49,6 +150,11 @@ def measure(arch, scenario):
             apt = folder / "apt"
             apt.mkdir()
             (apt / "Release").write_text("Origin: Blasto\nSuite: trixie\n")
+            if scenario >= 13:
+                try:
+                    return retry(folder, artifacts, arch, scenario)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    raise AssertionError("Retry fixture setup failed") from error
             if scenario == 1:
                 os.environ["LINUX_GPG_PRIVATE_KEY"] = ""
             if scenario == 2:

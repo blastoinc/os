@@ -71,6 +71,12 @@ scripts/apt-channel assemble --inrelease out/InRelease --release-gpg out/Release
     --keyring /trusted/blasto-archive.pgp
 ```
 
+### Retry a local signing run
+
+Run the same command again to verify an already signed set. The tool leaves valid files in place. Images and APT metadata may share the same folder and identical publisher key. For a new build or a partial set, prepare a fresh directory with the unsigned inputs and any reviewed checksums. Keep the old folder until verification succeeds.
+
+Signing uses a private directory on the same filesystem. It checks the output before linking each file into place. Choose a local Linux filesystem with hard links and directory locking. A failed retry preserves earlier signatures. An interruption during publication can leave an incomplete set, so run the matching verification command before sharing any release.
+
 Keep an independently obtained public keyring for `assemble` and for [download verification](../release/DOWNLOADS.md). Compare its fingerprint with the published value.
 
 Local Windows builds stay unsigned. Azure signing runs only in the release workflow.
