@@ -462,7 +462,7 @@ RUNNERS = {
         "scenario": span("early-scsi-case", 35),
     }, span("early-scsi-result", 1), lambda run, v: run("early-scsi", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
-        "scenario": span("controller-case", 26),
+        "scenario": span("controller-case", 32),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-manifest": ("os.vm.manifest.v1", {
         "scenario": span("manifest-case", 38),
