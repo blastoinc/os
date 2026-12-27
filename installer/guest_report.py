@@ -41,12 +41,39 @@ def driver(path, devices, allowed):
     return "unknown"
 
 
+def display_driver(path, sysfs, allowed):
+    devices = sysfs / "devices"
+    name = driver(path, devices, allowed)
+    if name != "unknown" or "virtio_gpu" not in allowed:
+        return name
+
+    # DRM can point at the PCI transport. Only use a GPU bound directly
+    # below that very device. A loaded module alone says nothing about it.
+    def bound(node, bus, expected):
+        link = node / "driver"
+        return link.is_symlink() and link.resolve(strict=True) == sysfs / "bus" / bus / "drivers" / expected
+
+    try:
+        pci = path.resolve(strict=True)
+        if pci == devices or not pci.is_relative_to(devices) or not bound(pci, "pci", "virtio-pci"):
+            return "unknown"
+        child, = (p for p in pci.iterdir() if re.fullmatch(r"virtio[0-9]+", p.name))
+        if not child.is_symlink() and child.is_dir() and bound(child, "virtio", "virtio_gpu"):
+            return "virtio_gpu"
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return "unknown"
+
+
 def drivers(sysfs, category, allowed):
     try:
         entries = (sysfs / "class" / category).iterdir()
-        items = {driver(item / "device", sysfs / "devices", allowed) for item in entries
-                 if (category == "net" and item.name != "lo") or
-                 (category == "drm" and re.fullmatch("card[0-9]+", item.name))}
+        if category == "drm":
+            items = {display_driver(item / "device", sysfs, allowed) for item in entries
+                     if re.fullmatch("card[0-9]+", item.name)}
+        else:
+            items = {driver(item / "device", sysfs / "devices", allowed) for item in entries
+                     if category == "net" and item.name != "lo"}
         return ", ".join(sorted(items)) or "none"
     except FileNotFoundError:
         return "none" if category == "drm" else "unknown"
