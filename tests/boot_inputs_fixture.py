@@ -22,7 +22,7 @@ def put(path, data, mode=0o644):
     path.chmod(mode)
 
 
-def ramdisk(root, case, modules):
+def ramdisk(root, case, modules, installer=None):
     tree = root / "early"
     if case == 46:
         (tree / "bin").mkdir(parents=True)
@@ -55,7 +55,11 @@ def ramdisk(root, case, modules):
         put(tree / "modules/unused", b"file")
     content = "".join(name + "\n" for name in order).encode("ascii")
     put(tree / "modules/load", {17: b"", 18: content[:-1]}.get(case, content))
+    if installer:
+        installer.prepare(tree)
     names = [str(p.relative_to(tree)) for p in sorted(tree.rglob("*"))]
+    if installer:
+        names.insert(0, ".")
     if case == 41:
         names.append("init")
     owner = "1:1" if case == 44 else "0:0"
@@ -102,7 +106,7 @@ def package(root, cache, name, cpu, version, modules, case):
     return checksum, size
 
 
-def run(root, cpu, case):
+def run(root, cpu, case, *, loader=None, installer=None):
     modules = dict(MODULES)
     if case == 2:
         modules["loop"] = b"loop"
@@ -112,7 +116,7 @@ def run(root, cpu, case):
     cache.mkdir()
     version = "6.12-" + cpu
     kernel = "linux-image-" + version
-    initrd, order = ramdisk(root, case, modules)
+    initrd, order = ramdisk(root, case, modules, installer)
     fixture = root / f"blasto-{label}.iso"
     data = root / "test-root"
     put(data / "var/lib/dpkg/status", row(kernel, cpu, version="2" if case == 45 else "1").encode())
@@ -137,12 +141,18 @@ def run(root, cpu, case):
             pin = ("1" * 64 if case == 28 else sha) if scope == "initramfs" else ""
             binaries.entries[label, scope, name] = "other" if case == 30 else cpu, pkg, pin
             binaries.archives[name, "1", cpu] = pkg, sha, size + int(case == 27)
+        if loader is not None:
+            loader.populate(root, cache, label, binaries)
         if case == 31:
             binaries.entries[label, "disk", "linux-image-6.11-" + cpu] = binaries.entries[label, "disk", kernel]
         return {"images": {label: {}}, "indexes": {}, "unresolved": int(case == 32),
                 "binary_records": {"unresolved": int(case == 33)}}
 
-    def extracted(copy, arch, edition, scratch):
+    def extracted(copy, arch, edition, scratch, *, expected_loader):
+        if loader is None:
+            assert expected_loader is None
+        else:
+            loader.compare(expected_loader)
         assert arch == cpu and edition == profile and copy != fixture
         put(scratch / "media/vmlinuz", KERNEL)
         put(scratch / "media/initrd", initrd)
@@ -151,7 +161,8 @@ def run(root, cpu, case):
     with patch.object(check.review, "collect", side_effect=matched), \
             patch.object(check.preview, "extract", side_effect=extracted):
         try:
-            summary = check.build([inventory], indexes, cache, args, dest)
+            summary = check.build([inventory], indexes, cache, args, dest, uefi=loader is not None,
+                                  installer=installer is not None)
         except ValueError:
             if case == 37:
                 assert (dest / "original").read_bytes() == b"saved"
@@ -171,6 +182,14 @@ def run(root, cpu, case):
     assert [r["sha256"] for r in lines] == [inv.sha(BUSYBOX), inv.sha(KERNEL)] + [inv.sha(modules[m]) for m in order]
     assert next(r for r in lines if r["file"] == "modules/virtio_blk.ko")["package_file"].endswith("/virtio-blk.ko.xz")
     assert len(lines) == summary["records"]
+    if loader is not None:
+        loader.verify(details["uefi"])
+    else:
+        assert "uefi" not in details
+    if installer:
+        installer.report(details["installer"])
+    else:
+        assert "installer" not in details
     return len(lines)
 
 

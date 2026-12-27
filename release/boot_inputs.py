@@ -1,5 +1,6 @@
 """Trace the live kernel, BusyBox and early modules to authenticated Debian packages."""
 import argparse
+from contextlib import contextmanager
 from email.parser import Parser
 import hashlib
 import json
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT / "release"))
 import inventory as inv
 from inventory import require
 import early_files
+import boot_loader
 import iso_review
 import preview
 import source_archive
@@ -61,10 +63,13 @@ def package_files(stream, kernel, files):
     return found
 
 
-def compare_archive(binaries, cache, identity, kernel, files):
+@contextmanager
+def verified_archive(binaries, cache, identity):
+    require(identity in binaries.entries, "Missing boot package record")
     cpu, pkg, pin = binaries.entries[identity]
     indexed, sha, size = binaries.archives[pkg.name, pkg.version, pkg.arch]
-    require(pkg == indexed and cpu == pkg.arch and (not pin or pin == sha) and
+    require(pkg == indexed and cpu == pkg.arch == identity[0].split("-")[1] and pkg.name == identity[2] and
+            (pin == sha or (not pin and identity[1] == "disk")) and
             review.SHA.fullmatch(sha) and 0 < int(size) <= 256 * MIB, "Unexpected boot package record")
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "input.deb"
@@ -75,6 +80,11 @@ def compare_archive(binaries, cache, identity, kernel, files):
         control = Parser().parsestr(inv.capture("dpkg-deb", "--field", archive).decode())
         require(not control.defects and inv.control_package(control, cpu) == pkg,
                 f"Unexpected control metadata for {pkg.name}")
+        yield archive, pkg, sha
+
+
+def compare_archive(binaries, cache, identity, kernel, files):
+    with verified_archive(binaries, cache, identity) as (archive, pkg, sha):
         with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", archive], stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE) as proc:
             with proc.stdout as stream:
@@ -85,17 +95,27 @@ def compare_archive(binaries, cache, identity, kernel, files):
     return {key: (pkg.name, pkg.version, sha, name) for key, name in names.items()}
 
 
-def compare(label, path, checksum, binaries, cache, init):
+def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=False):
     cpu = label.split("-")[1]
     disk = {k: v[1] for k, v in binaries.entries.items() if k[:2] == (label, "disk")}
     kernels = [k for k in disk if re.fullmatch(r"linux-image-[0-9][0-9a-zA-Z.+~-]+-" + cpu, k[2])]
     require(len(kernels) == 1, "Expected one installed kernel for " + cpu)
     key = kernels[0]
     kernel = key[2].removeprefix("linux-image-")
-    with iso_review.opened(path, checksum, label, disk.values()) as (image, folder):
+    loader, grub = None, {}
+    if uefi:
+        identity = (label, "uefi", f"grub-efi-{cpu}-bin")
+        with verified_archive(binaries, cache, identity) as (archive, package, sha):
+            loader, grub = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha)
+    with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader) as (image, folder):
         linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()
         require(linux == preview.read(image, "/boot/vmlinuz-" + kernel), "Kernel differs from the live root")
-        early, order = early_files.startup(folder / "initrd", init)
+        items = early_files.entries(folder / "initrd")
+        early, order = early_files.checked(items, init)
+        if installer:
+            import installer_files
+            stage = installer_files.verify(items, early, cpu, label.split("-")[0])
+        del items
         initrd_hash = preview.digest(folder / "initrd")
 
     # Follow the actual insmod order, which can differ between architectures.
@@ -107,10 +127,14 @@ def compare(label, path, checksum, binaries, cache, init):
             for name, body in {**busybox, **parts}.items()]
     details = {"iso_sha256": checksum, "kernel": kernel, "initrd_sha256": initrd_hash,
                "load_sha256": inv.sha(order), "modules": len(early)}
+    if uefi:
+        details["uefi"] = grub
+    if installer:
+        details["installer"] = stage
     return rows, details
 
 
-def build(folders, indexes, cache, args, output):
+def build(folders, indexes, cache, args, output, *, uefi=False, installer=False):
     require(indexes and cache.is_dir() and cache.resolve() == cache, "Use signed indexes and a local cache")
     require(output.parent.resolve() == output.parent and output.name not in ("", ".", "..")
             and not os.path.lexists(output) and not output.is_relative_to(cache), "Choose a new report directory")
@@ -123,7 +147,7 @@ def build(folders, indexes, cache, args, output):
     init = (ROOT / "live/init").read_bytes()
     rows, results = [HEADER], {}
     for label, (path, checksum) in sorted(images.items()):
-        lines, details = compare(label, path, checksum, binaries, cache, init)
+        lines, details = compare(label, path, checksum, binaries, cache, init, uefi=uefi, installer=installer)
         rows.extend(lines)
         results[label] = {**inputs["images"][label], **details}
     table = ("\n".join(rows) + "\n").encode("ascii")
@@ -145,14 +169,24 @@ def main():
     parser.add_argument("--cache", type=Path, default=ROOT / "out/deb-cache", help="Debian package cache")
     parser.add_argument("--iso", nargs=2, metavar=("PATH", "SHA256"), action="append", required=True,
                         help="One standard ISO and its known checksum per inventory")
+    parser.add_argument("--installer", action="store_true",
+                        help="Also stage and compare every standard installer file from this checkout")
+    parser.add_argument("--uefi", action="store_true",
+                        help="Also rebuild and compare the complete live UEFI application")
     parser.add_argument("--output", required=True, type=Path, help="New local report directory")
     args = parser.parse_args()
     if not os.geteuid():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     summary = build([p.absolute() for p in args.inventory], args.indexes, args.cache.absolute(),
-                    args.iso, args.output.absolute())
-    print(f"Matched {summary['records']} Debian startup files on {len(summary['images'])} images. "
+                    args.iso, args.output.absolute(), uefi=args.uefi, installer=args.installer)
+    count = len(summary["images"])
+    if args.installer:
+        total = sum(len(img["installer"]["files"]) for img in summary["images"].values())
+        print(f"Verified {total} staged installer files and the live archive layout.")
+    if args.uefi:
+        print(f"Reproduced {count} UEFI boot program{'s' if count != 1 else ''} byte for byte.")
+    print(f"Matched {summary['records']} Debian startup files on {count} image{'s' if count != 1 else ''}. "
           "Distribution review is still required.")
 
 
