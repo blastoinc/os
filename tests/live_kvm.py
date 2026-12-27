@@ -48,7 +48,7 @@ def hosted_command(arch, phase, env):
     if (env.get("BLASTO_KVM_RUNNER") != "github-hosted" or env.get("GITHUB_ACTIONS") != "true" or
             env.get("RUNNER_OS") != "Linux" or env.get("GITHUB_REF") != "refs/heads/main" or
             env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or
-            phase not in ("preflight", "boot", "install", "desktop", "nested")):
+            phase not in ("preflight", "boot", "install", "desktop", "nested", "pressure")):
         raise ValueError("Expected a manual Linux test on a GitHub-hosted runner on main.")
     device, info = host_device(arch)
     tests = Path(__file__).resolve().parent
@@ -56,6 +56,7 @@ def hosted_command(arch, phase, env):
         "preflight": [str(tests / "live_kvm.py"), arch],
         "boot": [str(tests / "boot.py"), arch, "--profile", "core", "--live-kvm"],
         "install": [str(tests / "install_kvm.py"), arch],
+        "pressure": [str(tests / "measure-core-pressure.py"), arch, "--kvm"],
         "desktop": [str(tests / "install_kvm.py"), arch, "--desktop"],
         "nested": [str(tests / "install_kvm.py"), arch, "--nested"],
     }[phase]
