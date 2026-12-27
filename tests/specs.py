@@ -106,6 +106,7 @@ import desktop_video_fixture
 import desktop_resize_fixture
 import desktop_kernel_fixture
 import desktop_restore_fixture
+import desktop_usb_fixture
 import desktop_efi_fixture
 import desktop_frame_fixture
 import browser_fixture
@@ -587,6 +588,9 @@ RUNNERS = {
     "install-desktop-kernel": ("os.install.desktop-kernel.v1", {
         "scenario": span("desktop-kernel-case", 57),
     }, span("kernel-path", 2), lambda run, v: run("desktop-kernel", v["scenario"])),
+    "install-desktop-usb": ("os.install.desktop-usb.v1", {
+        "scenario": span("desktop-usb-case", 34),
+    }, span("desktop-usb-result", 2), lambda run, v: run("desktop-usb", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
@@ -860,6 +864,8 @@ def measure(path, target, *, launches=None):
             return desktop_kernel_fixture.measure_menu(target, *args)
         if tool == "desktop-kernel":
             return desktop_kernel_fixture.measure(target, *args)
+        if tool == "desktop-usb":
+            return desktop_usb_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
         if tool == "first-use":

@@ -37,16 +37,20 @@ def media(root, arch, edition, data):
     return image, checksum
 
 
-def exercise(root, arch, case):
+def exercise(root, arch, case, *, usb=False, core=True, stray_core=False):
     paired = case in (3, 4, 5)
     edition = "core" if case == 6 else "desktop"
     args = ["install-vm.py", arch, "--profile", edition]
     if not paired:
         args.append("--desktop-recovery")
+    if usb:
+        args.append("--usb-media")
     args.extend(EXTRA.get(case, []))
     image, checksum = media(root, arch, edition, b"" if case == 23 else b"desktop")
-    if case in (4, 5):
+    if core and case in (4, 5):
         media(root, arch, "core", b"core")
+    if stray_core:
+        media(root, arch, "core", b"unexpected")[1].unlink()
     if case == 22:
         image.unlink()
     if case == 24:
@@ -73,7 +77,8 @@ def exercise(root, arch, case):
             cpu, profile, folder, phase = argv[:4]
             assert cpu == arch and profile == edition and folder == disk.parent
             assert kw["network"] == "offline" and kw["fresh"]
-            if not paired:
+            assert kw["usb"] == ("--usb-media" in args)
+            if kw["usb"] or not paired:
                 assert kw["password"]
             if phase == "install":
                 assert argv[5] == ("--gui" in args)

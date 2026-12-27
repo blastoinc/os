@@ -281,7 +281,7 @@ python3 tests/install-vm.py amd64 --profile desktop --gui --storage nvme --deskt
 
 For an ARM64 build, substitute `arm64`. The `--desktop-recovery` option enables a temporary local owner and checkpoint recovery. It checks the ISO before installation, before recovery and after reboot. After a graphical installation and a boot from disk, the guest boots the original Desktop ISO. It waits for LXQt, checks the read-only optical source and occupied disk, lists the checkpoints, cancels a restore and then confirms a restore from the terminal. The final disk boot checks that a file in home survived and a later change to the root disappeared.
 
-Use this test on its own, offline, without extra software, network or removable devices. The ordinary `--recover` test still uses a Core ISO. Keep logs and confirmation screens private.
+Use the optical test on its own, offline, without extra software, networking or additional devices. The ordinary `--recover` test still uses a Core ISO. Keep logs and confirmation screens private.
 
 ## Test installation from virtual USB
 
@@ -293,6 +293,14 @@ python3 tests/install-vm.py amd64 --profile desktop --gui --usb-media
 ```
 
 The test attaches the matching ISO as read-only USB mass storage on an emulated xHCI controller. It creates a separate blank VirtIO disk and a temporary owner. Setup, the first installed boot, recovery from the Core USB image and the restored boot all run offline. The runner checks ISO digests before and after the exercise.
+
+To exercise one Desktop download, build just the Desktop ISO and its checksum. In a fresh output directory run the command below.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --gui --usb-media --desktop-recovery
+```
+
+Substitute `arm64` for ARM64. This test uses the same read-only virtual USB image for graphical setup and offline recovery. Both installed boots have the stick detached. During recovery the test waits for LXQt, checks the mounted USB source, lists checkpoints and cancels a restore before completing it in the terminal. It verifies the original ISO digest before installation, before recovery and after the restored boot. No Core image is required.
 
 The [installer](installer/target.py) can exclude one device from its target count when the mounted ISO uses that whole device. The mount must be read-only and its major and minor device numbers must match sysfs. The device must also be read-only, removable and attached through `usb-storage` or `uas`. Every other disk still counts. Setup requires exactly one eligible fixed virtual disk and verifies that the whole target is blank before installation.
 

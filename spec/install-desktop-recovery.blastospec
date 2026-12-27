@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.install.desktop-recovery.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Use the same verified Desktop ISO for setup and offline checkpoint recovery on a disposable virtual disk.",
   "inputs": {
     "scenario": {"min":0,"max":46,"unit":"desktop-recovery-case"}
@@ -16,7 +16,7 @@
     {"id":"usual-recovery","rule":"Keep the default choice of Core for ordinary recovery.","inputs":{"scenario":5},"expected":2},
     {"id":"wrong-edition","rule":"Require a Desktop installation.","inputs":{"scenario":6},"expected":0},
     {"id":"existing-vm","rule":"Start on a fresh disk.","inputs":{"scenario":7},"expected":0},
-    {"id":"usb","rule":"Keep the USB media test separate.","inputs":{"scenario":8},"expected":0},
+    {"id":"usb","rule":"Use the same read-only Desktop USB image with terminal setup and recovery.","inputs":{"scenario":8},"expected":1},
     {"id":"internet","rule":"Do not attach a network adapter.","inputs":{"scenario":9},"expected":0},
     {"id":"trial-link","rule":"Keep the signup check separate.","inputs":{"scenario":10},"expected":0},
     {"id":"old-client","rule":"Keep retired product media out of the test.","inputs":{"scenario":11},"expected":0},
@@ -48,7 +48,7 @@
     {"id":"repair-phase","rule":"Keep EFI repair separate.","inputs":{"scenario":37},"expected":0},
     {"id":"core-phase","rule":"Never select a graphical recovery disc in a Core trial.","inputs":{"scenario":38},"expected":0},
     {"id":"online-phase","rule":"Require offline recovery.","inputs":{"scenario":39},"expected":0},
-    {"id":"usb-phase","rule":"Require an optical recovery disc.","inputs":{"scenario":40},"expected":0},
+    {"id":"usb-phase","rule":"Require an owner for Desktop USB recovery.","inputs":{"scenario":40},"expected":0},
     {"id":"gui-phase","rule":"Use the terminal command for rollback.","inputs":{"scenario":41},"expected":0},
     {"id":"guest-source","rule":"Check the optical source, occupied disk, CPU and read-only lower device from the guest.","inputs":{"scenario":42},"expected":1},
     {"id":"unknown-cpu","rule":"Reject unknown CPUs before sending guest commands.","inputs":{"scenario":43},"expected":0},
