@@ -6,6 +6,8 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Native tools
 
+The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` on the build host. Guests need no YAML library for these checks.
+
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
