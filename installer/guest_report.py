@@ -113,7 +113,7 @@ def observed_model(disk, devices, machine):
         return False
 
 
-def storage(sysfs, source=None, machine="unknown"):
+def storage(sysfs, source=None, machine="unknown", *, windows=False):
     try:
         disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name) and p.name != source]
         if len(disks) != 1:
@@ -126,7 +126,12 @@ def storage(sysfs, source=None, machine="unknown"):
         removable = number(disk / "removable")
         if readonly > 1 or removable > 1 or blocks % 2048:
             return Storage("unknown", bus)
-        if any((part / "partition").is_file() for part in disk.iterdir() if part.is_dir()):
+        # On dual-boot media partitions are expected, but they must never
+        # hide a read-only or removable target. Standard setup rejects all
+        # occupied disks first and keeps its existing advice.
+        if windows and (readonly or removable):
+            state = "readonly" if readonly else "removable"
+        elif any((part / "partition").is_file() for part in disk.iterdir() if part.is_dir()):
             state = "occupied"
         elif readonly:
             state = "readonly"
@@ -141,7 +146,16 @@ def storage(sysfs, source=None, machine="unknown"):
         return Storage("unknown")
 
 
-def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
+def media_kind(path=Path("/usr/lib/blasto-live/target-kind")):
+    value = path.read_bytes()
+    if value not in (b"blank\n", b"windows\n"):
+        raise ValueError("Unknown installer media")
+    return value[:-1].decode("ascii")
+
+
+def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
+    if kind not in ("blank", "windows"):
+        raise ValueError("Unknown installer media")
     cpu = observe("/usr/bin/dpkg", "--print-architecture")
     vm = observe("/usr/bin/systemd-detect-virt", "--vm")
     cpu = cpu if cpu in ARCHES else "unknown"
@@ -150,9 +164,10 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
     firmware = "uefi" if (sysfs / "firmware/efi").is_dir() else "unknown"
     mount = observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", live / "media")
     media, source = boot_device(mount, sysfs)
-    disk = storage(sysfs, source, machine=vm)
+    disk = storage(sysfs, source, machine=vm, windows=kind == "windows")
+    route = "windows" if kind == "windows" else profile
     action = subprocess.check_output(
-        [*policy, cpu, vm, firmware, media, profile, disk.state, str(disk.mib), str(disk.sector)],
+        [*policy, cpu, vm, firmware, media, route, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
     capacity = f"{disk.mib} MiB" if disk.mib else "unknown size"
     sector = f"{disk.sector} byte sectors" if disk.sector else "unknown sectors"
@@ -164,5 +179,6 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
         "Graphics | " + graphics(sysfs),
         "Network | " + drivers(sysfs, "net", NETWORK),
         action,
-        "Read-only observations. Disk contents and host compatibility remain unverified.",
+        ("Read-only observations. The Windows reservation and host compatibility remain unverified."
+         if kind == "windows" else "Read-only observations. Disk contents and host compatibility remain unverified."),
     ))
