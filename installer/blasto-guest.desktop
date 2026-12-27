@@ -2,7 +2,7 @@
 Type=Application
 Name=Blasto VM Check
 Comment=Check boot media, virtual disks and drivers before setup
-Exec=/usr/bin/blasto-guest --wait
+Exec=/usr/bin/blasto-guest --gui
 Icon=blasto-os
-Terminal=true
+Terminal=false
 Categories=System;Monitor;

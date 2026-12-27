@@ -8,8 +8,17 @@ sys.path.insert(0, "/usr/lib/blasto-live")
 from guest_report import media_kind, report
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--wait", action="store_true", help="Wait for Enter before closing a graphical terminal")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--gui", action="store_true", help="Open the live Desktop VM check")
+mode.add_argument("--wait", action="store_true", help="Wait for Enter before closing a graphical terminal")
 args = parser.parse_args()
+if args.gui:
+    try:
+        from guest_window import start
+        start()
+    except (ImportError, ValueError, RuntimeError, OSError):
+        sys.exit("Cannot open VM Check. Run blasto-guest in a live terminal instead.")
+    sys.exit(0)
 try:
     print(report(kind=media_kind()))
 except (OSError, ValueError, subprocess.SubprocessError):
