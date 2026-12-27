@@ -139,7 +139,7 @@ If the newest kernel fails, use the arrow keys during the four-second GRUB menu 
 
 ### Try one memory setting for a single boot
 
-The [amd64 Core measurements](RESULTS.md#memory-on-the-x86-64-console-edition) compare Linux transparent huge page settings. The default is unchanged. Use an isolated, installed **amd64 Core test VM** if you want to reproduce the one-boot check. A lower idle reading alone does not show how an application will perform.
+The [amd64 Core measurements](RESULTS.md#memory-on-the-x86-64-console-edition) compare Linux transparent huge page settings. The default is unchanged. We tried [a package upgrade and checkpoint restore under memory load](RESULTS.md#core-under-load-during-an-interrupted-upgrade) on both CPU families. An [accelerated x86-64 test](RESULTS.md#core-on-an-accelerated-x86-64-guest) also found a tradeoff between idle memory and allocation time. To test the setting yourself, use an isolated, installed **amd64 or ARM64 Core VM**. Check how your applications run as well as the idle reading.
 
 1. Check `cat /sys/kernel/mm/transparent_hugepage/enabled` and note the option in brackets. The tested preview starts with `[always]`.
 2. Restart. In the four-second GRUB menu, highlight the usual kernel and press **e**. Move to the line starting with `linux`. It can wrap across the screen. Press **Ctrl+E** to move to the end of that command. Append one space and `transparent_hugepage=never`. Leave the remaining commands alone. Press **Esc** to discard an uncertain edit.
