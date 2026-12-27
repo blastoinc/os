@@ -589,7 +589,7 @@ RUNNERS = {
         "scenario": span("common-license-case", 46),
     }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
-        "scenario": span("notice-review-case", 48),
+        "scenario": span("notice-review-case", 63),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
     "release-sources": ("os.release.sources.v1", {
         "scenario": span("source-review-case", 44),

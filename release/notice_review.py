@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 import inventory as inv
 from inventory import require
+import notice_groups
 import source_archive
 import source_review as review
 
@@ -120,7 +121,7 @@ def examine(binaries, todo, cache, fetch):
     return notices
 
 
-def compare(binaries, notices, inputs, candidate):
+def compare(binaries, notices, inputs, candidate, *, group=False):
     rows, distinct = [HEADER], set()
     direct = shared = 0
     for entry, (_, package, _) in sorted(binaries.entries.items()):
@@ -156,11 +157,13 @@ def compare(binaries, notices, inputs, candidate):
               "table_sha256": inv.sha(table)}
     candidate.mkdir()
     (candidate / "archive-notices.tsv").write_bytes(table)
+    if group:
+        result["groups"] = notice_groups.write(candidate, binaries, inputs, len(distinct))
     (candidate / "summary.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     return result
 
 
-def build(folders, indexes, output, cache, fetch):
+def build(folders, indexes, output, cache, fetch, *, group=False):
     require(indexes and output.parent.resolve() == output.parent and output.name not in ("", ".", ".."),
             "Provide signed indexes and a local report path")
     require(not os.path.lexists(output) and not output.is_relative_to(cache) and not cache.is_relative_to(output),
@@ -172,7 +175,7 @@ def build(folders, indexes, output, cache, fetch):
     notices = examine(binaries, plan(binaries), cache, fetch)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         candidate = Path(tmp) / "report"
-        summary = compare(binaries, notices, result, candidate)
+        summary = compare(binaries, notices, result, candidate, group=group)
         source_archive.publish(candidate, output)
     return summary
 
@@ -183,6 +186,8 @@ def main():
     parser.add_argument("--indexes", required=True, type=Path, help="Signed source and binary indexes")
     parser.add_argument("--cache", default=ROOT / "out/deb-cache", type=Path, help="Local Debian package cache")
     parser.add_argument("--output", required=True, type=Path, help="New local report directory")
+    parser.add_argument("--group", action="store_true",
+                        help="Also group identical notices and list direct and linked source versions for review")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--fetch", action="store_true", help="Download missing Debian packages for inspection")
     mode.add_argument("--offline", action="store_true", help="Use only previously cached packages")
@@ -191,7 +196,8 @@ def main():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     (ROOT / "out").mkdir(exist_ok=True)
-    summary = build(args.inventory, args.indexes, args.output.absolute(), args.cache.absolute(), args.fetch)
+    summary = build(args.inventory, args.indexes, args.output.absolute(), args.cache.absolute(), args.fetch,
+                    group=args.group)
     print(json.dumps(summary, sort_keys=True))
 
 
