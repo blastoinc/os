@@ -134,6 +134,8 @@ For the [nested test](#boot-desktop-inside-an-installed-desktop-with-kvm) choose
 
 Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
 
+[Core booted twice inside a software-emulated ARM64 machine](RESULTS.md#core-inside-an-emulated-arm64-machine). That test shows how the guest kernel handles KVM when QEMU supplies EL2. Keep physical ARM64 KVM results separate.
+
 For ARM64, select `arm64` and choose `tcg`, `kvm`, `desktop-kvm` or `nested-kvm` in the same manual workflow on `main`. The ordinary x86-64 checks must pass first. Only a digest of the generated Rust crosses to the [ARM64 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Arm64-Readme.md). The second checkout uses the same commit. No ISO, tool package or compiler output is uploaded.
 
 The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the job log.

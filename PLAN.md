@@ -272,7 +272,7 @@ A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need diffe
 - [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
 - [x] Open a [per-user libvirt session in Virtual Machine Manager](RESULTS.md#virtual-machine-manager-inside-desktop) on both installed Desktop guests. Start an isolated UEFI program in a nested software-emulated VM.
 - [x] Create a [complete Core guest in Virtual Machine Manager](RESULTS.md#running-core-inside-desktop) on both Desktop architectures by importing an installed disk. Check the graphical console, keyboard, storage and two offline boots under software emulation.
-- [ ] Confirm KVM boots on a Linux ARM64 host that exposes the device. [Nested hardware acceleration passed on x86-64 Linux](RESULTS.md#two-accelerated-desktop-boots-inside-desktop). Check it on ARM64 where available.
+- [ ] Confirm KVM boots on a native Linux ARM64 host that exposes the device. [Two nested Core starts passed with an emulated outer CPU](RESULTS.md#core-inside-an-emulated-arm64-machine). [Nested hardware acceleration passed on x86-64 Linux](RESULTS.md#two-accelerated-desktop-boots-inside-desktop). Check it on ARM64 where available.
 
 ## 7. Ordered AI checklist
 
