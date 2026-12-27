@@ -39,6 +39,10 @@ Check the guest CPU, hypervisor type, UEFI boot, live media, disk capacity, logi
 
 If the report shows `Graphics | efi-framebuffer`, Linux found the primary firmware display without a DRM card. Expect a fixed screen size. This line describes the kernel driver. Confirm that the Desktop is visible and that you can use the pointer and keyboard. Use the VM’s normal graphics adapter for resizing.
 
+On the dedicated [Windows dual-boot ISO](WINDOWS.md), the report looks for an existing partitioned disk in your test VM. If it suggests comparing the preview with the Windows wizard, check the start and size of both reserved partitions. The report cannot confirm the reservation. If you see no partitions, stop and check the VM disk attachment.
+
+The table below applies to **standard media for a fresh installation**.
+
 | Observation | What to check |
 | --- | --- |
 | No disk | Shut down and check that a controller and a new virtual disk are connected. Try NVMe for ARM64 if available. |
