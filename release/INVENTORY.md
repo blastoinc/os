@@ -179,6 +179,37 @@ For installer media, the checker compares the package database with the inventor
 
 A match covers the files supplied by `base-files`. Additional local texts, references in individual notices, separate boot components and the obligations for each work still require review. The supplied disk digest identifies the original build inventory. The checker hashes the ISO directly. It does not reconstruct the original build disk.
 
+### Check the live kernel and early drivers
+
+Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). Use trusted, standard Core and Desktop builds, their original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
+
+```bash
+scripts/boot-inputs "${common[@]}" --output out/boot-check \
+  --iso out/amd64/blasto-core-amd64.iso "${CORE_AMD64_SHA256:?}" \
+  --iso out/arm64/blasto-core-arm64.iso "${CORE_ARM64_SHA256:?}" \
+  --iso out/desktop-amd64/blasto-desktop-amd64.iso "${DESKTOP_AMD64_SHA256:?}" \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-{core,desktop}-{amd64,arm64}
+```
+
+To check one build, supply one `--iso` pair and the matching inventory. Leave CLI inventories out. The check runs offline. It repeats the signed source and binary checks, verifies each ISO hash and compares the package database on the live filesystem with its inventory. It reads the startup files without installing packages or loading drivers.
+
+- `boot-inputs.tsv` lists BusyBox, the kernel and every module from `modules/load` in load order. It gives the file size and SHA-256, package name and version, package archive SHA-256 and original member path. The module hashes identify the uncompressed bytes passed to Linux. Match the package and version to the source and linked source records in the same inventory.
+- `summary.json` records ISO, index and build identities, the kernel release, driver counts and digests of the table, initramfs, module list and local `live/init`. The [reader](early_files.py) checks the init script and BusyBox shell link separately from the Debian file count.
+
+Use a new output directory. Investigate a mismatch before proceeding. A match establishes the origin of these files. The report does not check every driver the hardware might need, prove that any module loaded, compare the generated GRUB executable with its inputs or cover every installer file. Keep the separate boot, source, licensing and signing checks.
+
+#### December 27 boot file comparison
+
+We checked the [private Core](../RESULTS.md#private-previews-with-a-disk-check-indicator) and [Desktop](../RESULTS.md#desktop-on-a-firmware-display) installation ISOs built with `blasto-hw` 0.6.1-1. Each live kernel matched the copy in the live root and the exact Debian kernel package. All four copies of BusyBox matched the pinned Debian archives. The module list and the bytes for each module agreed across the two editions of each CPU.
+
+| CPU | Live kernel | Early modules per ISO | Matched Debian files across both editions |
+| --- | --- | ---: | ---: |
+| amd64 | `6.12.122+deb13-amd64` | 47 | 98 |
+| arm64 | `6.12.122+deb13-arm64` | 46 | 96 |
+
+The additional x86-64 module was `vmw_pvscsi`. The [controller tests](../RESULTS.md#guest-storage-controllers) record the separate observations about what the guest could read. These 194 file comparisons count the copy on each ISO. There are no firmware packages or installation instructions in the report.
+
 ### December 26 preview check
 
 The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.

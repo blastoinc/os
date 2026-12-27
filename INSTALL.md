@@ -269,6 +269,19 @@ These commands attach no host USB devices. They do not qualify physical flash dr
 
 ## Test a storage controller
 
+### Check early SCSI media discovery
+
+Run this with the standard Core ISO and its checksum file. The [test](tests/early_scsi.py) uses the same kernel and initramfs extracted from that ISO. It passes them directly to QEMU and presents the ISO as the only drive, a read-only SCSI CD. It runs each CPU with two controllers, LSI SAS1068 and 53C895A. Each test stops once the kernel finds `/dev/sr0` and starts the live RAM overlay.
+
+```sh
+python3 tests/early_scsi.py amd64
+python3 tests/early_scsi.py arm64
+```
+
+Direct kernel loading isolates Linux driver support. Guest firmware must also recognize a controller to start from it. Check the [firmware and storage results](RESULTS.md#guest-storage-controllers) separately. Keep using the standard optical setup for VM trials. Passing this test grants no additional installer write permissions.
+
+### Check firmware and installed disks
+
 On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first and keep its verified GRUB package in the cache. For Desktop, build the matching Desktop ISO too. Leave each `.iso.sha256` file alongside its ISO. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.
 
 ```sh

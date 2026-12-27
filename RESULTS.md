@@ -491,7 +491,7 @@ This checks the offline tool in QEMU. It cannot show that a particular device lo
 
 ## Guest storage controllers
 
-The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
+The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
 
 | Emulated controller | amd64 | arm64 |
 | --- | --- | --- |
@@ -502,6 +502,21 @@ The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO
 | VMware PVSCSI | Read | **Unavailable** |
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
+
+### Seven disks and two SCSI optical drives
+
+On December 27, 2026 UTC, the seven-disk test booted the original [private Core ISOs](#private-previews-with-a-disk-check-indicator) with the standard optical drive. Each guest then read the 53C895A and SAS1068 test disks as well as its previously supported disks. The two LSI models used `sym53c8xx` and `mptsas`. We set a nonzero address on the SAS controller and a different one on its disk. The amd64 guest read seven labels and the arm64 guest read six. The latter reported the same unbound PVSCSI device. All 14 disk files kept their original SHA-256 hashes.
+
+The installer must also read its own disc **before** the full system is available. In a separate [early discovery test](INSTALL.md#check-early-scsi-media-discovery), we used each controller as the only optical drive, one at a time. Direct kernel loading bypassed the firmware's choice of boot device. With the original early drivers, Linux timed out waiting for the disc in all four tests. Adding the matching drivers let Linux read `/dev/sr0` and start the live overlay in each case.
+
+To check the [driver change](https://github.com/blastoinc/os/commit/7dcd665874f61f2e814dc87a1c469ca4f44663f8), we rebuilt the early archive from each Core filesystem and inserted it in a private test copy. The existing modules kept their order and contents. Both copies passed the two direct discovery tests and booted twice with the standard UEFI optical setup.
+
+| CPU | Increase in compressed early archive | SHA-256 of the rebuilt test ISO |
+| --- | ---: | --- |
+| amd64 | 93,027 bytes | `58019bbdae02b5a96a8727d3a1095667205750e9d36a66cc2907e9fc72f902e3` |
+| arm64 | 76,199 bytes | `796d734e224c06e0edaad6b36a08c31dc67ab20fee8399ba6eba6da809f62cdb` |
+
+**Keep the standard optical drive for boot.** With only an LSI optical device attached, OVMF and AAVMF both entered the firmware shell on both models. The Linux drivers load later. Neither these checks nor the separate disk label tests establish a writable installer target, a vendor VM result or physical support.
 
 ## Starting and recovering from a virtual disk
 

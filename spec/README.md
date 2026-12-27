@@ -36,6 +36,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
+| [Atheros USB firmware](hardware-ath9k.blastospec) | Check two firmware names against Debian main | Candidate, prepared folder or offline check |
 | [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
 | [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -46,7 +47,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Virtual Wi-Fi](virtual-wifi.blastospec) | Check the simulated radio pair and active peer inside one offline VM | Test environment accepted or refused |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
-| [Storage controller tests](vm-controllers.blastospec) | Select verified media and five disposable virtual disks | QEMU arguments or refusal |
+| [Early SCSI media](live-scsi.blastospec) | Load LSI drivers for optical startup and check media discovery | Verified Linux live overlay or refusal |
+| [Storage controller tests](vm-controllers.blastospec) | Select verified media and seven disposable virtual disks | QEMU arguments or refusal |
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
 | [VM hosting](vm-host.blastospec) | Check CPU families, QEMU and KVM access | Advice on testing acceleration or switching to emulation |
 | [VM network](vm-connection.blastospec) | Choose network access or refuse a launch | Arguments from the real launcher with a stand-in QEMU executable |
@@ -58,6 +60,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Nested Desktop boots](nested-kvm.blastospec) | Check two isolated KVM starts inside Desktop after connected package setup | Separate guest checks, stage order and refusal |
 | [Native Core installation](install-kvm.blastospec) | Run five offline setup, disk and recovery stages | Isolation, active KVM or refusal |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [Desktop EFI repair](install-desktop-efi.blastospec) | Test boot file repair on one offline Desktop VM with a matching ISO | Trial stages, drive selection and refusals |
 | [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical boot checks |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [Desktop startup](desktop-session.blastospec) | Stop automatic login from repeating after an X failure | Launcher result, private terminal input, unchanged owner logout and session log |
@@ -96,6 +99,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Offline comparison](preview-page.blastospec) | Check original ZIP and ISO digests for private transfers | Native download selector, archive reader, page generator and output checks |
+| [Early boot files](release-boot-inputs.blastospec) | Match live Linux, BusyBox and early drivers with Debian packages | Per-file SHA-256, archive paths and module order |
 | [Debian common licenses](release-common-licenses.blastospec) | Match common license texts and aliases to Debian base-files | Count verified names or refuse mismatched media |
 | [Debian package notices](release-notices.blastospec) | Compare saved notices to checked Debian packages | Count verified direct and shared references in the test inventory |
 | [Debian binary review](release-binaries.blastospec) | Match binary records, direct and linked sources and boot package hashes | Refusal, exact records, unresolved versions or a source-only report |
@@ -212,7 +216,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
 
-[os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 2 also checks complete reports, duplicate or missing evidence and an explicit unsupported result. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. A missing report always fails. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
+[os.live.scsi.v1](live-scsi.blastospec) checks early media support. Cases 0–8 run [module assembly](../live/modules.py) with simulated Debian metadata and compressed fixtures. Cases 9–22 check direct Linux startup with an isolated read-only SCSI disc. Cases 23–35 check the device and live overlay markers. Output 1 accepts a check and 0 refuses it. The [media test](../INSTALL.md#check-early-scsi-media-discovery) requires a real Core ISO.
+
+[os.vm.controllers.v1](vm-controllers.blastospec) checks the [controller test command](../tests/controller_probe.py) for each CPU. The [cases](../tests/controller_fixture.py) measure disk size and path checks, labels, ISO digest verification, attached controller models, read-only firmware, disposable writes and disconnected networking. Revision 3 requires separate results for the 53C895A and SAS1068 as well as the original five controllers. Missing or repeated evidence always fails. Output 0 means success, 1 means refusal and 2 records unavailable PVSCSI on the ARM64 kernel. Linux driver and filesystem checks require a separate [live boot](../DOWNLOADS.md#storage-controller-tests).
 
 ### Guest inventory
 
@@ -228,7 +234,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Wi-Fi firmware
 
-[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 1 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 2 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+
+[os.hardware.ath9k.v1](hardware-ath9k.blastospec) uses the next 25 scenarios in the same fixture. The two supported ath9k HTC requests select a candidate from the CPU-specific main index. The tests require a matching source, package and file and keep verification offline.
 
 ### Disk exports
 
@@ -269,6 +277,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 `os.live.boot.v1` revision 2 inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Core and Desktop each require two virtual CPUs on one TCG thread on both architectures. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
 ### Removable live media
+
+[os.install.desktop-efi.v1](install-desktop-efi.blastospec) revision 1 checks the [EFI drill](../RECOVERY.md) separately. The [fixture](../tests/desktop_efi_fixture.py) exercises the argument parser and intercepts the final QEMU launch before any virtual machine starts. Results are refusal (0), a Desktop sequence or command (1), and the original Core sequence (2). Only a separate end-to-end VM run demonstrates a working repair.
 
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
 
@@ -468,6 +478,10 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 ### Debian binary review
 
 [os.release.binaries.v1](release-binaries.blastospec) revision 1 checks the [binary and source index reader](../release/binary_review.py). The [fixture](../tests/binary_review_fixture.py) uses small Debian indexes and temporary inventories. Cases 0–21 exercise exact names, versions, source relationships, architectures, suite conflicts, sizes and digests. Cases 22–36 and 46–48 check early boot inputs, the local tool exception, duplicate records and shared architecture-independent packages. Cases 37–45 and 49 cover index integrity, a folded source field and a source-only run. Case 50 accepts a matching `Built-Using` field. Result 0 means refusal, 1 means all requested records matched, 2 preserves unresolved versions and 3 confirms that the optional binary check was omitted. These are test outcomes. The [real six-inventory exercise](../release/INVENTORY.md#december-26-preview-check) checks signed releases outside the fixture.
+
+### Debian startup files
+
+[os.release.boot-inputs.v1](release-boot-inputs.blastospec) revision 1 checks [the offline review](../release/boot_inputs.py) for the live kernel, BusyBox and early modules. The [fixture](../tests/boot_inputs_fixture.py) creates disposable Debian archives, an ext4 root, a package database, a compressed newc archive and XZ modules. It substitutes the signed index results and the initial ISO extraction. Other suites cover those inputs. Output counts verified Debian files. Zero means no report was published.
 
 ### Debian package notices
 

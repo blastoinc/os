@@ -1,0 +1,164 @@
+"""Trace the live kernel, BusyBox and early modules to authenticated Debian packages."""
+import argparse
+from email.parser import Parser
+import hashlib
+import json
+import lzma
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "release"))
+import inventory as inv
+from inventory import require
+import early_files
+import iso_review
+import preview
+import source_archive
+import source_review as review
+
+MIB = 1024 ** 2
+HEADER = "image\tfile\tbytes\tsha256\tpackage\tversion\tdeb_sha256\tpackage_file"
+
+
+def package_files(stream, kernel, files):
+    """Read only the requested regular archive members. Never install a package or load a module."""
+    found = {}
+    directory = f"usr/lib/modules/{kernel}/kernel/"
+    with tarfile.open(fileobj=stream, mode="r|") as data:
+        for item in data:
+            path = item.name.removeprefix("./")
+            if kernel is None and path == "usr/bin/busybox":
+                key = "bin/busybox"
+            elif kernel is not None and path == "boot/vmlinuz-" + kernel:
+                key = "vmlinuz"
+            elif kernel is not None and path.startswith(directory) and path.endswith(".ko.xz"):
+                name = Path(path).name.removesuffix(".ko.xz").replace("-", "_")
+                key = "modules/" + name + ".ko"
+                if key not in files:
+                    continue
+                require(re.fullmatch(r"[A-Za-z0-9_./+-]+", path) and
+                        not {"", ".", ".."}.intersection(path.split("/")), "Unexpected module path")
+            else:
+                continue
+            require(key in files and key not in found and item.type in (tarfile.REGTYPE, tarfile.AREGTYPE)
+                    and 0 < item.size <= 96 * MIB, f"Expected one regular archive member for {key}")
+            with data.extractfile(item) as handle:
+                body = handle.read()
+            if key.startswith("modules/"):
+                decoder = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=128 * MIB)
+                body = decoder.decompress(body, max_length=len(files[key]) + 1)
+                require(decoder.eof and not decoder.unused_data, f"Incomplete or oversized module {key}")
+            require(body == files[key], f"Live file differs from the Debian package for {key}")
+            found[key] = path
+    require(found.keys() == files.keys(), "Missing startup file in the Debian archive")
+    return found
+
+
+def compare_archive(binaries, cache, identity, kernel, files):
+    cpu, pkg, pin = binaries.entries[identity]
+    indexed, sha, size = binaries.archives[pkg.name, pkg.version, pkg.arch]
+    require(pkg == indexed and cpu == pkg.arch and (not pin or pin == sha) and
+            review.SHA.fullmatch(sha) and 0 < int(size) <= 256 * MIB, "Unexpected boot package record")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "input.deb"
+        shutil.copyfile(review.ordinary(cache / sha, int(size)), archive)
+        with archive.open("rb") as src:
+            require(archive.stat().st_size == int(size) and hashlib.file_digest(src, "sha256").hexdigest() == sha,
+                    f"Changed package for {pkg.name}")
+        control = Parser().parsestr(inv.capture("dpkg-deb", "--field", archive).decode())
+        require(not control.defects and inv.control_package(control, cpu) == pkg,
+                f"Unexpected control metadata for {pkg.name}")
+        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", archive], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE) as proc:
+            with proc.stdout as stream:
+                names = package_files(stream, kernel, files)
+                while stream.read(65536):
+                    pass
+            require(proc.wait(timeout=180) == 0, f"Incomplete archive for {pkg.name}")
+    return {key: (pkg.name, pkg.version, sha, name) for key, name in names.items()}
+
+
+def compare(label, path, checksum, binaries, cache, init):
+    cpu = label.split("-")[1]
+    disk = {k: v[1] for k, v in binaries.entries.items() if k[:2] == (label, "disk")}
+    kernels = [k for k in disk if re.fullmatch(r"linux-image-[0-9][0-9a-zA-Z.+~-]+-" + cpu, k[2])]
+    require(len(kernels) == 1, "Expected one installed kernel for " + cpu)
+    key = kernels[0]
+    kernel = key[2].removeprefix("linux-image-")
+    with iso_review.opened(path, checksum, label, disk.values()) as (image, folder):
+        linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()
+        require(linux == preview.read(image, "/boot/vmlinuz-" + kernel), "Kernel differs from the live root")
+        early, order = early_files.startup(folder / "initrd", init)
+        initrd_hash = preview.digest(folder / "initrd")
+
+    # Follow the actual insmod order, which can differ between architectures.
+    busybox = {"bin/busybox": early.pop("bin/busybox")}
+    parts = {"vmlinuz": linux, **early}
+    matches = compare_archive(binaries, cache, key, kernel, parts)
+    matches.update(compare_archive(binaries, cache, (label, "initramfs", "busybox-static"), None, busybox))
+    rows = ["\t".join((label, name, str(len(body)), inv.sha(body), *matches[name]))
+            for name, body in {**busybox, **parts}.items()]
+    details = {"iso_sha256": checksum, "kernel": kernel, "initrd_sha256": initrd_hash,
+               "load_sha256": inv.sha(order), "modules": len(early)}
+    return rows, details
+
+
+def build(folders, indexes, cache, args, output):
+    require(indexes and cache.is_dir() and cache.resolve() == cache, "Use signed indexes and a local cache")
+    require(output.parent.resolve() == output.parent and output.name not in ("", ".", "..")
+            and not os.path.lexists(output) and not output.is_relative_to(cache), "Choose a new report directory")
+    binaries = review.BinaryReview()
+    with tempfile.TemporaryDirectory() as tmp:
+        inputs = review.collect(folders, indexes, Path(tmp) / "review", binaries)
+        require(review.exit_code(inputs) == 0, "Resolve missing Debian packages before checking boot files")
+    images = iso_review.media(inputs["images"], args)
+    require(images and images.keys() == inputs["images"].keys(), "Use Core or Desktop inventories only")
+    init = (ROOT / "live/init").read_bytes()
+    rows, results = [HEADER], {}
+    for label, (path, checksum) in sorted(images.items()):
+        lines, details = compare(label, path, checksum, binaries, cache, init)
+        rows.extend(lines)
+        results[label] = {**inputs["images"][label], **details}
+    table = ("\n".join(rows) + "\n").encode("ascii")
+    summary = {"format": 1, "images": results, "indexes": inputs["indexes"], "init_sha256": inv.sha(init),
+               "records": len(rows) - 1, "table_sha256": inv.sha(table), "qualification": "review required"}
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        candidate = Path(tmp) / "report"
+        candidate.mkdir()
+        (candidate / "boot-inputs.tsv").write_bytes(table)
+        (candidate / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+        source_archive.publish(candidate, output)
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inventory", nargs="+", type=Path, help="Trusted local Core or Desktop inventories")
+    parser.add_argument("--indexes", type=Path, required=True, help="Saved signed Debian indexes")
+    parser.add_argument("--cache", type=Path, default=ROOT / "out/deb-cache", help="Debian package cache")
+    parser.add_argument("--iso", nargs=2, metavar=("PATH", "SHA256"), action="append", required=True,
+                        help="One standard ISO and its known checksum per inventory")
+    parser.add_argument("--output", required=True, type=Path, help="New local report directory")
+    args = parser.parse_args()
+    if not os.geteuid():
+        parser.error("Use an unprivileged build account")
+    os.umask(0o077)
+    summary = build([p.absolute() for p in args.inventory], args.indexes, args.cache.absolute(),
+                    args.iso, args.output.absolute())
+    print(f"Matched {summary['records']} Debian startup files on {len(summary['images'])} images. "
+          "Distribution review is still required.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, EOFError, lzma.LZMAError,
+            tarfile.TarError, subprocess.SubprocessError) as error:
+        sys.exit(f"Boot file check stopped. {error}")

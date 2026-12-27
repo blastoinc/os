@@ -1,14 +1,14 @@
 {
   "version": 2,
   "operation": "os.vm.controllers.v1",
-  "revision": 2,
-  "purpose": "Attach only the verified Core ISO and five temporary QEMU storage fixtures in a dedicated offline test.",
+  "revision": 3,
+  "purpose": "Attach only the verified Core ISO and seven temporary QEMU storage fixtures in a dedicated offline test.",
   "inputs": {
-    "scenario": {"min":0,"max":26,"unit":"controller-case"}
+    "scenario": {"min":0,"max":32,"unit":"controller-case"}
   },
   "output": {"min":0,"max":2,"unit":"controller-result"},
   "examples": [
-    {"id":"complete","rule":"Create one isolated guest with five disposable controller models and optical media.","inputs":{"scenario":0},"expected":0},
+    {"id":"complete","rule":"Create one isolated guest with seven disposable controller models and optical media.","inputs":{"scenario":0},"expected":0},
     {"id":"iso-missing","rule":"Require a matching Core ISO.","inputs":{"scenario":1},"expected":1},
     {"id":"iso-changed","rule":"Reject altered ISO data.","inputs":{"scenario":2},"expected":1},
     {"id":"bad-hash","rule":"Refuse a checksum naming the wrong release.","inputs":{"scenario":3},"expected":1},
@@ -34,6 +34,12 @@
     {"id":"extra","rule":"Reject a repeated support claim.","inputs":{"scenario":23},"expected":1},
     {"id":"malformed","rule":"Reject incomplete controller observations.","inputs":{"scenario":24},"expected":1},
     {"id":"unknown","rule":"Reject an unexpected controller.","inputs":{"scenario":25},"expected":1},
-    {"id":"wrong-state","rule":"Reject unsupported result tags.","inputs":{"scenario":26},"expected":1}
+    {"id":"wrong-state","rule":"Reject unsupported result tags.","inputs":{"scenario":26},"expected":1},
+    {"id":"lsi-required","rule":"Require a separate observation for the 53C895A disk.","inputs":{"scenario":27},"expected":1},
+    {"id":"sas-required","rule":"Require a separate observation for the SAS1068 disk.","inputs":{"scenario":28},"expected":1},
+    {"id":"lsi-unsupported","rule":"Reject an unsupported 53C895A report on either CPU.","inputs":{"scenario":29},"expected":1},
+    {"id":"sas-unsupported","rule":"Reject an unsupported SAS1068 report on either CPU.","inputs":{"scenario":30},"expected":1},
+    {"id":"lsi-duplicate","rule":"Reject a second observation for the 53C895A disk.","inputs":{"scenario":31},"expected":1},
+    {"id":"sas-duplicate","rule":"Reject a second observation for the SAS1068 disk.","inputs":{"scenario":32},"expected":1}
   ]
 }

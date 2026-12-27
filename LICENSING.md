@@ -14,6 +14,8 @@ Cross-check exact binary versions, package architectures, live boot pins and lin
 
 For a [review by notice and source](release/INVENTORY.md#group-notices-for-a-human-review), group identical notice text across editions and use the separate source table to find components referenced only through build fields. Check every package that shares a notice before distributing it.
 
+Compare the [live kernel, BusyBox and early drivers](release/INVENTORY.md#check-the-live-kernel-and-early-drivers) with the original Debian packages for each installer ISO. Review the generated UEFI program, remaining installer files and local modifications separately.
+
 Check the [common license files](release/INVENTORY.md#check-common-license-files) on standard installer media and in CLI inventories against the corresponding Debian `base-files` package. Preserve the original texts and confirm that every reference in a notice resolves to the applicable terms.
 
 Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to check exact source versions and obtain signed index references for the files to preserve. Use the [source archive check](release/INVENTORY.md#preserve-debian-source-files) to collect and verify Debian files against those indexes. A current mirror may retire a package. Keep a verified copy of all required source, including local code, instead of relying on future mirror availability.

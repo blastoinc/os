@@ -153,11 +153,14 @@ The [repair service](installer/efi.py) checks the paired partitions, the root ma
 
 An existing loader is left untouched, even if it is broken. The inspection cannot establish the integrity of an existing binary or kernel. Unexpected paths, an old fixed menu, an inconsistent volume or a missing fallback directory require separate recovery. This operation cannot repartition a disk, repair damaged FAT structures, replace a firmware boot entry or enable Secure Boot.
 
-To reproduce on a new test disk after building the matching Core ISO, run the following command once per CPU in a separate [test directory](INSTALL.md#reproduce-the-checks).
+Build the matching ISO first. Choose the command for your edition and run it in a separate [test directory](INSTALL.md#reproduce-the-checks) with no existing test disk. Substitute `arm64` for `amd64` to test the other CPU.
 
 ```sh
 python3 tests/install-vm.py amd64 --efi-repair --timeout 4800
+python3 tests/install-vm.py amd64 --profile desktop --gui --efi-repair --timeout 4800
 ```
+
+Desktop uses the same optical image for installation and repair. Omit `--gui` to install from a terminal. The drill creates a new 8 GiB VirtIO disk, checks the ISO and its checksum before setup and between stages, then verifies both disk boots with the optical disc detached. Repair runs in a live terminal with no network adapter. Keep this drill separate from automatic checkpoint recovery.
 
 The [guest exercise](tests/installed-efi) saves the original loader in the disposable account, then removes that one file from the test EFI partition. It requires QEMU, the tagged test disk and the expected mounts. It checks cancellation, repair, a second request that preserves the new file, and boot without the ISO. It also compares the menu, mount table and package database hashes and checks markers on the root and home subvolumes.
 

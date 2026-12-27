@@ -204,7 +204,7 @@ python3 tests/controller_probe.py amd64
 python3 tests/controller_probe.py arm64
 ```
 
-Each QEMU guest boots its verified optical image with five labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
+Each QEMU guest boots its verified optical image with seven labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
 
 | Model in QEMU | Expected Linux driver |
 | --- | --- |
@@ -212,9 +212,11 @@ Each QEMU guest boots its verified optical image with five labeled 24 MiB test d
 | VirtIO SCSI | `virtio_scsi` |
 | NVMe | `nvme` |
 | SATA | `ahci` |
+| LSI 53C895A | `sym53c8xx` |
+| LSI SAS1068 | `mptsas` |
 | VMware PVSCSI | `vmw_pvscsi` on amd64. Unavailable on this arm64 kernel. |
 
-See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. For separate [firmware, installation and rollback checks](INSTALL.md#test-a-storage-controller), try QEMU NVMe or VirtIO SCSI on either CPU. The reference UEFI firmware stopped at the shell on arm64 AHCI and amd64 PVSCSI. These combinations remain unavailable to the installer test.
+The emulated SAS controller and its disk have distinct nonzero addresses. Boot the guest from the normal optical device. These tests read the additional disks after Linux starts. See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. For separate [firmware, installation and rollback checks](INSTALL.md#test-a-storage-controller), try QEMU NVMe or VirtIO SCSI on either CPU. The reference UEFI firmware stopped at the shell on arm64 AHCI and amd64 PVSCSI. These combinations remain unavailable to the installer test.
 
 ## Virtual Ethernet tests
 
