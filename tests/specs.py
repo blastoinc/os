@@ -26,6 +26,7 @@ import tool_upgrade_fixture
 import virtual_wifi_fixture
 import arm_host
 import arm_host_fixture
+import arm_dispatch_fixture
 import readonly_reports
 import common_catalog_fixture
 import outage_fixture
@@ -387,6 +388,11 @@ RUNNERS = {
     "native-execution": ("os.build.native-execution.v1", {
         "scenario": span("launch-case", 10),
     }, span("launch-result", 1), lambda run, v: run("native-execution", v["scenario"])),
+    "arm-dispatch": ("os.build.arm-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
+    }, span("dispatch-route", 8), lambda run, v: run(
+        "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
@@ -806,6 +812,8 @@ def measure(path, target, *, launches=None):
             return common_guest_fixture.measure(target, *args)
         if tool == "native-execution":
             return arm_host_fixture.launches(*args, target)
+        if tool == "arm-dispatch":
+            return arm_dispatch_fixture.measure(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":

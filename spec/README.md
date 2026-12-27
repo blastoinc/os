@@ -529,6 +529,13 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Blasto guest package sources
 
+[os.build.arm-dispatch.v1](arm-dispatch.blastospec) revision 1 checks how the [manual CI workflow](../.github/workflows/ci.yml) selects the native compiler check and guest tests. The [fixture](../tests/arm_dispatch_fixture.py) reads the actual conditions. It checks all seven ARM guest steps independently of the job condition. It never starts a job or runs shell commands.
+
+- Event 0 means a manual run, 1 a push and 2 a pull request.
+- Ref 0 means main, 1 another branch, 2 a tag and 3 a pull request merge ref. CPU 0 is amd64 and 1 is arm64.
+- Modes 0–7 follow the workflow choices in order from `simulate` to `nested-kvm`.
+- Results 0–3 mean no native or guest job, refusal outside main, native tools alone, or a guest selection on the x86-64 runner. Result 4 selects the native ARM64 build and two emulated boots. Results 5–8 add Core, pressure, Desktop or nested KVM tests, respectively. A selected step still needs an actual successful run.
+
 [os.build.native-arm.v1](native-arm.blastospec) revision 4 tests the [ARM64 host checks](../tests/arm_host.py) with [temporary files](../tests/arm_host_fixture.py). Cases 41–58 remove the generated Rust or the ARM64 executable for each of nine additional tools. Zero means refused and one means ready to run. The fixture never launches a synthetic executable.
 
 [os.build.native-execution.v1](native-execution.blastospec) revision 1 tests how the runner counts direct launches. A test event must name the full path to a required binary under the build output directory. Passing that path to a shell or to QEMU does not count. The tests cover the architecture, directory, event, path representation, multiple programs and separate operations. Zero means incomplete and one means every required command was observed. The [manual ARM64 test](../VM-HOST.md#arm64-on-github) also requires independently matched compiler output, real ARM64 programs and all measured answers to pass.
