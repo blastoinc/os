@@ -572,6 +572,31 @@ On each Desktop ISO we repeated the [input, display and sound test](BUILD.md#tes
 
 The four installation tests above used the same verified ISO bytes. Both Desktop guests recovered with their own [Desktop ISO](#one-desktop-iso-for-setup-and-recovery). The Core guests used their original Core ISO. These builds remain unsigned and private. The checksums identify the test inputs and cannot authenticate a publisher. The separate Windows kits are excluded.
 
+### Cancellations and disks the installer refused
+
+The read-only preview can report **no partitions** on a disk that still contains data. To test that case we put a single nonzero byte at the very end of a 4 GiB virtual disk. The live check offered a preview. After confirmation the installer checked the disk, reported 95% as its last completed interval and refused to partition it. **The final byte remained intact on both CPUs.**
+
+On December 27, 2026 UTC we started a fresh Core guest for each row on each architecture with the [private Core ISOs](#private-previews-with-a-disk-check-indicator). The [amd64 observations](evidence/amd64/disk-decisions.csv) and [ARM64 observations](evidence/arm64/disk-decisions.csv) cover 16 starts and 18 temporary disks. Both CPUs gave the following results.
+
+| Test disk | Live guest advice | Installer result |
+| --- | --- | --- |
+| Empty 4 GiB, cancelled at the prompt | Preview | Cancelled before the full disk check |
+| 4 GiB with one byte at the end | Preview | Found data during the full disk check and stopped |
+| One existing partition | Occupied | Refused at preview |
+| Two disks, one containing data | Multiple | Refused at preview |
+| Read-only disk | Read-only | Refused at preview |
+| 4,096-byte logical sectors | Unsupported sectors | Refused at preview |
+| 4,095 MiB | Too small | Refused at preview |
+| 131,073 MiB | Too large | Refused at preview |
+
+Each offline VM used QEMU software emulation, two virtual CPUs, 2,560 MiB of RAM, fresh UEFI variables, a read-only virtual CD and new sparse VirtIO test disks. QEMU presented each drive with 4,096-byte physical sectors. The logical size was 512 bytes except in the 4,096-byte test. Capacity was 4 GiB per disk unless specified. All disks used the [normal installation path](INSTALL.md#inspect-a-vm-before-setup).
+
+We used a [test launcher](https://github.com/blastoinc/os/blob/685e0d70a84295428f9612aa92ff6f1d590a0064/tests/install-vm.py) with a local harness that attached temporary raw files in place of its usual QCOW2 target. The two-disk test included a second drive with the same final-byte marker. The existing partition test used an MBR with a single 4 MiB partition.
+
+We checked the advice in `blasto-guest`, ran `blasto-install --preview` and then tried `blasto-install --preview-account` in each disposable VM. We closed the input stream without confirming, except on the synthetic final-byte disk. No personal or physical disk was attached. Immediately before shutdown we read QEMU's block statistics for every target. QEMU recorded no writes, failed or invalid write attempts, or discards. After shutdown `qemu-img compare -s` matched each disk with its independently prepared reference.
+
+The CSV records one row per disk. `highest_progress` gives the largest completed 5% interval and is zero if the scan never began. Read totals include the guest's other disk reads. A cancelled prompt returns success without installing. These checks cover refusal and cancellation. They leave [Windows dual boot](#windows-dual-boot-fixture), successful installations and other VM products to separate tests.
+
 ## Windows dual-boot fixture
 
 ### Windows partition reservation
