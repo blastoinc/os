@@ -11,9 +11,8 @@ fi
 if [ -f "$1" ] && [ -t 0 ]; then
     printf '\n%s\n' 'Blasto OS could not start the desktop.'
     printf '%s\n' 'Check ~/desktop.log for details.' \
-        'For a display problem, restart and choose Basic graphics.' \
-        'On the standard Desktop ISO, choose the second entry.' \
-        'On an installed disk, choose the last entry in the Linux menu.' \
+        'Check the virtual display adapter with the VM powered off.' \
+        'If the boot menu offers Basic graphics, try it for one boot.' \
         'Press Enter to retry this desktop session.'
     IFS= read -r reply
 fi

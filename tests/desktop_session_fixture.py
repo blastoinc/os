@@ -26,7 +26,7 @@ def finish(proc, terminal, response):
         output += part
         assert len(output) <= 2048
     if output:
-        assert b"Basic graphics" in output and b"standard Desktop ISO" in output
+        assert b"If the boot menu offers Basic graphics" in output and b"powered off" in output
         assert output.endswith(RETRY) and output.count(RETRY) == 1
         # Once the prompt appears the helper must stay in the foreground
         # until the user responds. A message followed by exit is not enough.

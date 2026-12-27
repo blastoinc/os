@@ -53,6 +53,10 @@ For a [host qualification](docs/VM-TRIALS.md) report, include the guest check, V
 
 ## Use graphical or terminal setup
 
+If the graphical session fails to start on an automatic login, the live session pauses. When you can see the console, press **Enter** for one more attempt. After a successful start, check `~/desktop.log` for the earlier error. Keep the log private. An installed system with password login ends a failed session and asks you to sign in again.
+
+If the display is frozen, a retry prompt may be invisible. Shut down the VM before changing its virtual display adapter. If the boot menu offers **Basic graphics**, try it for one boot.
+
 To change the resolution inside the VM, open **Monitor** from the LXQt menu or run `lxqt-config-monitor` from a terminal in the desktop session. Choose a mode listed for your screen. Give the desktop time to redraw before starting setup. If dragging the VM window leaves the guest at its original size, check the guest resolution separately. We [tested changes inside LXQt](RESULTS.md#changing-resolution-in-lxqt) on both QEMU targets.
 
 The graphical installer adjusts to the space available in the VM. At 800 × 600 it uses a smaller sidebar. On narrower displays it drops the artwork. Use Tab and Shift+Tab to move between controls. Use the arrow keys to change a product selection. If the text needs more room, scroll through the details before continuing. The action buttons stay at the bottom of the window.
