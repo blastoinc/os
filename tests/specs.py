@@ -13,6 +13,7 @@ import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
+import guest_display_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -291,6 +292,9 @@ RUNNERS = {
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-guest-display": ("os.install.guest-display.v1", {
+        "scenario": span("display-tree", 23),
+    }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
     "install-guest-model": ("os.install.guest-model.v1", {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
@@ -695,6 +699,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "guest-display":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_display_fixture.measure(target, policy, *args)
         if tool == "guest-model":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure_model(target, policy, *args)
