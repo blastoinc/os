@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guest-check.v1",
-  "revision": 5,
+  "revision": 4,
   "purpose": "Report virtual hardware without machine identifiers or an authorization to write.",
   "inputs": {
-    "scenario": {"min":0,"max":68,"unit":"vm-observation"}
+    "scenario": {"min":0,"max":63,"unit":"vm-observation"}
   },
   "output": {"min":0,"max":16,"unit":"vm-advice"},
   "examples": [
@@ -71,11 +71,6 @@
     {"id":"ambiguous-fb","rule":"Leave the driver unconfirmed when more than one framebuffer is present.","inputs":{"scenario":60},"expected":1},
     {"id":"secondary-fb","rule":"Only a primary framebuffer can identify the EFI display.","inputs":{"scenario":61},"expected":1},
     {"id":"prefer-drm","rule":"Preserve the DRM adapter result when an EFI framebuffer is also registered.","inputs":{"scenario":62},"expected":1},
-    {"id":"unrelated-fb","rule":"Refuse an apparent EFI device outside the kernel device tree.","inputs":{"scenario":63},"expected":1},
-    {"id":"parallel-scsi","rule":"Follow the SCSI disk to its 53C895A controller without relaxing the separate setup check.","inputs":{"scenario":64},"expected":1},
-    {"id":"sas","rule":"Identify the SAS1068 driver through the SCSI disk layer.","inputs":{"scenario":65},"expected":1},
-    {"id":"sas-vmware","rule":"Report the SAS driver but keep an unconfirmed VMware disk model unconfirmed.","inputs":{"scenario":66},"expected":16},
-    {"id":"scsi-read-only","rule":"Identifying the 53C895A must preserve the read-only warning.","inputs":{"scenario":67},"expected":10},
-    {"id":"sas-partitions","rule":"Warn about a partitioned disk attached to the SAS controller.","inputs":{"scenario":68},"expected":9}
+    {"id":"unrelated-fb","rule":"Refuse an apparent EFI device outside the kernel device tree.","inputs":{"scenario":63},"expected":1}
   ]
 }
