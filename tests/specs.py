@@ -89,6 +89,7 @@ import windows_kit_fixture
 import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
+import live_graphics_fixture
 import desktop_resize_fixture
 import desktop_restore_fixture
 import desktop_frame_fixture
@@ -264,10 +265,10 @@ RUNNERS = {
         "scenario": span("activation-case", 23),
     }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
-        "scenario": span("efi-case", 31),
+        "scenario": span("efi-case", 36),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
     "kernel-menu": ("os.kernel.menu.v1", {
-        "scenario": span("menu-case", 22),
+        "scenario": span("menu-case", 39),
     }, span("menu-state", 4), lambda run, v: run("kernel-menu", v["scenario"])),
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
@@ -507,6 +508,9 @@ RUNNERS = {
     "live-resize": ("os.live.resize.v1", {
         "scenario": span("resize-case", 37),
     }, span("display-verified", 1), lambda run, v: run("desktop-resize", v["scenario"])),
+    "live-graphics": ("os.live.graphics.v1", {
+        "scenario": span("graphics-case", 11),
+    }, span("live-boot-kind", 2), lambda run, v: run("live-graphics", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 63),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
@@ -753,6 +757,8 @@ def measure(path, target, *, launches=None):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-resize":
             return desktop_resize_fixture.measure(*args)
+        if tool == "live-graphics":
+            return live_graphics_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":

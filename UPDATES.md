@@ -25,6 +25,8 @@ New Btrfs installations use the standard Debian kernel packages. Keep the archit
 
 The installed [Debian hooks](recovery/kernel-hook) check the matching kernel, module index and initramfs with the correct Btrfs driver. The [menu writer](recovery/bootmenu.py) orders the available versions with Debian's package version comparison. It requires a complete running kernel, refuses its removal and replaces `/boot/blasto.cfg` atomically. The EFI loader reads that menu from the active root each boot. This update path applies to new installations using the hooks. Earlier fixed-kernel previews need a fresh test install.
 
+When `/usr/bin/startlxqt` is present, the new menu writer adds one [Basic graphics entry](INSTALL.md#if-the-desktop-stays-blank) after the normal kernel list. It reuses the newest complete kernel pair and leaves previous versions in their usual order. Console installations keep the existing format. The menu writer comes with Blasto OS. A Debian kernel update by itself does not add this feature to older preview installations.
+
 After an update compare the menu with `uname -r` on the next boot. Confirm the new kernel and desktop are healthy before removing an old kernel. Keep at least one working fallback. A failed hook can leave a partially configured package or a changed initramfs even if the menu stays unchanged. Follow the [fallback and recovery steps](RECOVERY.md#installed-kernel-fallback) if boot fails.
 
 ## Refreshing build inputs

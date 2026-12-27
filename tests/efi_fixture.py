@@ -54,7 +54,15 @@ def measure(arch, run, scenario):
             write(root / f"boot/vmlinuz-{name}", "kernel")
             write(root / f"boot/initrd.img-{name}", "initrd")
             write(root / f"usr/lib/modules/{name}/modules.dep", "modules")
-        menu = bootmenu.render(uuid, arch, [kernel, prior])
+        menu = bootmenu.render(uuid, arch, [kernel, prior], desktop=scenario >= 32)
+        if scenario == 33:
+            menu = menu.replace(" nomodeset", "")
+        elif scenario == 34:
+            menu = menu.replace("menu v2", "menu v9")
+        elif scenario == 35:
+            menu = menu.replace("menu v2", "menu v1")
+        elif scenario == 36:
+            (root / f"boot/initrd.img-{kernel}").unlink()
         if scenario == 20:
             menu += "extra\n"
         write(root / "boot/blasto.cfg", menu)

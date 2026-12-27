@@ -66,12 +66,17 @@ def exercise(arch, scenario, *, prefix):
         event, requested, running = "postinst", new, old
         image = root / "boot" / ("vmlinuz-" + new)
         initrd = root / "boot" / ("initrd.img-" + new)
-        if scenario == 0:
+        desktop = scenario >= 23
+        if desktop:
+            write(root / "usr/bin/startlxqt", "# Desktop\n")
+            # Existing version 1 menus stay readable even on a Desktop installation.
+            assert bootmenu.recorded(initial, root_id, old) == [old]
+        if scenario in (0, 23):
             image.unlink()
             event, requested = "setup", old
-        elif scenario == 2:
+        elif scenario in (2, 25):
             event = "initrd"
-        elif scenario == 3:
+        elif scenario in (3, 27):
             initrd.unlink()
         elif scenario == 4:
             initrd.write_text("no matching Btrfs support")
@@ -88,7 +93,7 @@ def exercise(arch, scenario, *, prefix):
             (root / "boot" / ("vmlinuz-" + old)).unlink()
         elif scenario == 10:
             event, requested = "prerm", old
-        elif scenario in (11, 12):
+        elif scenario in (11, 12, 26):
             running = new
             event, requested = ("prerm" if scenario == 11 else "postrm"), old
             if scenario == 12:
@@ -128,6 +133,44 @@ def exercise(arch, scenario, *, prefix):
         before = checkpoints.boot_files(root, running)
         for name in names:
             assert f"boot/initrd.img-{name}" in before and f"boot/vmlinuz-{name}" in before
+        program = config.read_text()
+        normal = bootmenu.render(root_id, arch, names)
+        if desktop:
+            assert program.startswith("# Blasto kernel menu v2 " + arch + "\n")
+            assert program.splitlines()[1:4] == ["set default=0", "set timeout_style=menu", "set timeout=4"]
+            # Check every ordinary entry before the extra entry. The latter must reuse the default pair.
+            lines = program.splitlines()
+            assert lines[1:-4] == normal.splitlines()[1:] and program.count("nomodeset") == 1
+            assert lines[-4:] == [f"menuentry 'Blasto OS  |  Basic graphics  |  Linux {names[0]}' {{",
+                                  lines[6] + " nomodeset", lines[7], "}"]
+            if scenario >= 28:
+                other = names[1]
+                without = "\n".join(lines[:-4]) + "\n"
+                last = "\n".join(lines[-4:]) + "\n"
+                altered = (
+                    program.replace("menu v2", "menu v1"),
+                    program.replace("menu v2", "menu v3"),
+                    program.replace(" nomodeset", ""),
+                    program + last,
+                    without + last.replace(names[0], other),
+                    without + last.replace("initrd.img-" + names[0], "initrd.img-" + other),
+                    program.replace("systemd.gpt_auto=0", "systemd.gpt_auto=0 nomodeset", 1),
+                    program.replace("set default=0", "set default=2"),
+                    without + last.replace(root_id, "00000000-1111-2222-3333-444444444444"),
+                    without,
+                    program.replace(" nomodeset", " nomodeset quiet"),
+                    program.replace("Basic graphics", "Default"),
+                )[scenario - 28]
+                assert altered != program
+                config.write_text(altered)
+                try:
+                    checkpoints.boot_files(root, running)
+                except Refused:
+                    return 4
+                raise AssertionError("Changed Desktop entry accepted")
+        else:
+            assert program == normal and program.startswith("# Blasto kernel menu v1 " + arch + "\n")
+            assert "nomodeset" not in program and program.count("menuentry ") == len(names)
         if scenario in (19, 20, 21):
             if scenario == 19:
                 initrd.write_text(secrets.token_hex(16))

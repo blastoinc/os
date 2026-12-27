@@ -173,6 +173,8 @@ The build requires locked accounts and an empty sudo group. It creates a new hom
 
 Inspect signed build inputs, additional files, package scripts and the release inventory separately. The ID scan checks the literal machine ID bytes. It cannot certify that every identifier or credential is absent. The original build VM, seed and logs remain private. Direct VM exports still require separate preparation.
 
+The standard Desktop ISO includes a [basic graphics option](INSTALL.md#if-the-desktop-stays-blank). The [GRUB configuration](live/boot_config.py) keeps normal graphics first with a five-second timeout. To test it, boot the same ISO twice without a target disk. First let the menu time out. Then choose basic graphics. Check the kernel command line, LXQt, pointer, keyboard and audio each time. Only the second boot should contain `nomodeset`. Record the virtual adapter, driver and resolution. Core and the Windows installer retain their direct startup.
+
 ### Rebuild the ISO from a local guest
 
 Use a freshly provisioned, powered-off Core or Desktop VM. The [offline copy](live/clean.py) resets known build state. It cannot identify arbitrary files added by a user or a package. **Never use a personal disk. Keep generated images local.** Follow the [distribution checklist](LICENSING.md) before any release.

@@ -125,6 +125,10 @@ This is a VM interruption test. It leaves physical disk caches, power-loss prote
 
 ## Installed kernel fallback
 
+For a blank screen, first try the [Basic graphics entry](INSTALL.md#if-the-desktop-stays-blank) at the bottom of the new Desktop menu. It uses the same kernel and initramfs as the normal default and adds `nomodeset` for this start. An older kernel is a separate choice.
+
+Keep the ISO used for installation. New recovery media can read both the original menu and the updated Desktop format. Earlier media may reject a checkpoint that contains the new entry. A menu format error is a reason to stop and check the media version. Leave the saved configuration and checkpoint records intact.
+
 On an installed guest with multiple kernels, press an arrow key during the four-second GRUB menu, select the previously working Linux version and press Enter. This affects one boot. Confirm the running version with `uname -r`. A kernel choice leaves the current userspace and package database in place. If the system is still broken, boot the matching Core ISO and follow [offline recovery](INSTALL.md#restore-a-checkpoint). Use media at least as new as the installed recovery tools.
 
 Each new checkpoint covers the generated menu, the installed filesystem identifier and the kernel, initramfs and module dependency index for **every listed kernel**. Recovery verifies these files before activation. New recovery media also recognize the original fixed-kernel manifests. The FAT EFI partition still needs separate protection. The [update guide](UPDATES.md#debian-kernel-updates) describes the Debian hooks and their limits.
