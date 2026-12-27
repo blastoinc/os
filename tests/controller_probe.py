@@ -12,7 +12,7 @@ from boot import boot
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.environ.get("QEMU_SHARE", "/usr/share"))
-DEVICES = ("VIRTIO", "SCSI", "NVME", "SATA", "PVSCSI")
+DEVICES = ("VIRTIO", "SCSI", "NVME", "SATA", "LSI", "SAS", "PVSCSI")
 SIZE = 24 * 1024 * 1024
 
 
@@ -81,9 +81,14 @@ def command(arch, media, work, share, qmp):
         args += ["-device", "ich9-ahci,id=ahci"]
     sata = "ide.1" if arch == "amd64" else "ahci.0"
     args += ["-device", "virtio-scsi-pci,id=vscsi",
+             "-device", "lsi53c895a,id=lsi",
+             "-device", "mptsas1068,id=sas,sas_address=0x5000000000000001",
              "-device", "pvscsi,id=pv"]
     devices = {"VIRTIO": "virtio-blk-pci", "SCSI": "scsi-hd,bus=vscsi.0", "NVME": "nvme",
-               "SATA": "ide-hd,bus=" + sata, "PVSCSI": "scsi-hd,bus=pv.0"}
+               "SATA": "ide-hd,bus=" + sata, "LSI": "scsi-hd,bus=lsi.0",
+               # Use a distinct nonzero WWN so the emulated SAS adapter can address its disk.
+               "SAS": "scsi-hd,bus=sas.0,channel=0,scsi-id=1,lun=0,wwn=0x5000000000000101",
+               "PVSCSI": "scsi-hd,bus=pv.0"}
     for name in DEVICES:
         path = work / (name + ".raw")
         require(path.stat().st_size == SIZE, "Unexpected test disk size")
@@ -112,7 +117,7 @@ def main():
             args.arch, media, work, SHARE, fd))
         missing = validate(args.arch, report.read_bytes().splitlines())
         require(inventory(work) == before, "A test filesystem changed")
-        print(f"Verified {len(DEVICES) - len(missing)} drivers and all five unchanged images on {args.arch}")
+        print(f"Verified {len(DEVICES) - len(missing)} drivers and all {len(DEVICES)} unchanged images on {args.arch}")
         if missing:
             print("Unsupported controller on this kernel", ", ".join(missing))
 

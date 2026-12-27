@@ -1,0 +1,4 @@
+#!/bin/bash
+# Compare trusted local builds with cached, authenticated Debian packages offline.
+set -euo pipefail
+exec python3 -I "$(dirname "$0")/../release/boot_inputs.py" "$@"

@@ -224,6 +224,20 @@ On December 27, 2026 UTC, we extracted the [Core](#private-previews-with-a-disk-
 
 The [amd64](evidence/amd64/usb-controllers.csv) and [arm64](evidence/arm64/usb-controllers.csv) records include elapsed time, the ISO and ZIP hashes and the base revision of the test runner. A local copy of that revision substituted the controller on the existing USB bus and read the PCI and USB attributes in sysfs. The link rates describe the negotiated connection. They do not measure file transfer speeds. These tests cover startup. Installation, physical removable media and the controllers in commercial VMs require separate checks.
 
+### Three USB controller models
+
+On December 27, 2026 UTC, the [controller selection test](BUILD.md#boot-the-iso-from-emulated-usb-storage) passed **24 of 24 offline boots**. For each row, we started both Core and Desktop twice on amd64 and twice on arm64. We used the same four preview ISOs as in the [previous test](#two-more-usb-controllers). These are fresh starts, independent of the earlier 16.
+
+| Controller | PCI ID | Class | Driver | USB link | Core boots | Desktop boots |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `usb-ehci` | `8086:24cd` | `0x0c0320` | `ehci-pci` | 480 Mbit/s | 4/4 | 4/4 |
+| `nec-usb-xhci` | `1033:0194` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+| `qemu-xhci` | `1b36:000d` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+
+The [test runner](https://github.com/blastoinc/os/commit/1bb290ffae5a1cbef910b029605664f8a4c5ec81) traced the live drive back to its controller in each guest. Every drive used `usb-storage`. Each guest started from read-only media with fresh UEFI variables, no other drive and no network adapter. We checked the transcript hash, controller observation, offline startup markers and elapsed time for every boot.
+
+The [amd64](evidence/amd64/usb-model-boots.csv) and [arm64](evidence/arm64/usb-model-boots.csv) rows identify the exact ISO and ZIP. Elapsed time includes the automated live checks. The link rate describes the emulated bus. Physical drives, hubs and commercial hypervisors still need their own tests.
+
 ### Installation from emulated USB
 
 On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
@@ -477,7 +491,7 @@ This checks the offline tool in QEMU. It cannot show that a particular device lo
 
 ## Guest storage controllers
 
-The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
+The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
 
 | Emulated controller | amd64 | arm64 |
 | --- | --- | --- |
@@ -488,6 +502,21 @@ The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO
 | VMware PVSCSI | Read | **Unavailable** |
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
+
+### Seven disks and two SCSI optical drives
+
+On December 27, 2026 UTC, the seven-disk test booted the original [private Core ISOs](#private-previews-with-a-disk-check-indicator) with the standard optical drive. Each guest then read the 53C895A and SAS1068 test disks as well as its previously supported disks. The two LSI models used `sym53c8xx` and `mptsas`. We set a nonzero address on the SAS controller and a different one on its disk. The amd64 guest read seven labels and the arm64 guest read six. The latter reported the same unbound PVSCSI device. All 14 disk files kept their original SHA-256 hashes.
+
+The installer must also read its own disc **before** the full system is available. In a separate [early discovery test](INSTALL.md#check-early-scsi-media-discovery), we used each controller as the only optical drive, one at a time. Direct kernel loading bypassed the firmware's choice of boot device. With the original early drivers, Linux timed out waiting for the disc in all four tests. Adding the matching drivers let Linux read `/dev/sr0` and start the live overlay in each case.
+
+To check the [driver change](https://github.com/blastoinc/os/commit/7dcd665874f61f2e814dc87a1c469ca4f44663f8), we rebuilt the early archive from each Core filesystem and inserted it in a private test copy. The existing modules kept their order and contents. Both copies passed the two direct discovery tests and booted twice with the standard UEFI optical setup.
+
+| CPU | Increase in compressed early archive | SHA-256 of the rebuilt test ISO |
+| --- | ---: | --- |
+| amd64 | 93,027 bytes | `58019bbdae02b5a96a8727d3a1095667205750e9d36a66cc2907e9fc72f902e3` |
+| arm64 | 76,199 bytes | `796d734e224c06e0edaad6b36a08c31dc67ab20fee8399ba6eba6da809f62cdb` |
+
+**Keep the standard optical drive for boot.** With only an LSI optical device attached, OVMF and AAVMF both entered the firmware shell on both models. The Linux drivers load later. Neither these checks nor the separate disk label tests establish a writable installer target, a vendor VM result or physical support.
 
 ## Starting and recovering from a virtual disk
 

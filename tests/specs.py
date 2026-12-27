@@ -54,6 +54,7 @@ from vm_fixture import connection
 import container_fixture
 import docker_recovery_fixture
 import controller_fixture
+import early_scsi_fixture
 import vm_power_fixture
 import ethernet_fixture
 import branding
@@ -67,6 +68,7 @@ import inventory_fixture
 import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
+import boot_inputs_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -92,6 +94,7 @@ import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_resize_fixture
 import desktop_restore_fixture
+import desktop_efi_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
@@ -459,8 +462,11 @@ RUNNERS = {
     "vm-ethernet": ("os.vm.ethernet.v1", {
         "scenario": span("ethernet-case", 20),
     }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
+    "live-scsi": ("os.live.scsi.v1", {
+        "scenario": span("early-scsi-case", 35),
+    }, span("early-scsi-result", 1), lambda run, v: run("early-scsi", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
-        "scenario": span("controller-case", 26),
+        "scenario": span("controller-case", 32),
     }, span("controller-result", 2), lambda run, v: run("controllers", v["scenario"])),
     "vm-manifest": ("os.vm.manifest.v1", {
         "scenario": span("manifest-case", 38),
@@ -536,6 +542,9 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-desktop-efi": ("os.install.desktop-efi.v1", {
+        "scenario": span("desktop-efi-case", 55),
+    }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
@@ -568,7 +577,7 @@ RUNNERS = {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
-        "scenario": span("removable-case", 22),
+        "scenario": span("removable-case", 63),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
     "release-index": ("os.release.index.v1", {
         "scenario": span("catalog-case", 38),
@@ -588,11 +597,14 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-boot-inputs": ("os.release.boot-inputs.v1", {
+        "scenario": span("startup-file-case", 49),
+    }, span("startup-file-count", 5), lambda run, v: run("boot-inputs", v["scenario"])),
     "release-common-licenses": ("os.release.common-licenses.v1", {
         "scenario": span("common-license-case", 46),
     }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
-        "scenario": span("notice-review-case", 48),
+        "scenario": span("notice-review-case", 63),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
     "release-sources": ("os.release.sources.v1", {
         "scenario": span("source-review-case", 44),
@@ -738,6 +750,8 @@ def measure(path, target, *, launches=None):
             return ethernet_fixture.measure(target, *args)
         if tool == "docker-recovery":
             return docker_recovery_fixture.measure(target, *args)
+        if tool == "early-scsi":
+            return early_scsi_fixture.measure(target, *args)
         if tool == "controllers":
             return controller_fixture.measure(target, *args)
         if tool == "manifest":
@@ -770,6 +784,8 @@ def measure(path, target, *, launches=None):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "desktop-efi":
+            return desktop_efi_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
         if tool == "install-usb":
@@ -818,6 +834,8 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "boot-inputs":
+            return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
             return common_licenses_fixture.measure(target, *args)
         if tool == "notice-review":

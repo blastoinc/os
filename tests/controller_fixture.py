@@ -24,6 +24,15 @@ def report(arch, case):
         lines[1] = b"BLASTO_CONTROLLER UNKNOWN"
     elif case == 26:
         lines[1] = b"BLASTO_CONTROLLER_UNKNOWN SCSI"
+    elif case in (27, 28, 29, 30, 31, 32):
+        name = b"LSI" if case % 2 else b"SAS"
+        line = b"BLASTO_CONTROLLER " + name
+        if case <= 28:
+            lines.remove(line)
+        elif case <= 30:
+            lines[lines.index(line)] = b"BLASTO_CONTROLLER_UNSUPPORTED " + name
+        else:
+            lines.append(line)
     try:
         missing = probe.validate(arch, lines)
     except ValueError:
@@ -102,13 +111,15 @@ def measure(arch, case):
         assert args[0] == ("qemu-system-x86_64" if arch == "amd64" else "qemu-system-aarch64")
         assert args.count("-nic") == 1 and args[args.index("-nic")+1] == "none" and "-netdev" not in args
         drives = [args[i+1] for i, word in enumerate(args) if word == "-drive"]
-        assert len(drives) == 8 and variables.read_bytes() == b"template"
+        assert len(drives) == 10 and variables.read_bytes() == b"template"
         assert drives[0] == f"if=pflash,format=raw,readonly=on,file={root/code}"
         assert drives[1] == f"if=pflash,format=raw,file={variables}"
         assert drives[2] == "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + str(iso).replace(",", ",,")
-        for name, model in zip(("VIRTIO", "SCSI", "NVME", "SATA", "PVSCSI"),
-                               ("virtio-blk-pci", "scsi-hd,bus=vscsi.0", "nvme", "ide-hd", "scsi-hd,bus=pv.0"),
-                               strict=True):
+        assert args.count("lsi53c895a,id=lsi") == 1
+        assert args.count("mptsas1068,id=sas,sas_address=0x5000000000000001") == 1
+        models = ("virtio-blk-pci", "scsi-hd,bus=vscsi.0", "nvme", "ide-hd", "scsi-hd,bus=lsi.0",
+                  "scsi-hd,bus=sas.0,channel=0,scsi-id=1,lun=0,wwn=0x5000000000000101", "scsi-hd,bus=pv.0")
+        for name, model in zip(("VIRTIO", "SCSI", "NVME", "SATA", "LSI", "SAS", "PVSCSI"), models, strict=True):
             assert f"if=none,id={name},format=raw,snapshot=on,file={work}/{name}.raw" in drives
             assert sum(a.startswith(model + ",") and a.endswith("serial=BST-" + name) for a in args) == 1
         return 0

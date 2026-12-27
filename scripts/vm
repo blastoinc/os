@@ -6,6 +6,12 @@ mode=${2:?choose provision, offline, isolated, live, live-usb, live-kvm or live-
 cpu=max
 if [[ $mode == live-devices ]]; then
     [[ $# == 3 || ($# == 4 && $4 == ramfb) ]] || exit 2
+elif [[ $mode == live-usb ]]; then
+    [[ $# == 2 || $# == 3 ]] || exit 2
+    case ${3-qemu-xhci} in
+        qemu-xhci|nec-usb-xhci|usb-ehci) usb_controller=${3-qemu-xhci} ;;
+        *) exit 2 ;;
+    esac
 elif (( $# > 2 )); then
     [[ $mode == live && $# == 3 ]] || exit 2
     cpu=$(python3 -IS tests/live_cpu.py "$arch" "$3")
@@ -76,7 +82,7 @@ case "$mode" in
         if [[ $mode == live-usb ]]; then
             # Attach the ISO itself as a read-only removable device. Never
             # expose a host USB controller or a physical disk to this test.
-            storage=(-device qemu-xhci,id=controller
+            storage=(-device "$usb_controller,id=controller"
                      -drive "if=none,id=stick,format=raw,readonly=on,file=$medium"
                      -device usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1)
         else

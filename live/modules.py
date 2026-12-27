@@ -44,7 +44,9 @@ for entry in ("loop squashfs overlay isofs crc32c_generic ext4 virtio_pci virtio
               "scsi_mod sr_mod sd_mod ahci nvme hv_vmbus hv_storvsc "
               "xhci_pci usbhid hid_generic usb_storage uas").split():
     visit(entry)
-for entry in ("vmw_pvscsi", "mptspi", "mpt3sas", "ata_piix", "ehci_pci", "ohci_pci"):
+# Fusion MPT SAS and the older 53C895A need separate drivers before the
+# root filesystem can supply any additional Debian kernel modules.
+for entry in ("vmw_pvscsi", "mptspi", "mpt3sas", "ata_piix", "ehci_pci", "ohci_pci", "mptsas", "sym53c8xx"):
     if entry in files:
         visit(entry)
 

@@ -11,12 +11,14 @@ test "$(dpkg --print-architecture)" = "${arch:?}"
 # A label proves the kernel and udev read the filesystem through that controller.
 # Confirm the loaded driver through its sysfs ancestry, independently of /dev name.
 probed=()
-for label in VIRTIO SCSI NVME SATA PVSCSI; do
+for label in VIRTIO SCSI NVME SATA LSI SAS PVSCSI; do
     case $label in
         VIRTIO) expected=virtio_blk ;;
         SCSI) expected=virtio_scsi ;;
         NVME) expected=nvme ;;
         SATA) expected=ahci ;;
+        LSI) expected=sym53c8xx ;;
+        SAS) expected=mptsas ;;
         PVSCSI) expected=vmw_pvscsi ;;
     esac
     link="/dev/disk/by-label/BST-$label"
