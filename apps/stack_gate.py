@@ -3,7 +3,7 @@ import subprocess
 
 from stack import require
 
-SERVICES = ("Blasto Core with safety checks, Admin, Bots, Pulse, Vibe, "
+SERVICES = ("Blasto Core, Admin, Bots, Pulse, Vibe, "
             "Command Center and shared billing setup")
 
 
