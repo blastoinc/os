@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.desktop.session.v1",
+  "revision": 1,
+  "purpose": "Stop automatic tty1 login from continually relaunching a failed display. Keep ordinary owner login and successful session exit unchanged.",
+  "inputs": {
+    "scenario": {"min":0,"max":11,"unit":"desktop-login-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"desktop-login-result"},
+  "examples": [
+    {"id":"live-exit","rule":"Close a normal live session without waiting for input.","inputs":{"scenario":0},"expected":1},
+    {"id":"owner-exit","rule":"Close a normal owner session without waiting for input.","inputs":{"scenario":1},"expected":1},
+    {"id":"live-no-screen","rule":"Hold tty1 for Enter when the automatic live desktop cannot start.","inputs":{"scenario":2},"expected":2},
+    {"id":"owner-no-screen","rule":"Close a failed password login immediately even on a terminal.","inputs":{"scenario":3},"expected":0},
+    {"id":"launch-error","rule":"Offer help when the desktop launcher fails with a different nonzero status.","inputs":{"scenario":4},"expected":2},
+    {"id":"input-ended","rule":"End the live failure prompt cleanly at end of input.","inputs":{"scenario":5},"expected":2},
+    {"id":"no-terminal","rule":"Never prompt on redirected input.","inputs":{"scenario":6},"expected":0},
+    {"id":"missing-log","rule":"Wait for input if the live session could not open its log.","inputs":{"scenario":7},"expected":2},
+    {"id":"owner-log","rule":"Close the failed owner login if the log cannot be opened.","inputs":{"scenario":8},"expected":0},
+    {"id":"arguments","rule":"Do not start X without the drop-in path.","inputs":{"scenario":9},"expected":0},
+    {"id":"extra-argument","rule":"Reject an unexpected extra argument before starting X.","inputs":{"scenario":10},"expected":0},
+    {"id":"literal","rule":"Treat the retry response only as input, never as a shell command.","inputs":{"scenario":11},"expected":2}
+  ]
+}

@@ -13,10 +13,14 @@ import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
+import guest_display_fixture
 import guest_report_fixture
+import guest_window_fixture
+import guest_windows_fixture
 import guest_audit_fixture
 import storage_fixture
 import network_fixture
+import installed_ethernet_fixture
 import online_upgrade_fixture
 import tool_upgrade_fixture
 import virtual_wifi_fixture
@@ -57,6 +61,7 @@ import docker_recovery_fixture
 import controller_fixture
 import early_scsi_fixture
 import vm_power_fixture
+import desktop_session_fixture
 import ethernet_fixture
 import branding
 import exports
@@ -70,6 +75,8 @@ import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
 import boot_inputs_fixture
+import uefi_rebuild_fixture
+import installer_files_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -84,6 +91,7 @@ import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
 import install_usb_fixture
+import first_use_fixture
 import kvm_fixture
 import install_kvm_fixture
 import desktop_kvm_fixture
@@ -95,6 +103,7 @@ import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_video_fixture
 import desktop_resize_fixture
+import desktop_kernel_fixture
 import desktop_restore_fixture
 import desktop_efi_fixture
 import desktop_frame_fixture
@@ -281,6 +290,15 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-window": ("os.install.guest-window.v1", {
+        "scenario": span("guest-window-case", 35),
+    }, span("guest-window-heading", 9), lambda run, v: run("guest-window", v["scenario"])),
+    "install-guest-windows": ("os.install.guest-windows.v1", {
+        "scenario": span("guest-windows-case", 39),
+    }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-guest-display": ("os.install.guest-display.v1", {
+        "scenario": span("display-tree", 23),
+    }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
     "install-guest-model": ("os.install.guest-model.v1", {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
@@ -373,6 +391,9 @@ RUNNERS = {
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
     }, span("outage-result", 2), lambda run, v: run("product-outage", v["scenario"])),
+    "installed-ethernet": ("os.vm.installed-ethernet.v1", {
+        "scenario": span("adapter-case", 53),
+    }, span("adapter-result", 3), lambda run, v: run("installed-ethernet", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
         "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
@@ -404,6 +425,9 @@ RUNNERS = {
     "live-clean": ("os.live.clean.v1", {
         "scenario": span("clean-case", 63),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
+    "desktop-session": ("os.desktop.session.v1", {
+        "scenario": span("desktop-login-case", 11),
+    }, span("desktop-login-result", 2), lambda run, v: run("desktop-session", v["scenario"])),
     "desktop-vm-power": ("os.desktop.vm-power.v1", {
         "scenario": span("vm-power-case", 25),
     }, span("vm-power-defaults", 1), lambda run, v: run("vm-power", v["scenario"])),
@@ -553,9 +577,18 @@ RUNNERS = {
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
     }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
+    "install-desktop-kernel-menu": ("os.install.desktop-kernel-menu.v1", {
+        "scenario": span("kernel-menu-case", 27),
+    }, span("kernel-menu-selection", 1), lambda run, v: run("desktop-kernel-menu", v["scenario"])),
+    "install-desktop-kernel": ("os.install.desktop-kernel.v1", {
+        "scenario": span("desktop-kernel-case", 57),
+    }, span("kernel-path", 2), lambda run, v: run("desktop-kernel", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
+    "install-first-use": ("os.install.first-use.v1", {
+        "scenario": span("first-use-case", 63),
+    }, span("first-use-path", 2), lambda run, v: run("first-use", v["scenario"])),
     "install-usb": ("os.install.usb.v1", {
         "scenario": span("install-usb-case", 35),
     }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
@@ -605,6 +638,12 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-installer-files": ("os.release.installer-files.v1", {
+        "scenario": span("installer-files-case", 34),
+    }, span("installer-files-match", 1), lambda run, v: run("installer-files", v["scenario"])),
+    "release-uefi-rebuild": ("os.release.uefi-rebuild.v1", {
+        "scenario": span("uefi-rebuild-case", 25),
+    }, span("uefi-reproduced", 1), lambda run, v: run("uefi-rebuild", v["scenario"])),
     "release-boot-inputs": ("os.release.boot-inputs.v1", {
         "scenario": span("startup-file-case", 49),
     }, span("startup-file-count", 5), lambda run, v: run("boot-inputs", v["scenario"])),
@@ -673,6 +712,15 @@ def measure(path, target, *, launches=None):
             return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-window":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_window_fixture.measure(target, policy, *args)
+        if tool == "guest-windows":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "guest-display":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_display_fixture.measure(target, policy, *args)
         if tool == "guest-model":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure_model(target, policy, *args)
@@ -754,6 +802,8 @@ def measure(path, target, *, launches=None):
             return virtual_wifi_fixture.measure(target, *args)
         if tool == "product-outage":
             return outage_fixture.measure(target, *args)
+        if tool == "installed-ethernet":
+            return installed_ethernet_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
@@ -766,6 +816,8 @@ def measure(path, target, *, launches=None):
             return controller_fixture.measure(target, *args)
         if tool == "manifest":
             return manifest_fixture.measure(target, *args)
+        if tool == "desktop-session":
+            return desktop_session_fixture.measure(target, *args)
         if tool == "vm-power":
             return vm_power_fixture.measure(target, *args)
         if tool == "vm":
@@ -798,8 +850,14 @@ def measure(path, target, *, launches=None):
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)
+        if tool == "desktop-kernel-menu":
+            return desktop_kernel_fixture.measure_menu(target, *args)
+        if tool == "desktop-kernel":
+            return desktop_kernel_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
+        if tool == "first-use":
+            return first_use_fixture.measure(target, *args)
         if tool == "install-usb":
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
@@ -846,6 +904,10 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "installer-files":
+            return installer_files_fixture.measure(target, *args)
+        if tool == "uefi-rebuild":
+            return uefi_rebuild_fixture.measure(target, *args)
         if tool == "boot-inputs":
             return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
