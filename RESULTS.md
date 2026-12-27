@@ -213,6 +213,31 @@ UEFI started GRUB from the same ISO format used for optical boot. Both the initi
 
 The temporary sessions above cover USB boot. The [installation tests](#installation-from-emulated-usb) below add a separate target disk.
 
+### Two more USB controllers
+
+On December 27, 2026 UTC, we extracted the [Core](#private-previews-with-a-disk-check-indicator) and [Desktop](#desktop-on-a-firmware-display) ISOs from the verified private ZIPs. We booted each ISO twice per controller with fresh firmware variables, a read-only USB disk, no other drive and no network adapter. All 16 starts passed the offline live checks. We verified the kernel path from the boot disk through the USB storage interface to its PCI controller in every guest.
+
+| QEMU device | PCI ID | Linux controller driver | Storage driver | Reported link | Boots per CPU |
+| --- | --- | --- | --- | ---: | ---: |
+| `usb-ehci` | `8086:24cd` | `ehci-pci` | `usb-storage` | 480 Mbit/s | 4 |
+| `nec-usb-xhci` | `1033:0194` | `xhci_hcd` | `usb-storage` | 5000 Mbit/s | 4 |
+
+The [amd64](evidence/amd64/usb-controllers.csv) and [arm64](evidence/arm64/usb-controllers.csv) records include elapsed time, the ISO and ZIP hashes and the base revision of the test runner. A local copy of that revision substituted the controller on the existing USB bus and read the PCI and USB attributes in sysfs. The link rates describe the negotiated connection. They do not measure file transfer speeds. These tests cover startup. Installation, physical removable media and the controllers in commercial VMs require separate checks.
+
+### Three USB controller models
+
+On December 27, 2026 UTC, the [controller selection test](BUILD.md#boot-the-iso-from-emulated-usb-storage) passed **24 of 24 offline boots**. For each row, we started both Core and Desktop twice on amd64 and twice on arm64. We used the same four preview ISOs as in the [previous test](#two-more-usb-controllers). These are fresh starts, independent of the earlier 16.
+
+| Controller | PCI ID | Class | Driver | USB link | Core boots | Desktop boots |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `usb-ehci` | `8086:24cd` | `0x0c0320` | `ehci-pci` | 480 Mbit/s | 4/4 | 4/4 |
+| `nec-usb-xhci` | `1033:0194` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+| `qemu-xhci` | `1b36:000d` | `0x0c0330` | `xhci_hcd` | 5,000 Mbit/s | 4/4 | 4/4 |
+
+The [test runner](https://github.com/blastoinc/os/commit/1bb290ffae5a1cbef910b029605664f8a4c5ec81) traced the live drive back to its controller in each guest. Every drive used `usb-storage`. Each guest started from read-only media with fresh UEFI variables, no other drive and no network adapter. We checked the transcript hash, controller observation, offline startup markers and elapsed time for every boot.
+
+The [amd64](evidence/amd64/usb-model-boots.csv) and [arm64](evidence/arm64/usb-model-boots.csv) rows identify the exact ISO and ZIP. Elapsed time includes the automated live checks. The link rate describes the emulated bus. Physical drives, hubs and commercial hypervisors still need their own tests.
+
 ### Installation from emulated USB
 
 On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
@@ -255,6 +280,34 @@ On the first return to 1280 × 800 on each CPU, the input check passed while the
 At all six accepted stages the GTK root and the QEMU frame agreed on the resolution. We inspected each captured screen. The USB tablet clicked into a GTK field, the keyboard entered the test word and Enter submitted it. The guest also played two tones through PipeWire. We checked both channels in the recording after each shutdown.
 
 These results cover guest-selected resolution changes in QEMU. Automatic resizing when dragging a host window, other hypervisors and physical display changes remain open.
+
+### Desktop on a firmware display
+
+On December 27, 2026 UTC, we tested [two Debian Desktop builds](https://github.com/blastoinc/os/commit/3326a9272fbd481827a8e5332723d1af2052fece) in offline QEMU guests. Both reached LXQt with a fixed 800 × 600 UEFI display. An earlier build had reached the console but failed to start Xorg on that device. The only package added to the earlier Desktop previews was `xserver-xorg-video-fbdev`. Core users can keep the [earlier console images](#private-previews-with-a-disk-check-indicator).
+
+| CPU | Optical boots | ZIP size | Files checked | ISO SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| amd64 | 2 | 759.6 MiB | 472 | `2b8e2aba15467a19e4aae697cf382b2d45122ebe8d190f0f57954b16f3d8d44b` |
+| arm64 | 2 | 765.8 MiB | 472 | `17e087fe3a7586a2a211e98fd9a8578a47292ae0628beb4f9102f8b8ff6416a6` |
+
+| Private archive | ZIP SHA-256 |
+| --- | --- |
+| `blasto-desktop-amd64-preview.zip` | `d6677060d488f5fe2f9727d3247f4810315e641aa4c5cf1308ffe4c8fb373602` |
+| `blasto-desktop-arm64-preview.zip` | `fab3a3af869d5d1076a4fa613878ed1cba12025c53f2350624b7ee7beacc1fff` |
+
+We verified each entry against the archive's checksum list, excluding the list itself. These are [unsigned private previews](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). The hashes identify the exact test media. They cannot authenticate the publisher.
+
+| Emulated display | What we saw on both architectures |
+| --- | --- |
+| [RAM framebuffer](BUILD.md#test-the-firmware-display) | The active local account could use the primary EFI framebuffer without joining the video group. Xorg used fbdev and `blasto-guest` reported `efi-framebuffer`. USB typing, clicking and both audio channels passed at the fixed size. |
+| [VirtIO GPU](BUILD.md#change-the-display-while-lxqt-is-running) | LXQt changed from 1280 × 800 to 800 × 600 and back. USB input worked at each size. Stereo playback passed. |
+| Bochs PCI display | Xorg used modesetting at 1280 × 800. The kernel driver and guest report both identified `bochs-drm`. |
+
+For each CPU we used two new 24 GiB NVMe disks, one per display path under test. We completed graphical setup, signed in from disk, restored the Btrfs checkpoint using the same Desktop ISO and signed in again. Common Apps appeared once after each login. All four disks passed consistency checks. For the fixed display, a local extension to the test runner also verified the driver's identity, the active session and access to the display at each of the four stages. The other two installations used the usual VirtIO GPU.
+
+Separate, paired [Windows test kits](#paired-windows-kits) also passed on both CPUs. In six stages per guest, the test verified that all changed clusters stayed inside the two Blasto partitions. Each guest started an EFI test program twice and started Blasto before and after recovery. The fixture used a test NTFS volume and an EFI sample in place of Windows. No physical disk was attached. The Windows kits remain private.
+
+**Graphics limitation.** On amd64, the QEMU `vmware-svga` model reached a console. Its driver reported an unsupported hypervisor and missing pitch lock. LXQt failed to start. A separate temporary boot menu with `nomodeset` for one boot reached LXQt at 1280 × 800 using fbdev. Input and sound worked. Its kernel, initial RAM filesystem and compressed filesystem matched the preview. The ZIPs above have the original menu. This experiment does not establish support for VMware, Parallels, Hyper-V, 3D graphics or physical displays.
 
 ### First live input test
 
@@ -438,7 +491,7 @@ This checks the offline tool in QEMU. It cannot show that a particular device lo
 
 ## Guest storage controllers
 
-The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
+The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO on each QEMU architecture with five labeled scratch disks and no network. It checked each visible filesystem label against its Linux driver in sysfs. All ten source disk hashes matched after shutdown.
 
 | Emulated controller | amd64 | arm64 |
 | --- | --- | --- |
@@ -449,6 +502,21 @@ The [controller test](DOWNLOADS.md#storage-controller-tests) booted the Core ISO
 | VMware PVSCSI | Read | **Unavailable** |
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
+
+### Seven disks and two SCSI optical drives
+
+On December 27, 2026 UTC, the seven-disk test booted the original [private Core ISOs](#private-previews-with-a-disk-check-indicator) with the standard optical drive. Each guest then read the 53C895A and SAS1068 test disks as well as its previously supported disks. The two LSI models used `sym53c8xx` and `mptsas`. We set a nonzero address on the SAS controller and a different one on its disk. The amd64 guest read seven labels and the arm64 guest read six. The latter reported the same unbound PVSCSI device. All 14 disk files kept their original SHA-256 hashes.
+
+The installer must also read its own disc **before** the full system is available. In a separate [early discovery test](INSTALL.md#check-early-scsi-media-discovery), we used each controller as the only optical drive, one at a time. Direct kernel loading bypassed the firmware's choice of boot device. With the original early drivers, Linux timed out waiting for the disc in all four tests. Adding the matching drivers let Linux read `/dev/sr0` and start the live overlay in each case.
+
+To check the [driver change](https://github.com/blastoinc/os/commit/7dcd665874f61f2e814dc87a1c469ca4f44663f8), we rebuilt the early archive from each Core filesystem and inserted it in a private test copy. The existing modules kept their order and contents. Both copies passed the two direct discovery tests and booted twice with the standard UEFI optical setup.
+
+| CPU | Increase in compressed early archive | SHA-256 of the rebuilt test ISO |
+| --- | ---: | --- |
+| amd64 | 93,027 bytes | `58019bbdae02b5a96a8727d3a1095667205750e9d36a66cc2907e9fc72f902e3` |
+| arm64 | 76,199 bytes | `796d734e224c06e0edaad6b36a08c31dc67ab20fee8399ba6eba6da809f62cdb` |
+
+**Keep the standard optical drive for boot.** With only an LSI optical device attached, OVMF and AAVMF both entered the firmware shell on both models. The Linux drivers load later. Neither these checks nor the separate disk label tests establish a writable installer target, a vendor VM result or physical support.
 
 ## Starting and recovering from a virtual disk
 
@@ -971,6 +1039,19 @@ On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) 
 
 The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
 
+#### Trial plan selection in Firefox
+
+We replayed copies of the public signup pages, scripts and fallback catalog in headless Firefox ESR `153.9.0esr-1~deb13u1` on each [live Desktop](#desktop-on-a-firmware-display). Each guest used a local web server, a clean browser profile, no external network and a policy that blocked form submissions. A test script checked the six options, the selected plan and the trial duration in both the heading and the terms.
+
+| Page | Selection in the captured page | With the captured catalog | After changing only the test catalog |
+| --- | --- | ---: | ---: |
+| General signup | Pulse | 14 days | 9 days |
+| Vibe | Vibe | 14 days | 9 days |
+| Bots | Bots | 14 days | 9 days |
+| Pulse | Pulse | 14 days | 9 days |
+
+All eight observations per CPU matched. The OS sets no duration. The general link did not establish a separate offer for Command Center or Node. Confirm the plan and terms on the service before enrolling. This offline replay did not request an account, submit an invitation, start a trial, grant access or test expiry.
+
 ### Private amd64 application startup
 
 On December 25, a separate offline QEMU Desktop test at [the reviewed setup revision](https://github.com/blastoinc/os/commit/dee6c8b5f62a619062ff605bb7a712f3effa4b0b) installed private amd64 builds of Vibe, Bots, Command Center and Node together. A temporary test key authenticated this isolated bundle. The installed system retained the selected packages and links after a confirmed Btrfs restore. This run used the original preview account, before local owner setup was added.
@@ -1131,6 +1212,64 @@ Each boot used the standard 120-second idle reading of `MemTotal − MemAvailabl
 The lower readings with `transparent_hugepage=never` reflect the kernel's estimate of memory available for applications. Changing this setting affects the memory allocator. It does not remove software or establish a speed improvement. We kept the Debian default. Check application throughput, memory pressure, package upgrades and recovery on real machines before considering a default change.
 
 In a separate two-boot test on the same image we [edited the selected GRUB entry for one start](INSTALL.md#try-one-memory-setting-for-a-single-boot). Linux reported `[never]` and 136,360 KiB in use (133.2 MiB). A normal restart restored `[always]` and reported 270,704 KiB (264.4 MiB). Both boots had zero swap use. On each, the signed-in owner ran `blasto-status` and verified a new Btrfs checkpoint. The menu checksum matched across the two starts. This short test does not contribute to either five-boot median.
+
+### Core under load during an interrupted upgrade
+
+On December 27, 2026 UTC the [Core test runner](https://github.com/blastoinc/os/blob/d30c18fb501df7b1fb866b9c0a8c966cadad6c27/tests/measure-core-pressure.py) compared the Debian default for transparent huge pages with a one-boot change to `never` in 20 offline Core trials. **All 20 restored the last usable package version and retained the home file.** Each table row gives the median across five independent starts. Parentheses show the full range. The [x86-64 readings](evidence/amd64/core-workload.csv) and [ARM64 readings](evidence/arm64/core-workload.csv) retain every individual result in execution order.
+
+| CPU | Policy | Idle used, MiB | Within 256 MiB | Available with buffer, MiB | Available after failed upgrade, MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Debian default | 267.0 (262.4–272.3) | 0 of 5 | 416.9 (406.1–426.0) | 368.3 (366.6–377.0) |
+| amd64 | One boot with `never` | 134.8 (132.1–136.9) | 5 of 5 | 523.1 (514.1–530.2) | 499.7 (495.0–501.6) |
+| arm64 | Debian default | 172.6 (166.2–184.9) | 5 of 5 | 497.7 (478.1–506.3) | 463.8 (438.7–484.4) |
+| arm64 | One boot with `never` | 114.8 (111.0–117.1) | 5 of 5 | 525.9 (521.6–542.2) | 512.4 (506.4–519.4) |
+
+Each CPU used one fresh [Core preview](#private-previews-with-a-disk-check-indicator) installation on a 4 GiB Btrfs test disk. Each start used its own copy-on-write overlay and fresh copies of the saved UEFI variables. QEMU used software emulation, two virtual CPUs and 2,560 MiB of RAM. We reversed the order of settings after each pair and started the two CPU series in opposite orders. We verified the kernel arguments and active policy on every boot. The [temporary setting](INSTALL.md#try-one-memory-setting-for-a-single-boot) never changed the original boot menu.
+
+After sign-in we took the usual idle reading at 120 seconds. The workload then sampled available RAM again, reserved 1,792 MiB of anonymous memory and wrote a short marker every 4 KiB. With the allocation held, the guest compressed and read back 32 MiB of repeated dpkg status data using gzip level 3. We ran the [package recovery test](tests/installed-update) with a local version 1 package and a version 2 whose setup deliberately fails. The guest checked every marker and took the last memory sample before releasing the buffer.
+
+| CPU | Policy | Allocate and touch, s | Compress and verify, s | Package test, s | Any memory stalls, µs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Debian default | 10.83 (7.52–11.30) | 6.16 (5.27–6.56) | 22.37 (20.69–26.45) | 242 (0–452) |
+| amd64 | One boot with `never` | 10.73 (9.81–14.04) | 6.37 (5.22–6.73) | 24.71 (17.50–25.77) | 248 (0–461) |
+| arm64 | Debian default | 5.56 (5.22–6.45) | 3.18 (3.13–5.00) | 26.66 (23.64–39.67) | 0 (0–79) |
+| arm64 | One boot with `never` | 13.18 (10.89–20.48) | 3.29 (3.13–5.59) | 23.32 (22.33–31.27) | 0 (0–0) |
+
+The guest timed each step using its monotonic clock. The package interval includes preparing the test packages and the expected failure. Recovery and the subsequent reboot are outside these timings. The last column measures the change in the kernel's `some` counter in `/proc/pressure/memory` during the workload. The largest change was 461 µs for `some` and 461 µs for `full`. The lowest final available reading was 375,384 KiB. There was no configured swap or observed out-of-memory kill.
+
+For each run we booted the same ISO, restored the pre-upgrade checkpoint and signed back in. We checked the original dpkg database digest, version 1 package and payload, a clean package audit, removal of the failed upgrade's marker and survival of the home file. The virtual disks passed their consistency checks. The base disk, UEFI variables and ISO hashes matched their original values.
+
+On amd64, the one-boot setting increased median available memory with the buffer held by 106.2 MiB. Allocating and touching the buffer took 0.9% less time at the median. On arm64, the one-boot setting increased median available memory with the buffer held by 28.2 MiB. Allocating and touching the buffer took 136.9% more time at the median. These timings include variation from other workloads on the emulation host.
+
+#### Core on an accelerated x86-64 guest
+
+We repeated the paired test on December 27, 2026 UTC in a [Linux x86-64 job](https://github.com/blastoinc/os/actions/runs/52049379701/job/160936527563) at [revision 6bb5676](https://github.com/blastoinc/os/commit/6bb5676a36fe6912a609ad48e75657b1d60daed3). **All ten restores passed.** The guest verified the earlier package, the retained home file and the package database. QEMU reported active KVM for all 31 starts in the experiment. These comprised the base installation, ten workload starts, ten starts from recovery media and ten restored systems. The two earlier live media checks ran separately.
+
+The [ten individual readings](evidence/amd64/core-workload-kvm.csv) used a fresh Core ISO with SHA-256 `0f28992c252415e15387121983d0222786df5373b1ea9048c9919a8e3cbc9402`. The workload used the same 2,560 MiB guest, 120-second idle interval, allocation and offline package test. Each result below is the median and full range from five runs with that setting.
+
+| Policy | Idle used, MiB | Within 256 MiB | Available with buffer, MiB | Available after failed upgrade, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Debian default | 274.6 (262.0–286.3) | 0 of 5 | 409.4 (403.2–415.2) | 309.5 (294.6–312.8) |
+| One boot with `never` | 134.5 (133.2–135.2) | 5 of 5 | 529.0 (526.0–530.4) | 483.2 (467.0–491.5) |
+
+| Policy | Allocate and touch, s | Compress and verify, s | Package test, s | Any memory stalls, µs |
+| --- | ---: | ---: | ---: | ---: |
+| Debian default | 0.165 (0.163–0.167) | 0.427 (0.425–0.429) | 1.085 (1.013–1.117) | 0 (0–0) |
+| One boot with `never` | 0.769 (0.763–0.785) | 0.436 (0.431–0.476) | 1.101 (1.040–1.150) | 0 (0–0) |
+
+On this host, the one-boot setting reduced the median idle reading by 140.1 MiB and left about 120 MiB more available while the guest held the buffer. Allocating the buffer and writing one marker per 4 KiB page took an extra 0.604 seconds at the median. The process reported 1,792 MiB in anonymous huge pages on the default and zero with `never`. Neither policy recorded a change in the kernel's `some` or `full` memory pressure counters during the workload.
+
+This test and the software emulation tests used separate builds and hosts. Compare the policies within each test. The timing difference on this host does not predict the effect on a specific application or physical machine. The accelerated trial covered x86-64 only.
+
+#### Earlier trials and the memory counters
+
+The first [amd64](evidence/amd64/core-workload-pilot.csv) and [ARM64](evidence/arm64/core-workload-pilot.csv) trials completed ten restores per CPU with a development version of the test. The [first checked-in runner](https://github.com/blastoinc/os/blob/99862dbeccc926d9a9f3b332eabbe221c7e23475/tests/measure-core-pressure.py) also completed [ten amd64 restores](evidence/amd64/core-workload-initial.csv). Those measurements are separate from the comparison tables. Their idle readings put all ten earlier amd64 default starts over 256 MiB. All ten one-boot starts on amd64 stayed within budget. Both ARM64 settings met the limit in the pilot.
+
+The first ARM64 run with that checked-in runner stopped during its first workload. The check rejected the change in the memory stall counters. It had discarded the starting values, so the exact cause remains unknown. That attempt produced no complete row.
+
+Linux 6.12 reports each cumulative pressure total in whole microseconds. The difference between two truncated totals can make the change in `full` one microsecond greater than the change in `some`. The [updated check](BUILD.md#measure-core-recovery-under-memory-load) records the starts and deltas, checks both endpoints and allows that one microsecond in the changes. None of the 20 repeat trials needed this allowance. The earlier CSV files contain deltas alone.
+
+**Keep Debian's default for now.** The change affected the guest's estimate of available RAM. The allocating process reported 1,835,008 KiB in anonymous huge pages at the default and none with the one-boot setting. These short intervals cannot establish application performance on hardware. Repeat with ordinary applications and sustained memory pressure on physical systems before changing the default.
 
 ### A short workload with less memory
 

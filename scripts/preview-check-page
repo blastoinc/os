@@ -1,0 +1,5 @@
+#!/bin/bash
+# Build a local, offline comparison page. Never serve or publish its inputs.
+set -euo pipefail
+umask 077
+exec python3 -IB "$(dirname "$0")/../release/preview_page.py" "$@"

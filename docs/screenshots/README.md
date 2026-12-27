@@ -1,10 +1,10 @@
 # Blasto OS screenshots
 
-[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 427 pages · 54.1 MiB
+[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 449 pages · 56.8 MiB
 
-On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 20 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 22 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
 
-[**Download all 425 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 49.9 MiB · [File list and SHA-256 hashes](screenshots.csv)
+[**Download all 447 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 52.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
 Extract the [ZIP](Blasto-OS-Screenshots.zip) and open `index.html` to browse offline. To see one image at full size on GitHub, choose a preview or a folder below.
 
@@ -52,9 +52,17 @@ The [resolution test](../../RESULTS.md#changing-resolution-in-lxqt) switched eac
 | --- | --- | --- |
 | [![Smaller screen](17-Resolution/379-amd64-smaller.png)](17-Resolution/379-amd64-smaller.png) | [![Rejected frame](17-Resolution/380-amd64-early.png)](17-Resolution/380-amd64-early.png) | [![Full desktop](17-Resolution/381-amd64-restored.png)](17-Resolution/381-amd64-restored.png) |
 
+## Installing on a small display
+
+The [firmware display tests](../../RESULTS.md#desktop-on-a-firmware-display) kept the screen at 800 × 600. Setup, the disk check and the Common Apps window after recovery all fit at that resolution. These captures come from disposable QEMU guests.
+
+| Review the new VM disk | Check that the disk is empty | Choose apps after recovery |
+| --- | --- | --- |
+| [![Review the disk](22-Firmware/442-arm64-review.png)](22-Firmware/442-arm64-review.png) | [![Check the disk](22-Firmware/438-amd64-scan.png)](22-Firmware/438-amd64-scan.png) | [![Common Apps after recovery](22-Firmware/447-arm64-restored.png)](22-Firmware/447-arm64-restored.png) |
+
 ## All captures
 
-This collection from December 25–26, 2026 includes development builds, interface tests and earlier prototypes. The [test results](../../RESULTS.md) describe which features have been exercised. No installer or disk image is included in the gallery.
+This collection from December 25–27, 2026 includes development builds, interface tests and earlier prototypes. The [test results](../../RESULTS.md) describe which features have been exercised. No installer or disk image is included in the gallery.
 
 | Screens | Folder | What it shows |
 | --- | --- | --- |
@@ -78,14 +86,16 @@ This collection from December 25–26, 2026 includes development builds, interfa
 | 386–399 | [Desktop recovery](18-Storage/) | SATA, VirtIO SCSI and one-ISO recovery |
 | 400–413 | [Installer progress](19-Disk-checks/) | Whole disk and reserved partitions |
 | 414–425 | [Hosting a Core VM](20-Hosting/) | The wizard, console and second start |
+| 426–435 | [Virtual display drivers](21-Displays/) | Firmware video, basic graphics and input |
+| 436–447 | [Setup at 800 × 600](22-Firmware/) | From disk selection through Btrfs recovery |
 
 ## Verify a download
 
 The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works without a checkout. For a local clone with Git LFS installed, run `git lfs pull --include="docs/screenshots/Blasto-OS-Screenshots.pdf"` from the repository root.
 
-The PDF and ZIP contain the same 425 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
+The PDF and ZIP contain the same 447 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
 
 ```text
-efd6934e778952a8c10c162ef3e20546b2e5f80bd2ec45041dd11b002d7cf161  Blasto-OS-Screenshots.pdf
-4816cf6d2ecfb9c81fab0d161d892a628bab731bfe87194b776f66d250d0cd0c  Blasto-OS-Screenshots.zip
+4dbaf1493ad35f73b28e2f6482a0ca4d25ede5e3f3a46fd94e3aba6fcddc8278  Blasto-OS-Screenshots.pdf
+58370a5d3d082de7d8f1d3c32b23a225e3a81edbaf18054fc53929d015397166  Blasto-OS-Screenshots.zip
 ```

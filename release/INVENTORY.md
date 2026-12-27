@@ -129,6 +129,31 @@ The checker verifies size and digest before passing a private copy to `dpkg-deb`
 
 Preserve the notice files themselves, Debian common licenses and any required attribution outside the package database. These reports support the [licensing review](../LICENSING.md). They cannot establish that all installed files are unchanged or grant redistribution rights.
 
+### Group notices for a human review
+
+Use `--group` with either package check above to add two tables to the same report. The checker still checks each Debian package and each inventory copy before writing either table. To run from the local cache, use the same `inputs` and `common` arrays and a new directory.
+
+```bash
+scripts/package-notices "${common[@]}" --offline --group --output out/grouped "${inputs[@]}"
+```
+
+Start with `notice-groups.tsv`. Each row identifies a distinct copyright file by SHA-256. Rows that occur in more images appear first. Read the file under `notices/<copyright_sha256>.txt` in the example inventory. Match the digest in `archive-notices.tsv` to see **every** affected package. One record means one image, scope and binary package. Two images can use the same archive. The direct source count includes exact versions and excludes additional build references.
+
+Then read `source-groups.tsv`. It lists every indexed Debian source and version. Rows with no direct record appear first. For those rows, use the example package and field in `linked-sources.tsv` to find the build reference. Use `binary-packages.tsv` for direct sources. If both link fields name the same version in one package, the linked count includes that record once. A source may have both direct and linked references. Only direct records contribute to its notice count. A zero there means the source needs separate attention.
+
+The `groups` entry in `summary.json` records the SHA-256 of each table, the total number of Debian source versions and how many appear only in links. Review the local Blasto tools, licenses outside the package database, source obligations, modifications and marks separately. Identical text helps plan the reading. It does not grant permission to distribute any of the packages or establish that their obligations match.
+
+On December 27, 2026 UTC, we tested [grouping](https://github.com/blastoinc/os/commit/664a4f6cbb3da0ff8024e4b7bbee24a076c4cc77) on the [firmware display Desktop previews](../RESULTS.md#desktop-on-a-firmware-display), the [Core previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both [CLI containers](../CONTAINERS.md#standard-library-notices-in-the-cli), all with `blasto-hw` 0.6.1-1. The four reports from the download and offline runs matched byte for byte. The detailed notice table matched the original ungrouped check of 2,191 Debian records from 1,270 distinct archives.
+
+| Identical notice text seen in | Distinct notices |
+| --- | ---: |
+| CLI, Core and Desktop | 55 |
+| Core and Desktop only | 166 |
+| Desktop only | 240 |
+| Total across both CPUs | 461 |
+
+Of 534 Debian source versions, 461 appeared only as direct sources, three appeared both directly and in build references, and 70 appeared only in build references. For example, the kernel package points to `linux` 6.12.122-1 through `Built-Using`. We checked every grouped row against the original inventories and excluded the six local Blasto entries from these Debian counts. The table hashes were `8e5f9cce64abe8003a9fdcb7beedb531991c03f48cdb084974ea0666eab017d4` for notices and `2a7820d30a9e4f2683d38a8199b887676bbd93d90d3eb18becbfb8df87ceb508` for sources.
+
 ### Check common license files
 
 Debian package notices can refer to texts in `/usr/share/common-licenses`. Check the names and contents supplied by the exact Debian `base-files` version for each image. [The checker](common_licenses.py) runs offline and rechecks the saved signed indexes. Complete the package notice step first so the cache contains the binary packages.
@@ -153,6 +178,37 @@ For installer media, the checker compares the package database with the inventor
 - `summary.json` ties the table to the indexes, inventories and ISO digests. Keep it with the exact media.
 
 A match covers the files supplied by `base-files`. Additional local texts, references in individual notices, separate boot components and the obligations for each work still require review. The supplied disk digest identifies the original build inventory. The checker hashes the ISO directly. It does not reconstruct the original build disk.
+
+### Check the live kernel and early drivers
+
+Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). Use trusted, standard Core and Desktop builds, their original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
+
+```bash
+scripts/boot-inputs "${common[@]}" --output out/boot-check \
+  --iso out/amd64/blasto-core-amd64.iso "${CORE_AMD64_SHA256:?}" \
+  --iso out/arm64/blasto-core-arm64.iso "${CORE_ARM64_SHA256:?}" \
+  --iso out/desktop-amd64/blasto-desktop-amd64.iso "${DESKTOP_AMD64_SHA256:?}" \
+  --iso out/desktop-arm64/blasto-desktop-arm64.iso "${DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-{core,desktop}-{amd64,arm64}
+```
+
+To check one build, supply one `--iso` pair and the matching inventory. Leave CLI inventories out. The check runs offline. It repeats the signed source and binary checks, verifies each ISO hash and compares the package database on the live filesystem with its inventory. It reads the startup files without installing packages or loading drivers.
+
+- `boot-inputs.tsv` lists BusyBox, the kernel and every module from `modules/load` in load order. It gives the file size and SHA-256, package name and version, package archive SHA-256 and original member path. The module hashes identify the uncompressed bytes passed to Linux. Match the package and version to the source and linked source records in the same inventory.
+- `summary.json` records ISO, index and build identities, the kernel release, driver counts and digests of the table, initramfs, module list and local `live/init`. The [reader](early_files.py) checks the init script and BusyBox shell link separately from the Debian file count.
+
+Use a new output directory. Investigate a mismatch before proceeding. A match establishes the origin of these files. The report does not check every driver the hardware might need, prove that any module loaded, compare the generated GRUB executable with its inputs or cover every installer file. Keep the separate boot, source, licensing and signing checks.
+
+#### December 27 boot file comparison
+
+We checked the [private Core](../RESULTS.md#private-previews-with-a-disk-check-indicator) and [Desktop](../RESULTS.md#desktop-on-a-firmware-display) installation ISOs built with `blasto-hw` 0.6.1-1. Each live kernel matched the copy in the live root and the exact Debian kernel package. All four copies of BusyBox matched the pinned Debian archives. The module list and the bytes for each module agreed across the two editions of each CPU.
+
+| CPU | Live kernel | Early modules per ISO | Matched Debian files across both editions |
+| --- | --- | ---: | ---: |
+| amd64 | `6.12.122+deb13-amd64` | 47 | 98 |
+| arm64 | `6.12.122+deb13-arm64` | 46 | 96 |
+
+The additional x86-64 module was `vmw_pvscsi`. The [controller tests](../RESULTS.md#guest-storage-controllers) record the separate observations about what the guest could read. These 194 file comparisons count the copy on each ISO. There are no firmware packages or installation instructions in the report.
 
 ### December 26 preview check
 

@@ -36,7 +36,7 @@ There is no official signed release yet. The local [private VM test folder](#mak
 
 Use this for a **private, unsigned VM test**. Build on a [prepared Linux host](BUILD.md#host-prerequisites). Pick one row. A fresh build checks the native tools, assembles standard media, boots the ISO twice in QEMU and verifies the archive.
 
-The [recorded ZIP and ISO checksums](RESULTS.md#private-previews-with-a-disk-check-indicator) identify four private test builds with the disk check indicator. Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
+For the private previews, see the [Desktop ZIP and ISO checksums with firmware display support](RESULTS.md#desktop-on-a-firmware-display) and the [Core and earlier Desktop checksums](RESULTS.md#private-previews-with-a-disk-check-indicator). Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
 
 | Target computer | Fresh build command | File in `out/previews/` |
 | --- | --- | --- |
@@ -50,7 +50,37 @@ Already built the ISO? Run `scripts/preview-kit arm64 desktop --zip` or `scripts
 3. Double-click the ZIP in Finder or choose **Extract All** in Windows Explorer. Open the folder containing `README.txt`. Check the ISO using the command printed in that guide and compare it with the Linux ISO digest. A local checksum cannot verify the publisher.
 4. Create a new UEFI Linux VM with [one empty virtual disk](INSTALL.md#prepare-a-virtual-machine). Choose the extracted `.iso` as the virtual DVD. Start with networking and shared folders disabled. Try the live desktop, then use **Install Blasto OS** if the guest recognizes the correct blank drive. Shut down and eject the ISO before booting from disk.
 
+For a local [file comparison page](#compare-private-files-offline), save the ZIP and ISO hashes from the original build.
+
 The same ISO can be kept for recovery. These are manual test steps. [Parallels Desktop](#parallels-setup-to-qualify), VMware and Hyper-V require direct testing before support can be claimed. Keep the preview private.
+
+## Compare private files offline
+
+The optional [comparison page builder](scripts/preview-check-page) creates one HTML file for **private unsigned previews**. It works with standard Core and Desktop ZIPs. It never publishes them or changes their contents. For public media, follow the [signed download procedure](#verify-a-signed-download). Do not use this comparison if signature verification fails.
+
+### On the Linux build host
+
+Use your own completed preview build. Take the two SHA-256 values from the original build output, in the order ZIP then ISO. Keep that record separate. Replace the two example values below.
+
+```sh
+scripts/preview-check-page \
+    --kit out/previews/blasto-desktop-arm64-preview.zip \
+      ORIGINAL_ZIP_SHA256 ORIGINAL_ISO_SHA256 \
+    --output out/Check-Preview.html
+```
+
+Repeat `--kit` with each distinct ZIP and its two hashes to cover up to four builds. Supply lowercase hexadecimal values. The builder checks the ZIP against the original digest, then checks the ISO and inventory against the checksum list and the ISO digest. It reads the archive without extracting it. It refuses unexpected files, duplicate entries, changed hashes, Windows kits and existing destinations. It does not repeat the initial media inspection or boot tests.
+
+The HTML contains the standard filenames, byte counts, hashes, artwork and comparison code. It contains no ZIP, ISO or local path. Transfer it privately and send its printed SHA-256 through a separate trusted channel. A page supplied with a replacement download can lie about its contents.
+
+### On a Mac or Windows PC
+
+1. Before opening the HTML, **compare its SHA-256 with the trusted builder’s value**. On macOS, use `shasum -a 256 Check-Preview.html`. In Windows PowerShell, use `Get-FileHash -Algorithm SHA256 .\Check-Preview.html`. Stop on any mismatch.
+2. Open the local HTML in a browser. You can disconnect first. Choose the computer and edition explicitly. For Apple silicon use arm64. Intel Macs and x86-64 Windows PCs use amd64. Windows on ARM needs separate testing.
+3. Select the original ZIP. Wait for a match before extracting it to a new folder. Select the ISO inside. The page compares the filename, byte count and SHA-256 locally. Stop on any difference. Changing the host or edition clears both results.
+4. Follow the [VM test sheet](docs/VM-TRIALS.md). Use a disposable VM. A match cannot identify the publisher or establish compatibility with the host.
+
+Web Crypto needs the entire file in memory. The tool accepts ZIPs and expanded kits up to 1 GiB each and checks one file at a time. If the browser lacks Web Crypto, runs short of memory or cannot open local HTML, use the terminal commands in [the transfer steps](#move-one-file-to-a-mac-or-windows-pc) and compare both files with your original record.
 
 ## Make a private VM test folder
 
@@ -174,7 +204,7 @@ python3 tests/controller_probe.py amd64
 python3 tests/controller_probe.py arm64
 ```
 
-Each QEMU guest boots its verified optical image with five labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
+Each QEMU guest boots its verified optical image with seven labeled 24 MiB test disks. The [guest check](tests/guest-controllers) follows the sysfs path for each label to its driver. It requires distinct, unmounted disks and a separate result for each controller. On ARM64 the guest can report unavailable PVSCSI only after confirming an unbound PCI device, no kernel module and no disk label. The test attaches no host disks or network adapters. Writes go to temporary overlays. The runner checks the original disk hashes after shutdown.
 
 | Model in QEMU | Expected Linux driver |
 | --- | --- |
@@ -182,9 +212,11 @@ Each QEMU guest boots its verified optical image with five labeled 24 MiB test d
 | VirtIO SCSI | `virtio_scsi` |
 | NVMe | `nvme` |
 | SATA | `ahci` |
+| LSI 53C895A | `sym53c8xx` |
+| LSI SAS1068 | `mptsas` |
 | VMware PVSCSI | `vmw_pvscsi` on amd64. Unavailable on this arm64 kernel. |
 
-See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. For separate [firmware, installation and rollback checks](INSTALL.md#test-a-storage-controller), try QEMU NVMe or VirtIO SCSI on either CPU. The reference UEFI firmware stopped at the shell on arm64 AHCI and amd64 PVSCSI. These combinations remain unavailable to the installer test.
+The emulated SAS controller and its disk have distinct nonzero addresses. Boot the guest from the normal optical device. These tests read the additional disks after Linux starts. See the [per-CPU results](RESULTS.md#guest-storage-controllers). On Apple silicon, test an NVMe disk first. The current ARM64 kernel cannot use VMware PVSCSI. These tests cover device discovery and reading ext4 labels. Verify installer authorization, writing, booting from the installed disk, recovery and guest tools on each target hypervisor separately. For separate [firmware, installation and rollback checks](INSTALL.md#test-a-storage-controller), try QEMU NVMe or VirtIO SCSI on either CPU. The reference UEFI firmware stopped at the shell on arm64 AHCI and amd64 PVSCSI. These combinations remain unavailable to the installer test.
 
 ## Virtual Ethernet tests
 

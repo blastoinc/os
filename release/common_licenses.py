@@ -7,7 +7,6 @@ import lzma
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -17,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 import inventory as inv
 from inventory import require
+import iso_review
 import preview
 import source_archive
 import source_review as review
@@ -95,34 +95,6 @@ def check_image(image, texts, links):
         require(kind == "symlink" and value == target, f"Wrong ISO license alias {name}")
 
 
-def check_iso(path, sha, label, packages, texts, links):
-    edition, cpu = label.split("-")
-    require(path.resolve() == path, "Provide a regular, local ISO")
-    with tempfile.TemporaryDirectory() as tmp:
-        scratch = Path(tmp).resolve()
-        source = review.ordinary(path, 8 * 1024 ** 3)
-        copy = scratch / "checked.iso"
-        shutil.copyfile(source, copy)
-        require(preview.digest(copy) == sha, "ISO checksum mismatch")
-        image = preview.extract(copy, cpu, edition, scratch)
-        (scratch / "status").write_bytes(preview.read(image, "/var/lib/dpkg/status"))
-        require(inv.records(scratch, cpu) == sorted(packages), "ISO differs from the inventoried package set")
-        check_image(image, texts, links)
-
-
-def media(inputs, args):
-    expected = {key for key in inputs if not key.startswith("cli-")}
-    result = {}
-    for name, sha in args:
-        path = Path(name).absolute()
-        found = re.fullmatch(r"blasto-((?:core|desktop)-(?:amd64|arm64))\.iso", path.name)
-        require(found and found[1] in expected and found[1] not in result and review.SHA.fullmatch(sha),
-                "Provide one standard ISO and SHA-256 per Core and Desktop inventory")
-        result[found[1]] = path, sha
-    require(result.keys() == expected, "Missing an ISO for an inventory")
-    return result
-
-
 def compare(inputs, binaries, images, cache, candidate):
     candidate.mkdir()
     directory = candidate / "texts"
@@ -145,7 +117,8 @@ def compare(inputs, binaries, images, cache, candidate):
             path, sha = images[label]
             packages = [row[1] for (name, scope, _), row in binaries.entries.items()
                         if name == label and scope == kind]
-            check_iso(path, sha, label, packages, texts, links)
+            with iso_review.opened(path, sha, label, packages) as (image, _):
+                check_image(image, texts, links)
             details["iso_sha256"] = sha
         for name in sorted(texts.keys() | links.keys()):
             body = texts[links.get(name, name)]
@@ -170,7 +143,7 @@ def build(folders, indexes, cache, args, output):
     with tempfile.TemporaryDirectory() as tmp:
         inputs = review.collect(folders, indexes, Path(tmp) / "review", binaries)
         require(review.exit_code(inputs) == 0, "Resolve missing source and binary versions before review")
-    images = media(inputs["images"], args)
+    images = iso_review.media(inputs["images"], args)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         candidate = Path(tmp) / "report"
         summary = compare(inputs, binaries, images, cache, candidate)

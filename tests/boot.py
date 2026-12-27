@@ -15,9 +15,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False,
-           kvm=False, cpu_model=None):
+           kvm=False, cpu_model=None, usb_controller=None):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
+    if usb_controller is not None:
+        from usb_path import PROBE
+        source = PROBE + source
     if cpu_model is not None:
         from live_cpu import PROBE
         source = PROBE + source
@@ -74,7 +77,7 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None):
+         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -86,6 +89,12 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     launch = "live-kvm" if kvm else "live-usb" if usb else mode
     name = f"sample-{sample}" if sample else launch
     command = ["scripts/vm", arch, launch]
+    if usb_controller is not None:
+        from usb_path import select
+        if not usb:
+            raise ValueError("Controller tests require a live USB boot")
+        command.append(select(usb_controller))
+        name = "live-" + usb_controller
     if cpu_model is not None:
         from live_cpu import select
         if (mode != "live" or profile not in ("core", "desktop") or probe is not None
@@ -143,7 +152,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
-                                                    ethernet, usb, kvm, cpu_model))
+                                                    ethernet, usb, kvm, cpu_model, usb_controller))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -175,6 +184,11 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+        if usb_controller is not None:
+            from usb_path import observed
+            if not observed(data, usb_controller):
+                raise RuntimeError(f"Unexpected live USB controller or speed, see {path}")
+            print(f"{arch} {profile} verified live USB on {usb_controller}", flush=True)
         if cpu_model is not None:
             from live_cpu import verify
             verify(arch, cpu_model, bytes(data))
@@ -193,11 +207,15 @@ if __name__ == "__main__":
     media.add_argument("--live", action="store_true", help="Boot the generated ISO as an optical disc")
     media.add_argument("--live-usb", action="store_true", help="Boot the ISO as read-only emulated USB storage")
     media.add_argument("--live-kvm", action="store_true", help="Require native KVM on both live optical boots")
+    parser.add_argument("--usb-controller", choices=("qemu-xhci", "nec-usb-xhci", "usb-ehci"),
+                        help="Use --live-usb to verify a specific virtual controller, driver and link speed")
     parser.add_argument("--cpu-model", help="Use --live with Nehalem-v1 or EPYC-v1 on amd64, "
                                          "cortex-a53 or neoverse-n1 on arm64")
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--timeout", type=int, default=2400, help="seconds per boot")
     args = parser.parse_args()
+    if args.usb_controller is not None and not args.live_usb:
+        parser.error("Use --usb-controller only with --live-usb")
     if args.cpu_model is not None:
         from live_cpu import MODELS
         if not args.live or args.cpu_model not in MODELS[args.arch]:
@@ -207,7 +225,7 @@ if __name__ == "__main__":
             parser.error("Choose a Core or Desktop live test without --offline-only")
         for repeat in (False, True):
             boot(args.arch, "live", args.timeout, args.profile, repeat=repeat, usb=args.live_usb,
-                 kvm=args.live_kvm, cpu_model=args.cpu_model)
+                 kvm=args.live_kvm, cpu_model=args.cpu_model, usb_controller=args.usb_controller)
         raise SystemExit(0)
     if not args.offline_only:
         boot(args.arch, "provision", args.timeout, args.profile)
