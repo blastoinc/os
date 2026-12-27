@@ -1,0 +1,20 @@
+#!/bin/sh
+# Called in place of the tty1 login shell. The argument is the autologin drop-in.
+[ "$#" -eq 1 ] || exit 1
+if startx /usr/bin/startlxqt -- :0 vt1 -keeptty -nolisten tcp >>"$HOME/desktop.log" 2>&1; then
+    exit 0
+fi
+
+# An owner install removes this file. End a failed owner session immediately
+# so the next attempt still needs a password. On a live system, returning
+# immediately would start another desktop on the same failed display.
+if [ -f "$1" ] && [ -t 0 ]; then
+    printf '\n%s\n' 'Blasto OS could not start the desktop.'
+    printf '%s\n' 'Check ~/desktop.log for details.' \
+        'For a display problem, restart and choose Basic graphics.' \
+        'On the standard Desktop ISO, choose the second entry.' \
+        'On an installed disk, choose the last entry in the Linux menu.' \
+        'Press Enter to retry this desktop session.'
+    IFS= read -r reply
+fi
+exit 1
