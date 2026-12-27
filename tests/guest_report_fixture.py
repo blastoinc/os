@@ -181,6 +181,8 @@ def measure(arch, policy, case, identity=None):
                     59: "none", 60: "unknown", 61: "unknown", 63: "unknown"}
         assert lines[3] == "Graphics | " + expected.get(case, display)
         assert lines[4] == "Network | " + {28: "unknown", 32: "none"}.get(case, "hv_netvsc")
+        if lines[5].startswith("[physical]"):
+            assert "blasto-hw" in lines[5] and "Physical disk installation is unavailable" in lines[5]
         if case in (23, 24):
             assert ("4096 MiB" if case == 23 else "8192 MiB") in lines[5]
         if identity and lines[5].startswith(("[model]", "[preview]")):
