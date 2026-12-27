@@ -398,7 +398,7 @@ RUNNERS = {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
-        "scenario": span("wifi-case", 22),
+        "scenario": span("wifi-case", 50),
     }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
