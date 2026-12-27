@@ -2,11 +2,11 @@
   "version": 2,
   "operation": "os.install.desktop-kernel.v1",
   "revision": 1,
-  "purpose": "Select an older installed Desktop kernel once, return to the current version and restore both entries from a verified checkpoint using the original Desktop ISO.",
+  "purpose": "Check the six stages, media, devices and offline recovery for an installed Desktop kernel trial.",
   "inputs": {
     "scenario": {
       "min": 0,
-      "max": 85,
+      "max": 57,
       "unit": "desktop-kernel-case"
     }
   },
@@ -73,34 +73,6 @@
     {"id":"pressure","rule":"Do not restore another test's checkpoint.","inputs":{"scenario":54},"expected":0},
     {"id":"unlock","rule":"Do not combine encrypted home setup with this drill.","inputs":{"scenario":55},"expected":0},
     {"id":"unexpected","rule":"Refuse an unsupported phase.","inputs":{"scenario":56},"expected":0},
-    {"id":"extra-disc","rule":"Do not mount an ISO for the previous kernel boot.","inputs":{"scenario":57},"expected":0},
-    {"id":"menu","rule":"Require the current and previous kernel entries in that order.","inputs":{"scenario":58},"expected":1},
-    {"id":"order","rule":"Do not select an entry from a reversed kernel list.","inputs":{"scenario":59},"expected":0},
-    {"id":"no-older","rule":"Wait for the older kernel to appear.","inputs":{"scenario":60},"expected":0},
-    {"id":"different-entry","rule":"Reject a graphics-only second entry.","inputs":{"scenario":61},"expected":0},
-    {"id":"other-older","rule":"Ignore a different second kernel.","inputs":{"scenario":62},"expected":0},
-    {"id":"firmware","rule":"Ignore a screen without GRUB.","inputs":{"scenario":63},"expected":0},
-    {"id":"one-row","rule":"Press Enter only when the reverse-video band moves by exactly one entry.","inputs":{"scenario":64},"expected":1},
-    {"id":"ignored-down","rule":"An ignored Down key cannot select the older kernel.","inputs":{"scenario":65},"expected":0},
-    {"id":"wrong-start","rule":"Wait for the current kernel to be highlighted first.","inputs":{"scenario":66},"expected":0},
-    {"id":"jumped","rule":"Stop if the selection skips over the previous kernel.","inputs":{"scenario":67},"expected":0},
-    {"id":"lost-border","rule":"Require the top border.","inputs":{"scenario":68},"expected":0},
-    {"id":"extra-line","rule":"Reject an ambiguous fourth rule.","inputs":{"scenario":69},"expected":0},
-    {"id":"short-band","rule":"Ignore an unusually thin highlight.","inputs":{"scenario":70},"expected":0},
-    {"id":"tall-band","rule":"Ignore an unusually tall highlight.","inputs":{"scenario":71},"expected":0},
-    {"id":"wide-border","rule":"Reject an unexpected top border thickness.","inputs":{"scenario":72},"expected":0},
-    {"id":"plain-pixmap","rule":"Reject a frame outside QEMU binary PPM.","inputs":{"scenario":73},"expected":0},
-    {"id":"cut-off","rule":"Reject a truncated display capture.","inputs":{"scenario":74},"expected":0},
-    {"id":"moved-too-far","rule":"A one-pixel extra move does not prove selection.","inputs":{"scenario":75},"expected":0},
-    {"id":"menu-resized","rule":"Keep the same bottom border between frames.","inputs":{"scenario":76},"expected":0},
-    {"id":"multi-row","rule":"Reject a highlight across several entries.","inputs":{"scenario":77},"expected":0},
-    {"id":"countdown","rule":"Refuse to press Enter while automatic startup is still pending.","inputs":{"scenario":78},"expected":0},
-    {"id":"late-frame","rule":"Stop if the deadline passes after Down.","inputs":{"scenario":79},"expected":0},
-    {"id":"foreign","rule":"Require Blasto entries.","inputs":{"scenario":80},"expected":0},
-    {"id":"extra-kernel","rule":"Do not guess when more than two Linux entries appear.","inputs":{"scenario":81},"expected":0},
-    {"id":"older-twice","rule":"Require a newer kernel before the previous one.","inputs":{"scenario":82},"expected":0},
-    {"id":"ocr-comma","rule":"Allow a comma read in place of a version separator.","inputs":{"scenario":83},"expected":1},
-    {"id":"other-series","rule":"Do not select an entry from a different kernel series.","inputs":{"scenario":84},"expected":0},
-    {"id":"band-resized","rule":"Reject a different highlight height after Down.","inputs":{"scenario":85},"expected":0}
+    {"id":"extra-disc","rule":"Do not mount an ISO for the previous kernel boot.","inputs":{"scenario":57},"expected":0}
   ]
 }

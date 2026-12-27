@@ -572,8 +572,11 @@ RUNNERS = {
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
     }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
+    "install-desktop-kernel-menu": ("os.install.desktop-kernel-menu.v1", {
+        "scenario": span("kernel-menu-case", 27),
+    }, span("kernel-menu-selection", 1), lambda run, v: run("desktop-kernel-menu", v["scenario"])),
     "install-desktop-kernel": ("os.install.desktop-kernel.v1", {
-        "scenario": span("desktop-kernel-case", 85),
+        "scenario": span("desktop-kernel-case", 57),
     }, span("kernel-path", 2), lambda run, v: run("desktop-kernel", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
@@ -837,6 +840,8 @@ def measure(path, target, *, launches=None):
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)
+        if tool == "desktop-kernel-menu":
+            return desktop_kernel_fixture.measure_menu(target, *args)
         if tool == "desktop-kernel":
             return desktop_kernel_fixture.measure(target, *args)
         if tool == "desktop-recovery":

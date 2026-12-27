@@ -140,12 +140,12 @@ def menu(arch, case):
     old = current.replace("122", "117")
     title = "GNU GRUB 2.12"
     rows = {
-        58: (title, current, old),
-        59: (title, old, current),
-        60: (title, current),
-        61: (title, current, old.replace("Linux", "Graphics | Linux")),
-        62: (title, current, old.replace("117", "116")),
-        63: ("Welcome", current, old),
+        0: (title, current, old),
+        1: (title, old, current),
+        2: (title, current),
+        3: (title, current, old.replace("Linux", "Graphics | Linux")),
+        4: (title, current, old.replace("117", "116")),
+        5: ("Welcome", current, old),
     }
     return int(desktop_kernel_input.kernel_menu("\n".join(rows[case])))
 
@@ -156,15 +156,15 @@ def motion(path, arch, case):
     first = "Blasto OS | Linux 6.12.122+deb13-" + arch
     second = first.replace("122", "117")
     menu_text = "\n".join(("GNU GRUB", first, second))
-    if case == 80:
+    if case == 22:
         menu_text = menu_text.replace("Blasto", "Debian")
-    if case == 81:
+    if case == 23:
         menu_text += "\n" + second
-    if case == 82:
+    if case == 24:
         menu_text = menu_text.replace("122", "117")
-    if case == 83:
+    if case == 25:
         menu_text = menu_text.replace("6.12", "6,12")
-    if case == 84:
+    if case == 26:
         menu_text = menu_text.replace("6.12", "6.13")
 
     def draw(index):
@@ -174,29 +174,29 @@ def motion(path, arch, case):
         lines[10] = lines[80] = light
         start = 16 + index * 12
         size = 12
-        if case == 68:
+        if case == 10:
             lines[10] = lines[0]
-        elif case == 69:
+        elif case == 11:
             lines[12] = light
-        elif case == 70:
+        elif case == 12:
             size = 7
-        elif case == 71:
+        elif case == 13:
             size = 49
-        elif case == 72:
+        elif case == 14:
             lines[8] = lines[9] = lines[7] = light
-        elif case == 73:
+        elif case == 15:
             header = header.replace(b"P6", b"P3")
-        elif case == 75 and index:
+        elif case == 17 and index:
             start += 1
-        elif case == 76 and index:
+        elif case == 18 and index:
             lines[80], lines[75] = lines[75], lines[80]
-        elif case == 77 and index:
+        elif case == 19 and index:
             lines[38:50] = [light] * 12
-        elif case == 85 and index:
+        elif case == 27 and index:
             size = 11
         lines[start:start+size] = [light] * size
         content = header + b"".join(lines)
-        frame.write_bytes(content[:-1] if case == 74 else content)
+        frame.write_bytes(content[:-1] if case == 16 else content)
 
     keys = []
     elapsed = [0]
@@ -211,16 +211,16 @@ def motion(path, arch, case):
         index = int(bool(keys))
         target = path / ("selected.ppm" if index else "boot.ppm")
         assert str(target) == request["arguments"]["filename"]
-        index = {65: 0, 66: 1, 67: 2 if index else 0}.get(case, index)
+        index = {7: 0, 8: 1, 9: 2 if index else 0}.get(case, index)
         draw(index)
         target.write_bytes(frame.read_bytes())
-        if case == 79 and keys:
+        if case == 21 and keys:
             elapsed[0] = 10
 
     def recognize(*args, **kwargs):
         assert args[0][0] == "tesseract" and kwargs["check"] and kwargs["timeout"] == 8
         countdown = "\nThe highlighted entry starts automatically."
-        return subprocess.CompletedProcess(args[0], 0, menu_text + (countdown if not keys or case == 78 else ""))
+        return subprocess.CompletedProcess(args[0], 0, menu_text + (countdown if not keys or case == 20 else ""))
 
     with (patch.object(subprocess, "run", recognize), patch.object(time, "monotonic", lambda: elapsed[0]),
           patch.object(time, "sleep", lambda duration: elapsed.__setitem__(0, elapsed[0] + duration))):
@@ -238,8 +238,11 @@ def measure(arch, case):
         root = Path(tmp).resolve()
         if case < 35:
             return exercise(root, arch, case)
-        if case < 58:
-            return launch(root, arch, case)
-        if case < 64:
-            return menu(arch, case)
-        return motion(root, arch, case)
+        return launch(root, arch, case)
+
+
+def measure_menu(arch, case):
+    if case < 6:
+        return menu(arch, case)
+    with TemporaryDirectory() as tmp:
+        return motion(Path(tmp).resolve(), arch, case)
