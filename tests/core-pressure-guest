@@ -1,0 +1,99 @@
+# Runs after the standard Core reading in an offline, disposable VM only.
+set -euo pipefail
+[[ $(id -un) == blasto && $(ls /sys/class/net) == lo ]]
+[[ ( $# == 4 && $vm == qemu ) || ( $# == 5 && $5 == kvm && ( $vm == qemu || $vm == kvm ) ) ]]
+[[ $(findmnt -nro FSTYPE,FSROOT -M /) == "btrfs /@root" && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
+[[ $(lsblk -dno SERIAL /dev/vda) == BLASTO-TARGET && $(sudo -n blockdev --getsize64 /dev/vda) == 4294967296 ]]
+[[ $(findmnt -nro FSROOT -M /home) == /@home && ! -e /var/tmp/blasto-after-snapshot ]]
+export LC_ALL=C
+python3 -I - "$4" "${5-qemu}" <<'CORE_PRESSURE'
+import base64
+import gzip
+import mmap
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def need(ok, message):
+    if not ok:
+        raise SystemExit("WORKLOAD_REFUSED " + message)
+
+
+def fields(name):
+    text = Path("/proc/" + name).read_text()
+    pairs = re.findall(r"^(\w+):?\s+([0-9]+)(?: kB)?$", text, re.M)
+    return {key: int(val) for key, val in pairs}
+
+
+def psi():
+    lines = Path("/proc/pressure/memory").read_text().splitlines()
+    return {name: int(value) for name, value in
+            (re.fullmatch(r"(some|full) .*total=([0-9]+)", line).groups() for line in lines)}
+
+
+def elapsed(before):
+    return (time.monotonic_ns() - before) // 1_000_000
+
+
+home = Path("/home/blasto")
+need(os.geteuid() != 0 and Path.home() == home and home.resolve() == home, "owner")
+args = [s for s in Path("/proc/cmdline").read_text().split() if s.startswith("transparent_hugepage=")]
+mode = sys.argv[1]
+need(args == ([] if mode == "default" else ["transparent_hugepage=never"]), "option")
+thp, = re.findall(r"\[(always|madvise|never)\]", Path("/sys/kernel/mm/transparent_hugepage/enabled").read_text())
+need(thp == {"default": "always", "never": "never"}[mode], "policy")
+idle = fields("meminfo")
+need(2250 * 1024 < idle["MemTotal"] <= 2560 * 1024 and idle["MemAvailable"] >= 1990 * 1024, "capacity")
+need(os.sysconf("SC_PAGE_SIZE") == 4096 and idle["SwapTotal"] == 0, "pages")
+print("CORE_POLICY", mode, thp, idle["MemTotal"], idle["MemAvailable"], flush=True)
+vm = fields("vmstat")
+need(vm["oom_kill"] == 0, "oom")
+psi_before = psi()
+status = Path("/var/lib/dpkg/status").read_bytes()
+need(64 * 1024 < len(status) < 4 * 1024**2, "metadata")
+token = b"Blasto-OS-test"
+size = 1792 * 1024**2
+begin = time.monotonic_ns()
+with mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS) as pages:
+    for at in range(0, size, 4096):
+        pages[at:at+len(token)] = token
+    allocation_ms = elapsed(begin)
+    held = fields("meminfo")
+    huge = fields("self/smaps_rollup")["AnonHugePages"]
+    need(held["MemAvailable"] >= 144 * 1024 and held["AnonPages"] >= size // 1024, "headroom")
+    print("CORE_ALLOC", allocation_ms, huge, held["MemAvailable"], flush=True)
+    n = 32 * 1024**2
+    payload = (status * (1 + n // len(status)))[:n]
+    with tempfile.TemporaryDirectory(prefix=".metadata-", dir=home) as work:
+        path = Path(work) / "status.gz"
+        start = time.monotonic_ns()
+        with gzip.open(path, "wb", compresslevel=3) as out:
+            out.write(payload)
+        with gzip.open(path, "rb") as archive:
+            need(archive.read() == payload, "readback")
+        gzip_ms = elapsed(start)
+    del payload
+    print("CORE_ARCHIVE", gzip_ms, flush=True)
+    (home / "after-snapshot").write_bytes(b"survived")
+    update = base64.b64decode(b"INSERT_UPDATE_HERE", validate=True)
+    start = time.monotonic_ns()
+    flags = ["kvm"] if sys.argv[2] == "kvm" else []
+    proc = subprocess.run(["bash", "-s", "--", "installed", *flags], input=update, capture_output=True, timeout=480)
+    package_ms = elapsed(start)
+    need(proc.returncode == 0, "package")
+    key, = re.findall(rb"^BLASTO_APT_INTERRUPTED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})$", proc.stdout, re.M)
+    for at in range(0, size, 4096):
+        need(pages[at:at+len(token)] == token, "readback")
+    done = fields("meminfo")
+    need(done["SwapTotal"] == 0 and fields("vmstat")["oom_kill"] == 0, "memory")
+    pressure = psi()
+    print("CORE_UPGRADE", package_ms, done["MemAvailable"], psi_before["some"], psi_before["full"],
+          pressure["some"], pressure["full"], flush=True)
+print("CORE_CHECKPOINT", key.decode("ascii"), flush=True)
+CORE_PRESSURE
+echo BLASTO_WORKLOAD_DONE
