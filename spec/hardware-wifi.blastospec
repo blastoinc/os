@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.hardware.wifi.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Give a safe next step for one Wi-Fi adapter using observations, without changing the radio or installing firmware.",
   "inputs": {
-    "device": {"min": 0, "max": 2, "unit": "device-state"},
+    "device": {"min": 0, "max": 3, "unit": "device-state"},
     "radio": {"min": 0, "max": 3, "unit": "radio-state"},
     "scan": {"min": 0, "max": 2, "unit": "scan-state"},
     "firmware": {"min": 0, "max": 2, "unit": "firmware-state"}
@@ -27,6 +27,14 @@
     {"id": "disabled-unseen", "rule": "A per-interface software block requires a present interface.", "inputs": {"device": 1, "radio": 3, "scan": 2, "firmware": 2}, "expected": 6},
     {"id": "disabled-unknown", "rule": "An unavailable probe cannot attest to a per-interface software block.", "inputs": {"device": 2, "radio": 3, "scan": 2, "firmware": 2}, "expected": 6},
     {"id": "physical-first", "rule": "A confirmed hardware block remains the first check after a failed scan.", "inputs": {"device": 0, "radio": 1, "scan": 1, "firmware": 2}, "expected": 1},
-    {"id": "firmware-vs-disabled", "rule": "A disabled interface conflicts with an absent-device firmware observation.", "inputs": {"device": 1, "radio": 3, "scan": 2, "firmware": 0}, "expected": 6}
+    {"id": "firmware-vs-disabled", "rule": "A disabled interface conflicts with an absent-device firmware observation.", "inputs": {"device": 1, "radio": 3, "scan": 2, "firmware": 0}, "expected": 6},
+    {"id": "wlan-switch", "rule": "A standalone WLAN hardware block warrants checking the physical switch.", "inputs": {"device": 3, "radio": 1, "scan": 2, "firmware": 2}, "expected": 1},
+    {"id": "wlan-disabled", "rule": "A standalone WLAN software block warrants checking radio settings.", "inputs": {"device": 3, "radio": 3, "scan": 2, "firmware": 2}, "expected": 9},
+    {"id": "wlan-open", "rule": "An open standalone switch cannot establish a working network interface.", "inputs": {"device": 3, "radio": 0, "scan": 2, "firmware": 2}, "expected": 0},
+    {"id": "wlan-unknown", "rule": "An unreadable switch provides no positive evidence of a block.", "inputs": {"device": 3, "radio": 2, "scan": 2, "firmware": 2}, "expected": 0},
+    {"id": "wlan-conflict", "rule": "A standalone switch without an interface cannot establish a failed scan.", "inputs": {"device": 3, "radio": 3, "scan": 1, "firmware": 2}, "expected": 6},
+    {"id": "wlan-success", "rule": "Reject a successful scan with no network interface.", "inputs": {"device": 3, "radio": 0, "scan": 0, "firmware": 2}, "expected": 6},
+    {"id": "wlan-firmware", "rule": "A standalone switch cannot establish missing firmware.", "inputs": {"device": 3, "radio": 3, "scan": 2, "firmware": 1}, "expected": 6},
+    {"id": "wlan-package", "rule": "Standalone switch evidence cannot identify a verified package.", "inputs": {"device": 3, "radio": 1, "scan": 2, "firmware": 0}, "expected": 6}
   ]
 }

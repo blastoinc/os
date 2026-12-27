@@ -1,7 +1,7 @@
 // One radio per observation. "unknown" means no evidence either way.
 // Only a trusted collector can attest to firmware or offline package status.
 function classify(device: string, radio: string, scan: string, firmware: string): string {
-    if (device !== "present" && device !== "absent" && device !== "unknown") {
+    if (device !== "present" && device !== "absent" && device !== "unknown" && device !== "radio") {
         return "invalid";
     }
     if (radio !== "blocked" && radio !== "open" && radio !== "unknown" && radio !== "disabled") {
@@ -12,6 +12,19 @@ function classify(device: string, radio: string, scan: string, firmware: string)
     }
     if (firmware !== "missing" && firmware !== "verified-usb" && firmware !== "unknown") {
         return "invalid";
+    }
+    // A system WLAN switch is weaker evidence than a network interface.
+    if (device === "radio") {
+        if (scan !== "untested" || firmware !== "unknown") {
+            return "conflict";
+        }
+        if (radio === "blocked") {
+            return "switch";
+        }
+        if (radio === "disabled") {
+            return "disabled";
+        }
+        return "absent";
     }
     if (radio === "disabled" && device !== "present") {
         return "conflict";
@@ -85,9 +98,19 @@ function advice(result: string): string {
 
 function main(device: string, radio: string, scan: string, firmware: string): void {
     const result = classify(device, radio, scan, firmware);
-    console.log(`[${result}] ${advice(result)}`);
+    if (device === "radio" && (result === "switch" || result === "disabled")) {
+        console.log(`[${result}] No Wi-Fi interface detected. ${advice(result)}`);
+    } else {
+        console.log(`[${result}] ${advice(result)}`);
+    }
 }
 
+test(classify("radio", "blocked", "untested", "unknown") === "switch");
+test(classify("radio", "disabled", "untested", "unknown") === "disabled");
+test(classify("radio", "open", "untested", "unknown") === "absent");
+test(classify("radio", "unknown", "untested", "unknown") === "absent");
+test(classify("radio", "disabled", "passed", "unknown") === "conflict");
+test(classify("radio", "blocked", "untested", "verified-usb") === "conflict");
 test(classify("present", "open", "passed", "unknown") === "scanned");
 test(classify("present", "open", "failed", "unknown") === "failed");
 test(classify("present", "unknown", "untested", "unknown") === "untested");

@@ -106,6 +106,10 @@ fi
 if dpkg --compare-versions "$tools" ge 0.5.0-1; then
     /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
 fi
+if dpkg --compare-versions "$tools" ge 0.6.4-1; then
+    /usr/lib/blasto/adviser radio blocked untested unknown | grep -F '[switch] No Wi-Fi interface'
+    /usr/lib/blasto/adviser radio disabled untested unknown | grep -F '[disabled] No Wi-Fi interface'
+fi
 if dpkg --compare-versions "$tools" ge 0.6.0-1; then
     blasto-firmware --help | grep -F -- '--verify'
     test -r /usr/share/keyrings/debian-archive-keyring.pgp
