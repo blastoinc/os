@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.devices.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Confirm isolated Desktop guest input and playback using USB events and the recorded stereo output of an emulated HDA device.",
   "inputs": {
-    "scenario": {"min":0,"max":40,"unit":"device-case"}
+    "scenario": {"min":0,"max":63,"unit":"device-case"}
   },
   "output": {"min":0,"max":2,"unit":"device-result"},
   "examples": [
@@ -48,6 +48,29 @@
     {"id":"blank","rule":"Do not acknowledge an empty field.","inputs":{"scenario":37},"expected":0},
     {"id":"repeated-letter","rule":"Reject a repeated first key.","inputs":{"scenario":38},"expected":0},
     {"id":"wrong-key","rule":"Refuse a mismatched middle letter.","inputs":{"scenario":39},"expected":0},
-    {"id":"extra-input","rule":"Refuse input beyond the test word.","inputs":{"scenario":40},"expected":0}
+    {"id":"extra-input","rule":"Refuse input beyond the test word.","inputs":{"scenario":40},"expected":0},
+    {"id":"firmware-display","rule":"Test the fixed firmware display instead of the VirtIO GPU with the usual isolated devices.","inputs":{"scenario":41},"expected":1},
+    {"id":"unknown-display","rule":"Reject a different graphics adapter in the fixed display test.","inputs":{"scenario":42},"expected":0},
+    {"id":"extra-display-option","rule":"Refuse extra arguments after the display model.","inputs":{"scenario":43},"expected":0},
+    {"id":"empty-display-option","rule":"Reject an explicitly empty model.","inputs":{"scenario":44},"expected":0},
+    {"id":"efi-desktop","rule":"Accept the primary EFI framebuffer used by Xorg with seat access and no DRM adapter.","inputs":{"scenario":45},"expected":1},
+    {"id":"other-framebuffer","rule":"Require the EFI VGA name.","inputs":{"scenario":46},"expected":0},
+    {"id":"other-driver","rule":"Reject a different kernel framebuffer driver.","inputs":{"scenario":47},"expected":0},
+    {"id":"multiple-framebuffers","rule":"Require only the primary output.","inputs":{"scenario":48},"expected":0},
+    {"id":"drm-adapter","rule":"A DRM card makes the fallback test inconclusive.","inputs":{"scenario":49},"expected":0},
+    {"id":"old-tags","rule":"Require the current access tag from udev.","inputs":{"scenario":50},"expected":0},
+    {"id":"similar-tag","rule":"Require an exact uaccess tag.","inputs":{"scenario":51},"expected":0},
+    {"id":"no-display-access","rule":"The regular user must be able to read and write the framebuffer.","inputs":{"scenario":52},"expected":0},
+    {"id":"display-link","rule":"Refuse a linked device.","inputs":{"scenario":53},"expected":0},
+    {"id":"display-file","rule":"Refuse a regular file.","inputs":{"scenario":54},"expected":0},
+    {"id":"public-display","rule":"Reject an access grant to all local users.","inputs":{"scenario":55},"expected":0},
+    {"id":"display-owner","rule":"Require a root-owned framebuffer.","inputs":{"scenario":56},"expected":0},
+    {"id":"display-group","rule":"Require the standard video group.","inputs":{"scenario":57},"expected":0},
+    {"id":"secondary-device","rule":"Require the primary Linux framebuffer device number.","inputs":{"scenario":58},"expected":0},
+    {"id":"group-access","rule":"A member of the video group cannot establish that seat access works.","inputs":{"scenario":59},"expected":0},
+    {"id":"no-session","rule":"Require Xorg to take control of a login session via logind.","inputs":{"scenario":60},"expected":0},
+    {"id":"unused-driver","rule":"Require Xorg to use the framebuffer driver.","inputs":{"scenario":61},"expected":0},
+    {"id":"no-output","rule":"Require a registered framebuffer.","inputs":{"scenario":62},"expected":0},
+    {"id":"secondary-only","rule":"A secondary output alone does not qualify the primary display.","inputs":{"scenario":63},"expected":0}
   ]
 }

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.guest-check.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Report virtual hardware without machine identifiers or an authorization to write.",
   "inputs": {
-    "scenario": {"min":0,"max":55,"unit":"vm-observation"}
+    "scenario": {"min":0,"max":63,"unit":"vm-observation"}
   },
   "output": {"min":0,"max":16,"unit":"vm-advice"},
   "examples": [
@@ -63,6 +63,14 @@
     {"id":"usb-other-format","rule":"An ext4 mount cannot identify a live source.","inputs":{"scenario":52},"expected":6},
     {"id":"usb-missing-id","rule":"Fail closed on an unreadable USB device number.","inputs":{"scenario":53},"expected":6},
     {"id":"usb-unavailable","rule":"Fail closed when a named USB device vanishes.","inputs":{"scenario":54},"expected":6},
-    {"id":"usb-physical","rule":"Keep plain installation on physical machines disabled.","inputs":{"scenario":55},"expected":4}
+    {"id":"usb-physical","rule":"Keep plain installation on physical machines disabled.","inputs":{"scenario":55},"expected":4},
+    {"id":"efi-graphics","rule":"Report the primary EFI framebuffer driver if no DRM card exists.","inputs":{"scenario":56},"expected":1},
+    {"id":"efi-no-drm-class","rule":"Detect the EFI display even when the DRM class is missing.","inputs":{"scenario":57},"expected":1},
+    {"id":"other-fb","rule":"Do not print an unfamiliar framebuffer driver.","inputs":{"scenario":58},"expected":1},
+    {"id":"no-adapter","rule":"Report the absence of a graphics device when both classes are empty.","inputs":{"scenario":59},"expected":1},
+    {"id":"ambiguous-fb","rule":"Leave the driver unconfirmed when more than one framebuffer is present.","inputs":{"scenario":60},"expected":1},
+    {"id":"secondary-fb","rule":"Only a primary framebuffer can identify the EFI display.","inputs":{"scenario":61},"expected":1},
+    {"id":"prefer-drm","rule":"Preserve the DRM adapter result when an EFI framebuffer is also registered.","inputs":{"scenario":62},"expected":1},
+    {"id":"unrelated-fb","rule":"Refuse an apparent EFI device outside the kernel device tree.","inputs":{"scenario":63},"expected":1}
   ]
 }

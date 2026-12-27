@@ -30,7 +30,7 @@ def medium(folder, arch):
     return expected
 
 
-def exercise(console, execute, arch, shots):
+def exercise(console, execute, arch, path, resize, ramfb):
     console.wait(b"BLASTO_CONSOLE_READY")
     console.send(b"stty -echo; export TERM=dumb; printf 'BLASTO_%s_READY\\n' SILENT")
     console.wait(b"BLASTO_SILENT_READY")
@@ -39,11 +39,15 @@ def exercise(console, execute, arch, shots):
     print("LXQt ready", flush=True)
     guest = (ROOT / "tests/desktop_devices_guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(guest, mtime=0))
-    option = b" --resize" if shots else b""
+    option = b" --resize" if resize else b" --ramfb" if ramfb else b""
     console.send(b"set -o pipefail; base64 -d <<'BLASTOIO' | gzip -d | python3 -I - " +
                  arch.encode() + option + failure + b"\n" + payload + b"BLASTOIO")
+    if ramfb:
+        console.wait(b"BLASTO_EFI_DISPLAY")
+        print("Xorg using EFI framebuffer for the active local user", flush=True)
+    shots = path if resize or ramfb else None
     original = interact(console, execute, shots, "initial")
-    if shots:
+    if resize:
         interact(console, execute, shots, "small", (800, 600))
         interact(console, execute, shots, "restored", original)
     console.wait(b"BLASTO_HDA_READY")
@@ -85,7 +89,9 @@ def interact(console, execute, shots, label, expected=None):
     return width, height
 
 
-def run(arch, timeout, resize):
+def run(arch, timeout, resize, ramfb=False):
+    if resize and ramfb:
+        raise ValueError("Use the EFI framebuffer at its fixed resolution")
     folder = ROOT / "out" / f"desktop-{arch}"
     test = "devices-" + secrets.token_hex(8)
     path = folder / test
@@ -94,7 +100,10 @@ def run(arch, timeout, resize):
     parent, child = socket.socketpair()
     with parent, child:
         env = dict(os.environ, BLASTO_QMP_FD=str(child.fileno()), BLASTO_PROFILE="desktop")
-        proc = subprocess.Popen([ROOT / "scripts/vm", arch, "live-devices", test], env=env,
+        command = [ROOT / "scripts/vm", arch, "live-devices", test]
+        if ramfb:
+            command.append("ramfb")
+        proc = subprocess.Popen(command, env=env,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, pass_fds=(child.fileno(),))
         child.close()
@@ -102,7 +111,7 @@ def run(arch, timeout, resize):
             # The launcher creates the private directory with the VM lock held.
             with VM["monitor"](parent) as execute, (path / "console.log").open("xb") as log:
                 console = VM["Serial"](proc, log, timeout)
-                exercise(console, execute, arch, path if resize else None)
+                exercise(console, execute, arch, path, resize, ramfb)
             if proc.wait(timeout=60) != 0:
                 raise RuntimeError("QEMU did not shut down cleanly")
         finally:
@@ -119,10 +128,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=["amd64", "arm64"])
     parser.add_argument("--timeout", type=int, default=1800)
-    parser.add_argument("--resize", action="store_true",
-                        help="Also check the display and input at 800x600 and after restoring the original mode")
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument("--ramfb", action="store_true", help="Test the fixed UEFI display without VirtIO GPU")
+    display.add_argument("--resize", action="store_true",
+                         help="Also check the display and input at 800x600 and after restoring the original mode")
     options = parser.parse_args()
     if os.geteuid() == 0 or not 60 <= options.timeout <= 7200:
         parser.error("Use an ordinary account and a 60–7200 second timeout")
     os.umask(0o077)
-    run(options.arch, options.timeout, options.resize)
+    run(options.arch, options.timeout, options.resize, options.ramfb)

@@ -424,3 +424,25 @@ Number,Section,Screen,View,Width,Height,File,SHA256
 423,Hosting a Core VM,Type in the inner console,ARM64 · Desktop,1280,800,20-Hosting/423-arm64-guest-input.png,d95c6511cc1f29c13f3fecc506f8bcc00c678f55f351ed0e971a44f63247160e
 424,Hosting a Core VM,Start the same guest again,ARM64 · Desktop,1280,800,20-Hosting/424-arm64-guest-restart.png,b6f9fb2d9a89d6b71df1a3112a2f9cce9ef699dbc77893693dafbf90728666d0
 425,Hosting a Core VM,Check keyboard input after restart,ARM64 · Desktop,1280,800,20-Hosting/425-arm64-guest-repeat.png,836bd0d38b0ca3e4ec36f3b55e3c444fff50c7242e38b482275a7bc3e273029c
+426,Virtual display drivers,USB input on the firmware display,x86-64 · QEMU,800,600,21-Displays/426-amd64-uefi.png,c48fe5736cea1a523b375a10251aaaa643a90574b513ca2acc8c3006fde90d7c
+427,Virtual display drivers,USB input on the Bochs display,x86-64 · QEMU,1280,800,21-Displays/427-amd64-bochs.png,266ad6e1b7be78006b837e1a7c8337d8163d8282a4f2dc5f55011e10ea23e909
+428,Virtual display drivers,Let Desktop start automatically,x86-64 · QEMU,1280,800,21-Displays/428-amd64-normal-choice.png,ca5b8f1a8ffd0c7930df55be61e0541b47d65f95204f8417a0911c6ca5931513
+429,Virtual display drivers,Choose basic graphics for one session,x86-64 · QEMU,1280,800,21-Displays/429-amd64-basic-choice.png,864b49bc971df503009234729c5e9106a49aa7e8e9b77b6c3130dc594a882ff5
+430,Virtual display drivers,Use the firmware display with QEMU SVGA,x86-64 · QEMU,1280,800,21-Displays/430-amd64-svga-basic.png,c0052400a51c2c36bde9437765cbad5cf704f4776a5a698b42f328dfca7d616b
+431,Virtual display drivers,USB input on the firmware display,ARM64 · QEMU,800,600,21-Displays/431-arm64-uefi.png,ea57ef4bd07e97993c95491dfba2ebd3c30d4de4ee1ce9e1ac3f5e54c55c38ac
+432,Virtual display drivers,USB input on the Bochs display,ARM64 · QEMU,1280,800,21-Displays/432-arm64-bochs.png,997c34ce44ad11b48530b75c597736d2b6f96f16911a8c45e4041a5c798ac483
+433,Virtual display drivers,Let Desktop start automatically,ARM64 · QEMU,1280,800,21-Displays/433-arm64-normal-choice.png,8d13e17d19f88ac95c62cefc0313566d7de16546da1a1ce7f7e89045d997e707
+434,Virtual display drivers,Choose basic graphics for one session,ARM64 · QEMU,800,600,21-Displays/434-arm64-basic-choice.png,b74f5ebc97a780e4d4ef5bb374bbc74fca428615eb679e2ecf549f5c6748e960
+435,Virtual display drivers,Use basic graphics on ARM64,ARM64 · QEMU,800,600,21-Displays/435-arm64-ramfb-basic.png,a6870dbaf1ef1c1bd51935df45af1b09a445e89647ae339a97c2470efa73dab0
+436,Setup at 800 × 600,Review the blank virtual disk,x86-64 · QEMU,800,600,22-Firmware/436-amd64-review.png,34195276ce75e0cb714cdce916e6e130b8e18e5adebb22392ee01a8c4ddad2fc
+437,Setup at 800 × 600,Skip optional downloads,x86-64 · QEMU,800,600,22-Firmware/437-amd64-products.png,6c213b98c25e8981660602fb8312e820150a318b154dac13800a8b06634a8149
+438,Setup at 800 × 600,Check that the disk is empty,x86-64 · QEMU,800,600,22-Firmware/438-amd64-scan.png,89a267650f845910a3099b36f38088ed646e7fcfc51adf05f01a2c2480b8e52e
+439,Setup at 800 × 600,Choose apps at first sign-in,x86-64 · QEMU,800,600,22-Firmware/439-amd64-installed.png,75d8a5120314d21ffff655c9bd5429d76b2b78ca1e37ca69bf2b960fe547b419
+440,Setup at 800 × 600,Return to the live desktop,x86-64 · QEMU,800,600,22-Firmware/440-amd64-recover.png,db671a636374d888c3971cc46de97d0966508639ffd3e2ea486dfdbe9985d23f
+441,Setup at 800 × 600,Use Common Apps after recovery,x86-64 · QEMU,800,600,22-Firmware/441-amd64-restored.png,f68201a8ba234c6159b3e994be5845f42157b53d10ee24e0f8bb0f5c07aa82ed
+442,Setup at 800 × 600,Review the blank virtual disk,ARM64 · QEMU,800,600,22-Firmware/442-arm64-review.png,02bac2a52e184c0dce9ae6f2a43b6265a8ee6fdcb42295710ef70d7019cffea9
+443,Setup at 800 × 600,Skip optional downloads,ARM64 · QEMU,800,600,22-Firmware/443-arm64-products.png,21186aebad6f2557bdc2759691cb42c653b5b42f9547a0055ffa13177b68b244
+444,Setup at 800 × 600,Check that the disk is empty,ARM64 · QEMU,800,600,22-Firmware/444-arm64-scan.png,322db2996a34ef58ebd7a55ea3a2ce63bb6826a92a6ffb653093f419e1afd7f9
+445,Setup at 800 × 600,Choose apps at first sign-in,ARM64 · QEMU,800,600,22-Firmware/445-arm64-installed.png,42d4d0d49cea60a47f792bd2bec9c3544ed5cf7def67eee9fa2aaa4b4cd64600
+446,Setup at 800 × 600,Return to the live desktop,ARM64 · QEMU,800,600,22-Firmware/446-arm64-recover.png,05b2a483f2d1f0b2ecfcc864181f7503592f4846022e0e5558662b9adf058e1c
+447,Setup at 800 × 600,Use Common Apps after recovery,ARM64 · QEMU,800,600,22-Firmware/447-arm64-restored.png,ef587f4e0a59321b86043c0891c3ab079c937a3bfa0121199e8557e5232fb85a

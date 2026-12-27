@@ -7,6 +7,10 @@ test -x /usr/bin/xdg-open
 test -x /usr/bin/qtxdg-mat
 test -x /usr/bin/desktop-file-validate
 test -x /usr/bin/pkexec
+# On UEFI-only displays Xorg needs fbdev. Let logind grant access to the active seat.
+test -s /usr/lib/xorg/modules/drivers/fbdev_drv.so
+install -D -m644 /mnt/seed/71-blasto-display.rules /usr/lib/udev/rules.d/71-blasto-display.rules
+udevadm verify /usr/lib/udev/rules.d/71-blasto-display.rules
 # The system default applies only until the user picks another browser.
 install -d -m755 /etc/xdg
 (
