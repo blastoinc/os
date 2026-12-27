@@ -67,11 +67,13 @@ def layout(entries, regular, metadata, size):
     return offset
 
 
-def check_loader(data, arch):
+def check_loader(data, arch, *, expected=None):
     require(len(data) >= 64 and data[:2] == b"MZ", "Missing UEFI executable")
     start = int.from_bytes(data[60:64], "little")
     require(start >= 64 and data[start:start + 6] == b"PE\0\0" + EFI[arch][1],
             "Wrong CPU for the UEFI loader")
+    if expected is not None:
+        require(data == expected, "The UEFI application differs from the local GRUB rebuild")
 
 
 TARGET = "install/usr/lib/blasto-live/target-kind"
@@ -153,7 +155,7 @@ def check_initrd(names, profile, *, windows=False, kind=None):
             "Unexpected VM check menu entry for this edition")
 
 
-def extract(iso, arch, profile, scratch, *, windows=False):
+def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None):
     require(iso.is_file() and not iso.is_symlink(), "Inspect a staged ISO file")
     # A tempfile under /dev/shm is a regular file. Explicitly select file
     # input so xorriso does not treat the path as an optical drive address.
@@ -166,7 +168,7 @@ def extract(iso, arch, profile, scratch, *, windows=False):
     fallback = "::/EFI/BOOT/" + EFI[arch][0]
     require(capture("mdir", "-b", "-i", drive, "::/EFI/BOOT").decode().splitlines() == [fallback],
             "Unexpected EFI boot directory")
-    check_loader(capture("mtype", "-i", drive, fallback), arch)
+    check_loader(capture("mtype", "-i", drive, fallback), arch, expected=expected_loader)
     media = scratch / "media"
     capture(*command, "-osirrox", "on", "-extract", "/blasto", media)
     with gzip.open(media / "initrd", "rb") as stream:
