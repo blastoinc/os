@@ -12,6 +12,8 @@ Generate the [per-image inventory](release/INVENTORY.md) before reviewing a Core
 
 Cross-check exact binary versions, package architectures, live boot pins and linked sources with the [signed binary indexes](release/INVENTORY.md#check-binary-versions-against-the-same-signed-release). Resolve every missing or conflicting record. [Compare each saved copyright notice](release/INVENTORY.md#compare-package-notices-with-debian-archives) with the corresponding Debian package and check the installed files separately.
 
+Check the [common license files](release/INVENTORY.md#check-common-license-files) on standard installer media and in CLI inventories against the corresponding Debian `base-files` package. Preserve the original texts and confirm that every reference in a notice resolves to the applicable terms.
+
 Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to check exact source versions and obtain signed index references for the files to preserve. Use the [source archive check](release/INVENTORY.md#preserve-debian-source-files) to collect and verify Debian files against those indexes. A current mirror may retire a package. Keep a verified copy of all required source, including local code, instead of relying on future mirror availability.
 
 [Rebuild the local guest packages](release/INVENTORY.md#reproduce-the-blasto-guest-tools) from committed sources and retain the verified input archive with the inventory. Record the Git revision, compiler versions, build host and package hashes.
