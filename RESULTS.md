@@ -213,6 +213,17 @@ UEFI started GRUB from the same ISO format used for optical boot. Both the initi
 
 The temporary sessions above cover USB boot. The [installation tests](#installation-from-emulated-usb) below add a separate target disk.
 
+### Two more USB controllers
+
+On December 27, 2026 UTC, we extracted the [Core](#private-previews-with-a-disk-check-indicator) and [Desktop](#desktop-on-a-firmware-display) ISOs from the verified private ZIPs. We booted each ISO twice per controller with fresh firmware variables, a read-only USB disk, no other drive and no network adapter. All 16 starts passed the offline live checks. We verified the kernel path from the boot disk through the USB storage interface to its PCI controller in every guest.
+
+| QEMU device | PCI ID | Linux controller driver | Storage driver | Reported link | Boots per CPU |
+| --- | --- | --- | --- | ---: | ---: |
+| `usb-ehci` | `8086:24cd` | `ehci-pci` | `usb-storage` | 480 Mbit/s | 4 |
+| `nec-usb-xhci` | `1033:0194` | `xhci_hcd` | `usb-storage` | 5000 Mbit/s | 4 |
+
+The [amd64](evidence/amd64/usb-controllers.csv) and [arm64](evidence/arm64/usb-controllers.csv) records include elapsed time, the ISO and ZIP hashes and the base revision of the test runner. A local copy of that revision substituted the controller on the existing USB bus and read the PCI and USB attributes in sysfs. The link rates describe the negotiated connection. They do not measure file transfer speeds. These tests cover startup. Installation, physical removable media and the controllers in commercial VMs require separate checks.
+
 ### Installation from emulated USB
 
 On December 25, 2026 UTC, the [USB installation test](INSTALL.md#test-installation-from-virtual-usb) used a read-only ISO on an emulated xHCI controller and a separate blank VirtIO disk. Each guest booted twice from USB without a target. We then installed to the new disk, started the installed system, restored the checkpoint from Core on USB and started the restored system. Both disk boots checked the local owner account. Neither the installer nor recovery had access to a host disk or network adapter.
@@ -255,6 +266,34 @@ On the first return to 1280 × 800 on each CPU, the input check passed while the
 At all six accepted stages the GTK root and the QEMU frame agreed on the resolution. We inspected each captured screen. The USB tablet clicked into a GTK field, the keyboard entered the test word and Enter submitted it. The guest also played two tones through PipeWire. We checked both channels in the recording after each shutdown.
 
 These results cover guest-selected resolution changes in QEMU. Automatic resizing when dragging a host window, other hypervisors and physical display changes remain open.
+
+### Desktop on a firmware display
+
+On December 27, 2026 UTC, we tested [two Debian Desktop builds](https://github.com/blastoinc/os/commit/3326a9272fbd481827a8e5332723d1af2052fece) in offline QEMU guests. Both reached LXQt with a fixed 800 × 600 UEFI display. An earlier build had reached the console but failed to start Xorg on that device. The only package added to the earlier Desktop previews was `xserver-xorg-video-fbdev`. Core users can keep the [earlier console images](#private-previews-with-a-disk-check-indicator).
+
+| CPU | Optical boots | ZIP size | Files checked | ISO SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| amd64 | 2 | 759.6 MiB | 472 | `2b8e2aba15467a19e4aae697cf382b2d45122ebe8d190f0f57954b16f3d8d44b` |
+| arm64 | 2 | 765.8 MiB | 472 | `17e087fe3a7586a2a211e98fd9a8578a47292ae0628beb4f9102f8b8ff6416a6` |
+
+| Private archive | ZIP SHA-256 |
+| --- | --- |
+| `blasto-desktop-amd64-preview.zip` | `d6677060d488f5fe2f9727d3247f4810315e641aa4c5cf1308ffe4c8fb373602` |
+| `blasto-desktop-arm64-preview.zip` | `fab3a3af869d5d1076a4fa613878ed1cba12025c53f2350624b7ee7beacc1fff` |
+
+We verified each entry against the archive's checksum list, excluding the list itself. These are [unsigned private previews](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). The hashes identify the exact test media. They cannot authenticate the publisher.
+
+| Emulated display | What we saw on both architectures |
+| --- | --- |
+| [RAM framebuffer](BUILD.md#test-the-firmware-display) | The active local account could use the primary EFI framebuffer without joining the video group. Xorg used fbdev and `blasto-guest` reported `efi-framebuffer`. USB typing, clicking and both audio channels passed at the fixed size. |
+| [VirtIO GPU](BUILD.md#change-the-display-while-lxqt-is-running) | LXQt changed from 1280 × 800 to 800 × 600 and back. USB input worked at each size. Stereo playback passed. |
+| Bochs PCI display | Xorg used modesetting at 1280 × 800. The kernel driver and guest report both identified `bochs-drm`. |
+
+For each CPU we used two new 24 GiB NVMe disks, one per display path under test. We completed graphical setup, signed in from disk, restored the Btrfs checkpoint using the same Desktop ISO and signed in again. Common Apps appeared once after each login. All four disks passed consistency checks. For the fixed display, a local extension to the test runner also verified the driver's identity, the active session and access to the display at each of the four stages. The other two installations used the usual VirtIO GPU.
+
+Separate, paired [Windows test kits](#paired-windows-kits) also passed on both CPUs. In six stages per guest, the test verified that all changed clusters stayed inside the two Blasto partitions. Each guest started an EFI test program twice and started Blasto before and after recovery. The fixture used a test NTFS volume and an EFI sample in place of Windows. No physical disk was attached. The Windows kits remain private.
+
+**Graphics limitation.** On amd64, the QEMU `vmware-svga` model reached a console. Its driver reported an unsupported hypervisor and missing pitch lock. LXQt failed to start. A separate temporary boot menu with `nomodeset` for one boot reached LXQt at 1280 × 800 using fbdev. Input and sound worked. Its kernel, initial RAM filesystem and compressed filesystem matched the preview. The ZIPs above have the original menu. This experiment does not establish support for VMware, Parallels, Hyper-V, 3D graphics or physical displays.
 
 ### First live input test
 
@@ -970,6 +1009,19 @@ The browser could not reach the service in these disconnected guests. No account
 On December 25, 2026 UTC, the [release check](APPS.md#check-public-trial-pages) at [6247325](https://github.com/blastoinc/os/commit/62473254eb49808048fcb357795ea31731681580) used the native amd64 policy on the Linux build host. All four public HTTPS signup pages returned a plan selector. The Vibe signup page also included an invitation field. The [public catalog](https://blasto.dev/api/billing/plans) included Vibe, Bots and Pulse. The service marked its response as a **fallback** and reported a 14-day default at that time. It listed no individual Command Center or Node plan.
 
 The separate offline checks used the native policy for each architecture and simulated changed terms, missing products and unavailable pages. The public check sent no account details, invitation or billing information. No enrollment was attempted. This result cannot establish an individual offer, plan preselection in the browser, signup acceptance, service availability during an outage or expiry after rollback.
+
+#### Trial plan selection in Firefox
+
+We replayed copies of the public signup pages, scripts and fallback catalog in headless Firefox ESR `153.9.0esr-1~deb13u1` on each [live Desktop](#desktop-on-a-firmware-display). Each guest used a local web server, a clean browser profile, no external network and a policy that blocked form submissions. A test script checked the six options, the selected plan and the trial duration in both the heading and the terms.
+
+| Page | Selection in the captured page | With the captured catalog | After changing only the test catalog |
+| --- | --- | ---: | ---: |
+| General signup | Pulse | 14 days | 9 days |
+| Vibe | Vibe | 14 days | 9 days |
+| Bots | Bots | 14 days | 9 days |
+| Pulse | Pulse | 14 days | 9 days |
+
+All eight observations per CPU matched. The OS sets no duration. The general link did not establish a separate offer for Command Center or Node. Confirm the plan and terms on the service before enrolling. This offline replay did not request an account, submit an invitation, start a trial, grant access or test expiry.
 
 ### Private amd64 application startup
 
