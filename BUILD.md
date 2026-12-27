@@ -6,6 +6,8 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Native tools
 
+The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` on the build host. Guests need no YAML library for these checks.
+
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
@@ -18,7 +20,7 @@ scripts/check
 
 Use the official GNU/Linux Rust 1.90.0 distribution with its library documentation. Both guest packages include [the same verified notices](THIRD_PARTY_LICENSES.md#rust-standard-library-notices). A missing or changed notice stops packaging. Inspect the toolchain with `rustc --print sysroot` and reinstall the pinned toolchain if a file is missing.
 
-The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report.
+The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report. Before merging Blasto changes, select the review branch, **arm64** and **simulate** in that workflow. Check the native job for the current commit and repeat after any change.
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
