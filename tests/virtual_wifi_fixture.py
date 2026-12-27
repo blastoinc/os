@@ -61,6 +61,15 @@ def exercise_switches(root, scenario):
 
     actions = []
     delays = []
+    inspect = wifi.switches
+    checks = 0
+
+    def switches(names):
+        nonlocal checks
+        checks += 1
+        if scenario == 51 and checks == 2:
+            raise RuntimeError("Transient failure immediately before power off")
+        return inspect(names)
 
     def run(*args):
         if args[:5] == ("sudo", "-n", "nmcli", "radio", "wifi"):
@@ -84,14 +93,16 @@ def exercise_switches(root, scenario):
 
     transcript = StringIO()
     passed = True
-    with patch.multiple(wifi, SYS=sysfs, NET=net, SIM=module, command=run), \
+    with patch.multiple(wifi, SYS=sysfs, NET=net, SIM=module, command=run, switches=switches), \
             patch.object(wifi.time, "sleep", delays.append), redirect_stdout(transcript):
         try:
             wifi.cycle_power(names)
         except RuntimeError:
             passed = False
-    expected = [] if 38 <= scenario <= 44 else ["off"] if scenario == 48 else ["off", "on"]
+    expected = [] if 38 <= scenario <= 44 or scenario == 51 else ["off"] if scenario == 48 else ["off", "on"]
     assert actions == expected
+    if scenario == 51:
+        assert checks == 2
     if scenario == 37:
         assert delays == [1]
     markers = transcript.getvalue().splitlines()
@@ -113,7 +124,7 @@ def observe_stages(phase):
 def measure(arch, scenario):
     if 23 <= scenario <= 35:
         return observation(scenario)
-    if 36 <= scenario <= 48:
+    if 36 <= scenario <= 48 or scenario == 51:
         with tempfile.TemporaryDirectory() as folder:
             return exercise_switches(Path(folder), scenario)
     if scenario in (49, 50):

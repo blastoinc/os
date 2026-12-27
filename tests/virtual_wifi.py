@@ -90,8 +90,9 @@ def await_power(names, enabled):
 
 def cycle_power(names):
     await_power(names, True)
+    # Only restore power once we have attempted to switch it off.
+    switches(names)
     try:
-        switches(names)
         command("sudo", "-n", "nmcli", "radio", "wifi", "off")
         await_power(names, False)
         print("BLASTO_WIFI_DISABLED", flush=True)

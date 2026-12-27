@@ -4,7 +4,7 @@
   "revision": 2,
   "purpose": "Check the isolated test VM, software switch cycle on two simulated radios and active NetworkManager peer without touching a real adapter.",
   "inputs": {
-    "scenario": {"min":0,"max":50,"unit":"wifi-case"}
+    "scenario": {"min":0,"max":51,"unit":"wifi-case"}
   },
   "output": {"min":0,"max":1,"unit":"wifi-result"},
   "examples": [
@@ -58,6 +58,7 @@
     {"id":"stale-on","rule":"Do not announce recovery if the radio does not come back.","inputs":{"scenario":47},"expected":0},
     {"id":"changed","rule":"Refuse a global power change after another switch appears.","inputs":{"scenario":48},"expected":0},
     {"id":"installed-stages","rule":"Require both radio observations before the simulated connection in the installed guest.","inputs":{"scenario":49},"expected":1},
-    {"id":"restored-stages","rule":"Repeat both observations after Btrfs rollback.","inputs":{"scenario":50},"expected":1}
+    {"id":"restored-stages","rule":"Repeat both observations after Btrfs rollback.","inputs":{"scenario":50},"expected":1},
+    {"id":"preflight-changed","rule":"Do not issue either power command if the last radio check fails before the first command.","inputs":{"scenario":51},"expected":0}
   ]
 }
