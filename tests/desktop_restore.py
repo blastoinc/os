@@ -2,12 +2,14 @@
 import install_usb
 
 
-def validate(args):
+def validate(args, *, efi=False):
     if (args.profile != "desktop" or args.boot_only or args.usb_media or args.network_test != "offline"
-            or args.efi_repair or args.encrypt_home or args.install_docker or args.apt_recover
+            or args.efi_repair != efi or args.encrypt_home or args.install_docker or args.apt_recover
             or args.kernel_recover or args.docker_recover or args.fixture_apps or args.fixture_outage
             or args.test_common_apps or args.test_debian_upgrade or args.test_product or args.test_trial_link):
         raise ValueError("Use Desktop recovery with a fresh offline Desktop guest and no extra devices or apps")
+    if efi and (args.desktop_recovery or args.recover or args.storage):
+        raise ValueError("Test Desktop EFI repair separately on a new VirtIO disk")
 
 
 def require_same(root, arch, before):
