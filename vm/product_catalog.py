@@ -76,13 +76,15 @@ def catalog(arch, url, publisher, source, *, publish=None, development=None):
     return Catalog(arch, url, entries, development=development is not None).validate(arch)
 
 
-def publish(arch, url, publisher, source, target, *, development=None):
+def publish(arch, url, publisher, source, target, *, development=None, preflight=None):
     require(not target.exists() and not target.is_symlink(), "Move the existing delivery aside first.")
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         root = Path(tmp) / "delivery"
         archive = root / "downloads"
         archive.mkdir(parents=True)
         result = catalog(arch, url, publisher, source, publish=archive, development=development)
+        if preflight is not None:
+            preflight(result, archive)
         result.save(root / "products.json")
         root.rename(target)
     return result

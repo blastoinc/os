@@ -20,6 +20,8 @@ def main():
     trust.add_argument("--keyring", type=Path, help="trusted publisher certificate")
     trust.add_argument("--development-pins", type=Path,
                        help="UNSIGNED development only. Absolute path to reviewed SHA256SUMS")
+    parser.add_argument("--check-desktop", action="store_true",
+                        help="Simulate the two installation stages against the verified local Desktop build")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an unprivileged build user.")
@@ -29,7 +31,12 @@ def main():
     prefix = "development-apps-" if args.development_pins else "apps-"
     source = ROOT / "out" / (prefix + args.arch)
     target = ROOT / "out" / ("delivery-" + args.arch)
-    result = publish(args.arch, args.url, args.keyring, source, target, development=args.development_pins)
+    check = None
+    if args.check_desktop:
+        from product_matrix import preflight
+        check = preflight
+    result = publish(args.arch, args.url, args.keyring, source, target, development=args.development_pins,
+                     preflight=check)
     print(f"Staged {len(result.entries)} downloads for {args.arch} in {target / 'downloads'}.")
     print("Nothing uploaded. Check licensing, notice and source obligations before distribution.")
 
