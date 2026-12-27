@@ -120,6 +120,12 @@ if dpkg --compare-versions "$tools" ge 0.6.2-1; then
     if diagnostic=$(blasto-firmware "$arch" ath9k_htc/htc_9271-1.4.0.fw --verify /dev/null 2>&1); then exit 1; fi
     grep -Fq 'Use a local directory' <<<"$diagnostic"
 fi
+if dpkg --compare-versions "$tools" ge 0.6.3-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 brcm-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros brcm-pair)" = refuse
+    if diagnostic=$(blasto-firmware "$arch" brcm/brcmfmac4356-pcie.bin --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use a local directory' <<<"$diagnostic"
+fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
 if dpkg --compare-versions "$tools" ge 0.6.1-1; then

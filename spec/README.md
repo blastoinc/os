@@ -38,6 +38,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
 | [Atheros USB firmware](hardware-ath9k.blastospec) | Check two firmware names against Debian main | Candidate, prepared folder or offline check |
+| [Broadcom and Cypress firmware](hardware-cypress.blastospec) | Match both names to the same authenticated package | Prepared folder, offline verification or refusal |
 | [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
 | [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -252,7 +253,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Wi-Fi firmware
 
-[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 2 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 3 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+
+[os.hardware.cypress.v1](hardware-cypress.blastospec) exercises all 19 [recorded pairs](../evidence/drivers/wireless-targets.csv) through the [signed package fixture](../tests/cypress_fixture.py). The reader checks the exact link text and one nonempty regular target in the same archive. Only `firmware-brcm80211` can use the new `brcm-pair` result. The previous rules for direct regular files and the two Atheros requests still apply.
 
 [os.hardware.ath9k.v1](hardware-ath9k.blastospec) uses the next 25 scenarios in the same fixture. The two supported ath9k HTC requests select a candidate from the CPU-specific main index. The tests require a matching source, package and file and keep verification offline.
 
