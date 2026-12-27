@@ -19,6 +19,8 @@ Copy the sheet before testing. A dash means untested. Use **passed**, **failed**
 
 For each product, time a first run of both editions. Track hands-on minutes separately from downloads, builds and unattended restarts. Double the sum of those first-run hands-on minutes to estimate two passes, divide by 60 for hours, then add time for failed cases. Parallel testing can shorten elapsed time. Record additional licenses, machines and hosted runner costs separately. The [automated NVMe trials](../RESULTS.md#desktop-on-an-nvme-disk) include system startup, installation and recovery. They cannot predict manual effort on these hosts.
 
+On the Linux build host you can [rehearse cancellation, two sign-ins and rollback in QEMU](../INSTALL.md#check-cancellation-and-two-sign-ins) before testing the same ISO on a Mac or PC. Keep those results separate from this table.
+
 ## Before the first boot
 
 - Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.

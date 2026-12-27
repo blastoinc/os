@@ -6,6 +6,8 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Native tools
 
+The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` on the build host. Guests need no YAML library for these checks.
+
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
@@ -18,7 +20,7 @@ scripts/check
 
 Use the official GNU/Linux Rust 1.90.0 distribution with its library documentation. Both guest packages include [the same verified notices](THIRD_PARTY_LICENSES.md#rust-standard-library-notices). A missing or changed notice stops packaging. Inspect the toolchain with `rustc --print sysroot` and reinstall the pinned toolchain if a file is missing.
 
-The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report.
+The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report. Before merging Blasto changes, select the review branch, **arm64** and **simulate** in that workflow. Check the native job for the current commit and repeat after any change.
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
@@ -311,6 +313,19 @@ python3 tests/desktop-devices.py arm64 --ramfb
 ```
 
 The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the graphics line in `blasto-guest`, the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
+
+### Check offline video playback in Firefox
+
+Install Debian’s `ffmpeg` on the **test host**. Use an ordinary Desktop ISO and the default VirtIO display. These tests attach no network interface or target disk.
+
+```sh
+python3 tests/desktop-devices.py amd64 --video
+python3 tests/desktop-devices.py arm64 --video
+```
+
+After the USB input and sound checks, the [test](tests/desktop_video.py) sends a short, silent VP8 WebM to the live user. Firefox ESR opens it in a temporary profile. Three colored bands rotate every two seconds. The host samples the virtual monitor and requires two complete rotations. Look for `Firefox showed two full VP8 color cycles` and the final stereo check. The seven private `video-*.ppm` files in `out/desktop-ARCH/devices-*/` show the transitions.
+
+The existing sound check uses two separate tones. This video test measures neither audio synchronization nor smoothness. It does not test other codecs, streaming, hardware decoding or playback in another VM product. Use `--basic`, `--resize` and `--ramfb` in separate runs.
 
 ## Evidence and measurements
 

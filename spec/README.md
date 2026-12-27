@@ -13,6 +13,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Common applications](apps-common-catalog.blastospec) | Select a native Debian offer by activity and edition | Exact package, launcher or terminal-only flag, or refusal |
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
+| [Desktop product combinations](apps-product-matrix.blastospec) | Simulate both installation stages before staging a feed | Local package inventory, missing dependencies and client conflicts |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
 | [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
@@ -46,6 +47,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Common app installation in a VM](apps-common-vm.blastospec) | Run the real picker in a connected owner VM and restore the checkpoint | Workflow, exact menu choices and one new checkpoint |
 | [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Virtual Wi-Fi](virtual-wifi.blastospec) | Check the simulated radio pair and active peer inside one offline VM | Test environment accepted or refused |
+| [Installed Ethernet adapters](installed-ethernet.blastospec) | Verify five restricted networks across a Btrfs restore | Device identity, link, drivers, leases and changed subnets |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
 | [Early SCSI media](live-scsi.blastospec) | Load LSI drivers for optical startup and check media discovery | Verified Linux live overlay or refusal |
@@ -62,12 +64,17 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Native Core installation](install-kvm.blastospec) | Run five offline setup, disk and recovery stages | Isolation, active KVM or refusal |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
 | [Desktop EFI repair](install-desktop-efi.blastospec) | Test boot file repair on one offline Desktop VM with a matching ISO | Trial stages, drive selection and refusals |
-| [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical boot checks |
+| [Desktop kernel menu](install-desktop-kernel-menu.blastospec) | Check two normal entries and one movement before selecting the older kernel | Simulated framebuffer and key events |
+| [Desktop kernel fallback](install-desktop-kernel.blastospec) | Select the previous kernel once and restore both menu entries on Desktop | Refused, Desktop or separate Core path |
+| [Desktop USB](install-desktop-usb.blastospec) | Restore from the same virtual USB image used for setup | Media changes, disk starts, boot sources and guest checks |
+| [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical or USB boot checks |
+| [First use](install-first-use.blastospec) | Cancel, recheck the preview, install offline, sign in twice and restore the original checkpoint | Refusal, terminal or shared check, or graphical check |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [Desktop startup](desktop-session.blastospec) | Stop automatic login from repeating after an X failure | Launcher result, private terminal input, unchanged owner logout and session log |
 | [VM power defaults](desktop-vm-power.blastospec) | Keep first sign-in clear on VMs without batteries or lids | Session settings search path or unchanged LXQt detection |
 | [Desktop VM check](install-guest-window.blastospec) | Present the same report in a window and the terminal | Native advice with simulated devices and a separate GTK test |
 | [Windows VM check](install-guest-windows.blastospec) | Direct the user to compare the Windows reservation | Dedicated media marker, synthetic disks and native advice |
+| [VM graphics](install-guest-display.blastospec) | Identify a bound VirtIO GPU below a DRM card | Driver names and unchanged native storage advice |
 | [VM check](install-guest-check.blastospec) | Explain guest hardware observations without disk access | Sysfs fixture and native read-only advice |
 | [Installer scan](install-scan.blastospec) | Check only the selected disk or partition range and report progress | Positioned reads, exact bounds, read failures and nonzero data |
 | [Virtual disk guard](install-guard.blastospec) | Reject a changed, busy or occupied disk | Scanner, kernel metadata fixtures and the native installation decision |
@@ -90,6 +97,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
 | [Emulated CPU models](live-cpu-model.blastospec) | Select an offline optical VM and check both guest processors | Model choice, observed CPU records or refusal |
 | [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
+| [Offline video](live-video.blastospec) | Verify VP8 color changes on the QEMU display | Generated clip, serial transfer, exact order and two loops |
 | [Desktop resolution](live-resize.blastospec) | Check display changes inside a live guest | Single X11 display, mode changes, restoration and captured frame |
 | [Desktop devices](live-devices.blastospec) | Check the Desktop display, USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
@@ -102,6 +110,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Offline comparison](preview-page.blastospec) | Check original ZIP and ISO digests for private transfers | Native download selector, archive reader, page generator and output checks |
+| [Staged installer](release-installer-files.blastospec) | Recreate the standard installer from a matching trusted checkout | Compare archive paths, modes and contents with the local stage |
+| [UEFI rebuild](release-uefi-rebuild.blastospec) | Reproduce the standard live GRUB application for the image CPU | Compare the whole file before publishing a report |
 | [Early boot files](release-boot-inputs.blastospec) | Match live Linux, BusyBox and early drivers with Debian packages | Per-file SHA-256, archive paths and module order |
 | [Debian common licenses](release-common-licenses.blastospec) | Match common license texts and aliases to Debian base-files | Count verified names or refuse mismatched media |
 | [Debian package notices](release-notices.blastospec) | Compare saved notices to checked Debian packages | Count verified direct and shared references in the test inventory |
@@ -215,6 +225,8 @@ Exit code 3 means a decision needs review. Explain the difference in the PR, upd
 
 [os.install.guest-check.v1](install-guest-check.blastospec) revision 4 uses the [live collector](../installer/guest_report.py), the native [Blasto advice](../src/guest-check.blasto) and [synthetic device trees](../tests/guest_report_fixture.py). Cases 0–9 cover the VM type, architecture and firmware. Cases 10–27 cover the media, disk count, sector size, partitions and capacity boundaries. Cases 28–39 check unavailable readings, unexpected values, driver names, privacy and size limits. Revision 3 keeps the platform disk model checks from revision 2 and adds cases 40–55 for the verified USB source, ambiguous storage, replaced devices and the physical machine restriction. Revision 4 covers the primary EFI framebuffer, missing and unidentified displays and DRM precedence in cases 56–63.
 
+[os.install.guest-display.v1](install-guest-display.blastospec) measures the graphics line of the [live report](../installer/guest_report.py). The [synthetic trees](../tests/guest_display_fixture.py) cover single, missing and competing devices, relative links and unrelated drivers. Results 0–3 mean unknown, VirtIO GPU, VMware graphics or both known drivers in sorted order. Every case still requires the native guest policy to report the absent disk. An identified driver cannot establish display functionality.
+
 [os.install.guest-model.v1](install-guest-model.blastospec) checks how the live session handles Parallels, VMware, Hyper-V and VirtualBox model and vendor attributes. Both operations use the same advice codes. Unavailable, redirected, malformed or unrecognized identity fields on these platforms yield 16 when no earlier problem takes precedence. The collector supplies a state to Blasto and keeps the device strings out of the report.
 
 Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical machine, unknown VM, check live media, no disk, multiple disks, occupied, read-only, removable, unknown properties, wrong sector size, too small and too large. Output 16 means the virtual model is unconfirmed. Zero is reserved. A preview suggestion cannot authorize writing a disk.
@@ -293,7 +305,15 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.install.desktop-efi.v1](install-desktop-efi.blastospec) revision 1 checks the [EFI drill](../RECOVERY.md) separately. The [fixture](../tests/desktop_efi_fixture.py) exercises the argument parser and intercepts the final QEMU launch before any virtual machine starts. Results are refusal (0), a Desktop sequence or command (1), and the original Core sequence (2). Only a separate end-to-end VM run demonstrates a working repair.
 
+[os.install.desktop-usb.v1](install-desktop-usb.blastospec) uses the [USB fixture](../tests/desktop_usb_fixture.py) and the same runner. Cases 0–14 cover USB setup, missing or changed media and conflicting options. Cases 15–30 check media attachment and restore restrictions. Cases 31–34 check the USB and optical probes. Output 0 means refusal, 1 the single Desktop test and 2 the existing Core recovery path. Check the real ISO on a disposable VM separately.
+
+[os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Revision 2 accepts a single Desktop USB image in case 8. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
+
+[os.install.desktop-kernel.v1](install-desktop-kernel.blastospec) uses the [kernel fixture](../tests/desktop_kernel_fixture.py) to check the six-stage runner, QEMU disk and media commands. Values are 0 for refusal, 1 for a Desktop path and 2 for the original Core route. [os.install.desktop-kernel-menu.v1](install-desktop-kernel-menu.blastospec) uses the same fixture to check menu recognition and movement. It returns 1 for a matching menu or successful selection and 0 for refusal. No virtual machine starts in the fixture. Check both [real kernel tests](../RECOVERY.md#installed-kernel-fallback) separately.
+
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
+
+[os.install.first-use.v1](install-first-use.blastospec) revision 1 checks the [test launcher](../tests/install-vm.py), media rechecks, Linux block counters, the report and installer preview, and guest command selection. Result 0 means refusal, 1 a console or shared path and 2 a Desktop path. The [fixture](../tests/first_use_fixture.py) uses temporary files, simulated counters and serial responses. Record a [real QEMU run](../INSTALL.md#check-cancellation-and-two-sign-ins) separately.
 
 [os.install.usb.v1](install-usb.blastospec) revision 2 runs a [fixture](../tests/install_usb_fixture.py) using temporary files. Cases 0–8 check the real QEMU arguments for setup. Cases 9–14 check the ISO pair and checksums. Cases 34–35 require regular checksum files. Cases 15–21 check option combinations. Output 0 means refusal, 1 a USB test and 2 the default optical path. Cases 22–33 check the privileged [candidate filter](../installer/target.py). They return 0 for a refused source or the number of disks still visible. Only one target may proceed to the model, identity and whole-disk checks. See the [full VM test](../INSTALL.md#test-installation-from-virtual-usb).
 
@@ -316,6 +336,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.removable.v1](live-removable.blastospec) checks the [QEMU launcher](../scripts/vm) with synthetic ISO paths and a temporary argument recorder. Cases 0–10 check USB and optical attachment, missing media, directories, symlinks and unsupported modes. Cases 11–22 check serial evidence. Revision 3 retains the carriage return handling from revision 2. Cases 23–35 check the optional USB controller selection and reject extra options or device paths. Cases 36–63 exercise the [controller observation](../tests/usb_path.py), out-of-order reports, changed drivers, mismatched PCI properties, link speeds and incompatible boot modes. The [host runner](../tests/removable_fixture.py) reports 0 for refusal or an absent probe, 1 for USB or a present probe and 2 for optical. Use [the guest exercise](../BUILD.md#boot-the-iso-from-emulated-usb-storage) for full boot coverage.
 
 ### Desktop input and sound
+
+[os.live.video.v1](live-video.blastospec) checks the [VP8 display test](../tests/desktop_video.py) and bounded [guest transfer](../tests/desktop_devices_guest.py). The [fixture](../tests/desktop_video_fixture.py) simulates the encoder, serial channel and monitor with local input bytes. It does not start a browser. Run the [offline playback test](../BUILD.md#check-offline-video-playback-in-firefox) on each actual Desktop ISO.
 
 [os.live.resize.v1](live-resize.blastospec) covers the optional display test. The [fixture](../tests/desktop_resize_fixture.py) never changes the host display. Cases 0–11 parse X11 output, 12–20 simulate changes and restoration, and 21–26 compare the requested size with the GTK root and QEMU framebuffer. Cases 27–37 require the desktop wallpaper on both sides, compare it with the initial frame when restoring the mode and check retries during redraw. Output 1 confirms the observation and 0 indicates a refusal. Case 19 checks cleanup after an input failure. Run the [guest test](../BUILD.md#test-desktop-input-and-sound) with `--resize` to verify actual display and USB behavior.
 
@@ -355,6 +377,8 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 [os.apps.services.v1](apps-services.blastospec) tests the [owner handoff](../tests/service_fixture.py). It replaces external service execution and package changes with recorded calls. Outputs 0–10 mean refusal, cancellation, service failure, initial success, resume, user command, installed, absent, selective download, no client needed and restricted APT plan. Results 11 and 12 use real APT and dpkg in a temporary unprivileged database for one or two local archives. A successful run with a fixture cannot qualify a commercial service.
 
+
+[os.apps.product-matrix.v1](apps-product-matrix.blastospec) measures the optional [Desktop check](../vm/product_matrix.py) with the [offline fixture](../tests/product_matrix_fixture.py). A rejection returns zero. A successful matrix counts the Stack Installer simulation and every nonempty client group. The isolated disk reader case returns one for the exact expected status data. Synthetic packages and a disposable filesystem exercise the real APT solver and guest reader without starting a service. See [Check every client combination](../APPS.md#check-every-client-combination).
 
 [os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
 
@@ -397,6 +421,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 [os.install.tool-upgrade.v1](tool-upgrade.blastospec) checks the [offline upgrade test](../tests/tool_upgrade.py) and [guest checks](../tests/upgrade_guest.py). Cases 0–14 restrict test inputs and phases. Cases 15–35 check the proposed package version, CPU, release and checkpoint. Cases 36–49 exercise the read-only attachment and isolated emulator options. Cases 50–53 compare the installed file records. Output 1 accepts the check and 0 refuses it. The [five-boot exercise](../release/README.md#upgrade-a-previous-core-installation) also requires the prior ISO and a newer tools build.
 
 [os.vm.online-upgrade.v1](online-upgrade.blastospec) uses the [guest test](../tests/online_upgrade.py) and the [manual runner](../tests/connected-core). Cases 0–4 require an explicit Core internet test with recovery. Cases 5–18 check the simulated APT actions, package, release versions and guest CPU. Cases 19–22 require a single verified checkpoint. Cases 23–29 run the manual wrapper with stand-ins for the build and VM. Output 1 accepts a check and 0 refuses it. Run the [full guest exercise](../INSTALL.md#upgrade-one-debian-package-and-roll-back) to verify a real package upgrade.
+
+[os.vm.installed-ethernet.v1](installed-ethernet.blastospec) measures the [five-adapter test](../tests/installed_ethernet.py). The [fixture](../tests/installed_ethernet_fixture.py) checks QEMU arguments, synthetic lease observations and the guest script sent by the runner. The results are 0 for rejection or incomplete data, 1 for a launch with no interfaces, 2 for the first network set and 3 for the replacements. Run the [installed VM trial](../INSTALL.md#check-five-ethernet-adapters-after-restore) separately on each CPU and edition.
 
 [os.vm.installed-network.v1](installed-network.blastospec) runs the [network selector](../tests/guest_network.py) and inspects the actual [QEMU arguments](../tests/install-vm.py) with a stand-in process. Cases 0–10 cover normal, restricted and internet modes across the installation and recovery cycle. Cases 11–16 reject unsupported options and phases. Cases 17–19 check that the launcher keeps the live ISO, disk replacement and kernel fixture paths disconnected. Results 0 through 3 mean no network adapter, restricted DHCP, user networking with outbound access and refusal. Revision 2 adds cases 20–28 for the private Debian mirror. Output 4 allows the fixed mirror reader on the restricted installation test network. Setup and recovery stay offline. Revision 3 covers the [manual hosted check](../tests/connected-core) in cases 29–37. Test commands stand in for the real build and guest. This verifies the branch, event, architecture, fresh paths and error handling without connecting a VM. Revision 4 adds cases 38–47 for simulated Wi-Fi, including all four phases with no QEMU network interface. [Real guest tests](../INSTALL.md#test-the-installed-network) must verify connectivity independently.
 
@@ -496,6 +522,10 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Debian startup files
 
+[os.release.installer-files.v1](release-installer-files.blastospec) revision 1 covers the optional [installer comparison](../release/installer_files.py). The [runner](../tests/installer_files_fixture.py) stages real Core and Desktop installer files and compiled programs in a small test archive. It exercises changed setup scripts, privilege settings, native tools, file types and unexpected paths with test indexes and simulated ISO extraction. Check [the exact build inputs and actual media](../release/INVENTORY.md#compare-the-staged-installer) separately.
+
+[os.release.uefi-rebuild.v1](release-uefi-rebuild.blastospec) revision 1 covers the optional [GRUB rebuild](../release/boot_loader.py) during boot file review. The [fixture](../tests/uefi_rebuild_fixture.py) uses the same package and filesystem cases as the startup check with a disposable GRUB package, test indexes, a simulated GRUB builder and simulated ISO extraction. It checks the exact argument list, menu input, package identity and complete UEFI file comparison. Rebuild from [real signed package records](../release/INVENTORY.md#rebuild-the-uefi-boot-program) for each release.
+
 [os.release.boot-inputs.v1](release-boot-inputs.blastospec) revision 1 checks [the offline review](../release/boot_inputs.py) for the live kernel, BusyBox and early modules. The [fixture](../tests/boot_inputs_fixture.py) creates disposable Debian archives, an ext4 root, a package database, a compressed newc archive and XZ modules. It substitutes the signed index results and the initial ISO extraction. Other suites cover those inputs. Output counts verified Debian files. Zero means no report was published.
 
 ### Debian package notices
@@ -505,6 +535,13 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 [os.release.notices.v1](release-notices.blastospec) revision 2 checks the [Debian copyright comparison](../release/notice_review.py). The [fixture](../tests/notice_review_fixture.py) builds small real packages with `dpkg-deb` and uses temporary inventories. It substitutes local indexes and transfers. Cases 0–11 cover direct files and shared directories. Cases 12–23 cover package control fields, paths, versions and sizes. Cases 24–44 cover cache behavior, notice integrity, offline replay, availability of the signed indexes, disjoint installation scopes and output preservation. Cases 45–48 exercise the eight-package chain limit and a scaled notice size limit. Cases 49–63 check optional [review groups](../release/notice_groups.py), including linked sources, two editions, different versions of one source and the offline replay. A refusal returns zero. A successful test counts the Debian references in its report. The [six-inventory test](../release/INVENTORY.md#comparing-the-actual-debian-package-notices) uses actual signed releases.
 
 ### Blasto guest package sources
+
+[os.build.arm-dispatch.v1](arm-dispatch.blastospec) revision 1 checks how the [manual CI workflow](../.github/workflows/ci.yml) selects the native compiler check and guest tests. The [fixture](../tests/arm_dispatch_fixture.py) reads the actual conditions. It checks all seven ARM guest steps independently of the job condition. It never starts a job or runs shell commands.
+
+- Event 0 means a manual run, 1 a push and 2 a pull request.
+- Ref 0 means main, 1 another branch, 2 a tag and 3 a pull request merge ref. CPU 0 is amd64 and 1 is arm64.
+- Modes 0–7 follow the workflow choices in order from `simulate` to `nested-kvm`.
+- Results 0–3 mean no native or guest job, refusal outside main, native tools alone, or a guest selection on the x86-64 runner. Result 4 selects the native ARM64 build and two emulated boots. Results 5–8 add Core, pressure, Desktop or nested KVM tests, respectively. A selected step still needs an actual successful run.
 
 [os.build.native-arm.v1](native-arm.blastospec) revision 4 tests the [ARM64 host checks](../tests/arm_host.py) with [temporary files](../tests/arm_host_fixture.py). Cases 41–58 remove the generated Rust or the ARM64 executable for each of nine additional tools. Zero means refused and one means ready to run. The fixture never launches a synthetic executable.
 

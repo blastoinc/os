@@ -1,6 +1,8 @@
 """Exercise guest USB events and route two generated tones to the emulated audio card."""
 import array
+import base64
 import grp
+import hashlib
 import json
 import math
 import os
@@ -207,6 +209,72 @@ def playback():
     print("BLASTO_AUDIO_SENT", flush=True)
 
 
+def receive_video(tty):
+    encoded = bytearray()
+    while len(encoded) < 44000:
+        line = tty.readline(80)
+        if line == b".\n":
+            clip = base64.b64decode(encoded, validate=True)
+            if len(clip) <= 32768 and clip.startswith(b"\x1a\x45\xdf\xa3") and b"V_VP8" in clip:
+                return clip
+            break
+        if len(line) <= 1 or not line.endswith(b"\n"):
+            break
+        encoded.extend(line[:-1])
+    raise ValueError("Expected the generated VP8 test clip")
+
+
+def video():
+    with tempfile.TemporaryDirectory() as directory, open("/dev/tty", "rb") as tty:
+        print("BLASTO_VIDEO_READY", flush=True)
+        clip = receive_video(tty)
+        profile = Path(directory) / "profile"
+        profile.mkdir(mode=0o700)
+        (profile / "user.js").write_text(
+            'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+            'user_pref("browser.aboutwelcome.enabled", false);\n'
+            'user_pref("browser.startup.homepage_override.mstone", "ignore");\n')
+        page = Path(directory) / "playback.html"
+        page.write_text(
+            '<!DOCTYPE html><meta charset="utf-8"><title>Blasto video test</title>'
+            '<style>body{background:#11192c;color:white;text-align:center;font:20px sans-serif}'
+            'video{position:absolute;left:10vw;top:15vh;width:80vw;height:70vh;object-fit:fill}</style>'
+            '<p>Blasto OS &nbsp; / &nbsp; Offline video test</p>'
+            '<video loop muted autoplay playsinline src="data:video/webm;base64,' +
+            base64.b64encode(clip).decode("ascii") + '"></video>')
+        browser = ["/usr/bin/firefox-esr", "--no-remote", "--profile", profile, "--kiosk", page.as_uri()]
+        with subprocess.Popen(browser, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as proc:
+            try:
+                for _ in range(240):
+                    if proc.poll() is not None:
+                        raise RuntimeError("The test browser exited")
+                    titles = subprocess.check_output(["xprop", "-root", "_NET_ACTIVE_WINDOW"],
+                                                     text=True, timeout=5)
+                    match = re.search(r"0x[0-9a-f]+", titles)
+                    if match:
+                        props = subprocess.run(["xprop", "-id", match[0], "_NET_WM_PID", "_NET_WM_NAME"],
+                                               timeout=5, text=True, capture_output=True)
+                        if (props.returncode == 0 and "Blasto video test" in props.stdout and
+                                f"_NET_WM_PID(CARDINAL) = {proc.pid}" in props.stdout.splitlines()):
+                            break
+                    time.sleep(1)
+                else:
+                    raise RuntimeError("The Firefox test window did not become active")
+                print("BLASTO_VIDEO_WINDOW", hashlib.sha256(clip).hexdigest(), flush=True)
+                if tty.readline(16) != b"finished\n" or proc.poll() is not None:
+                    raise RuntimeError("Incomplete display check")
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        raise
+    print("BLASTO_VIDEO_CLOSED", flush=True)
+
+
 if __name__ == "__main__":
     verify_guest(sys.argv[1])
     if sys.argv[2:] == ["--ramfb"]:
@@ -215,3 +283,5 @@ if __name__ == "__main__":
     if sys.argv[2:] == ["--resize"]:
         resize_check(subprocess.run, input_check)
     playback()
+    if sys.argv[2:] == ["--video"]:
+        video()
