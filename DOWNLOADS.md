@@ -158,6 +158,8 @@ The [four installed guest trials](RESULTS.md#booting-exported-disks) passed 20 b
 
 ### Check two copies of a VM disk
 
+The [logged results](RESULTS.md#two-independent-copies-of-every-planned-format) cover 40 QEMU starts from the four VM Check previews. Native imports still need separate trials.
+
 Start with the same standard media and prerequisites as the conversion test above. Run each trial on the build host as an ordinary user.
 
 ```sh
@@ -168,6 +170,15 @@ python3 tests/export_boot.py arm64 --profile desktop --check-identity
 ```
 
 This mode checks just the QCOW2 export. It installs a fresh system, shuts it down and converts the disk before the first installed boot. Two independent copies share that read-only disk. Each gets its own writable overlay and UEFI state. The test starts and shuts down each copy twice without networking.
+
+To repeat the copy test across **all planned formats** from one installation, use this option in place of `--check-identity`.
+
+```sh
+python3 tests/export_boot.py amd64 --check-all-identities
+python3 tests/export_boot.py amd64 --profile desktop --check-all-identities
+```
+
+An amd64 trial covers QCOW2, VMDK, VHDX and VDI. Each gets two fresh overlays with two offline starts each. All eight copies must have distinct machine IDs, including across formats. The two boots of each copy must match. Each ARM64 trial still covers only QCOW2. The test runs the converted files under QEMU with VirtIO storage. It cannot qualify another product's actual import, boot firmware or storage controller.
 
 The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
 

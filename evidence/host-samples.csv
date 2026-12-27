@@ -1,0 +1,21 @@
+profile,architecture,boot,ready_seconds,memory_KiB,disk_KiB,swap_KiB,busy_percent,budget
+core,amd64,1,55.66,253496,459478,0,0.25,within target
+core,amd64,2,51.21,267368,459478,0,0.25,memory above target
+core,amd64,3,53.56,274532,459482,0,0.35,memory above target
+core,amd64,4,60.32,268484,459482,0,0.35,memory above target
+core,amd64,5,55.15,263880,459486,0,0.60,memory above target
+core,arm64,1,78.96,180664,481994,0,1.40,within target
+core,arm64,2,75.13,179784,481994,0,0.85,within target
+core,arm64,3,76.32,177804,481994,0,0.55,within target
+core,arm64,4,79.92,179536,481998,0,0.50,within target
+core,arm64,5,74.46,175676,481998,0,0.90,within target
+desktop,amd64,1,80.85,404416,1011910,0,0.40,within target
+desktop,amd64,2,88.75,401176,1011918,0,0.75,within target
+desktop,amd64,3,97.64,398460,1011950,0,0.45,within target
+desktop,amd64,4,85.74,395336,1011962,0,0.50,within target
+desktop,amd64,5,93.22,401768,1011966,0,0.50,within target
+desktop,arm64,1,112.04,312980,1097530,0,1.81,within target
+desktop,arm64,2,115.99,306292,1097542,0,1.60,within target
+desktop,arm64,3,114.94,304804,1097546,0,1.30,within target
+desktop,arm64,4,106.40,312176,1097562,0,1.30,within target
+desktop,arm64,5,105.34,315876,1097558,0,0.60,within target
