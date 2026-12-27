@@ -22,6 +22,19 @@ DIST = "dists/trixie/"
 AREA = "non-free-firmware/"
 HTC = "firmware-ath9k-htc"
 HTC_NAMES = {"ath9k_htc/htc_7010-1.4.0.fw", "ath9k_htc/htc_9271-1.4.0.fw"}
+BRCM = "firmware-brcm80211"
+# Closed list from the two kernel inventories. Compare archive records only.
+# Do not normalize link text or use an archive path to open a host file.
+BRCM_PAIRS = {
+    f"usr/lib/firmware/brcm/brcmfmac{chip}.{suffix}": f"cypress/cyfmac{chip}.{suffix}"
+    for suffix, chips in (
+        ("bin", ("43012-sdio", "43340-sdio", "43362-sdio", "4339-sdio", "43430-sdio",
+                 "43455-sdio", "4354-sdio", "4356-pcie", "4356-sdio", "43570-pcie", "4373-sdio")),
+        ("clm_blob", ("43012-sdio", "43430-sdio", "43455-sdio", "4354-sdio",
+                      "4356-pcie", "4356-sdio", "43570-pcie", "4373-sdio")),
+    )
+    for chip in chips
+}
 KEYS = "/usr/share/keyrings/debian-archive-keyring.pgp"
 MIB = 1 << 20
 HERE = Path(__file__).resolve()
@@ -167,6 +180,10 @@ def select(packages, pkg):
 def inspect(package, pkg, wanted):
     """Read the authenticated archive as a stream. Do not extract or run its contents."""
     notice = f"usr/share/doc/{pkg}/copyright"
+    pair = BRCM_PAIRS.get(wanted) if pkg == BRCM else None
+    target = request(pair) if pair else None
+    targets = 0
+    regular_target = linked = False
     seen = set()
     with subprocess.Popen(["/usr/bin/dpkg-deb", "--fsys-tarfile", package],
                           stdout=subprocess.PIPE) as proc:
@@ -174,14 +191,27 @@ def inspect(package, pkg, wanted):
             with tarfile.open(fileobj=data, mode="r|") as files:
                 for member in files:
                     name = member.name.removeprefix("./")
-                    if name == wanted or name == notice:
-                        require(member.isfile() and member.size and name not in seen,
-                                "Expected regular, nonempty firmware and copyright files.")
+                    if name == target:
+                        targets += 1
+                        regular_target = member.isfile() and member.size > 0
+                    if name in (wanted, notice):
+                        require(name not in seen, "Repeated firmware or copyright entry.")
+                        if name == wanted and pair and member.issym():
+                            require(member.linkname == "../" + pair,
+                                    "Unexpected Broadcom firmware link.")
+                            linked = True
+                        else:
+                            require(member.isfile() and member.size > 0,
+                                    "Expected regular, nonempty firmware and copyright files.")
                         seen.add(name)
             while data.read(MIB):
                 pass
         require(proc.wait() == 0 and seen == {wanted, notice},
                 "Could not verify the requested file and copyright notice in the package.")
+    if linked:
+        require(targets == 1 and regular_target, "Expected a single regular Cypress firmware file.")
+        return target
+    return None
 
 
 def decision(cpu, mode, count, pkg, payload):
@@ -253,8 +283,13 @@ def resolve(cpu, name, mode, folder=None):
         version, url, size, sha = select(packages, pkg)
         if action != "describe":
             package = obtain(work, source, url, size, sha)
-            inspect(package, pkg, wanted)
-            final = decision(cpu, mode, count, pkg, "checked")
+            target = inspect(package, pkg, wanted)
+            payload = "checked"
+            if target is not None:
+                require(pkg == BRCM and owners(contents, target) == matches,
+                        "The signed index must assign both firmware names to the same package.")
+                payload = "brcm-pair"
+            final = decision(cpu, mode, count, pkg, payload)
             if mode == "prepare":
                 require(final == "save", "The download was not approved for offline use.")
                 save(folder, [*metadata, packages, package])

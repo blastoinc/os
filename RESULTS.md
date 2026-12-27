@@ -572,7 +572,7 @@ For a specific missing file, search the [declarations table](evidence/drivers/wi
 
 On December 27, 2026 UTC we compared 27 selected drivers and helper modules per CPU from Debian `linux-image-6.12.122+deb13-*`, version `6.12.122-1`. The kernel package hashes matched those in the Core and Desktop preview inventories. We checked the [amd64](evidence/drivers/wireless-modules-amd64.csv) and [arm64](evidence/drivers/wireless-modules-arm64.csv) modules with `modinfo -F firmware`. Both architectures gave the same results.
 
-| Result for a distinct declaration | Count | What we observed |
+| Result for a distinct declaration with 0.6.2-1 | Count | What we observed |
 | --- | ---: | --- |
 | Verified | 90 | The offline checker found the exact regular file and copyright notice in the authenticated package. Two files are in Debian main and 88 in non-free-firmware. |
 | Link refused | 19 | The requested Broadcom name was a symbolic link in `firmware-brcm80211`. The checker refused all 19. |
@@ -582,7 +582,13 @@ On December 27, 2026 UTC we compared 27 selected drivers and helper modules per 
 
 The module tables count all **183 declarations** from 12 modules on each CPU. The other 15 reported none. Intel's `iwlwifi` repeated `iwlwifi-sc-a0-hr-b0-93.ucode` and two MediaTek names appeared in both `mt7921e` and `mt7921u`. Counting each string once gives **180**. This sample measures file lookup only.
 
-We read the 19 link texts as archive metadata and confirmed that each named a different regular Cypress file in the same package. We gave each [target name](evidence/drivers/wireless-targets.csv) separately to the offline checker. Both CPUs verified all 19 targets. No filesystem links were followed. The original 19 requests remain refused.
+We read the 19 link texts as archive metadata and confirmed that each named a different regular Cypress file in the same package. We gave each [target name](evidence/drivers/wireless-targets.csv) separately to the offline checker. Both CPUs verified all 19 targets. No filesystem links were followed. The original 19 requests failed on 0.6.2-1.
+
+#### Broadcom requests with 0.6.3-1
+
+On December 27 we repeated the [19 original requests](evidence/drivers/wireless-targets.csv) with the 0.6.3-1 [checker](scripts/blasto-firmware) and [policy](src/firmware-action.blasto). We used the same signed Trixie 13.8 indexes and [Debian package](evidence/drivers/wireless-packages.csv), `firmware-brcm80211` version `20250410-2`. We ran the amd64 binary directly and the arm64 binary under QEMU user emulation on the same Linux build host.
+
+Each CPU prepared a folder from the authenticated files for `brcm/brcmfmac4356-pcie.bin`. With downloads disabled, all 19 requested links and all 19 separate regular targets passed. Each CPU rejected the other CPU’s package index and a one-byte change to its own copy of the package. The [new check](docs/WIFI-FIRMWARE.md#broadcom-and-cypress-files) compares names and link text inside the archive and requires exactly one owner for each path. We did not install or distribute firmware. These results leave the 0.6.2-1 media and the physical Wi-Fi requirement unchanged.
 
 #### How the files were checked
 

@@ -24,11 +24,13 @@ Blasto emits Rust for both targets. The build uses rustc with explicit GNU linke
 
 Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads Linux RF-kill state from sysfs for each Wi-Fi interface. `[switch]` points to a physical switch or airplane mode key. `[disabled]` means software has turned Wi-Fi off. Check the Wi-Fi and airplane mode controls in network settings. If both blocks are present, check the physical switch first and run the command again. Missing or malformed flags cannot establish a block. This check never initiates a scan, guesses at missing firmware or changes the system.
 
-The binary takes four observations for **one** adapter in this order.
+With `blasto-hw` 0.6.4-1 or newer, a laptop may also report a blocked WLAN switch when the interface is absent. The [collector](scripts/blasto-hw) checks `/sys/class/rfkill` only after it can read the network list and finds no Wi-Fi interface. It needs exactly one WLAN entry and no unrecognized switch types. A hardware block takes priority. A software block needs a clear hardware flag. Multiple WLAN entries or incomplete evidence leave the usual no-interface message. This test cannot establish that the machine has a working Wi-Fi adapter.
+
+The binary takes four observations for **one** adapter or standalone switch in this order.
 
 | Field | Valid inputs |
 | --- | --- |
-| Interface | present, absent, unknown |
+| Interface | present, absent, unknown, radio (one WLAN switch with no Wi-Fi interface) |
 | Radio switch | open, blocked (hardware), unknown, disabled (software) |
 | Scan | passed, failed, untested |
 | Required firmware | unknown, missing, verified-usb |
