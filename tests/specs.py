@@ -564,7 +564,7 @@ RUNNERS = {
         "scenario": span("catalog-case", 38),
     }, span("catalog-result", 2), lambda run, v: run("download-index", v["scenario"])),
     "release-signing": ("os.release.signing.v1", {
-        "scenario": span("signing-case", 12),
+        "scenario": span("signing-case", 27),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),

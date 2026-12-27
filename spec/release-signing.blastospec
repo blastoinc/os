@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.signing.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Sign ISO and VM images plus APT metadata with the pinned Linux GPG key, keep reviewed container checksums, and refuse a release when credentials or signatures are missing.",
   "inputs": {
-    "scenario": {"min":0,"max":12,"unit":"signing-case"}
+    "scenario": {"min":0,"max":27,"unit":"signing-case"}
   },
   "output": {"min":0,"max":1,"unit":"signing-result"},
   "examples": [
@@ -20,6 +20,21 @@
     {"id":"unsigned","rule":"Refuse unsigned ISO and VM images.","inputs":{"scenario":9},"expected":0},
     {"id":"wrong-signer","rule":"Refuse signatures from a different key.","inputs":{"scenario":10},"expected":0},
     {"id":"containers","rule":"Keep container checksums in a reviewed SHA256SUMS list.","inputs":{"scenario":11},"expected":1},
-    {"id":"changed-container","rule":"Refuse a container checksum that does not match the archive.","inputs":{"scenario":12},"expected":0}
+    {"id":"changed-container","rule":"Refuse a container checksum that does not match the archive.","inputs":{"scenario":12},"expected":0},
+    {"id":"shared-publisher","rule":"Sign images then APT metadata in the same directory and retain the original files.","inputs":{"scenario":13},"expected":1},
+    {"id":"shared-publisher-apt-first","rule":"Keep APT outputs when signing images with the same publisher.","inputs":{"scenario":14},"expected":1},
+    {"id":"image-retry","rule":"Verify a complete signed image set on retry without replacing any file.","inputs":{"scenario":15},"expected":1},
+    {"id":"apt-retry","rule":"Verify an existing signed Release on retry without replacing any file.","inputs":{"scenario":16},"expected":1},
+    {"id":"image-no-key-retry","rule":"Keep every signed image output on a retry without credentials.","inputs":{"scenario":17},"expected":0},
+    {"id":"apt-no-key-retry","rule":"Keep all APT outputs on a retry without credentials.","inputs":{"scenario":18},"expected":0},
+    {"id":"image-changed-retry","rule":"Preserve signatures and reviewed sums if an image has changed.","inputs":{"scenario":19},"expected":0},
+    {"id":"apt-changed-retry","rule":"Preserve both APT signatures after a change to the source Release.","inputs":{"scenario":20},"expected":0},
+    {"id":"partial-image","rule":"Leave an existing image signature intact and refuse a partial set.","inputs":{"scenario":21},"expected":0},
+    {"id":"partial-apt","rule":"Leave an existing InRelease intact and refuse a partial set.","inputs":{"scenario":22},"expected":0},
+    {"id":"other-publisher-present","rule":"Keep an existing different publisher file intact.","inputs":{"scenario":23},"expected":0},
+    {"id":"publisher-link","rule":"Preserve an existing public key link and its target.","inputs":{"scenario":24},"expected":0},
+    {"id":"busy","rule":"Leave the release directory intact while a signing job holds the lock.","inputs":{"scenario":25},"expected":0},
+    {"id":"staging-stopped","rule":"Keep a reviewed checksum list unchanged when staged verification fails.","inputs":{"scenario":26},"expected":0},
+    {"id":"second-writer","rule":"On a publication conflict undo only files linked by the current attempt.","inputs":{"scenario":27},"expected":0}
   ]
 }
