@@ -14,6 +14,17 @@ STORAGE = {"nvme", "virtio_blk", "virtio_scsi", "ahci", "ata_piix", "vmw_pvscsi"
 NETWORK = {"virtio_net", "vmxnet3", "hv_netvsc", "e1000", "e1000e", "r8169", "8139cp", "8139too", "pcnet32", "prl_eth"}
 DISPLAY = {"virtio_gpu", "vmwgfx", "hyperv_drm", "bochs-drm", "qxl", "simple-framebuffer", "vboxvideo"}
 
+# Additional labels for live hardware trials. The bus and the device's
+# own binding must agree. No inference from an installed or loaded module.
+LIVE_DRIVERS = {
+    "drm": {"pci": {"amdgpu", "i915", "nouveau", "xe"}},
+    "net": {
+        "pci": {"ath10k_pci", "ath11k_pci", "brcmfmac", "igb", "igc", "iwlwifi", "mt7921e"},
+        "sdio": {"brcmfmac"},
+        "usb": {"brcmfmac", "r8152"},
+    },
+}
+
 
 def query(*args):
     try:
@@ -65,15 +76,40 @@ def display_driver(path, sysfs, allowed):
     return "unknown"
 
 
-def drivers(sysfs, category, allowed):
+def live_driver(path, sysfs, category):
     try:
-        entries = (sysfs / "class" / category).iterdir()
-        if category == "drm":
-            items = {display_driver(item / "device", sysfs, allowed) for item in entries
-                     if re.fullmatch("card[0-9]+", item.name)}
-        else:
-            items = {driver(item / "device", sysfs / "devices", allowed) for item in entries
-                     if category == "net" and item.name != "lo"}
+        device = path.resolve(strict=True)
+        devices = sysfs / "devices"
+        if device == devices or not device.is_relative_to(devices) or not device.is_dir():
+            return "unknown"
+        subsystem = device / "subsystem"
+        link = device / "driver"
+        if not (subsystem.is_symlink() and link.is_symlink()):
+            return "unknown"
+        bus = subsystem.resolve(strict=True)
+        binding = link.resolve(strict=True)
+        if (bus.parent == sysfs / "bus" and binding.parent == bus / "drivers" and binding.is_dir()
+                and binding.name in LIVE_DRIVERS[category].get(bus.name, ())):
+            return binding.name
+    except (OSError, RuntimeError):
+        pass
+    return "unknown"
+
+
+def drivers(sysfs, category, allowed, *, physical=False):
+    try:
+        items = set()
+        for item in (sysfs / "class" / category).iterdir():
+            path = item / "device"
+            if category == "drm" and re.fullmatch("card[0-9]+", item.name):
+                name = display_driver(path, sysfs, allowed)
+            elif category == "net" and item.name != "lo":
+                name = driver(path, sysfs / "devices", allowed)
+            else:
+                continue
+            if physical and name == "unknown":
+                name = live_driver(path, sysfs, category)
+            items.add(name)
         return ", ".join(sorted(items)) or "none"
     except FileNotFoundError:
         return "none" if category == "drm" else "unknown"
@@ -81,9 +117,9 @@ def drivers(sysfs, category, allowed):
         return "unknown"
 
 
-def graphics(sysfs):
+def graphics(sysfs, *, physical=False):
     # Keep a DRM adapter's own result, even if we do not recognize its name.
-    cards = drivers(sysfs, "drm", DISPLAY)
+    cards = drivers(sysfs, "drm", DISPLAY, physical=physical)
     if cards != "none":
         return cards
     try:
@@ -239,6 +275,7 @@ class Snapshot:
             "model": "Check the disk model",
             "multiple": "More than one disk found",
             "firmware": "Check the firmware",
+            "physical": "Use a Windows test VM" if self.kind == "windows" else "Live session only",
         }.get(code, "Check the VM settings")
         return heading, message
 
@@ -285,8 +322,10 @@ def collect(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind
     action = subprocess.check_output(
         [*policy, cpu, vm, firmware, media, route, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
+    physical = vm == "none"
     return Snapshot(profile, cpu, vm, firmware, media, disk,
-                    graphics(sysfs), drivers(sysfs, "net", NETWORK), action, kind)
+                    graphics(sysfs, physical=physical), drivers(sysfs, "net", NETWORK, physical=physical),
+                    action, kind)
 
 
 def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):

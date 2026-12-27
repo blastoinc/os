@@ -9,16 +9,17 @@ import guest_report as guest
 
 TITLES = ("", "Preview the installation", "Compare the Windows reservation", "Check the Windows disk",
           "This disk has partitions", "No virtual disk found", "Check the disk model",
-          "More than one disk found", "Check the firmware", "Check the VM settings")
+          "More than one disk found", "Check the firmware", "Check the VM settings",
+          "Live session only", "Use a Windows test VM")
 
 
 def measure(arch, policy, case):
     with TemporaryDirectory() as temp:
         root = Path(temp)
         vm = {1: "parallels", 2: "vmware", 3: "microsoft", 4: "oracle", 5: "kvm",
-              6: "none", 7: "unlisted", 14: "vmware"}.get(case, "qemu")
+              6: "none", 7: "unlisted", 14: "vmware", 36: "none"}.get(case, "qemu")
         machine = {1: "Parallels", 2: "VMware", 3: "Hyper-V", 4: "VirtualBox", 5: "KVM",
-                   6: "No VM detected", 7: "VM unknown", 14: "VMware"}.get(case, "QEMU")
+                   6: "No VM detected", 7: "VM unknown", 14: "VMware", 36: "No VM detected"}.get(case, "QEMU")
         if case != 8:
             (root / "firmware/efi").mkdir(parents=True)
         desktop = case != 23
@@ -26,7 +27,7 @@ def measure(arch, policy, case):
             app = root / "base/usr/bin/startlxqt"
             app.parent.mkdir(parents=True)
             app.touch()
-        kind = "windows" if 16 <= case <= 21 else "blank"
+        kind = "windows" if 16 <= case <= 21 or case == 36 else "blank"
         state = {9: "absent", 10: "multiple", 11: "occupied", 12: "readonly", 13: "removable", 14: "model",
                  15: "unknown", 16: "occupied", 18: "occupied", 19: "absent", 20: "multiple",
                  21: "removable"}.get(case, "candidate")
@@ -69,7 +70,7 @@ def measure(arch, policy, case):
         assert rows["Boot"].startswith("unknown" if case == 8 else "UEFI")
         assert rows["Boot"].endswith("Windows dual boot" if kind == "windows" else "standard setup")
         assert "read-only ISO" in rows["Boot"] and cli.endswith(data.note)
-        if case >= 24:
+        if 24 <= case <= 35:
             invalid = {
                 24: "", 25: "plain", 26: "[unknown]", 27: "[preview] ",
                 28: "[preview] line\nline", 29: "[preview] \x1b[2J",

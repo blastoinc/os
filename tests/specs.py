@@ -14,6 +14,7 @@ import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import guest_display_fixture
+import guest_physical_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -287,11 +288,14 @@ RUNNERS = {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "install-guest-window": ("os.install.guest-window.v1", {
-        "scenario": span("guest-window-case", 35),
-    }, span("guest-window-heading", 9), lambda run, v: run("guest-window", v["scenario"])),
+        "scenario": span("guest-window-case", 36),
+    }, span("guest-window-heading", 11), lambda run, v: run("guest-window", v["scenario"])),
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-physical-drivers": ("os.install.physical-drivers.v1", {
+        "scenario": span("physical-tree", 43),
+    }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
     "install-guest-display": ("os.install.guest-display.v1", {
         "scenario": span("display-tree", 23),
     }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
@@ -699,6 +703,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "physical-drivers":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_physical_fixture.measure(target, policy, *args)
         if tool == "guest-display":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_display_fixture.measure(target, policy, *args)

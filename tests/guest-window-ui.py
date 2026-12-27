@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Exercise the live VM window with synthetic hardware on a private Xvfb display."""
+from dataclasses import replace
 import os
 import runpy
 from pathlib import Path
@@ -84,7 +85,8 @@ def exercise(art):
     normal = snapshot("blank", "parallels", "arm64", "candidate")
     dual = snapshot("windows", "vmware", "amd64", "occupied")
     busy = snapshot("blank", "microsoft", "amd64", "occupied")
-    readings = [normal, OSError("private test value"), dual, busy, normal]
+    live = replace(snapshot("blank", "none", "amd64", "occupied"), display="amdgpu, i915", network="igc, iwlwifi")
+    readings = [normal, OSError("private test value"), dual, busy, live, normal]
     ready = Event()
     called = Event()
     completed = Event()
@@ -128,6 +130,12 @@ def exercise(art):
     window.refresh.clicked()
     visible(window, "partitions")
     assert window.latest == busy and window.heading.get_text() == "This disk has partitions"
+    window.refresh.clicked()
+    visible(window, "live")
+    assert window.latest == live and window.heading.get_text() == "Live session only"
+    assert clipboard.wait_for_text() == dual.text()
+    window.copy.clicked()
+    assert clipboard.wait_for_text() == live.text()
     called.clear()
     completed.clear()
     ready.clear()
@@ -137,7 +145,7 @@ def exercise(art):
     ready.set()
     wait(completed.is_set)
     assert window.closed and window.latest is None
-    assert not readings and clipboard.wait_for_text() == dual.text()
+    assert not readings and clipboard.wait_for_text() == live.text()
 
 
 def launcher(art):

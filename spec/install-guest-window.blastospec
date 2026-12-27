@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.install.guest-window.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Present the same read-only observations and native advice on the Desktop and the command line.",
   "inputs": {
-    "scenario": {"min":0,"max":35,"unit":"guest-window-case"}
+    "scenario": {"min":0,"max":36,"unit":"guest-window-case"}
   },
-  "output": {"min":0,"max":9,"unit":"guest-window-heading"},
+  "output": {"min":0,"max":11,"unit":"guest-window-heading"},
   "examples": [
     {"id":"qemu","rule":"Name the VirtIO disk, show whole GiB and keep exact MiB in the terminal.","inputs":{"scenario":0},"expected":1},
     {"id":"parallels","rule":"Preserve the firmware-only display.","inputs":{"scenario":1},"expected":1},
@@ -14,7 +14,7 @@
     {"id":"microsoft","rule":"Label Hyper-V.","inputs":{"scenario":3},"expected":1},
     {"id":"oracle","rule":"Label VirtualBox.","inputs":{"scenario":4},"expected":1},
     {"id":"kvm","rule":"Label KVM.","inputs":{"scenario":5},"expected":1},
-    {"id":"physical","rule":"Show the physical disk restriction.","inputs":{"scenario":6},"expected":9},
+    {"id":"physical","rule":"Identify the live-only session without suggesting VM settings.","inputs":{"scenario":6},"expected":10},
     {"id":"platform","rule":"Avoid displaying unknown platform strings.","inputs":{"scenario":7},"expected":9},
     {"id":"firmware","rule":"Identify missing UEFI.","inputs":{"scenario":8},"expected":8},
     {"id":"missing","rule":"Explain a missing target.","inputs":{"scenario":9},"expected":5},
@@ -43,6 +43,7 @@
     {"id":"wrong-reservation","rule":"Refuse reservation advice on standard media.","inputs":{"scenario":32},"expected":0},
     {"id":"wrong-preview","rule":"Refuse standard preview on Windows media.","inputs":{"scenario":33},"expected":0},
     {"id":"wrong-occupied","rule":"Reject blank disk advice for Windows.","inputs":{"scenario":34},"expected":0},
-    {"id":"wrong-kind","rule":"Reject an unknown media marker.","inputs":{"scenario":35},"expected":0}
+    {"id":"wrong-kind","rule":"Reject an unknown media marker.","inputs":{"scenario":35},"expected":0},
+    {"id":"windows-physical","rule":"Ask for a Windows test VM on a physical machine.","inputs":{"scenario":36},"expected":11}
   ]
 }
