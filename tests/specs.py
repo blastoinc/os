@@ -18,6 +18,7 @@ import guest_audit_fixture
 import storage_fixture
 import network_fixture
 import online_upgrade_fixture
+import tool_upgrade_fixture
 import virtual_wifi_fixture
 import arm_host
 import arm_host_fixture
@@ -94,6 +95,7 @@ import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_resize_fixture
 import desktop_restore_fixture
+import desktop_efi_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
@@ -349,6 +351,9 @@ RUNNERS = {
     "debian-mirror": ("os.vm.debian-mirror.v1", {
         "scenario": span("mirror-case", 27),
     }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
+    "tool-upgrade": ("os.install.tool-upgrade.v1", {
+        "scenario": span("tool-upgrade-case", 53),
+    }, span("tool-upgrade-result", 1), lambda run, v: run("tool-upgrade", v["scenario"])),
     "online-upgrade": ("os.vm.online-upgrade.v1", {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
@@ -423,6 +428,9 @@ RUNNERS = {
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
+    "hardware-ath9k": ("os.hardware.ath9k.v1", {
+        "scenario": span("ath9k-case", 24),
+    }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
     "hardware-firmware": ("os.hardware.firmware.v1", {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
@@ -538,6 +546,9 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-desktop-efi": ("os.install.desktop-efi.v1", {
+        "scenario": span("desktop-efi-case", 55),
+    }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
@@ -722,6 +733,8 @@ def measure(path, target, *, launches=None):
             return upstream_fixture.inputs(target, *args)
         if tool == "debian-mirror":
             return mirror_fixture.measure(target, *args)
+        if tool == "tool-upgrade":
+            return tool_upgrade_fixture.measure(target, *args)
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
         if tool == "common":
@@ -777,6 +790,8 @@ def measure(path, target, *, launches=None):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "desktop-efi":
+            return desktop_efi_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
         if tool == "install-usb":

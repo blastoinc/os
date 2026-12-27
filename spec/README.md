@@ -36,6 +36,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows handoff](windows-live.blastospec) | Verify the code, disk layout, UEFI options and fixed root size | C# and Python checks on synthetic files and simulated firmware |
 | [Windows kit](windows-kit.blastospec) | Bind an AnyCPU wizard to a dedicated ISO and package both in one ZIP | Compiled resources, adjacent media, mode checks and archive readback |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
+| [Atheros USB firmware](hardware-ath9k.blastospec) | Check two firmware names against Debian main | Candidate, prepared folder or offline check |
 | [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
 | [Hardware](hardware-wifi.blastospec) | Distinguish hardware and software radio blocks for one Wi-Fi interface | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
@@ -59,6 +60,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Nested Desktop boots](nested-kvm.blastospec) | Check two isolated KVM starts inside Desktop after connected package setup | Separate guest checks, stage order and refusal |
 | [Native Core installation](install-kvm.blastospec) | Run five offline setup, disk and recovery stages | Isolation, active KVM or refusal |
 | [Installer disk controllers](install-storage.blastospec) | Attach a tagged virtual disk to a selected QEMU bus | Launcher arguments, optical drive placement and network isolation |
+| [Desktop EFI repair](install-desktop-efi.blastospec) | Test boot file repair on one offline Desktop VM with a matching ISO | Trial stages, drive selection and refusals |
 | [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical boot checks |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [VM power defaults](desktop-vm-power.blastospec) | Keep first sign-in clear on VMs without batteries or lids | Session settings search path or unchanged LXQt detection |
@@ -231,7 +233,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Wi-Fi firmware
 
-[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 1 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+[os.hardware.firmware.v1](hardware-firmware.blastospec) revision 2 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+
+[os.hardware.ath9k.v1](hardware-ath9k.blastospec) uses the next 25 scenarios in the same fixture. The two supported ath9k HTC requests select a candidate from the CPU-specific main index. The tests require a matching source, package and file and keep verification offline.
 
 ### Disk exports
 
@@ -272,6 +276,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 `os.live.boot.v1` revision 2 inspects the launch arguments of the actual VM wrapper with an emulator stand-in. Core and Desktop each require two virtual CPUs on one TCG thread on both architectures. Cases 0 through 8 cover Core, Desktop, missing, empty and linked media, an unplanned profile, an occupied build directory and existing ISO or checksum files. Results 0 through 4 mean read-only optical media alone, invalid media, unsupported profile, previous build and existing artifact. Run the [two real ISO boots](../BUILD.md#live-iso) for each architecture.
 
 ### Removable live media
+
+[os.install.desktop-efi.v1](install-desktop-efi.blastospec) revision 1 checks the [EFI drill](../RECOVERY.md) separately. The [fixture](../tests/desktop_efi_fixture.py) exercises the argument parser and intercepts the final QEMU launch before any virtual machine starts. Results are refusal (0), a Desktop sequence or command (1), and the original Core sequence (2). Only a separate end-to-end VM run demonstrates a working repair.
 
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
 
@@ -373,6 +379,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 [os.docker.setup.v1](docker-setup.blastospec) tests the [native decision](../src/engine-choice.blasto) and [live package selection](../installer/engine_setup.py). The [runner](../tests/engine_setup_fixture.py) checks native policy results, builds temporary Debian package fixtures and runs the offline APT simulation on a test database. Cases include a separate trial link, Vibe plus Docker, a missing dependency and damaged inputs. Revision 2 adds cases 37–40 to refuse competing VM exercises before any disk is created. Revision 3 adds case 41 for independent commercial app startup tests. Output codes are skipped (0), offered for review (1), accepted (2) and refused (3). Run the [guest test](../CONTAINERS.md#choose-docker-in-setup) separately for installation and daemon access.
 
 ## Installed VM network tests
+
+[os.install.tool-upgrade.v1](tool-upgrade.blastospec) checks the [offline upgrade test](../tests/tool_upgrade.py) and [guest checks](../tests/upgrade_guest.py). Cases 0–14 restrict test inputs and phases. Cases 15–35 check the proposed package version, CPU, release and checkpoint. Cases 36–49 exercise the read-only attachment and isolated emulator options. Cases 50–53 compare the installed file records. Output 1 accepts the check and 0 refuses it. The [five-boot exercise](../release/README.md#upgrade-a-previous-core-installation) also requires the prior ISO and a newer tools build.
 
 [os.vm.online-upgrade.v1](online-upgrade.blastospec) uses the [guest test](../tests/online_upgrade.py) and the [manual runner](../tests/connected-core). Cases 0–4 require an explicit Core internet test with recovery. Cases 5–18 check the simulated APT actions, package, release versions and guest CPU. Cases 19–22 require a single verified checkpoint. Cases 23–29 run the manual wrapper with stand-ins for the build and VM. Output 1 accepts a check and 0 refuses it. Run the [full guest exercise](../INSTALL.md#upgrade-one-debian-package-and-roll-back) to verify a real package upgrade.
 
