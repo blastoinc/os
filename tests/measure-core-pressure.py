@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Measure two memory policies and interrupted package recovery on disposable Core overlays."""
+import argparse
+import base64
+import gzip
+import hashlib
+from io import BytesIO
+import os
+from pathlib import Path
+import re
+import runpy
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+import core_pressure as pressure
+import install_usb
+import installed_metrics
+
+ROOT = Path(__file__).resolve().parents[1]
+VM = runpy.run_path(str(ROOT / "tests/install-vm.py"))
+
+
+def one_boot(console, proc):
+    def press(data):
+        proc.stdin.write(data)
+        proc.stdin.flush()
+
+    # Send keys only to this new QEMU process. Never write to grub.cfg.
+    original = console.deadline
+    console.deadline = min(original, time.monotonic() + 180)
+    if console.wait(rb"Blasto OS  \|  Linux 6[.]|Linux version ")[0] == b"Linux version ":
+        raise RuntimeError("Missed the temporary boot menu")
+    press(b"e")
+    console.wait(rb"initrd /@root/boot/initrd\.img-")
+    time.sleep(0.6)
+    for letter in b"\x0e\x0e\x05 transparent_hugepage=never":
+        press(bytes([letter]))
+        time.sleep(0.09)
+    console.wait(rb"systemd\.gpt_auto=0 transparent_hugepage=never")
+    press(b"\x18")
+    info = console.wait(rb"(?i)(command line: [^\r\n]*transparent_hugepage=never|login:|error: unknown command)")
+    if b"transparent_hugepage=never" not in info[0]:
+        raise RuntimeError("Kernel did not receive the one-boot option")
+    console.deadline = original
+
+
+def payload():
+    script = (ROOT / "tests/installed-sample").read_bytes() + b"\n" + (ROOT / "tests/core-pressure-guest").read_bytes()
+    update = (ROOT / "tests/installed-update").read_bytes()
+    pressure.require(script.count(b"INSERT_UPDATE_HERE") == 1, "Missing guest package fixture")
+    return script.replace(b"INSERT_UPDATE_HERE", base64.b64encode(update))
+
+
+def sample(folder, arch, password, setting, timeout):
+    parent, channel = socket.socketpair()
+    with parent, channel, BytesIO() as log:
+        start = time.monotonic()
+        proc = VM["launch"](arch, "core", folder, False, channel, network=["-nic", "none"])
+        channel.close()
+        try:
+            console = VM["Serial"](proc, log, timeout)
+            if setting == "never":
+                one_boot(console, proc)
+            VM["sign_in"](console, password)
+            console.wait(b"BLASTO_CONSOLE_READY")
+            failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
+            console.send(b"stty -echo; export TERM=dumb; printf 'BLASTO_%s_READY\\n' SILENT")
+            console.wait(b"BLASTO_SILENT_READY")
+            VM["authenticate"](console, password, failure)
+            VM["require_clean_packages"](console, failure)
+            data = base64.encodebytes(gzip.compress(payload(), mtime=0))
+            args = f"{arch} core blasto {setting}".encode()
+            console.send(b"set -o pipefail; base64 -d <<'BLASTOSAMPLE' | gzip -d | bash -s -- " +
+                         args + failure + b"\n" + data + b"BLASTOSAMPLE")
+            console.wait(b"BLASTO_SAMPLE_READY")
+            elapsed = time.monotonic() - start
+            print(arch, setting, "idle sample started", flush=True)
+            console.wait(b"BLASTO_SAMPLE_DONE")
+            print(arch, setting, "idle sample completed", flush=True)
+            console.wait(b"BLASTO_WORKLOAD_DONE")
+            VM["poweroff"](parent)
+            console.wait()
+            if proc.wait(timeout=30) or password in log.getvalue():
+                raise RuntimeError("Shutdown or credential check failed")
+            transcript = log.getvalue()
+            body = transcript.split(b"BLASTO_SAMPLE_READY")[-1].split(b"BLASTO_SAMPLE_DONE")[0]
+            idle = installed_metrics.read("core", arch, body.decode(errors="replace"), elapsed)
+            record, key = pressure.parse(setting, transcript, idle, (folder / "checkpoint").read_bytes())
+            with (folder / "update-checkpoint").open("xb") as fh:
+                fh.write(key)
+            return record
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            proc.stdin.close()
+            proc.stdout.close()
+
+
+def digest(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_disk(disk):
+    subprocess.run(["qemu-img", "check", "-q", "-f", "qcow2", disk], check=True)
+
+
+def compare(arch, timeout):
+    """Run five pairs. Each boot uses an independent copy of the first owner installation."""
+    order = pressure.plan(arch)
+    media = install_usb.media(ROOT, arch, "core")
+    out = ROOT / "out"
+    target = out / f"core-workload-{arch}.csv"
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(target)
+
+    def verify():
+        pressure.require(install_usb.media(ROOT, arch, "core") == media, "The Core ISO changed")
+        pressure.require({p: digest(p) for p in files} == files, "The original guest changed")
+
+    with tempfile.TemporaryDirectory(dir=out, prefix="pressure-") as working:
+        base = Path(working)
+        disk = base / "test.qcow2"
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "4G"], check=True)
+        password = secrets.token_hex(16).encode()
+        VM["run"](arch, "core", base, "install", timeout, password=password, network="offline")
+        check_disk(disk)
+        files = {p: digest(p) for p in (disk, base / "vars.fd", base / "checkpoint")}
+        for p in files:
+            p.chmod(0o400)
+        rows = []
+        for index, mode in order:
+            print(f"{arch} pair {index}, {mode}", flush=True)
+            verify()
+            with tempfile.TemporaryDirectory(dir=base) as location:
+                folder = Path(location)
+                overlay = folder / "test.qcow2"
+                subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", disk, overlay],
+                               check=True)
+                for name in ("vars.fd", "checkpoint"):
+                    shutil.copyfile(base / name, folder / name)
+                row = sample(folder, arch, password, mode, timeout)
+                verify()
+                for phase in ("recover", "restored"):
+                    VM["run"](arch, "core", folder, phase, timeout, password=password, apt=True, network="offline")
+                check_disk(overlay)
+                verify()
+                rows.append(dict(row, recovery=True, iso=media["core"], arch=arch, index=index))
+        check_disk(disk)
+        result = base / "measurements.csv"
+        result.write_text(pressure.table(arch, media["core"], rows), encoding="ascii")
+        os.link(result, target)
+    print("Saved", target)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("arch", choices=("amd64", "arm64"))
+    parser.add_argument("--timeout", type=int, default=3600, help="Seconds per guest stage (900–7200)")
+    args = parser.parse_args()
+    if os.getuid() == 0 or os.getuid() != os.geteuid() or not 900 <= args.timeout <= 7200:
+        parser.error("Use an unprivileged build account and a timeout from 900 to 7200 seconds")
+    os.umask(0o077)
+    compare(args.arch, args.timeout)

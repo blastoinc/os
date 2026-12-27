@@ -77,6 +77,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [APT transaction](recovery-transaction.blastospec) | Estimate combined package and update space before dpkg runs | MiB from the native transaction tool, zero means refuse |
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Installed comparison](resources-comparison.blastospec) | Validate the eight sets of five cold boots | Comparison refused, within budget or above budget |
+| [Core recovery under load](resources-core-pressure.blastospec) | Compare paired cold starts and recovery after a package failure | Native memory budget, kernel counters and complete trial records |
 | [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
 | [Emulated CPU models](live-cpu-model.blastospec) | Select an offline optical VM and check both guest processors | Model choice, observed CPU records or refusal |
 | [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
@@ -404,6 +405,8 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 `--efi-repair` drill before claiming firmware boot coverage.
 
 ### Installed resource measurements
+
+[os.resources.core-pressure.v1](resources-core-pressure.blastospec) checks the [workload parser and report](../tests/core_pressure.py) and [one-boot edit](../tests/measure-core-pressure.py). The [fixture](../tests/core_pressure_fixture.py) runs the native [budget tool](../src/budget.blasto). Cases 0–1 cover pair order and CPU choice, 2–39 cover the observed policy, counters, checkpoint and completion, and 40–59 verify complete reports. Cases 60–63 cover the packaged test and virtual boot menu. Results are refusal (0), valid plan or guest payload (1), one reading within the memory limit (2), a memory miss (3), a complete report (4) or a successful temporary edit (5). The [ten real starts and restores](../BUILD.md#measure-core-recovery-under-memory-load) are separate from the fixtures.
 
 [os.resources.workload.v1](resources-workload.blastospec) checks the [test VM launcher](../tests/install-vm.py) and [workload readings](../tests/reduced_memory.py). The [fixture](../tests/reduced_memory_fixture.py) intercepts process creation in cases 0–15 and supplies synthetic observations for cases 16–46. Outputs mean refusal (0), 512, 1024 or 2560 MiB configured (1–3), a Core or Desktop reading (4–5), recorded swap use (6) or a complete two-start report (7). Run the [installed test](../tests/measure-installed.py) with `--reduced-memory` to exercise real guests.
 
