@@ -10,7 +10,8 @@ PAIRS = 5
 POLICY = {"default": "always", "never": "never"}
 KEY = rb"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}"
 FIELDS = ("idle_kib", "busy_percent", "total_kib", "available_kib", "held_available_kib",
-          "huge_kib", "allocation_ms", "gzip_ms", "package_ms", "final_available_kib", "some_us", "full_us")
+          "huge_kib", "allocation_ms", "gzip_ms", "package_ms", "final_available_kib",
+          "some_start_us", "full_start_us", "some_us", "full_us")
 
 
 def require(valid, problem):
@@ -24,6 +25,20 @@ def plan(arch):
     modes = ("default", "never") if arch == "amd64" else ("never", "default")
     return [(index, mode) for index in range(1, PAIRS + 1)
             for mode in (modes if index % 2 else modes[::-1])]
+
+
+def stalls(some_start, full_start, some_end, full_end):
+    """Preserve deltas from Linux's separately truncated microsecond counters."""
+    points = some_start, full_start, some_end, full_end
+    require(all(type(value) is int and 0 <= value <= 7200 * 1_000_000 for value in points),
+            f"Invalid pressure readings in microseconds {points}")
+    require(full_start <= some_start <= some_end and full_start <= full_end <= some_end,
+            f"Invalid pressure totals in microseconds {points}")
+    some, full = some_end - some_start, full_end - full_start
+    # Linux 6.12 psi_show divides each accumulated nanosecond total by
+    # NSEC_PER_USEC. Two subtractions can therefore differ by one tick.
+    require(full <= some + 1, f"Inconsistent pressure changes in microseconds {points}")
+    return some, full
 
 
 def validate(row):
@@ -43,7 +58,8 @@ def validate(row):
     require(0 < row["final_available_kib"] <= total, "Unexpected final reading")
     require(row["huge_kib"] <= total and (row["mode"] == "default" or row["huge_kib"] == 0),
             "Unexpected huge pages")
-    require(row["full_us"] <= row["some_us"] <= 7200 * 1_000_000, "Inconsistent memory stalls")
+    stalls(row["some_start_us"], row["full_start_us"],
+           row["some_start_us"] + row["some_us"], row["full_start_us"] + row["full_us"])
     require(all(0 < row[k] <= 7200 * 1000 for k in ("allocation_ms", "gzip_ms", "package_ms")),
             "Unexpected duration")
 
@@ -55,7 +71,7 @@ def parse(mode, log, idle, original):
     patterns = (rb"CORE_POLICY (default|never) (always|never) (\d{1,7}) (\d{1,7})",
                 rb"CORE_ALLOC (\d{1,7}) (\d{1,7}) (\d{1,7})",
                 rb"CORE_ARCHIVE (\d{1,7})",
-                rb"CORE_UPGRADE (\d{1,7}) (\d{1,7}) (\d{1,10}) (\d{1,10})",
+                rb"CORE_UPGRADE (\d{1,7}) (\d{1,7}) (\d{1,10}) (\d{1,10}) (\d{1,10}) (\d{1,10})",
                 rb"CORE_CHECKPOINT (" + KEY + rb")",
                 rb"BLASTO_WORKLOAD_DONE")
     require(len(lines) == len(patterns), "Incomplete or repeated workload")
@@ -66,11 +82,13 @@ def parse(mode, log, idle, original):
     require(idle["swap_KiB"] == 0, "Unexpected swap use")
     high = ("memory above target", "memory and disk above target")
     require(idle["budget"] in (*high, "within target", "disk above target"), "Unknown native budget")
+    starts = int(upgrade[3]), int(upgrade[4])
+    some, full = stalls(*starts, int(upgrade[5]), int(upgrade[6]))
     record = dict(mode=mode, policy=policy[2].decode(), idle_kib=idle["memory_KiB"], miss=idle["budget"] in high,
                   busy_percent=idle["busy_percent"], total_kib=int(policy[3]), available_kib=int(policy[4]),
                   allocation_ms=int(alloc[1]), huge_kib=int(alloc[2]), held_available_kib=int(alloc[3]),
                   gzip_ms=int(archive[1]), package_ms=int(upgrade[1]), final_available_kib=int(upgrade[2]),
-                  some_us=int(upgrade[3]), full_us=int(upgrade[4]))
+                  some_start_us=starts[0], full_start_us=starts[1], some_us=some, full_us=full)
     validate(record)
     return record, checkpoint[1]
 

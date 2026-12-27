@@ -90,8 +90,8 @@ with mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS) as pages:
     done = fields("meminfo")
     need(done["SwapTotal"] == 0 and fields("vmstat")["oom_kill"] == 0, "memory")
     pressure = psi()
-    print("CORE_UPGRADE", package_ms, done["MemAvailable"], pressure["some"] - psi_before["some"],
-          pressure["full"] - psi_before["full"], flush=True)
+    print("CORE_UPGRADE", package_ms, done["MemAvailable"], psi_before["some"], psi_before["full"],
+          pressure["some"], pressure["full"], flush=True)
 print("CORE_CHECKPOINT", key.decode("ascii"), flush=True)
 CORE_PRESSURE
 echo BLASTO_WORKLOAD_DONE

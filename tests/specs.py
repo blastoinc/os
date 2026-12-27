@@ -588,6 +588,9 @@ RUNNERS = {
     "release-inventory": ("os.release.inventory.v1", {
         "scenario": span("inventory-case", 29),
     }, span("inventory-state", 2), lambda run, v: run("inventory", v["scenario"])),
+    "resources-memory-stalls": ("os.resources.memory-stalls.v1", {
+        "scenario": span("memory-counter-case", 19),
+    }, span("memory-counter-result", 2), lambda run, v: run("memory-stalls", v["scenario"])),
     "resources-core-pressure": ("os.resources.core-pressure.v1", {
         "scenario": span("pressure-case", 63),
     }, span("pressure-result", 5), lambda run, v: run("core-pressure", v["scenario"])),
@@ -669,6 +672,8 @@ def measure(path, target, *, launches=None):
             return owner_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "compare-installed":
             return comparison_fixture.exercise(run, *args)
+        if tool == "memory-stalls":
+            return core_pressure_fixture.counters(target, run, *args)
         if tool == "core-pressure":
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":

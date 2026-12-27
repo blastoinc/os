@@ -16,7 +16,7 @@ NEW = b"20261225T120200Z-abcdef012346"
 ISO = "a" * 64
 
 
-def reading(arch, run, case):
+def reading(arch, run, case, counters=None):
     mode = "never" if case in (3, 12, 13) else "default"
     setting = "never" if mode == "never" else "always"
     used = 262144 + int(case in (4, 6))
@@ -36,7 +36,7 @@ def reading(arch, run, case):
         f"CORE_POLICY {mode} {setting} 2500000 2230000",
         f"CORE_ALLOC 501 {0 if mode == 'never' else 1835008} 410000",
         "CORE_ARCHIVE 230",
-        "CORE_UPGRADE 1700 390000 9 3",
+        "CORE_UPGRADE 1700 390000 0 0 9 3",
         "CORE_CHECKPOINT " + NEW.decode(),
         "BLASTO_WORKLOAD_DONE",
     ]
@@ -57,15 +57,17 @@ def reading(arch, run, case):
         23: (1, "CORE_ALLOC 0 0 410000"),
         24: (2, "CORE_ARCHIVE 0"),
         25: (2, "CORE_ARCHIVE -1"),
-        26: (3, "CORE_UPGRADE 0 390000 9 3"),
-        27: (3, "CORE_UPGRADE 1700 0 9 3"),
-        28: (3, "CORE_UPGRADE 1700 390000 9 10"),
-        29: (3, "CORE_UPGRADE 1700 390000 0 0"),
+        26: (3, "CORE_UPGRADE 0 390000 0 0 9 3"),
+        27: (3, "CORE_UPGRADE 1700 0 0 0 9 3"),
+        28: (3, "CORE_UPGRADE 1700 390000 0 0 9 10"),
+        29: (3, "CORE_UPGRADE 1700 390000 0 0 0 0"),
         30: (4, "CORE_CHECKPOINT " + ORIGINAL.decode()),
         31: (4, "CORE_CHECKPOINT old"),
         32: (4, "CORE_CHECKPOINT " + NEW.decode() + " more"),
         33: (5, "BLASTO_WORKLOAD_FAILED"),
     }
+    if counters is not None:
+        fields[3] = "CORE_UPGRADE 1700 390000 " + " ".join(map(str, counters))
     if case in changes:
         pos, value = changes[case]
         fields[pos] = value
@@ -85,6 +87,42 @@ def reading(arch, run, case):
     record, key = pressure.parse(mode, data, idle, ORIGINAL)
     assert key == NEW and record["idle_kib"] == used and record["mode"] == mode
     return record
+
+
+def counters(arch, run, case):
+    values = [
+        (0, 0, 0, 0), (120, 38, 168, 40), (20, 20, 26, 26),
+        (1, 0, 1, 1), (100, 82, 103, 86), (2, 3, 5, 4), (3, 2, 5, 6),
+        (5, 1, 4, 1), (9, 3, 10, 2), (20, 1, 28, 11), (0, -1, 0, 0),
+        (0, 0, 7200000000, 7200000000), (0, 0, 7200000001, 1),
+        (0, 0, 2), (0, 0, 2, 1, 3),
+    ]
+    points = values[case] if case < len(values) else values[1]
+    try:
+        reading_row = reading(arch, run, 2, points)
+        rows = [dict(reading_row, arch=arch, mode=mode, policy=pressure.POLICY[mode],
+                     index=index, recovery=True, iso=ISO, huge_kib=0)
+                for index, mode in pressure.plan(arch)]
+        if case == 15:
+            del rows[2]["some_start_us"]
+        if case == 16:
+            rows[3]["full_start_us"] = True
+        if case == 17:
+            rows[4]["full_us"] = rows[4]["some_us"] + 2
+        if case == 18:
+            rows[5]["some_start_us"] = 7200000000
+        if case == 19:
+            rows[6].update(full_start_us=120, full_us=49)
+        data = pressure.table(arch, ISO, rows)
+    except ValueError:
+        return 0
+    start, full, end, last = points
+    results = list(csv.DictReader(data.splitlines()))
+    assert len(results) == len(rows) == 10
+    for row in results:
+        observed = tuple(int(row[k]) for k in ("some_start_us", "full_start_us", "some_us", "full_us"))
+        assert observed == (start, full, end - start, last - full)
+    return 2 if observed[3] > observed[2] else 1
 
 
 def report(arch, run, case):
