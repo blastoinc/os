@@ -18,6 +18,7 @@ POLICIES = {
     "docker-preview": ("engine",),
     "docker-setup": ("engine-choice", "app-choice", "transaction"),
     "efi-recovery": ("efi-action",),
+    "hardware-ath9k": ("firmware-action",),
     "hardware-firmware": ("firmware-action",),
     "hardware-wifi": ("adviser",),
     "install-action": ("install-action",),

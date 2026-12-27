@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.hardware.ath9k.v1",
+  "revision": 1,
+  "purpose": "Check a Debian main package for an exact AR7010 or AR9271 firmware request without installing it.",
+  "inputs": {
+    "scenario": {"min":0,"max":24,"unit":"ath9k-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"firmware-action"},
+  "examples": [
+    {"id":"htc-candidate","rule":"Describe only a candidate for AR9271 using the selected main package index.","inputs":{"scenario":0},"expected":1},
+    {"id":"htc-7010","rule":"Save the verified AR7010 firmware with just the signed release and main index.","inputs":{"scenario":1},"expected":4},
+    {"id":"htc-9271","rule":"Recheck a complete AR9271 folder offline without requesting any index over the network.","inputs":{"scenario":2},"expected":5},
+    {"id":"htc-second-name","rule":"Recheck the AR7010 name on the disconnected computer.","inputs":{"scenario":3},"expected":5},
+    {"id":"htc-wrong-cpu","rule":"Refuse a folder made with the other CPU index.","inputs":{"scenario":4},"expected":0},
+    {"id":"htc-source","rule":"Reject a different source package in main before downloading.","inputs":{"scenario":5},"expected":0},
+    {"id":"htc-section","rule":"Ignore a candidate in an unexpected archive section.","inputs":{"scenario":6},"expected":0},
+    {"id":"htc-architecture","rule":"Require Architecture all even when the index matches the target.","inputs":{"scenario":7},"expected":0},
+    {"id":"htc-pool","rule":"Require the expected main pool path, package name and version.","inputs":{"scenario":8},"expected":0},
+    {"id":"htc-absent","rule":"Reject an index without the expected main package.","inputs":{"scenario":9},"expected":0},
+    {"id":"htc-duplicate","rule":"Reject two records for the same main package.","inputs":{"scenario":10},"expected":0},
+    {"id":"htc-entry","rule":"The AR7010 file cannot satisfy an AR9271 request.","inputs":{"scenario":11},"expected":0},
+    {"id":"htc-license","rule":"Require a regular nonempty copyright notice for the main package.","inputs":{"scenario":12},"expected":0},
+    {"id":"htc-symlink","rule":"Reject a symlink in place of the AR9271 firmware.","inputs":{"scenario":13},"expected":0},
+    {"id":"htc-index-changed","rule":"Refuse a changed main index before downloading a package.","inputs":{"scenario":14},"expected":0},
+    {"id":"htc-deb-changed","rule":"Reject a package with an incorrect checksum.","inputs":{"scenario":15},"expected":0},
+    {"id":"htc-offline-missing","rule":"Stop offline if the main index is missing.","inputs":{"scenario":16},"expected":0},
+    {"id":"htc-offline-altered","rule":"Stop offline if the main package has changed.","inputs":{"scenario":17},"expected":0},
+    {"id":"htc-wrong-area","rule":"Never select the main package from an unrelated component.","inputs":{"scenario":18},"expected":0},
+    {"id":"htc-case","rule":"An upper-case filename variation cannot select the built-in candidate.","inputs":{"scenario":19},"expected":0},
+    {"id":"htc-size-max","rule":"Accept the 16 MiB limit for the main package index.","inputs":{"scenario":20},"expected":1},
+    {"id":"htc-size-over","rule":"Reject a larger main package index.","inputs":{"scenario":21},"expected":0},
+    {"id":"htc-size-zero","rule":"Refuse a main package index with no content.","inputs":{"scenario":22},"expected":0},
+    {"id":"htc-release","rule":"Do not try another catalog if the main index is absent.","inputs":{"scenario":23},"expected":0},
+    {"id":"htc-suffix","rule":"A different firmware version cannot select the built-in candidate.","inputs":{"scenario":24},"expected":0}
+  ]
+}

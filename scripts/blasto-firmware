@@ -20,6 +20,8 @@ import tempfile
 MIRROR = "https://deb.debian.org/debian/"
 DIST = "dists/trixie/"
 AREA = "non-free-firmware/"
+HTC = "firmware-ath9k-htc"
+HTC_NAMES = {"ath9k_htc/htc_7010-1.4.0.fw", "ath9k_htc/htc_9271-1.4.0.fw"}
 KEYS = "/usr/share/keyrings/debian-archive-keyring.pgp"
 MIB = 1 << 20
 HERE = Path(__file__).resolve()
@@ -87,7 +89,7 @@ def field(lines, key):
     return fields[0]
 
 
-def release(text, cpu, now):
+def release(text, cpu, now, *, htc=False):
     lines = text.splitlines()
     require(field(lines, "Origin") == field(lines, "Label") == "Debian" and
             field(lines, "Codename") == "trixie" and field(lines, "Version").split(".")[0] == "13",
@@ -97,14 +99,19 @@ def release(text, cpu, now):
     if any(line.startswith("Valid-Until:") for line in lines):
         require(now < parsedate_to_datetime(field(lines, "Valid-Until")), "Expired archive metadata.")
     require(lines.count("SHA256:") == 1, "Missing or duplicate SHA256 table.")
-    wanted = {AREA + "Contents-all.gz", AREA + f"binary-{cpu}/Packages.xz"}
+    if htc:
+        wanted = {f"main/binary-{cpu}/Packages.xz"}
+        limit = 16 * MIB
+    else:
+        wanted = {AREA + "Contents-all.gz", AREA + f"binary-{cpu}/Packages.xz"}
+        limit = MIB
     found = {}
     for line in lines[lines.index("SHA256:") + 1:]:
         if not line.startswith(" "):
             break
         sha, length, name = line.split()
         if name in wanted:
-            require(name not in found and re.fullmatch("[0-9a-f]{64}", sha) and 0 < int(length) <= MIB,
+            require(name not in found and re.fullmatch("[0-9a-f]{64}", sha) and 0 < int(length) <= limit,
                     "Invalid Debian index record.")
             found[name] = int(length), sha
     require(set(found) == wanted, "Missing firmware indexes for the target CPU.")
@@ -123,19 +130,35 @@ def owners(contents, wanted):
 
 
 def select(packages, pkg):
+    # Stream the larger main index and keep just the requested paragraph.
+    lines = []
     with lzma.open(packages, "rt") as stream:
-        matches = [block.splitlines() for block in stream.read().split("\n\n")
-                   if block.startswith("Package: " + pkg + "\n")]
-    require(len(matches) == 1, "Missing or ambiguous package record.")
-    lines = matches[0]
+        start, keep = True, False
+        for line in stream:
+            if start and line == "Package: " + pkg + "\n":
+                require(not lines, "Ambiguous package record.")
+                keep = True
+            start = line == "\n"
+            if start:
+                keep = False
+            if keep:
+                lines.append(line.rstrip("\n"))
+    require(lines, "Missing package record.")
+    if pkg == HTC:
+        require(field(lines, "Source") == "open-ath9k-htc-firmware", "Unexpected firmware source.")
+        section = "misc"
+        pool = "pool/main/o/open-ath9k-htc-firmware/"
+    else:
+        section = AREA + "kernel"
+        pool = f"pool/{AREA}f/firmware-nonfree/"
     require(field(lines, "Package") == pkg and field(lines, "Architecture") == "all" and
-            field(lines, "Section") == AREA + "kernel", "Unexpected firmware package identity.")
+            field(lines, "Section") == section, "Unexpected firmware package identity.")
     version = field(lines, "Version")
     path = field(lines, "Filename")
     sha = field(lines, "SHA256")
     size = int(field(lines, "Size"))
     require(re.fullmatch(r"[0-9][0-9A-Za-z.+~-]*", version) and
-            path == f"pool/{AREA}f/firmware-nonfree/{pkg}_{version}_all.deb" and
+            path == f"{pool}{pkg}_{version}_all.deb" and
             re.fullmatch("[a-f0-9]{64}", sha) and 0 < size <= 64 * MIB,
             "Unexpected firmware package metadata.")
     return version, path, size, sha
@@ -206,25 +229,35 @@ def resolve(cpu, name, mode, folder=None):
         verified = work / "Release"
         subprocess.run(["/usr/bin/sqv", "--keyring", KEYS, "--cleartext", "--output", verified, signed],
                        timeout=30, check=True, stdout=subprocess.DEVNULL)
-        date, records = release(verified.read_text(), cpu, datetime.now(timezone.utc))
-        contents = obtain(work, source, DIST + AREA + "Contents-all.gz", *records[AREA + "Contents-all.gz"])
-        matches = owners(contents, wanted)
-        pkg = "unknown"
-        if len(matches) == 1 and re.fullmatch(AREA + "kernel/firmware-[a-z0-9-]+", matches[0]):
-            pkg = matches[0].split("/")[-1]
-        action = decision(cpu, mode, len(matches), pkg, "pending")
+        htc = name in HTC_NAMES
+        date, records = release(verified.read_text(), cpu, datetime.now(timezone.utc), htc=htc)
+        metadata = [signed]
+        if htc:
+            # These two kernel requests have a known candidate in main. Only
+            # inspection of the authenticated .deb can confirm the actual file.
+            pkg, count = HTC, 1
+            index = f"main/binary-{cpu}/Packages.xz"
+        else:
+            contents = obtain(work, source, DIST + AREA + "Contents-all.gz", *records[AREA + "Contents-all.gz"])
+            metadata.append(contents)
+            matches = owners(contents, wanted)
+            count, pkg = len(matches), "unknown"
+            if count == 1 and re.fullmatch(AREA + "kernel/firmware-[a-z0-9-]+", matches[0]):
+                pkg = matches[0].split("/")[-1]
+                require(pkg != HTC, "Unexpected firmware component.")
+            index = AREA + f"binary-{cpu}/Packages.xz"
+        action = decision(cpu, mode, count, pkg, "pending")
         require(action == {"lookup": "describe", "prepare": "download", "verify": "local"}[mode],
                 "No unique supported firmware package for this name. Check the exact kernel request.")
-        index = AREA + f"binary-{cpu}/Packages.xz"
         packages = obtain(work, source, DIST + index, *records[index])
         version, url, size, sha = select(packages, pkg)
         if action != "describe":
             package = obtain(work, source, url, size, sha)
             inspect(package, pkg, wanted)
-            final = decision(cpu, mode, len(matches), pkg, "checked")
+            final = decision(cpu, mode, count, pkg, "checked")
             if mode == "prepare":
                 require(final == "save", "The download was not approved for offline use.")
-                save(folder, [signed, contents, packages, package])
+                save(folder, [*metadata, packages, package])
             else:
                 require(final == "verified", "The offline check failed.")
             action = final
@@ -237,7 +270,7 @@ def main():
     parser.add_argument("name", help="Exact file requested under /usr/lib/firmware/")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--prepare", type=Path, metavar="NEW_FOLDER",
-                         help="Download a matching non-free-firmware package and the signed index data")
+                         help="Download one supported firmware package and its signed index data")
     options.add_argument("--verify", type=Path, metavar="FOLDER", help="Check the folder entirely offline")
     args = parser.parse_args()
     if os.geteuid() == 0:
@@ -256,15 +289,20 @@ def main():
             EOFError, lzma.LZMAError) as exc:
         print(f"Firmware check stopped. {exc}", file=sys.stderr)
         return 1
-    print(f"Debian 13 | non-free-firmware | index dated {date} | {args.cpu}")
+    component = "main" if pkg == HTC else "non-free-firmware"
+    print(f"Debian 13 | {component} | index dated {date} | {args.cpu}")
     print(f"{args.name} | {pkg} {version} | {size} bytes")
     print(f"{sha}  {file}")
     if result == "describe":
-        print("Catalog match only. Use --prepare with a new folder to download this package.")
+        if pkg == HTC:
+            print("Package candidate only. Use --prepare with a new folder to check the exact file.")
+        else:
+            print("Catalog match only. Use --prepare with a new folder to download this package.")
     elif result == "save":
         print("Saved the package and index files. Copy the whole folder and check it with --verify.")
     else:
-        print("Verified the signed indexes, package, firmware entry and copyright notice offline.")
+        checked = "metadata" if pkg == HTC else "indexes"
+        print(f"Verified the signed {checked}, package, firmware entry and copyright notice offline.")
         print(f"Only {file} was checked. A newer package may be available online.")
     print("Review the package terms. No software was installed. Hardware and connectivity remain untested.")
     return 0

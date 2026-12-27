@@ -424,6 +424,9 @@ RUNNERS = {
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
+    "hardware-ath9k": ("os.hardware.ath9k.v1", {
+        "scenario": span("ath9k-case", 24),
+    }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
     "hardware-firmware": ("os.hardware.firmware.v1", {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
