@@ -33,6 +33,9 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     if (cpu !== "amd64" && cpu !== "arm64") {
         return "[cpu] Use a 64-bit x86 or ARM guest with matching media.";
     }
+    if (firmware !== "uefi" && vm === "none" && profile !== "windows") {
+        return "[firmware] No UEFI boot detected. Physical disk installation is unavailable.";
+    }
     if (firmware !== "uefi") {
         return "[firmware] Select UEFI in the VM settings.";
     }
@@ -40,7 +43,7 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
         return "[physical] Test dual boot inside a disposable Windows VM. Keep physical disks detached.";
     }
     if (vm === "none") {
-        return "[physical] Installation on a physical disk is unavailable.";
+        return "[physical] Check Wi-Fi with blasto-hw in the live session. Physical disk installation is unavailable.";
     }
     if (vm !== "qemu" && vm !== "kvm" && vm !== "parallels" && vm !== "vmware" && vm !== "microsoft" && vm !== "oracle") {
         return "[platform] This virtual machine type is unrecognized.";
@@ -110,7 +113,10 @@ test(nextStep("arm64", "vmware", "uefi", "optical", "windows", "model", 32768, 4
 test(nextStep("arm64", "parallels", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
 test(nextStep("amd64", "microsoft", "uefi", "optical", "desktop", "candidate", 8191, 512) === "[small] This edition requires at least 8192 MiB.");
 test(nextStep("amd64", "vmware", "uefi", "optical", "core", "occupied", 16384, 512) === "[occupied] Partitions found. Use another blank virtual disk for setup.");
-test(nextStep("amd64", "none", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[physical] Installation on a physical disk is unavailable.");
+test(nextStep("amd64", "none", "uefi", "optical", "desktop", "candidate", 8192, 512) === "[physical] Check Wi-Fi with blasto-hw in the live session. Physical disk installation is unavailable.");
+test(nextStep("arm64", "none", "unknown", "usb", "core", "absent", 0, 0) === "[firmware] No UEFI boot detected. Physical disk installation is unavailable.");
+test(nextStep("arm64", "none", "uefi", "usb", "core", "occupied", 4096, 512) === "[physical] Check Wi-Fi with blasto-hw in the live session. Physical disk installation is unavailable.");
+test(nextStep("amd64", "none", "uefi", "optical", "windows", "occupied", 65536, 512) === "[physical] Test dual boot inside a disposable Windows VM. Keep physical disks detached.");
 test(nextStep("arm64", "qemu", "uefi", "usb", "core", "absent", 0, 0) === "[absent] No virtual disk detected. Check the controller and disk attachment.");
 test(nextStep("amd64", "qemu", "uefi", "usb", "core", "candidate", 4096, 512) === "[preview] Run blasto-install --preview to check the model and installation policy.");
 test(nextStep("amd64", "qemu", "uefi", "unknown", "core", "candidate", 4096, 512) === "[media] Use a read-only virtual CD or a read-only removable USB image.");
