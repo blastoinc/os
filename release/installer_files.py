@@ -1,4 +1,4 @@
-"""Compare every standard live installer entry with a fresh local stage."""
+"""Compare every selected live installer entry with a fresh local stage."""
 from pathlib import Path
 import stat
 import subprocess
@@ -15,11 +15,13 @@ NATIVE = ("snapshot install-action guest-check storage-action home-action accoun
 OWNER = "install/usr/lib/blasto-live/installed/"
 
 
-def programs(cpu):
+def programs(cpu, *, windows=False):
     require(cpu in ("amd64", "arm64"), "Unknown installer CPU")
     paths = {"install/usr/lib/blasto/" + name: name for name in NATIVE}
     for name in ("snapshot", "transaction", "kernel-action", "common-app"):
         paths[OWNER + "usr/lib/blasto/" + name] = name
+    if windows:
+        paths["install/usr/lib/blasto/windows-action"] = "windows-action"
     builds = {}
     for name in set(paths.values()):
         path = ROOT / "out" / f"{name}-{cpu}"
@@ -33,9 +35,10 @@ def programs(cpu):
     return {path: builds[name] for path, name in paths.items()}
 
 
-def stage(cpu, edition):
-    require(edition in ("core", "desktop"), "Use a standard installer")
-    native = programs(cpu)
+def stage(cpu, edition, *, windows=False):
+    require(edition in ("core", "desktop"), "Choose Core or Desktop")
+    native = programs(cpu, windows=windows)
+    kind = "windows" if windows else "blank"
     out = ROOT / "out"
     require(out.is_dir() and out.resolve() == out, "Use a local build directory")
     with tempfile.TemporaryDirectory(prefix="live.", dir=out) as work:
@@ -43,7 +46,7 @@ def stage(cpu, edition):
         early.mkdir()
         # Run only the staging script from the trusted checkout. Nothing
         # taken from the ISO is executed, mounted or extracted into this tree.
-        subprocess.run(["installer/stage", cpu, early.relative_to(ROOT), edition, "blank"],
+        subprocess.run(["installer/stage", cpu, early.relative_to(ROOT), edition, kind],
                        cwd=ROOT, stdin=subprocess.DEVNULL, timeout=120, check=True,
                        env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"})
         result = {}
@@ -62,15 +65,15 @@ def stage(cpu, edition):
                 result[name] = (info.st_mode, data)
         require(all(result.get(key) == (0o100755, data) for key, data in native.items()),
                 "Staged programs differ from the CPU build")
-        require(result.get("install/usr/lib/blasto-live/target-kind") == (0o100644, b"blank\n"),
-                "Expected standard setup for a blank virtual disk")
+        require(result.get("install/usr/lib/blasto-live/target-kind") == (0o100644, (kind + "\n").encode()),
+                "Installer target differs from the requested mode")
     return result
 
 
-def verify(items, startup, cpu, edition):
+def verify(items, startup, cpu, edition, *, windows=False):
     # early_files has already checked owner, filenames, load order, init,
     # regular files and the BusyBox shell link. Reject extra paths as well.
-    staged = stage(cpu, edition)
+    staged = stage(cpu, edition, windows=windows)
     modes = {"bin/sh": 0o120777, "init": 0o100755, "bin/busybox": 0o100755, "modules/load": 0o100600}
     modes.update({name: 0o100600 for name in startup if name.startswith("modules/")})
     require(set(items) == DIRECTORIES | set(modes) | set(staged), "Different live archive file list")

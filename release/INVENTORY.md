@@ -181,7 +181,7 @@ A match covers the files supplied by `base-files`. Additional local texts, refer
 
 ### Check the live kernel and early drivers
 
-Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). Use trusted, standard Core and Desktop builds, their original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
+Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). The default mode checks standard [Core and Desktop media](../DOWNLOADS.md). Use [the dedicated mode](#check-dedicated-dual-boot-media) for Windows kits. Supply the original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
 
 ```bash
 scripts/boot-inputs "${common[@]}" --output out/boot-check \
@@ -238,7 +238,21 @@ The [installer comparison](installer_files.py) builds a fresh tree with the chec
 
 Use `--installer` by itself if the separate GRUB rebuild is unnecessary. Under `images.<edition>-<cpu>.installer`, `summary.json` gives the count of staged entries and native paths and a file map with byte lengths, modes and SHA-256 hashes. These files are not added to the Debian rows in `boot-inputs.tsv`. A mismatch stops the report. Check the build revision and inputs before repeating the comparison.
 
-This checks reproducibility against trusted local files. It does not authenticate the checkout or compiler, test the installed system, approve distribution or cover the private Windows installation path.
+This checks reproducibility against trusted local files. It does not authenticate the checkout or compiler, test the installed system or approve distribution.
+
+### Check dedicated dual-boot media
+
+Use `--windows-installer` with the ISO from a [private Windows kit](../WINDOWS.md#build-one-windows-kit). Keep the ZIP, installer and results private. Use the matching guest inventory and the ISO checksum from the builder. The standard ISO has the same filename but a different installer. Keep the two files in separate directories.
+
+```bash
+scripts/boot-inputs "${common[@]}" --windows-installer --uefi --output out/dual-desktop-arm64-checked \
+  --iso out/dual-desktop-arm64/blasto-desktop-arm64.iso "${WINDOWS_DESKTOP_ARM64_SHA256:?}" \
+  out/inventory-desktop-arm64
+```
+
+The command checks every ISO in this invocation against the dedicated installer. It requires the Windows target marker, the three Windows helpers and all 16 native paths, including `windows-action` for the guest CPU. Desktop also requires the correct launcher. See `images.<edition>-<cpu>.installer.target` in `summary.json` for the value `windows`. Either installer check may be combined with `--uefi`. Run the two installer checks separately.
+
+This inspection reads the Linux setup files. It never runs the Windows wizard or opens a disk for installation. The wizard's ISO pairing, signature, [interruption test](../WINDOWS.md#reproduce-the-offline-vm-exercise) and startup of both operating systems still need their own checks.
 
 ### December 26 preview check
 
