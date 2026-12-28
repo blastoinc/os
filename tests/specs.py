@@ -741,7 +741,7 @@ RUNNERS = {
         "scenario": span("host-sample-case", 63),
     }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
     "resources-qemu-samples": ("os.resources.qemu-samples.v1", {
-        "scenario": span("qemu-sample-case", 43),
+        "scenario": span("qemu-sample-case", 49),
     }, span("qemu-sample-result", 2), lambda run, v: run("qemu-samples", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),

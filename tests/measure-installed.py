@@ -31,7 +31,7 @@ def sample(folder, arch, profile, password, timeout, *, workload=None, number=No
         proc = VM["launch"](arch, profile, folder, False, channel, reduced=workload is not None)
         channel.close()
         try:
-            console = VM["Serial"](proc, log, timeout)
+            console = VM["Serial"](proc, log, timeout, desktop=profile == "desktop")
             VM["sign_in"](console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"

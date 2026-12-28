@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Record five numbered offline QEMU starts and validate them with the host sample reader.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"qemu-sample-case"}
+    "scenario": {"min":0,"max":49,"unit":"qemu-sample-case"}
   },
   "output": {"min":0,"max":2,"unit":"qemu-sample-result"},
   "examples": [
@@ -51,6 +51,12 @@
     {"id":"failed-series","rule":"A bad fifth boot leaves no report on disk.","inputs":{"scenario":40},"expected":0},
     {"id":"existing","rule":"Do not replace a prior numbered report.","inputs":{"scenario":41},"expected":0},
     {"id":"dangling","rule":"Reject a dangling link at the destination.","inputs":{"scenario":42},"expected":0},
-    {"id":"mixed","rule":"Keep reduced-memory workloads separate from idle records.","inputs":{"scenario":43},"expected":0}
+    {"id":"mixed","rule":"Keep reduced-memory workloads separate from idle records.","inputs":{"scenario":43},"expected":0},
+    {"id":"desktop-shutdown","rule":"Keep a complete Desktop reading after a clean shutdown.","inputs":{"scenario":44},"expected":1},
+    {"id":"desktop-warning","rule":"Reject a complete numbered Desktop reading after a VirtIO GPU warning at shutdown, even with exit code zero.","inputs":{"scenario":45},"expected":0},
+    {"id":"core-shutdown","rule":"Keep a complete Core reading after power-off.","inputs":{"scenario":46},"expected":1},
+    {"id":"legacy-warning","rule":"Reject the same Desktop shutdown warning during an ordinary idle measurement.","inputs":{"scenario":47},"expected":0},
+    {"id":"workload-warning","rule":"Reject the same Desktop shutdown warning after a reduced-memory workload.","inputs":{"scenario":48},"expected":0},
+    {"id":"early-warning","rule":"Do not classify a message before shutdown as a power-off fault.","inputs":{"scenario":49},"expected":1}
   ]
 }

@@ -1,8 +1,9 @@
 """Exercise numbered console records, real budget programs and report publication."""
 import contextlib
 import hashlib
-from io import StringIO
+from io import BytesIO, StringIO
 import json
+import os
 from pathlib import Path
 import runpy
 import tempfile
@@ -126,7 +127,45 @@ def publication(root, arch, case, run):
     return 1
 
 
+def shutdown(arch, case):
+    # Exercise the actual reader and its last wait. The pipe holds a valid
+    # sample followed by shutdown output, even if QEMU exits successfully.
+    from desktop_poweroff_fixture import DOWN, REASON, STOP, WARNING
+    sample = runpy.run_path(str(Path(__file__).with_name("measure-installed.py")))["sample"]
+    profile = "core" if case == 46 else "desktop"
+    number = None if case in (47, 48) else 1
+    workload = 1 if case == 48 else None
+    data = observation(arch, profile, 1, 0)
+    if number is None:
+        data = data[data.index(b"BLASTO_SAMPLE_READY"):]
+    if workload:
+        data += (b"LOW_BEGIN desktop 1\nLOW_TOTAL 1000000\nLOW_FILES_READY\nLOW_TOUCH 262144\n"
+                 b"LOW_AVAILABLE 400000\nLOW_MEMORY_OK\nLOW_BROWSER_OK\nLOW_KILLS 0\nLOW_SWAP 0\nLOW_WORK_OK\n")
+    tail = (WARNING if case == 49 else b"") + STOP + DOWN
+    if case in (45, 47, 48):
+        tail += WARNING
+    reader, writer = os.pipe()
+    with os.fdopen(reader, "rb") as stream:
+        with os.fdopen(writer, "wb") as output:
+            output.write(b"BLASTO_CONSOLE_READY\nBLASTO_SILENT_READY\n" + data + tail)
+        proc = SimpleNamespace(stdin=BytesIO(), stdout=stream, poll=lambda: 0, wait=lambda timeout: 0)
+        vm = sample.__globals__["VM"]
+        vm.update(launch=lambda *args, **kw: proc, sign_in=lambda *args: None,
+                  authenticate=lambda *args: None, monitor=lambda _: contextlib.nullcontext(),
+                  type_owner=lambda *args: None, poweroff=lambda _: None)
+        try:
+            value = sample(None, arch, profile, b"private-test-owner", 3, number=number, workload=workload)
+        except RuntimeError as error:
+            assert str(error) == REASON
+            return 0
+    if number is not None:
+        assert value[1] == qemu_samples.capture(data)
+    return 1
+
+
 def measure(arch, run, case):
+    if case >= 44:
+        return shutdown(arch, case)
     if case >= 39:
         with tempfile.TemporaryDirectory() as parent:
             return publication(Path(parent), arch, case, run)

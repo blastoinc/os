@@ -430,7 +430,7 @@ For a repeatable comparison with [the host measurements](#measure-a-single-machi
 python3 tests/measure-installed.py amd64 --profile core --record-samples
 ```
 
-The guest checks for QEMU, offline interfaces and a standard installation. The runner numbers the five starts, checks each record with the [host reader](tests/host_samples.py) and repeats the budget calculation on the build host. It keeps readings above the targets. Missing, repeated or inconsistent readings stop the run. The reduced-memory workload is a separate test.
+The guest checks for QEMU, offline interfaces and a standard installation. The runner numbers the five starts, checks each record with the [host reader](tests/host_samples.py) and repeats the budget calculation on the build host. It keeps readings above the targets. Missing, repeated or inconsistent readings stop the run. The reduced-memory workload is a separate test. For all three measurement modes, a [VirtIO GPU warning during Desktop shutdown](tests/desktop_poweroff.py) stops the run even if QEMU exits successfully. Repeat the full run on a fresh VM after investigating the warning.
 
 The private report `out/recorded-core-amd64.json` includes the ISO digest, five readings, summaries, the count within both goals and five measurement records. Each string in `records` has nine lines. To repeat the summary, save each string as a separate text file and use the corresponding `samples` entry’s `ready_seconds` with `tests/host_samples.py` and `--host qemu`. Keep the files in order. The runner discards the rest of the console output and refuses to overwrite an earlier report. A QEMU reading cannot establish physical performance.
 
