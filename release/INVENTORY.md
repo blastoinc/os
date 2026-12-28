@@ -254,6 +254,23 @@ The command checks every ISO in this invocation against the dedicated installer.
 
 This inspection reads the Linux setup files. It never runs the Windows wizard or opens a disk for installation. The wizard's ISO pairing, signature, [interruption test](../WINDOWS.md#reproduce-the-offline-vm-exercise) and startup of both operating systems still need their own checks.
 
+### Comparing both installer types on 0.6.4-1
+
+We tested both installers for each of the [four guest builds](https://github.com/blastoinc/os/commit/af5ff1974e43bc05a9a40cff7e5454da2641384b). The live setup files came from the same checkout. Each pair used one powered-off guest disk. The private Windows setup executable is separate from the Linux installer.
+
+| Guest | Standard installer files | Dual-boot installer files | Native paths in dual-boot media | Debian startup files per ISO | Six-start VM test, s | Five-start power test, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop ARM64 | 61 | 65 | 16 | 50 | 1,911.1 | — |
+| Desktop x86-64 | 61 | 65 | 16 | 51 | 1,385.3 | — |
+| Core ARM64 | 52 | 56 | 16 | 50 | 1,026.2 | 462.1 |
+| Core x86-64 | 52 | 56 | 16 | 51 | 768.0 | 424.8 |
+
+Both installer checks matched the right files, permissions and native CPU. The Windows target marker changed, four Windows files were added and Desktop used the dedicated launcher. Each ISO also passed the UEFI rebuild. The x86-64 Core check refused each ISO in the other mode. A mismatch produced no report.
+
+The [private handoff checks](../WINDOWS.md#reproduce-the-offline-vm-exercise) used temporary QEMU disks. Each setup executable matched its ISO and refused a one-bit change in a copy. All four guests installed and restored a Btrfs checkpoint. Each Core build also refused existing data and recovered from a simulated interruption. Desktop did not run that separate power test. The timings include emulator startup and checks within each run.
+
+**Real Windows startup remains unverified.** These 34 starts used a test NTFS volume and an independent EFI program in the Windows boot path. The results do not qualify a PC or authorize distribution.
+
 ### December 26 preview check
 
 The [four private ISO previews](../RESULTS.md#private-previews-with-a-disk-check-indicator) and both CLI images used `blasto-hw` 0.6.1-1. All six inventories had package notices. The signed online check and offline replay produced identical files.
