@@ -147,7 +147,7 @@ def menu(arch, case):
         4: (title, current, old.replace("117", "116")),
         5: ("Welcome", current, old),
     }
-    return int(desktop_kernel_input.kernel_menu("\n".join(rows[case])))
+    return int(desktop_kernel_input.menu_versions("\n".join(rows[case])) is not None)
 
 
 def motion(path, arch, case):
@@ -166,6 +166,25 @@ def motion(path, arch, case):
         menu_text = menu_text.replace("6.12", "6,12")
     if case == 26:
         menu_text = menu_text.replace("6.12", "6.13")
+
+    basic = first.replace("Linux", "Basic graphics | Linux")
+    if 28 <= case <= 41:
+        third = {
+            29: basic.replace("122", "117"),
+            30: basic.replace("Basic graphics", "Recovery"),
+            31: basic.replace("Basic graphics", "Graphics"),
+            32: basic + "\n" + basic,
+            33: basic.replace("Blasto", "Debian"),
+            34: basic.replace("122", "123"),
+            35: basic.replace("Linux", "Firmware"),
+            36: basic + " | Linux 6.12.117",
+            37: basic.replace("6.12", "6,12"),
+        }.get(case, basic)
+        menu_text += "\n" + third
+        if case == 38:
+            menu_text = "\n".join(("GNU GRUB", first, basic, second))
+        if case == 39:
+            menu_text = menu_text.replace(first, first.replace("Linux", "Basic | Linux"))
 
     def draw(index):
         header = b"P6\n96 96\n255\n"
@@ -220,7 +239,12 @@ def motion(path, arch, case):
     def recognize(*args, **kwargs):
         assert args[0][0] == "tesseract" and kwargs["check"] and kwargs["timeout"] == 8
         countdown = "\nThe highlighted entry starts automatically."
-        return subprocess.CompletedProcess(args[0], 0, menu_text + (countdown if not keys or case == 20 else ""))
+        observed = menu_text
+        if keys and case == 40:
+            observed = observed.rsplit("\n", 1)[0]
+        if keys and case == 41:
+            observed = observed.replace("122", "123")
+        return subprocess.CompletedProcess(args[0], 0, observed + (countdown if not keys or case == 20 else ""))
 
     with (patch.object(subprocess, "run", recognize), patch.object(time, "monotonic", lambda: elapsed[0]),
           patch.object(time, "sleep", lambda duration: elapsed.__setitem__(0, elapsed[0] + duration))):
@@ -241,8 +265,57 @@ def measure(arch, case):
         return launch(root, arch, case)
 
 
+def installed_menu(root, arch, case):
+    """Run only the menu check from the guest script with a temporary config."""
+    import bootmenu
+
+    library = Path(bootmenu.__file__).resolve().parent
+    path = root / "menu"
+    uuid = "550e8400-e29b-41d4-a716-446655440000"
+    newer, older = (f"6.12.{n}+deb13-{arch}" for n in (122, 117))
+    names = [newer] if case in (42, 44) else [newer, older]
+    desktop = case not in (44, 45)
+    edition = "desktop" if desktop else "core"
+    text = bootmenu.render(uuid, arch, names, desktop=desktop)
+    if case == 46:
+        text = bootmenu.render(uuid, arch, names)
+    elif case == 47:
+        edition = "core"
+    elif case == 48:
+        text = text.replace(" nomodeset", "")
+    elif case == 49:
+        text = text.replace("default=0", "default=1")
+    elif case == 50:
+        text = text.replace("Basic graphics", "Basic")
+    elif case == 51:
+        text = text.replace(uuid, uuid[:-1] + "1")
+    elif case == 52:
+        text = text.replace("\n", "\r\n")
+    elif case == 53:
+        names.reverse()
+    elif case == 54:
+        text = text.replace("menu v2", "menu v3")
+    elif case == 55:
+        text = text.replace("nomodeset", "nomodeset debug")
+    path.write_bytes(text.encode("ascii"))
+    script = Path(__file__).with_name("installed-kernel").read_text()
+    before, body = script.split("<<'CHECK_MENU'\n")
+    check, _ = body.split("\nCHECK_MENU\n")
+    assert before.endswith('python3 -IBS - /usr/lib/blasto "$menu" "$uuid" "$arch" "$edition" "$(uname -r)" "$@" ')
+    running = older if case == 43 else newer
+    args = [sys.executable, "-IBS", "-", library, path, uuid, arch, edition, running, *names]
+    result = subprocess.run(args, input=check.encode(), capture_output=True, timeout=10)
+    if result.returncode:
+        assert b"Unexpected installed kernel menu" in result.stderr or b"Refused:" in result.stderr, result.stderr
+        return 0
+    assert result.stdout == (b"BLASTO_BASIC_MENU_OK\n" if desktop else b"")
+    return 1
+
+
 def measure_menu(arch, case):
     if case < 6:
         return menu(arch, case)
     with TemporaryDirectory() as tmp:
+        if case >= 42:
+            return installed_menu(Path(tmp).resolve(), arch, case)
         return motion(Path(tmp).resolve(), arch, case)
