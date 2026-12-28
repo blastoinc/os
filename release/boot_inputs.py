@@ -106,7 +106,7 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=Fal
     if uefi:
         identity = (label, "uefi", f"grub-efi-{cpu}-bin")
         with verified_archive(binaries, cache, identity) as (archive, package, sha):
-            loader, grub = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha)
+            loader, grub = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha, windows=windows)
     with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader,
                            windows=windows) as (image, folder):
         linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()

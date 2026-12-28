@@ -10,22 +10,30 @@ import preview
 MODULES = "normal linux iso9660 search search_fs_file part_gpt part_msdos"
 
 
-def config_bytes(cpu, profile):
-    """Independently reproduce the five command lines emitted by scripts/iso."""
-    require(cpu in ("amd64", "arm64") and profile in ("core", "desktop"), "Unknown live image")
+def config_bytes(cpu, profile, *, windows=False):
+    """Reconstruct the expected live script independently, including the media type."""
+    require(cpu in ("amd64", "arm64") and profile in ("core", "desktop") and type(windows) is bool,
+            "Unknown live image")
     port = "ttyS0" if cpu == "amd64" else "ttyAMA0"
-    return (b"search --no-floppy --file --set=root /blasto/system.squashfs\n"
-            + f'echo "Starting Blasto OS {profile} ({cpu}) in a temporary session"\n'.encode("ascii")
-            + f"linux /blasto/vmlinuz console=tty0 console={port},115200 systemd.gpt_auto=0\n".encode("ascii")
-            + b"initrd /blasto/initrd\nboot\n")
+    linux = f"linux /blasto/vmlinuz console=tty0 console={port},115200 systemd.gpt_auto=0"
+    initrd = "initrd /blasto/initrd"
+    lines = ["search --no-floppy --file --set=root /blasto/system.squashfs"]
+    if profile == "desktop" and not windows:
+        lines.extend(("set default=0", "set timeout_style=menu", "set timeout=5"))
+        for label, flags in (("", ""), (" (basic graphics)", " nomodeset")):
+            lines.extend(("menuentry 'Try or install Blasto OS Desktop" + label + "' {",
+                          "    " + linux + flags, "    " + initrd, "}"))
+    else:
+        lines.extend((f'echo "Starting Blasto OS {profile} ({cpu}) in a temporary session"', linux, initrd, "boot"))
+    return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def rebuild(archive, cpu, profile, package, digest):
+def rebuild(archive, cpu, profile, package, digest, *, windows=False):
     platform = {"amd64": "x86_64-efi", "arm64": "arm64-efi"}[cpu]
     name = preview.EFI[cpu][0]
     require(profile in ("core", "desktop") and package.arch == cpu and
             package.name == f"grub-efi-{cpu}-bin", "Expected the matching Debian GRUB package")
-    config = config_bytes(cpu, profile)
+    config = config_bytes(cpu, profile, windows=windows)
     version = re.fullmatch(rb"grub-mkstandalone \(GRUB\) ([0-9][a-zA-Z0-9.+:~_-]*)\n",
                            inv.capture("grub-mkstandalone", "--version"))
     require(version, "Cannot identify the GRUB builder")

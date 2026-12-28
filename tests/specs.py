@@ -688,7 +688,7 @@ RUNNERS = {
         "scenario": span("installer-files-case", 34),
     }, span("installer-files-match", 1), lambda run, v: run("installer-files", v["scenario"])),
     "release-uefi-rebuild": ("os.release.uefi-rebuild.v1", {
-        "scenario": span("uefi-rebuild-case", 25),
+        "scenario": span("uefi-rebuild-case", 33),
     }, span("uefi-reproduced", 1), lambda run, v: run("uefi-rebuild", v["scenario"])),
     "release-boot-inputs": ("os.release.boot-inputs.v1", {
         "scenario": span("startup-file-case", 49),

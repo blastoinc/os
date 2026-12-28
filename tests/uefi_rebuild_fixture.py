@@ -1,31 +1,33 @@
 """Exercise signed-record handling, package extraction and exact byte comparison on local fixtures."""
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import boot_inputs_fixture as startup
 from boot_inputs_fixture import check, fields, inv, put
+from dual_installer_fixture import DualMedia
 from preview_fixture import loader
 
 
-def original(cpu, profile):
-    # Use the existing ISO script as an independent fixture, without evaluating shell code.
-    script = (Path(__file__).resolve().parents[1] / "scripts/iso").read_text()
-    header = 'cat >"$work/grub.cfg" <<GRUB\n'
-    assert script.count(header) == 1
-    template, stop, _ = script.split(header)[1].partition("\nGRUB\n")
-    assert stop
-    line, = [s for s in script.splitlines() if s.startswith(f"    {cpu}) efi=")]
-    port = line.split(" port=")[1].split()[0]
-    return (template.replace("$arch", cpu).replace("$profile", profile).replace("$port", port) + "\n").encode()
+def original(cpu, profile, windows=False):
+    # Exercise the exact generator invoked by the checkout. Never execute code from the ISO.
+    root = Path(__file__).resolve().parents[1]
+    expected = 'python3 -IS live/boot_config.py "$arch" "$profile" "$mode" >"$work/grub.cfg"'
+    assert (root / "scripts/iso").read_text().splitlines().count(expected) == 1
+    kind = "windows" if windows else "blank"
+    return subprocess.check_output([sys.executable, "-IS", root / "live/boot_config.py", cpu, profile, kind],
+                                   timeout=10)
 
 
 class Rebuild:
     def __init__(self, cpu, case):
         self.cpu, self.case = cpu, case
         self.platform = "x86_64-efi" if cpu == "amd64" else "arm64-efi"
-        self.profile = "desktop" if case in (1, 23, 24) else "core"
-        self.config = original(cpu, self.profile)
+        self.profile = "desktop" if case in (1, 23, 24, 26, 27, 28, 29, 30, 32, 33) else "core"
+        self.windows = case in (26, 27, 31)
+        self.config = original(cpu, self.profile, self.windows)
         self.name = f"grub-efi-{cpu}-bin"
         self.capture = inv.capture
         self.called = False
@@ -107,8 +109,15 @@ class Rebuild:
         if self.case == 23:
             data = loader(self.cpu, 0) + original(self.cpu, "core")
         if self.case == 24:
-            assert data.count(b"systemd.gpt_auto=0") == 1
-            data = data.replace(b"systemd.gpt_auto=0", b"systemd.gpt_auto=1")
+            assert data.count(b"systemd.gpt_auto=0") == 2
+            data = data.replace(b"systemd.gpt_auto=0", b"systemd.gpt_auto=1", 1)
+        if self.case in (27, 28):
+            data = loader(self.cpu, 0) + original(self.cpu, self.profile, not self.windows)
+        if self.case in (29, 30, 32, 33):
+            old, new = {29: (b"timeout=5", b"timeout=0"), 30: (b" nomodeset", b""),
+                        32: (b"default=0", b"default=1"), 33: (b" nomodeset", b" quiet")}[self.case]
+            assert data.count(old) == 1
+            data = data.replace(old, new)
         check.preview.check_loader(data, self.cpu, expected=expected)
 
     def verify(self, details):
@@ -122,5 +131,8 @@ class Rebuild:
 def measure(arch, case):
     example = Rebuild(arch, case)
     with TemporaryDirectory() as tmp, patch.object(inv, "capture", example.execute):
-        records = startup.run(Path(tmp).resolve(), arch, int(example.profile == "desktop"), loader=example)
+        edition = int(example.profile == "desktop")
+        installer = DualMedia(arch, edition) if example.windows else None
+        records = startup.run(Path(tmp).resolve(), arch, edition, loader=example,
+                              installer=installer, dual=example.windows)
         return int(records == 4)

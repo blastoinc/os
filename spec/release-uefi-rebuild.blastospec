@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.uefi-rebuild.v1",
-  "revision": 1,
-  "purpose": "Use the matching Debian GRUB inputs and the standard optical boot configuration to reproduce the UEFI boot program before publishing the boot review.",
+  "revision": 2,
+  "purpose": "Use the matching Debian GRUB inputs and the optical boot configuration for the edition and installer type to reproduce the UEFI boot program before publishing the boot review.",
   "inputs": {
-    "scenario": {"min":0,"max":25,"unit":"uefi-rebuild-case"}
+    "scenario": {"min":0,"max":33,"unit":"uefi-rebuild-case"}
   },
   "output": {"min":0,"max":1,"unit":"uefi-reproduced"},
   "examples": [
@@ -33,6 +33,14 @@
     {"id":"name","rule":"Require the indexed GRUB package name for the requested CPU.","inputs":{"scenario":22},"expected":0},
     {"id":"desktop-stale","rule":"Reject a Desktop ISO built with the direct Core boot program.","inputs":{"scenario":23},"expected":0},
     {"id":"changed-config","rule":"Check even a one-byte difference in the embedded configuration.","inputs":{"scenario":24},"expected":0},
-    {"id":"symlink-module-dir","rule":"Do not read a redirected module tree.","inputs":{"scenario":25},"expected":0}
+    {"id":"symlink-module-dir","rule":"Do not read a redirected module tree.","inputs":{"scenario":25},"expected":0},
+    {"id":"windows-desktop","rule":"Recreate the direct Desktop entry for the dedicated Windows installer.","inputs":{"scenario":26},"expected":1},
+    {"id":"windows-with-menu","rule":"Refuse a Windows Desktop ISO that contains the standard live menu.","inputs":{"scenario":27},"expected":0},
+    {"id":"blank-without-menu","rule":"Refuse the direct Windows loader on a standard Desktop ISO.","inputs":{"scenario":28},"expected":0},
+    {"id":"missing-timeout","rule":"Refuse a menu that silently skips the five-second keyboard choice.","inputs":{"scenario":29},"expected":0},
+    {"id":"missing-basic","rule":"Reject a basic graphics choice without its kernel option.","inputs":{"scenario":30},"expected":0},
+    {"id":"windows-core","rule":"Recreate the direct Core boot program for Windows media.","inputs":{"scenario":31},"expected":1},
+    {"id":"changed-default","rule":"Reject a boot menu that selects basic graphics automatically.","inputs":{"scenario":32},"expected":0},
+    {"id":"changed-option","rule":"Reject changing only the alternate kernel command line.","inputs":{"scenario":33},"expected":0}
   ]
 }
