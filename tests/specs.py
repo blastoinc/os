@@ -18,6 +18,7 @@ import firmware_fixture
 import cypress_fixture
 import guest_display_fixture
 import guest_physical_fixture
+import guest_pvscsi_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -121,6 +122,7 @@ import desktop_restore_fixture
 import desktop_usb_fixture
 import desktop_efi_fixture
 import desktop_frame_fixture
+import desktop_poweroff_fixture
 import browser_fixture
 import qualification_fixture
 import blastospec_coverage_fixture
@@ -310,6 +312,9 @@ RUNNERS = {
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-pvscsi": ("os.install.pvscsi.v1", {
+        "scenario": span("guest-pvscsi-case", 41),
+    }, span("guest-pvscsi-result", 12), lambda run, v: run("guest-pvscsi", v["scenario"])),
     "install-physical-drivers": ("os.install.physical-drivers.v1", {
         "scenario": span("physical-tree", 43),
     }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
@@ -334,7 +339,7 @@ RUNNERS = {
         "scenario": span("setup-download-case", 48),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
-        "scenario": span("services-case", 41),
+        "scenario": span("services-case", 51),
     }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
@@ -475,6 +480,9 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "vm-desktop-poweroff": ("os.vm.desktop-poweroff.v1", {
+        "scenario": span("desktop-poweroff-case", 27),
+    }, span("desktop-poweroff-result", 1), lambda run, v: run("desktop-poweroff", v["scenario"])),
     "vm-desktop-frame": ("os.vm.desktop-frame.v1", {
         "scenario": span("desktop-frame-case", 22),
     }, span("desktop-frame-result", 2), lambda run, v: run("desktop-frame", v["scenario"])),
@@ -761,6 +769,8 @@ def measure(path, target, *, launches=None):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "desktop-poweroff":
+            return desktop_poweroff_fixture.measure(*args)
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
         if tool == "cypress":
@@ -785,6 +795,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "guest-pvscsi":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_pvscsi_fixture.measure(target, policy, *args)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)

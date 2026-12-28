@@ -27,6 +27,7 @@ import online_upgrade
 import encrypted_home
 import common_guest
 import desktop_frame
+import desktop_poweroff
 import desktop_restore
 import trial_browser
 import storage
@@ -172,8 +173,9 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
 
 
 class Serial:
-    def __init__(self, proc, log, timeout):
+    def __init__(self, proc, log, timeout, *, desktop=False):
         self.proc, self.log = proc, log
+        self.desktop = desktop
         self.buffer = b""
         self.deadline = time.monotonic() + timeout
 
@@ -182,6 +184,11 @@ class Serial:
         self.proc.stdin.flush()
 
     def wait(self, pattern=None):
+        # Only the final wait drains the console until the guest exits. A
+        # preceding read may already contain the beginning of the shutdown.
+        guard = desktop_poweroff.Poweroff() if self.desktop and pattern is None else None
+        if guard:
+            guard.observe(self.buffer)
         with selectors.DefaultSelector() as selector:
             selector.register(self.proc.stdout, selectors.EVENT_READ)
             while True:
@@ -200,6 +207,8 @@ class Serial:
                     raise RuntimeError(f"Exited while waiting for {pattern!r}")
                 self.log.write(part)
                 self.log.flush()
+                if guard:
+                    guard.observe(part)
                 self.buffer = (self.buffer + part)[-131072:]
                 for error in (b"BLASTO_TEST_FAILED", b"Kernel panic - not syncing",
                               b"UEFI Interactive Shell", b"BLASTO_LIVE_FAILED",
@@ -522,7 +531,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         channel.close()
         try:
             private = BytesIO() if password else None
-            console = Serial(proc, private or log, timeout)
+            console = Serial(proc, private or log, timeout, desktop=profile == "desktop")
             if profile == "core" and kernel and phase == "previous":
                 # Down and Enter in GRUB on the UEFI serial console. No change
                 # to the config, so the next boot must use the newer kernel.

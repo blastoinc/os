@@ -91,6 +91,12 @@ The [same workflow](https://github.com/blastoinc/os/actions/runs/52187427253) al
 
 The [December 28 ARM64 KVM attempt](https://github.com/blastoinc/os/actions/runs/52208229305/job/161450273896) ran on [a later revision](https://github.com/blastoinc/os/commit/9f18eea6fc72a5432090f38eeba2665dc9b49746). Again, all 902 examples across 30 operations and 23 native programs passed. The next step failed while opening `/dev/kvm` because the device was absent. The build and accelerated boot steps were skipped. Run [the preflight](../VM-HOST.md#verify-a-native-kvm-boot) on a host that exposes KVM. A guest started in software emulation cannot supply this evidence.
 
+### ARM64 checks after the preview
+
+On December 28, [the ARM64 job](https://github.com/blastoinc/os/actions/runs/52272607441/job/161660048252) for [the VMware disk guidance](https://github.com/blastoinc/os/pull/199) ran all 23 programs directly on ARM64. The generated Rust matched the x86-64 reference. All 944 examples across 31 operations passed, including 42 new cases for PVSCSI detection and disk advice. This run skipped image building and VM startup. The [earlier KVM result](#direct-arm64-checks) still applies.
+
+The [disk comparison](../RESULTS.md#vm-check-with-a-pvscsi-controller) used separate QEMU boots of Core on both architectures. The downloadable 0.6.4-1 media still have the original VM Check message.
+
 ## Windows setup on a disposable disk
 
 The [Windows Server 2022 job](https://github.com/blastoinc/os/actions/runs/52187427253/job/161378974433) tested the setup code from this revision on a new 96 GiB VHDX. It refused an altered installer image and left the initial disk layout unchanged when the requested space was unavailable. The [test harness](../tests/windows/test.ps1) then shrank its own 91 GiB NTFS volume by 34 GiB. Setup reserved 32 GiB in two partitions, including 128 MiB for boot files. The test file survived. The [Linux reader](../tests/windows/InspectVhdx.py) accepted both GPT copies, the NTFS volume and the handoff code.
@@ -105,7 +111,9 @@ On December 28 the [build host checker](../APPS.md#verify-a-published-debian-pac
 
 The build host used an HTTPS proxy. The stricter installer could not reach this list in the test environment. The package was never run. Keep publisher authorization, guest downloads, selection of individual clients and [separate consent for the full stack](../APPS.md) in the release test. The offline OS includes no commercial clients or services.
 
-At 03:41 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
+We also ran the [offline APT simulation](../APPS.md#check-every-client-combination) against the 692 installed packages in the amd64 Desktop image. A private development feed combined the signed Node package with checksum-pinned development builds of Stack Installer, Vibe, Bots and Command Center. The feed as a whole was **unsigned**. APT accepted Stack Installer with `libnotify4` and `libnss3`, followed by each of the 15 nonempty combinations of the four clients. The simulation installed nothing. It did not cover Pulse, ARM64, service provisioning or trial enrollment.
+
+At 03:41 and 07:43 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
 
 ## Distribution review
 
