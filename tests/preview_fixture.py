@@ -257,7 +257,7 @@ def measure(arch, run, case):
         if case <= 9:
             return catalog(case)
         if case >= 61:
-            preview_network_fixture.check(case)
+            preview_network_fixture.check(25 if case == 62 else 0, combined=True, log=case == 63)
         elif case <= 13:
             preview.check_loader(loader(arch, case), arch)
         elif case <= 19 or case >= 32:

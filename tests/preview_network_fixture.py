@@ -16,83 +16,85 @@ STATE = (
 
 
 def populate(root, case):
-    edition = "desktop" if case in (62, 63, 69, 84, 85, 91, 92) else "core"
+    edition = "desktop" if case in (1, 2, 8, 23, 24, 30, 31) else "core"
     clean.write(root, "etc/skel/.profile", "# default\n", 0o644)
     clean.write(root, "etc/cloud/cloud-init.disabled", "", 0o644)
     clean.defaults(root, edition)
     plan = root / "etc/netplan/90-blasto.yaml"
     identity = root / "etc/machine-id"
     bus = root / "var/lib/dbus/machine-id"
-    if case in (62, 100):
+    if case in (1, 39):
         for item in STATE:
             (root / item).mkdir(parents=True)
-    if case in (66, 67):
-        plan.with_name("99-test.yaml" if case == 66 else ".extra").write_bytes(plan.read_bytes())
-    if case == 68:
+    if case in (5, 6):
+        plan.with_name("99-test.yaml" if case == 5 else ".extra").write_bytes(plan.read_bytes())
+    if case == 7:
         plan.write_bytes(plan.read_bytes().replace(b"e*", b"en"))
-    if case == 69:
+    if case == 8:
         plan.write_bytes(plan.read_bytes() + b"# retained\n")
-    if case == 70:
+    if case == 9:
         plan.chmod(0o644)
-    if case == 73:
+    if case == 12:
         plan.rename(root / "etc/alias")
         plan.symlink_to("../alias")
-    if case in (74, 75):
+    if case in (13, 14):
         plan.parent.rename(root / "etc/other")
-        if case == 74:
+        if case == 13:
             plan.parent.symlink_to("other")
-    if case == 76:
+    if case == 15:
         (root / "etc/hostname").write_text("sample\n")
-    if case == 77:
+    if case == 16:
         (root / "etc/hostname").unlink()
-    if case in (78, 79, 80):
+    if case in (17, 18, 19):
         bus.unlink()
-        if case == 78:
+        if case == 17:
             bus.symlink_to("/etc/machine-xx")
-        if case == 79:
+        if case == 18:
             bus.touch()
-    if case in (81, 82):
+    if case in (20, 21):
         identity.chmod(0o644)
-        if case == 81:
+        if case == 20:
             identity.write_text("0" * 32 + "\n")
             identity.chmod(0o444)
-    if case in (83, 94):
-        rule = "70-persistent-net.rules" if case == 83 else "90-display.rules"
+    if case in (22, 33):
+        rule = "70-persistent-net.rules" if case == 22 else "90-display.rules"
         clean.write(root, "etc/udev/rules.d/" + rule, "# example\n", 0o644)
-    if 84 <= case <= 89:
-        clean.write(root, STATE[case - 84] + "/.private-test", "private-test\n", 0o600)
-    if case == 90:
+    if 23 <= case <= 28:
+        clean.write(root, STATE[case - 23] + "/.private-test", "private-test\n", 0o600)
+    if case == 29:
         (root / STATE[-1] / ".private-test").mkdir(parents=True)
-    if case in (91, 92, 93):
-        item = root / {91: STATE[0], 92: "etc/NetworkManager", 93: STATE[3]}[case]
+    if case in (30, 31, 32):
+        item = root / {30: STATE[0], 31: "etc/NetworkManager", 32: STATE[3]}[case]
         item.parent.mkdir(parents=True, exist_ok=True)
-        if case == 93:
+        if case == 32:
             item.touch()
         else:
             item.symlink_to("missing")
-    if case == 95:
+    if case == 34:
         (plan.parent / "odd\nname").touch()
-    return {63: "core", 64: "desktop", 65: "other"}.get(case, edition)
+    return {2: "core", 3: "desktop", 4: "other"}.get(case, edition)
 
 
 def listing(case):
     dots = b"/2/040755/0/0/.//\n/2/040755/0/0/..//\n"
-    if case == 99:
+    if case == 38:
         result = subprocess.CompletedProcess([], 0, dots, b"debugfs 1.47.2\nRead error\n")
         with patch.object(subprocess, "run", return_value=result):
             network.read("fixture", "ls -p /")
     else:
-        network.entries({96: b"", 97: dots + dots, 98: dots.splitlines()[0]}[case])
+        network.entries({35: b"", 36: dots + dots, 37: dots.splitlines()[0]}[case])
 
 
-def check(case):
-    if 96 <= case <= 99:
+def check(case, *, combined=False, log=False):
+    if 35 <= case <= 38:
         listing(case)
         return
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         root, image = folder / "tree", folder / "network.ext4"
         edition = populate(root, case)
+        if log:
+            clean.write(root, "var/log/blasto-setup.log", "old setup", 0o600)
         with image.open("xb") as stream:
             stream.truncate(8 << 20)
         preview.capture("mkfs.ext4", "-q", "-F", "-d", root, image)
@@ -100,17 +102,28 @@ def check(case):
         edits = []
         files = ("/etc/hostname", "/etc/netplan/90-blasto.yaml", "/etc/machine-id")
         for path in files:
-            if path == files[0] and case == 77 or path == files[1] and case in (73, 74, 75):
+            if path == files[0] and case == 16 or path == files[1] and case in (12, 13, 14):
                 continue
-            uid = 1 if case == 71 and path == files[1] else 0
-            gid = 1 if case == 72 and path == files[1] else 0
+            uid = 1 if case == 10 and path == files[1] else 0
+            gid = 1 if case == 11 and path == files[1] else 0
             edits += [f"set_inode_field {path} uid {uid}\n", f"set_inode_field {path} gid {gid}\n"]
         preview.capture("debugfs", "-w", "-f", "-", image, stdin="".join(edits).encode())
         original = preview.digest(image)
         try:
-            preview.check_system(image, edition)
+            if combined:
+                preview.check_system(image, edition)
+            else:
+                network.check(image, edition)
         except ValueError as exc:
             assert "private-test" not in str(exc)
             raise
         finally:
             assert preview.digest(image) == original
+
+
+def measure(case):
+    try:
+        check(case)
+    except ValueError:
+        return 0
+    return 1

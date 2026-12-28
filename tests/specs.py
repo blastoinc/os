@@ -91,6 +91,7 @@ import download_fixture
 import signing_fixture
 import windows_signing_fixture
 import preview_fixture
+import preview_network_fixture
 import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
@@ -551,8 +552,11 @@ RUNNERS = {
     "preview-page": ("os.release.preview-page.v1", {
         "scenario": span("comparison-case", 43),
     }, span("comparison-kits", 4), lambda run, v: run("preview-page", v["scenario"])),
+    "release-network-defaults": ("os.release.network-defaults.v1", {
+        "scenario": span("network-defaults-case", 39),
+    }, span("network-defaults-result", 1), lambda run, v: run("network-defaults", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 100),
+        "scenario": span("preview-case", 63),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
         "scenario": span("driver-case", 39),
@@ -926,6 +930,8 @@ def measure(path, target, *, launches=None):
             return preview_fixture.owner_payload(target, *args)
         if tool == "preview-page":
             return preview_page_fixture.exercise(target, run, *args)
+        if tool == "network-defaults":
+            return preview_network_fixture.measure(*args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
