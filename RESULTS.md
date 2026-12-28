@@ -180,6 +180,38 @@ The last two stages used separate overlays of the same installed system with the
 
 Inside Core, [the live test](https://github.com/blastoinc/os/blob/9376a4207ac8a9949cdf616a5ccb6feecdde733a/tests/boot.py) ran as `python3 -ISu tests/boot.py arm64 --profile core --live-kvm --timeout 1360`. Both launches had to confirm active KVM through QMP. Each checked the live overlay, guest report, clean base, ready session and offline state. These were direct Core launches with a local test harness. The [normal hardware test](VM-HOST.md#install-and-recover-core-with-kvm) and the separate Desktop test still need a native ARM64 host with KVM access.
 
+#### ARM64 Core recovery under software emulation
+
+**All seven inner starts passed twice. Native ARM64 KVM remains unverified.** On December 28, 2026 UTC, an x86-64 machine ran ARM64 Linux through QEMU 10.0.13 software emulation. That ARM64 kernel exposed a working KVM device to a second copy of QEMU. We used the QEMU Machine Protocol (QMP) to confirm that the inner VM had KVM enabled at every start, including the final sign-in after a Btrfs restore. We still need the [native host trial](VM-HOST.md#record-a-native-arm64-core-trial).
+
+We used the [Core 0.6.4-1 preview](docs/PREVIEW-064.md#check-the-files) with ISO SHA-256 `74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1`. The [measurements](evidence/arm64/kvm-emulated.json) identify the build, test revisions, control boots and incomplete trials.
+
+**Host setup.** Installing Core on a disposable 14 GiB VirtIO disk took 661.0 s. Adding 27 Debian packages from a read-only disk took 316.9 s including startup and shutdown. We checked the signed package index and package contents, detached the package disk and gave each trial its own writable layer over the same installation. Neither VM had a network adapter.
+
+**Controls.** With hypervisor mode (EL2) disabled on the virtual ARM64 CPU, Linux had no `/dev/kvm` and the host check refused the test. With EL2 enabled, the device belonged to `root:kvm` with mode `0660`. The ordinary account lacked access. Preflight passed after the administrator gave the test processes access to the existing KVM group.
+
+| Earlier trial | Outcome |
+| --- | --- |
+| Initial live pair | The second live log opened. The run stopped 1,504.2 s later without a complete report. We could not establish why. |
+| [Direct retry](https://github.com/blastoinc/os/commit/3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f) | The first start printed `BLASTO_LIVE_OVERLAY` but never signaled console readiness. It reached the 2,400 s limit without a KVM confirmation. |
+| [Diagnostic tests](https://github.com/blastoinc/os/pull/203) | Separate 90 s limits stopped the first and repeat paths as intended. Both diagnostics identified the correct boot number and Linux kernel marker. Neither start counted as a pass. |
+
+**Two complete trials.** The two earlier incomplete runs used single-threaded emulation. For the complete trials we started the outer system with `-machine virt,gic-version=3,virtualization=on -cpu max -accel tcg,thread=multi -smp 2 -m 4608`. We left the default VM launcher unchanged. The offline checker ran [these tests](https://github.com/blastoinc/os/tree/4652ec7432871d0e1abd06ef44aefadc9f3538db/tests) with two virtual CPUs, `-cpu host -accel kvm` and the normal time limits. Each live boot used 2 GiB RAM. The five installation and recovery stages shared a fresh 4 GiB virtual disk and used 2,560 MiB RAM per start.
+
+We then repeated the timed-out [direct commands](https://github.com/blastoinc/os/tree/3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f/tests) on a new writable layer. The only change to the direct launch script was the outer emulator's switch from `tcg,thread=single` to `tcg,thread=multi`. The ISO, parent disk, test files, commands, limits and checks were identical. The device permissions and account groups were unchanged at the end. This comparison does not establish the cause of the earlier timeout.
+
+| Inner start | Offline checker | Direct repeat | Observation |
+| --- | ---: | ---: | --- |
+| `live1` | 233.2 s | 191.3 s | The live system reached an offline session with a clean base. |
+| `live2` | 229.1 s | 228.7 s | Fresh firmware variables and the same read-only ISO produced a second clean session. |
+| `install` | 666.7 s | 617.1 s | The installer canceled once, then installed Core and created a Btrfs checkpoint. |
+| `installed` | 196.1 s | 183.2 s | The owner signed in from disk and wrote a home file and a file under `/var/tmp`. |
+| `unchanged` | 204.8 s | 208.7 s | A normal reboot preserved both files. |
+| `recover` | 268.2 s | 247.0 s | After one canceled restore, the original ISO restored the checkpoint and retained the previous root. |
+| `restored` | 206.0 s | 168.8 s | The owner signed in. The home file survived and the later system file was gone. |
+
+Each interval includes startup, guest checks and shutdown. We rechecked the original ISO, the backing disks and both disposable test disks. Timings include software emulation and cannot predict performance on a physical ARM64 machine.
+
 #### Earlier host checks
 
 On December 25, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51829302836/job/160234171469) built Core [at this revision](https://github.com/blastoinc/os/commit/22fd994f5a94b2a1643363ca78d546013e560d7b). It verified the same ISO before and after both pairs of live boots. The SHA-256 was `2004f16de5077137b2860fedc6f34df54517db6d06ddadc5f5cfb779d24703bb`.

@@ -27,7 +27,9 @@ The preview addresses three common problems. A minimal default system avoids ins
 
 On December 28, 2026, the project owner accepted the existing ARM64 results for the first pass. **Native ARM64 KVM acceleration remains unverified.** Before the [KVM preflight](docs/PREVIEW-064.md#direct-arm64-checks), 23 programs ran directly on ARM64 and passed all 902 examples across 30 operations. The preflight failed because the runner lacked `/dev/kvm`, so it never started an accelerated guest. The acceptance applies only to the first-pass count.
 
-**Current priority — finish native ARM64 KVM verification.** We resumed this test on December 28. The [retry and three additional device checks](RESULTS.md#arm64-kvm-device-checks-on-december-28) found no `/dev/kvm`. All 944 native program examples passed on the retry. Keep the other seven items on hold until a native ARM64 Linux host completes [two live starts](VM-HOST.md#verify-a-native-kvm-boot) and [five Core installation and recovery stages](VM-HOST.md#install-and-recover-core-with-kvm) with KVM active throughout.
+**Current priority — finish native ARM64 KVM verification.** We resumed this test on December 28. The [retry and three additional device checks](RESULTS.md#arm64-kvm-device-checks-on-december-28) found no `/dev/kvm`. All 944 native program examples passed on the retry.
+
+An [emulated ARM64 host on x86-64](RESULTS.md#arm64-core-recovery-under-software-emulation) passed all seven inner KVM checks twice, including the Btrfs restore. The [native trial](VM-HOST.md#record-a-native-arm64-core-trial) still requires independent confirmation of the host CPU. Keep the other seven items on hold until a native ARM64 Linux host completes [two live starts](VM-HOST.md#verify-a-native-kvm-boot) and [five Core installation and recovery stages](VM-HOST.md#install-and-recover-core-with-kvm) with KVM active throughout.
 
 When testing resumes on Mac and Windows, start with Desktop in Parallels on a prepared Mac, then try Core in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record time and failures before repeating both runs.
 

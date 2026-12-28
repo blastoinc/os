@@ -84,6 +84,29 @@ This [offline test](tests/install_kvm.py) uses one private temporary directory. 
 
 The [amd64 test results](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) include the measured stage times and hosted log. Require five stage confirmations with `verified active KVM via QMP` followed by `Core offline KVM installation and recovery passed`. The test checks the QCOW2 disk and compares the ISO checksum again before discarding its temporary disk and logs. A checksum verifies the local copy. Obtain the original media from a trusted source.
 
+### Record a native ARM64 Core trial
+
+Confirm the physical CPU with the machine owner or the host inventory. If Linux runs in a VM, record whether its hypervisor uses ARM hardware virtualization or software emulation. On a systemd host, `systemd-detect-virt --vm` can help identify the parent. In our [ARM64 simulation](RESULTS.md#arm64-core-recovery-under-software-emulation), Linux reported `aarch64` and exposed a working `/dev/kvm` device on an x86-64 computer. Those two observations alone cannot prove native ARM64 acceleration.
+
+Use a clean checkout on an ARM64 Linux host with the [Core prerequisites](#install-and-recover-core-with-kvm), `qemu-system-aarch64`, `qemu-img` and AAVMF firmware. Place a trusted Core ARM64 ISO and its matching checksum in `out/arm64`. For the private 0.6.4-1 preview, compare the [published digests](docs/PREVIEW-064.md#check-the-files) first. Run the whole block from the repository root as an ordinary user.
+
+```sh
+(
+  set -e
+  python3 -IS tests/live_kvm.py arm64
+  git rev-parse HEAD
+  uname -rm
+  qemu-system-aarch64 --version
+  (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+  sha256sum out/arm64/blasto-core-arm64.iso
+  python3 -IS tests/boot.py arm64 --profile core --live-kvm
+  python3 -IS tests/install_kvm.py arm64
+  (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+)
+```
+
+Save the host type, kernel and QEMU versions, test revision, ISO digest and result of each start. Check for seven QMP confirmations of active KVM, two from the live boots and five from installation and recovery. Require the final Core recovery pass and both checksum checks. If any command fails or the underlying host is unknown, keep native acceleration unverified. Keep passwords, disk images and raw console logs private.
+
 ### Install and recover Desktop with KVM
 
 Use an unprivileged account on a Linux machine with KVM access and the matching CPU. Build a [standard Desktop ISO](BUILD.md#live-iso) on a clean host and keep the checksum beside it. Allow 8 GiB of temporary disk space and enough memory for a 2,560 MiB guest. For an ARM64 host, substitute `arm64`.
