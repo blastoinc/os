@@ -132,6 +132,8 @@ For the [nested test](#boot-desktop-inside-an-installed-desktop-with-kvm) choose
 
 ### ARM64 on GitHub
 
+**Native ARM64 KVM acceleration remains unverified.** The [first-pass decision](PLAN.md#first-pass-decision-on-arm64-kvm) accepts the existing evidence for this milestone. In the [December 28 run](https://github.com/blastoinc/os/actions/runs/52208229305/job/161450273896), the native program checks passed and the runner lacked `/dev/kvm`. Keep the [native boot check](#verify-a-native-kvm-boot) for any future claim of ARM64 acceleration.
+
 For a pull request in this repository, choose **Actions → Test Blasto OS → Run workflow**. Select the review branch, **arm64** and **simulate**. Choose a branch you have inspected. Confirm that the run shows the commit you intend to review. The x86-64 job builds the reference. The ARM64 job then builds the compiler, compares the generated Rust and runs the selected BlastoSpec operations with native binaries. Record the run link, commit, operation count and program count in the PR. A skipped job or a different commit leaves that revision unverified.
 
 The review branch check stops before building or starting a guest. The unsigned Windows tests still run. The following guest options require **main**.
