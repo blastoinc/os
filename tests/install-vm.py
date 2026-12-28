@@ -40,7 +40,14 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
            desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None,
-           firmware_keyboard=False):
+           firmware_keyboard=False, enrolled=False):
+    if enrolled and (arch not in ("amd64", "arm64") or profile not in ("core", "desktop")
+                     or controller != "nvme" or network != ["-nic", "none"]
+                     or desktop_disk != (profile == "desktop") or product_server is not None
+                     or restore_disk is not None or tool_digest is not None
+                     or any((kvm, swap, kernel_media, docker_media, windows, usb, reduced, desktop_kvm,
+                             nested_boot, firmware_keyboard))):
+        raise ValueError("Enrolled firmware needs the offline NVMe test without other devices")
     if firmware_keyboard and (profile != "desktop" or live or arch != "arm64" or
                               network != ["-nic", "none"] or controller or tool_digest is not None
                               or any((swap, kernel_media, docker_media, usb, windows, desktop_disk, reduced,
@@ -78,6 +85,16 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     else:
         command = ["qemu-system-aarch64", "-machine", "virt"]
         code, variables = "AAVMF/AAVMF_CODE.fd", "AAVMF/AAVMF_VARS.fd"
+    if enrolled:
+        from secure_live import firmware
+        code, variables = firmware(arch, SHARE)
+        if arch == "amd64":
+            command = ["qemu-system-x86_64", "-machine", "q35,smm=on",
+                       "-global", "driver=cfi.pflash01,property=secure,value=on"]
+        # This command uses comma-separated QEMU options. All writable files
+        # belong to the trial and use fixed names below its private directory.
+        if folder.resolve() != folder or any("," in str(path) for path in (folder, code, SHARE)):
+            raise ValueError("Use a local test directory and firmware paths without commas")
     if not (folder / "vars.fd").exists():
         shutil.copyfile(SHARE / variables, folder / "vars.fd")
     # With multithreaded TCG we observed AAVMF stalling before GRUB on two
@@ -152,7 +169,7 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
         images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
         if windows:
             images = ROOT / "out" / f"dual-{profile}-{arch}"
-        iso = images / f"blasto-{profile}-{arch}.iso"
+        iso = folder / "trial.iso" if enrolled else images / f"blasto-{profile}-{arch}.iso"
         if usb:
             command += install_usb.devices(iso)
         else:
@@ -431,7 +448,17 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
         kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
-        cancel_setup=False):
+        cancel_setup=False, enrolled=False):
+    if enrolled:
+        import secure_install
+        if (phase not in secure_install.PHASES or controller != "nvme" or not password or not fresh
+                or profile not in ("core", "desktop") or arch not in ("amd64", "arm64") or network != "offline"
+                or gui != (profile == "desktop" and phase == "install") or cancel_setup != (phase == "install")
+                or desktop_iso != (profile == "desktop" and phase == "recover")
+                or any(v is not None for v in (mirror, link, download_test, unlock, nested, tools))
+                or any((apps, apt, kernel, docker, engine, efi, debian_upgrade, usb, common_apps, kvm,
+                        desktop_kvm, pressure_restore))):
+            raise ValueError("Use the matching unmodified phases of the enrolled installation trial")
     if cancel_setup and (phase != "install" or controller != "nvme" or not fresh or network != "offline"
                          or not password or gui != (profile == "desktop")):
         raise ValueError("Cancellation needs a fresh offline NVMe owner installation")
@@ -507,7 +534,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                       firmware_keyboard=(kernel and phase == "previous" and
                                          profile == "desktop" and arch == "arm64"),
                       tool_digest=tools[2] if tools is not None and phase == "installed" else None,
-                      network=options, controller=controller,
+                      network=options, controller=controller, enrolled=enrolled,
                       docker_media=docker and phase == "installed", usb=usb and live,
                       desktop_disk=controller is not None and requested_profile == "desktop")
         channel.close()
@@ -556,6 +583,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 live_kvm.guest_device(console, arch, phase, failure)
             if not live and password:
                 authenticate(console, password, failure)
+            if enrolled:
+                secure_install.probe(console, failure, arch, live)
             if download_test and phase == "install":
                 download_test.before(console, failure)
             if download_test and phase in ("installed", "restored"):
