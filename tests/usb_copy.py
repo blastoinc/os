@@ -12,13 +12,18 @@ from controller_probe import SHARE, digest, require, safe_path
 
 CAPACITY = 4 * 1024**3
 EXPECTED = (b"BLASTO_MEDIA /dev/sda", b"BLASTO_LIVE_OVERLAY", b"BLASTO_USB_COPY_REFUSED",
-            b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE", b"BLASTO_OFFLINE_OK")
+            b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE")
 
 
-def observed(data):
+def observed(data, profile):
+    if profile not in ("core", "desktop"):
+        return False
     markers = (b"BLASTO_MEDIA", b"BLASTO_LIVE_", b"BLASTO_USB_", b"BLASTO_GUEST_REPORT",
-               b"BLASTO_CLEAN_", b"BLASTO_OFFLINE_", b"BLASTO_CHECK_FAILED")
-    return tuple(s for s in data.splitlines() if s.startswith(markers)) == EXPECTED
+               b"BLASTO_CLEAN_", b"BLASTO_OFFLINE_", b"BLASTO_CHECK_FAILED",
+               b"BLASTO_VM_CHECK_WINDOW", b"BLASTO_SESSION_READY")
+    window = (b"BLASTO_VM_CHECK_WINDOW",) if profile == "desktop" else ()
+    required = EXPECTED + window + (b"BLASTO_SESSION_READY", b"BLASTO_OFFLINE_OK")
+    return tuple(s for s in data.splitlines() if s.startswith(markers)) == required
 
 
 def check_io(blocks):
@@ -115,7 +120,7 @@ def exercise(arch, profile, directory, timeout):
         for repeat in (False, True):
             path, _ = boot(arch, "live", timeout, profile, repeat=repeat, flash=launch)
             verify(iso, fingerprint, stick, original)
-            require(observed(path.read_bytes()), "Incomplete or conflicting live USB evidence")
+            require(observed(path.read_bytes(), profile), "Incomplete or conflicting live USB evidence")
             (work / "vars.fd").unlink()
             print(f"{arch} {profile} verified the unchanged 4 GiB USB copy after shutdown", flush=True)
 

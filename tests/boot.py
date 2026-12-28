@@ -175,6 +175,9 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
                                      proc.stdin if desktop and not failed else None, require_kvm=kvm,
                                      check_stick=flash is not None)
+                            if failed and flash is not None:
+                                # LXQt can inhibit ACPI shutdown after a failed guest check.
+                                raise RuntimeError(f"USB guest check failed, see {path}")
                             done = True
                     else:
                         done = all(marker in data for marker in (

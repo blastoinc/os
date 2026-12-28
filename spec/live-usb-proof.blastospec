@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Require the complete ordered guest checks, installer refusal and read-only QEMU traffic on the writable stick.",
   "inputs": {
-    "scenario": {"min":0,"max":37,"unit":"usb-proof-case"}
+    "scenario": {"min":0,"max":45,"unit":"usb-proof-case"}
   },
   "output": {"min":0,"max":1,"unit":"usb-proof-result"},
   "examples": [
@@ -45,6 +45,14 @@
     {"id":"malformed-item","rule":"Reject malformed entries in the block statistics.","inputs":{"scenario":34},"expected":0},
     {"id":"negative","rule":"Reject negative write counters.","inputs":{"scenario":35},"expected":0},
     {"id":"qmp","rule":"Ask QEMU for block statistics before requesting shutdown.","inputs":{"scenario":36},"expected":1},
-    {"id":"qmp-fail","rule":"Do not accept a monitor response showing a write.","inputs":{"scenario":37},"expected":0}
+    {"id":"qmp-fail","rule":"Do not accept a monitor response showing a write.","inputs":{"scenario":37},"expected":0},
+    {"id":"desktop","rule":"Accept a verified VM Check window before the Desktop session is ready.","inputs":{"scenario":38},"expected":1},
+    {"id":"missing-window","rule":"Refuse a Desktop log with no VM Check window.","inputs":{"scenario":39},"expected":0},
+    {"id":"duplicate-window","rule":"Reject two window confirmations in one session.","inputs":{"scenario":40},"expected":0},
+    {"id":"late-window","rule":"Refuse a window marker after the session was declared ready.","inputs":{"scenario":41},"expected":0},
+    {"id":"desktop-not-ready","rule":"Reject the Desktop window without a ready session.","inputs":{"scenario":42},"expected":0},
+    {"id":"core-window","rule":"Reject a Desktop window marker on Core.","inputs":{"scenario":43},"expected":0},
+    {"id":"core-not-ready","rule":"Require the ready session on Core too.","inputs":{"scenario":44},"expected":0},
+    {"id":"other-edition","rule":"Refuse a log for an unsupported edition.","inputs":{"scenario":45},"expected":0}
   ]
 }

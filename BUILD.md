@@ -219,7 +219,7 @@ python3 tests/usb_copy.py amd64
 python3 tests/usb_copy.py arm64 --profile desktop
 ```
 
-Choose either CPU and add `--profile desktop` for Desktop. The test starts twice with fresh UEFI variables and the same drive file. Linux must mount the ISO filesystem read-only while reporting a writable removable device. VM Check must advise using read-only media. A normal `blasto-install --preview` must refuse this source before considering a target.
+Choose either CPU and add `--profile desktop` for Desktop. Use a current image with the VM Check window on Desktop. The test starts twice with fresh UEFI variables and the same drive file. Linux must mount the ISO filesystem read-only while reporting a writable removable device. VM Check must advise using read-only media. The Desktop window must show **Check the VM settings** and match the terminal report. A normal `blasto-install --preview` must refuse this source before considering a target.
 
 The test checks QEMU's USB read, write and discard counters before shutdown. It compares the full drive file, including space beyond the image, and rechecks the original ISO after each shutdown. An unchanged final digest alone cannot establish what happened between checks. Keep guest logs and Desktop screen captures private. These tests do not qualify a physical USB stick.
 

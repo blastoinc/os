@@ -9,7 +9,8 @@ import boot
 import usb_copy as live
 
 MARKS = (b"BLASTO_MEDIA /dev/sda", b"BLASTO_LIVE_OVERLAY", b"BLASTO_USB_COPY_REFUSED",
-         b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE", b"BLASTO_OFFLINE_OK")
+         b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE", b"BLASTO_SESSION_READY",
+         b"BLASTO_OFFLINE_OK")
 
 
 def serial(case):
@@ -30,11 +31,24 @@ def serial(case):
         rows[-1] += b" extra"
     if case == 8:
         rows.insert(3, b"Ordinary boot output")
-    if 9 <= case <= 14:
+    if 9 <= case <= 13:
         del rows[case - 9]
+    if case == 14:
+        rows.pop()
     if case == 15:
         rows = []
-    return live.observed(b"\r\n".join(rows))
+    profile = "desktop" if 38 <= case <= 42 else "core"
+    if case == 45:
+        profile = "recovery"
+    if case in (42, 44):
+        rows.remove(b"BLASTO_SESSION_READY")
+    if case in (38, 40, 41, 42, 43):
+        rows.insert(5, b"BLASTO_VM_CHECK_WINDOW")
+    if case == 40:
+        rows.insert(5, b"BLASTO_VM_CHECK_WINDOW")
+    if case == 41:
+        rows[5], rows[6] = rows[6], rows[5]
+    return live.observed(b"\r\n".join(rows), profile)
 
 
 def blockstats(case):
@@ -186,7 +200,7 @@ def handshake(case):
 
 def proof(case):
     try:
-        if case < 16:
+        if case < 16 or case >= 38:
             return int(serial(case))
         if case < 36:
             return int(blockstats(case))

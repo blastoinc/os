@@ -654,7 +654,7 @@ RUNNERS = {
         "scenario": span("usb-copy-case", 34),
     }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
     "live-usb-proof": ("os.live.usb-proof.v1", {
-        "scenario": span("usb-proof-case", 37),
+        "scenario": span("usb-proof-case", 45),
     }, span("usb-proof-result", 1), lambda run, v: run("usb-proof", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 63),

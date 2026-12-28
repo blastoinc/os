@@ -208,7 +208,7 @@ if [ "$profile" = desktop ]; then
         launcher=/usr/local/share/applications/blasto-guest.desktop
         if grep -Fxq 'Exec=/usr/bin/blasto-guest --gui' "$launcher"; then
             grep -Fxq 'Terminal=false' "$launcher"
-            python3 -I - <<'PYVM'
+            python3 -I - "${media:-default}" <<'PYVM'
 import subprocess
 import sys
 import time
@@ -225,7 +225,11 @@ while time.monotonic() < deadline and (window.busy or not window.get_mapped()):
 assert window.get_mapped() and window.latest and window.copy.get_sensitive()
 report = subprocess.check_output(["/usr/bin/blasto-guest"], text=True, timeout=35)
 assert window.latest.text() + "\n" == report
-assert window.heading.get_text() == "No virtual disk found"
+if sys.argv[1] == "usb-copy":
+    assert "[media] Use a read-only virtual CD or a read-only removable USB image." in report.splitlines()
+    assert window.heading.get_text() == "Check the VM settings"
+else:
+    assert window.heading.get_text() == "No virtual disk found"
 window.destroy()
 print("BLASTO_VM_CHECK_WINDOW")
 PYVM
