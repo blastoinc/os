@@ -15,9 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False,
-           kvm=False, cpu_model=None, usb_controller=None, flash=False):
+           kvm=False, cpu_model=None, usb_controller=None, flash=False, secure=False):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
+    if secure:
+        source = (ROOT / "tests/secure-check").read_bytes() + source
     if usb_controller is not None:
         from usb_path import PROBE
         source = PROBE + source
@@ -82,7 +84,7 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None):
+         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None, secure=None):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -109,6 +111,12 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
         name += "-" + cpu_model
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
+    if secure is not None:
+        if (mode != "live" or profile not in ("core", "desktop") or arch not in ("amd64", "arm64") or
+                probe is not None or flash is not None or sample or kernel != "none" or ethernet or usb or kvm or
+                cpu_model is not None or usb_controller is not None or not callable(secure)):
+            raise ValueError("Use enrolled firmware only for the isolated live trial")
+        name = "live-secure"
     if flash is not None:
         if (mode != "live" or profile not in ("core", "desktop") or probe is not None or
                 sample or kernel != "none" or ethernet or usb or kvm or cpu_model is not None or
@@ -127,10 +135,14 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     path.parent.mkdir(exist_ok=True, parents=True)
     if mode == "provision" and (path.parent / f"{profile}.qcow2").exists():
         raise FileExistsError(f"Move {path.parent} aside first or use --offline-only.")
+    if secure is not None and os.path.lexists(path.with_suffix(".ppm")):
+        raise FileExistsError("Move the earlier Secure Boot capture aside first")
     qmp, child = socket.socketpair()
-    with path.open("wb") as log, qmp, child:
+    with qmp, child, path.open("xb" if secure is not None else "wb") as log:
         started = time.monotonic()
         launcher = flash if flash is not None else probe
+        if secure is not None:
+            launcher = secure
         proc = subprocess.Popen(
             launcher(child.fileno()) if launcher is not None else command,
             cwd=ROOT, stdin=subprocess.PIPE,
@@ -164,7 +176,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
-                                                    ethernet, usb, kvm, cpu_model, usb_controller, flash is not None))
+                                                    ethernet, usb, kvm, cpu_model, usb_controller, flash is not None,
+                                                    secure is not None))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -175,9 +188,10 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
                                      proc.stdin if desktop and not failed else None, require_kvm=kvm,
                                      check_stick=flash is not None)
-                            if failed and flash is not None:
+                            if failed and (flash is not None or secure is not None):
                                 # LXQt can inhibit ACPI shutdown after a failed guest check.
-                                raise RuntimeError(f"USB guest check failed, see {path}")
+                                exercise = "Secure Boot" if secure is not None else "USB"
+                                raise RuntimeError(f"{exercise} guest check failed, see {path}")
                             done = True
                     else:
                         done = all(marker in data for marker in (

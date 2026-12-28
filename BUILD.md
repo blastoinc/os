@@ -212,6 +212,40 @@ With a Desktop ISO, append `--profile desktop`. Each command starts the guest tw
 
 Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. After the two Core live boots, test [offline installation and recovery with KVM](VM-HOST.md#install-and-recover-core-with-kvm) on a fresh virtual disk. Emulated model names cannot establish physical device or hypervisor compatibility.
 
+### Test Debian boot files with Secure Boot
+
+The [live test](tests/secure_live.py) asks one question. Can the standard kernel, initramfs and live system start under QEMU's enrolled firmware when booted through Debian's signed shim and optical GRUB? **This is a temporary test with no installation disk.** It does not change the original ISO, sign the image or verify an installed system.
+
+Use an unprivileged account on the Debian 13 build host with the original standard build outputs and at least 6 GiB of temporary space. Keep the matching Common Apps build. Install the [usual prerequisites](#live-iso), including both the executable and the enrolled variable template from OVMF or AAVMF. Leave all host firmware and key settings alone.
+
+Download the [separate pinned packages](tests/secure-boot.sha256) from Debian once. For the two offline starts, supply the **original ISO** SHA-256 from the trusted build record in place of the example placeholder. For Desktop or ARM64 use the matching edition, CPU and hash.
+
+```sh
+scripts/cache-boot --secure-test
+python3 tests/secure_live.py amd64 core ORIGINAL_ISO_SHA256
+```
+
+The [media check](tests/secure_media.py) validates the standard optical layout and installer. It makes a new virtual DVD with the same five GRUB commands, checks all three live files again and removes the temporary image after the test. Each start uses a fresh copy of the enrolled variables and an isolated guest without a network adapter. The [guest probe](tests/secure-check) checks the CPU, optical device, SecureBoot enabled, SetupMode off and kernel integrity lockdown. The ordinary live checks still have to pass.
+
+Keep `live-secure.log` and `live-secure-repeat.log` in the build folder private. Move both logs and any matching Desktop `.ppm` captures aside before repeating the test. Record the firmware versions, printed digests and ISO hash with your results.
+
+The chain covers specific EFI programs and the Debian kernel. The test generates the GRUB configuration from the checkout. Trust in the initramfs and live system depends on the original ISO hash. Public signing, installed startup, updates, recovery and physical firmware still require separate checks. Never use the temporary DVD for installation or distribution.
+
+#### Secure Boot results on temporary copies
+
+On December 28, 2026, enrolled OVMF and AAVMF returned `Access Denied` on all four [original 0.6.4-1 DVDs](docs/PREVIEW-064.md#check-the-files). **The standard downloads remain unsigned.**
+
+The [test revision](https://github.com/blastoinc/os/commit/e9732ed83b0766a1317df8d7583f10a8e1bce4f1) then ran two offline starts per image with Debian’s signed boot files on temporary DVDs. All eight reached the live session with `SecureBoot=1`, `SetupMode=0` and kernel integrity lockdown. Desktop opened VM Check each time. The original ISO hashes remained unchanged.
+
+Seconds include startup, guest checks and shutdown under QEMU 10.0.13 software emulation. They exclude making the temporary disc.
+
+| Guest | Start 1, s | Start 2, s |
+| --- | ---: | ---: |
+| Core x86-64 | 69.5 | 68.6 |
+| Core ARM64 | 93.4 | 95.0 |
+| Desktop x86-64 | 118.6 | 120.8 |
+| Desktop ARM64 | 197.0 | 214.7 |
+
 ### Try a writable USB copy
 
 To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
