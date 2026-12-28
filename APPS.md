@@ -68,6 +68,20 @@ After a service error or interruption, inspect progress in Stack Installer befor
 3. Explain the required services before consent. Let people choose desktop clients individually. Show the full service stack and obtain separate consent before running Stack Installer. Declining the services leaves the base usable and the clients uninstalled. A download, link or installer launch cannot prove Core setup succeeded. A failed or cancelled operation must leave the base usable.
 4. Keep installation separate from signup. Keep billing and account decisions with the service. The [AI checklist](docs/ai/README.md) stays on hold until the non-AI prerequisites are complete.
 
+## Verify a published Debian package
+
+Before preparing an installation feed, test one published version from an unprivileged Linux build account. Use a trusted public keyring authorized for that product. Confirm its fingerprint with the publisher through a separate channel. Never use a certificate from the download as its own proof of identity.
+
+```sh
+scripts/check-product-release amd64 node 1.0.0 --keyring /path/to/authorized-publisher.pgp
+```
+
+Choose `amd64` or `arm64`. For the product use `core` for Stack Installer, or choose `vibe`, `bots`, `pulse`, `node` or `command-center`. Supply the approved release number for that product. The example shows the command format. A release can be missing on either CPU.
+
+The [checker](release/product_release.py) contacts the version directory on `downloads.blasto.dev`. It authenticates `SHA256SUMS` with `SHA256SUMS.asc` before selecting the package and signature. It checks both digests and the package signature before reading Debian metadata. The package must match the product, CPU and version. Stack Installer must contain the expected root-owned command. Redirects and unsigned files stop the check. It uses a temporary folder and removes the downloads when it finishes.
+
+Record the product, version, CPU, date and SHA-256 for each pass. A missing file leaves that product and CPU unverified. The build host can use an HTTPS proxy. Check the installer separately against the approved [download feed](#prepare-a-download-feed) in a fresh VM. A build host pass cannot establish guest connectivity, account eligibility or trial duration. The command never executes a product or starts a trial.
+
 ## Check private product installers
 
 The following procedure verifies a proposed desktop client delivery on the build host. It never adds software to an OS build. Keep private input, keys and staging output outside Git. Obtain the trusted public certificate independently of the packages.

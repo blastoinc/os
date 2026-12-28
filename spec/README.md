@@ -14,6 +14,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Desktop product combinations](apps-product-matrix.blastospec) | Simulate both installation stages before staging a feed | Local package inventory, missing dependencies and client conflicts |
+| [Published Linux products](apps-release.blastospec) | Check a signed versioned Debian release | Selected CPU, publisher, release files, package and transport |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
 | [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
@@ -381,6 +382,8 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 
 [os.apps.services.v1](apps-services.blastospec) tests the [owner handoff](../tests/service_fixture.py). It replaces external service execution and package changes with recorded calls. Outputs 0–10 mean refusal, cancellation, service failure, initial success, resume, user command, installed, absent, selective download, no client needed and restricted APT plan. Results 11 and 12 use real APT and dpkg in a temporary unprivileged database for one or two local archives. A successful run with a fixture cannot qualify a commercial service.
 
+
+[os.apps.release.v1](apps-release.blastospec) exercises the [release reader](../release/product_release.py) on both CPU targets. The [fixture](../tests/product_release_fixture.py) creates temporary signing keys, signs local Debian packages and replaces external downloads. It checks the two signatures, package identity, architecture, size and error handling. Run the [published release check](../APPS.md#verify-a-published-debian-package) for a real package.
 
 [os.apps.product-matrix.v1](apps-product-matrix.blastospec) measures the optional [Desktop check](../vm/product_matrix.py) with the [offline fixture](../tests/product_matrix_fixture.py). A rejection returns zero. A successful matrix counts the Stack Installer simulation and every nonempty client group. The isolated disk reader case returns one for the exact expected status data. Synthetic packages and a disposable filesystem exercise the real APT solver and guest reader without starting a service. See [Check every client combination](../APPS.md#check-every-client-combination).
 
