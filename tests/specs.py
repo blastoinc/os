@@ -379,6 +379,9 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-export-shutdown": ("os.vm.export-shutdown.v1", {
+        "scenario": span("export-shutdown-case", 9),
+    }, span("export-shutdown-result", 1), lambda run, v: run("export-shutdown", v["scenario"])),
     "vm-export-identity": ("os.vm.export-identity.v1", {
         "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
@@ -865,6 +868,8 @@ def measure(path, target, *, launches=None):
             return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "export-shutdown":
+            return export_identity_fixture.shutdown(target, *args)
         if tool == "export-identity":
             return export_identity_fixture.measure(target, *args)
         if tool == "export-boot":
