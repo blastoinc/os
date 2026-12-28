@@ -109,6 +109,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop resolution](live-resize.blastospec) | Check display changes inside a live guest | Single X11 display, mode changes, restoration and captured frame |
 | [Desktop devices](live-devices.blastospec) | Check the Desktop display, USB input and stereo HDA output | Isolated QEMU command, input events and recorded test tones |
 | [Live resources](resources-live.blastospec) | Report a temporary session | Storage label and status from the budget tool |
+| [Local disk export](release-export.blastospec) | Convert a powered-off private disk with the build host's Blasto tool | Compared sectors and checksum, or the reason for refusal |
 | [Exported disk boots](vm-export-boot.blastospec) | Plan local disk conversions and boot each base through a private overlay | Format selection, persisted files or refusal |
 | [Signed download list](release-index.blastospec) | Match selected files, CPU, version and complete signed metadata | Rejected, all downloads checked or a verified subset |
 | [Linux release signing](release-signing.blastospec) | Sign ISO, VM image and APT metadata with the pinned GPG key | Signed and verified files or refusal |
@@ -282,11 +283,11 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 ### Disk exports
 
-`os.release.export.v1` checks the local exporter with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
+[os.release.export.v1](release-export.blastospec) revision 2 checks the [local exporter](../scripts/export-vm) with temporary images for each guest CPU. Cases 0 through 8 cover a standalone disk, active launcher, existing disk, existing checksum, linked source, backing file, unavailable ARM64 format, changed sector and redirected directory. Cases 9 and 10 require the build host’s own executable. Case 11 checks the Desktop filename and conversion. Result 0 requires a matching conversion and valid checksum. Results 1 through 7 mean busy, already published, invalid source, dependent source, unavailable format, differing sectors and redirected output. Result 8 means the native tool is missing or lacks execute permission. The host runs QEMU image tools, with a waiting emulator stand-in for the launcher test. These tests do not boot a VM.
 
 [os.vm.export-identity.v1](vm-export-identity.blastospec) revision 2 checks the [copy test](../tests/export_identity.py) and its [fixture](../tests/export_identity_fixture.py). Cases 0–13 check two boots per copy and compare the two results. Cases 14–36 run the guest command against temporary files. Cases 37–41 inspect format selection, normal operation and source and media checks. Revision 2 adds cases 42–49 for selecting all supported formats and rejecting invalid plans or changed media. Cases 50–63 simulate four x86 disk exports, including reused identities across formats, rejection of duplicate or mislabeled formats and failure to keep a stable identity. The tests cover ARM64's QCOW2-only plan separately. Output 1 means the trial accepted the observations, 0 means it stopped. Use [two fresh copies in QEMU](../DOWNLOADS.md#check-two-copies-of-a-vm-disk) for an actual first-boot check.
 
-[os.vm.export-boot.v1](vm-export-boot.blastospec) revision 1 checks [format selection and overlays](../tests/export_boot.py). The [fixtures](../tests/export_boot_fixture.py) ask the native host selector about both guest CPUs and exercise the QEMU disk tools on small volumes. All four formats are tested on the host. Only QCOW2 is planned as a disk export for ARM64. Output 0 means refusal or interrupted execution, 1 means a complete format list and 2 means two successful opens per overlay. A full [installation and two boots](../DOWNLOADS.md#build-and-check-local-disk-formats) are separate.
+[os.vm.export-boot.v1](vm-export-boot.blastospec) revision 2 checks [format selection and overlays](../tests/export_boot.py). The [fixtures](../tests/export_boot_fixture.py) ask the native host selector about both guest CPUs and exercise the QEMU disk tools on small volumes. Cases 25–27 check the selector paths for x86-64, ARM64 and an unsupported host. All four formats are tested on the host. Only QCOW2 is planned as a disk export for ARM64. Output 0 means refusal or interrupted execution, 1 means a complete format list or the correct selector path and 2 means two successful opens per overlay. A full [installation and two boots](../DOWNLOADS.md#build-and-check-local-disk-formats) are separate.
 
 ### Download list
 
@@ -575,7 +576,7 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 
 ### Blasto guest package sources
 
-[os.build.arm-dispatch.v1](arm-dispatch.blastospec) revision 1 checks how the [manual CI workflow](../.github/workflows/ci.yml) selects the native compiler check and guest tests. The [fixture](../tests/arm_dispatch_fixture.py) reads the actual conditions. It checks all seven ARM guest steps independently of the job condition. It never starts a job or runs shell commands.
+[os.build.arm-dispatch.v1](arm-dispatch.blastospec) revision 1 checks how the [manual CI workflow](../.github/workflows/ci.yml) selects the native compiler check and guest tests. The [fixture](../tests/arm_dispatch_fixture.py) reads the actual conditions. It checks the native disk conversion command and all seven ARM guest steps independently of the job condition. It never starts a job or runs shell commands.
 
 - Event 0 means a manual run, 1 a push and 2 a pull request.
 - Ref 0 means main, 1 another branch, 2 a tag and 3 a pull request merge ref. CPU 0 is amd64 and 1 is arm64.

@@ -19,6 +19,17 @@ FORMATS = {
 }
 
 
+def selector():
+    """Choose the executable for the build host independently of the guest CPU."""
+    host = {"x86_64": "amd64", "aarch64": "arm64"}.get(os.uname().machine)
+    if not host:
+        raise SystemExit("VM exports require an x86-64 or ARM64 Linux build host.")
+    program = OUT / f"download-{host}"
+    if not program.is_file() or not os.access(program, os.X_OK):
+        raise SystemExit(f"Build the native selector with scripts/build-tools first ({program.name}).")
+    return program
+
+
 def info(path, fmt):
     data = json.loads(subprocess.check_output(
         ["qemu-img", "info", "--output=json", "-f", fmt, path]))
@@ -36,7 +47,7 @@ def export(args):
             or OUT not in source.parents):
         raise SystemExit("Use a regular standalone .qcow2 file below this project's out directory.")
     product, options = FORMATS[args.format]
-    name = subprocess.check_output([OUT / "download-amd64", product, args.arch, args.profile],
+    name = subprocess.check_output([selector(), product, args.arch, args.profile],
                                    text=True).strip()
     if name != f"blasto-{args.profile}-{args.arch}.{args.format}":
         raise SystemExit(f"Format not planned for this target ({name}).")

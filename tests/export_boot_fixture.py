@@ -12,6 +12,21 @@ class FailedBoot(Exception):
 
 
 def measure(arch, case):
+    if case in (25, 26, 27):
+        # Test both host paths for each target without invoking a foreign binary.
+        machine = {25: "x86_64", 26: "aarch64", 27: "unknown"}[case]
+        with patch("os.uname") as uname:
+            uname.return_value.machine = machine
+            try:
+                tool = export_boot.EXPORT["selector"]()
+            except SystemExit as error:
+                if case == 27 and "Linux build host" in str(error):
+                    return 0
+                raise
+        if case == 27:
+            raise AssertionError("Accepted an unknown host")
+        expected = "download-amd64" if case == 25 else "download-arm64"
+        return int(tool == export_boot.ROOT / "out" / expected)
     if case in (0, 1, 2, 3, 22, 23):
         cpu = "i386" if case == 2 else arch
         profile = {1: "desktop", 3: "cli"}.get(case, "core")

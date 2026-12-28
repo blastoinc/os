@@ -213,7 +213,7 @@ jobs:
           test "$(uname -m)" = aarch64
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils qemu-utils
           # The firmware tests verify a temporary signed Debian index before boot tests.
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o sqv.deb \
@@ -234,6 +234,8 @@ jobs:
         run: |
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
+          # Convert small local fixtures with the native selector. No VM starts here.
+          python3 tests/exports.py
       # Review branches stop after checking the tools. All guest work stays on main.
       - name: Check for a usable native KVM device before building media
         if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
@@ -244,7 +246,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
+            qemu-system-arm qemu-efi-aarch64 dosfstools mtools grub-common \
             xorriso squashfs-tools e2fsprogs cpio gzip xz-utils
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o archive.deb \

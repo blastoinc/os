@@ -108,6 +108,8 @@ def route(doc, event, ref, cpu, mode):
     checkout, compiler, verify, *guest_steps = native["steps"]
     require("actions/checkout@" in checkout["uses"] and "cargo " in compiler["run"] and
             'tests/arm_host.py verify "$REFERENCE"' in verify["run"], "Unexpected native job setup")
+    require("qemu-utils" in compiler["run"].split() and
+            "python3 tests/exports.py" in verify["run"].splitlines(), "Missing native disk conversion test")
     require(all(enabled(s, context) for s in (checkout, compiler, verify)), "Skipped native setup")
     # Check every guest condition even when an outer job would hide it.
     actions = ("arm64 preflight", "qemu-system-arm", "scripts/iso arm64", "arm64 desktop",
