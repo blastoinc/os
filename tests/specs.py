@@ -97,6 +97,7 @@ import preview_network_fixture
 import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
+import secure_live_fixture
 import removable_fixture
 import usb_copy_fixture
 import install_usb_fixture
@@ -653,6 +654,12 @@ RUNNERS = {
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
+    "live-signed-media": ("os.live.signed-media.v1", {
+        "scenario": span("efi-media-case", 32),
+    }, span("efi-media-result", 1), lambda run, v: run("efi-media", v["scenario"])),
+    "live-secure-boot": ("os.live.secure-boot.v1", {
+        "scenario": span("secure-live-case", 56),
+    }, span("secure-live-result", 1), lambda run, v: run("secure-live", v["scenario"])),
     "live-usb-copy": ("os.live.usb-copy.v1", {
         "scenario": span("usb-copy-case", 34),
     }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
@@ -943,6 +950,10 @@ def measure(path, target, *, launches=None):
             return install_kvm_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
+        if tool == "efi-media":
+            return secure_live_fixture.inputs(target, *args)
+        if tool == "secure-live":
+            return secure_live_fixture.measure(target, *args)
         if tool == "usb-proof":
             return usb_copy_fixture.proof(*args)
         if tool == "usb-copy":
