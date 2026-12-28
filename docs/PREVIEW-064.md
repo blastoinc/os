@@ -89,11 +89,40 @@ The [ARM64 Linux job](https://github.com/blastoinc/os/actions/runs/52187427253/j
 
 The [same workflow](https://github.com/blastoinc/os/actions/runs/52187427253) also built a separate ARM64 Core image. Under QEMU software emulation, provisioning took 800.7 seconds, the offline disk start took 146 seconds and the two live starts took 224 and 230.5 seconds. The job used a native ARM64 processor for the compiler and program checks. The guest boots still need separate [KVM verification](../VM-HOST.md#arm64-on-github).
 
+The [December 28 ARM64 KVM attempt](https://github.com/blastoinc/os/actions/runs/52208229305/job/161450273896) ran on [a later revision](https://github.com/blastoinc/os/commit/9f18eea6fc72a5432090f38eeba2665dc9b49746). Again, all 902 examples across 30 operations and 23 native programs passed. The next step failed while opening `/dev/kvm` because the device was absent. The build and accelerated boot steps were skipped. Run [the preflight](../VM-HOST.md#verify-a-native-kvm-boot) on a host that exposes KVM. A guest started in software emulation cannot supply this evidence.
+
 ## Windows setup on a disposable disk
 
 The [Windows Server 2022 job](https://github.com/blastoinc/os/actions/runs/52187427253/job/161378974433) tested the setup code from this revision on a new 96 GiB VHDX. It refused an altered installer image and left the initial disk layout unchanged when the requested space was unavailable. The [test harness](../tests/windows/test.ps1) then shrank its own 91 GiB NTFS volume by 34 GiB. Setup reserved 32 GiB in two partitions, including 128 MiB for boot files. The test file survived. The [Linux reader](../tests/windows/InspectVhdx.py) accepted both GPT copies, the NTFS volume and the handoff code.
 
 The job checked that the setup executable was unsigned. A separate test used a temporary certificate. Neither test booted Windows after installation or authorized a public installer.
+
+For the paired builds, [the separate installer comparison](../release/INVENTORY.md#comparing-both-installer-types-on-064-1) included six starts for each of the four guests. Each Core guest also made five starts during a separate interruption and refusal test. That gives 34 starts, all on disposable disks with a test EFI program in place of Windows. A real Windows installation still needs to boot after setup and interruption.
+
+## Optional software and trial service
+
+On December 28 the [build host checker](../APPS.md#verify-a-published-debian-package) verified the [signed Node 1.0.0 list](https://downloads.blasto.dev/node-desktop/v1.0.0/SHA256SUMS), its amd64 Debian package and package signature. The independently obtained public certificate matched the website copy. The package was 118,377,000 bytes. Its SHA-256 was `72ed964ab4a093d1b6021428052e8d25aa435b9763f3ba8949c2e3ffa5cbab64`. A different certificate failed. That list did not contain a Debian package for ARM64.
+
+The build host used an HTTPS proxy. The stricter installer could not reach this list in the test environment. The package was never run. Keep publisher authorization, guest downloads, selection of individual clients and [separate consent for the full stack](../APPS.md) in the release test. The offline OS includes no commercial clients or services.
+
+At 03:41 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
+
+## Distribution review
+
+The private review set covered the four installer inventories and the two CLI container inventories. The [notice review](../release/INVENTORY.md#group-notices-for-a-human-review) included 2,197 package entries and 462 distinct notice texts. Two literal references need review before release.
+
+| Package | Reference in the original notice | Text available for review |
+| --- | --- | --- |
+| `gzip` 1.13-1+deb13u1 | `/usr/share/common-licenses/GFDL-3` | The documentation notice names version 1.3 or later. Debian supplies `GFDL-1.3`. |
+| `python3-debianbts` 4.1.1 | `/usr/share/common-licenses/MIT` | The notice contains the grant and disclaimer. Check the packaging terms too. |
+
+Neither literal name was present among the 26 shared names. The original notices remain unchanged. A missing path is a reason to inspect the terms.
+
+Of 535 source versions, one is the local Blasto tool package. We checked all **1,804 Debian source files** against the saved inventory for the other 534 versions, including 70 versions present only in build references. The files totaled 2,552,135,452 bytes. These checks apply to that snapshot. Keep the sources, scripts, notices and signed metadata. Recheck the actual release artifacts and complete the [licensing review](../LICENSING.md#before-distributing-an-image).
+
+The [enrolled firmware trial](../BUILD.md#secure-boot-results-on-temporary-copies) refused all four original DVDs. The eight successful starts used separate temporary DVDs with Debian’s signed shim and optical GRUB. **The original ZIPs and ISOs are still unsigned.** No test here authorizes public distribution.
+
+## Earlier previews
 
 For separate trials on the 0.6.2-1 tools, see the [five idle readings per guest](../RESULTS.md#five-starts-on-each-vm-check-preview) and [forty starts of independent exported copies](../RESULTS.md#two-independent-copies-of-every-planned-format). Those results describe the previous media.
 
