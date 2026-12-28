@@ -265,6 +265,23 @@ Supply the original SHA-256 from an independent build record. Use `arm64` for AR
 
 This tests a specific Debian executable chain on emulated firmware. The ISO, GRUB configuration, initramfs and root filesystem still depend on trusted build records. A public release needs a verified distribution and update process, recovery tests and physical firmware coverage. The regular ISO builder includes neither the extra archive nor the test option.
 
+#### Results on disposable NVMe disks
+
+The test used the four [0.6.4-1 builds](docs/PREVIEW-064.md) as inputs for QEMU 10.0.13. On temporary copies we restaged `action`, `install.py` and `debian_efi.py` from `5ff402b3e3a1137e157e5bd606b702ed4eb2f9d4`. We compared every other live archive entry with its original and verified the unchanged kernel and root filesystem. We then built the temporary EFI test media described above. The downloadable preview files are unchanged.
+
+All **20 starts** reported `SecureBoot=1`, `SetupMode=0` and integrity lockdown. Each installation passed the cancellation check before any disk writes. The first, second and final installed starts all ran without an optical drive. The following times are seconds per stage in software emulation. Installation includes cancellation, setup and shutdown. Host load varied across runs.
+
+| Guest | Install | First disk start | Second disk start | Restore from DVD | Start restored disk |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 320.1 | 105.8 | 98.6 | 122.6 | 87.1 |
+| Core ARM64 | 555.7 | 131.3 | 143.7 | 191.9 | 148.5 |
+| Desktop x86-64 | 1309.5 | 181.1 | 181.5 | 229.7 | 182.9 |
+| Desktop ARM64 | 1581.7 | 204.2 | 182.9 | 216.5 | 176.7 |
+
+The restored Desktop sessions checked that Common Apps stayed closed at sign-in, then opened it manually. Each action produced a separate confirmation.
+
+We repeated the five stages on each ordinary test image without the enrolled firmware or the extra EFI files. A separate six-start run on each paired test image used an EFI stand-in for Windows and checked the partition boundaries. These 44 additional starts used `c4ef0ee68c045844b54f5b08d129aa24f028d29f`. The installer and the ordinary and paired test drivers are identical at the two tested commits. [Windows startup](WINDOWS.md), host firmware compatibility and the distribution review remain open.
+
 ### Try a writable USB copy
 
 To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
