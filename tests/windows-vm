@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from windows_guest import VM, audit, boot_order, exercise
 import windows_image
+import windows_power
 
 
 def image(arch, profile):
@@ -30,7 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("profile", choices=("core", "desktop"))
-    parser.add_argument("--interrupt", action="store_true", help="Test old data, a power cut and retry on Core")
+    parser.add_argument("--interrupt", action="store_true", help="Test an occupied reservation, a power cut during copy and retry")
     parser.add_argument("--timeout", type=int, default=3600, help="Seconds per guest boot")
     args = parser.parse_args()
     if os.geteuid() == 0 or args.timeout <= 0:
@@ -38,8 +39,6 @@ def main():
     os.umask(0o077)
     from virt.firmware.varstore import edk2
     arch, profile = args.arch, args.profile
-    if args.interrupt and profile != "core":
-        parser.error("Use Core for the power-cut exercise.")
     digest = image(arch, profile)
     print("Testing", profile, arch, digest, flush=True)
     with TemporaryDirectory(prefix=f"blasto-windows-{arch}-") as tmp:
@@ -51,14 +50,23 @@ def main():
         secret = secrets.token_hex(16).encode("ascii")
         key = None
         phases = ("setup", "windows", "installed", "recover", "restored", "windows")
+        protected = {}
         if args.interrupt:
-            phases = ("occupied", "interrupt", "original", "retry", "original")
+            phases = windows_power.PHASES
+            base = folder / "base.qcow2"
+            protected[base] = windows_power.digest(base)
             windows_image.occupy(folder, low)
         for phase in phases:
             if phase == "interrupt":
                 (folder / "clean.qcow2").replace(folder / "test.qcow2")
             key = exercise(arch, profile, folder, phase, secret, code, key, args.timeout)
-            audit(folder, low, high, pristine=phase == "occupied")
+            audit(folder, low, high, pristine=args.interrupt and phase != "interrupt")
+            if phase == "interrupt":
+                partial = windows_image.preserve_partial(folder)
+                protected[partial] = windows_power.digest(partial)
+            for path, original in protected.items():
+                if windows_power.digest(path) != original:
+                    raise AssertionError("A protected backing disk changed")
             if boot_order(folder, registered=not args.interrupt) != entry:
                 raise AssertionError("Original Windows boot entry was modified.")
             print("Passed", phase, flush=True)

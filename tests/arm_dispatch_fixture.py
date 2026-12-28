@@ -9,7 +9,8 @@ EVENTS = ("workflow_dispatch", "push", "pull_request")
 REFS = (("branch", "refs/heads/main"), ("branch", "refs/heads/review/check"),
         ("tag", "refs/tags/preview"), ("", "refs/pull/42/merge"))
 CPUS = ("amd64", "arm64")
-MODES = ("simulate", "upgrade", "apps", "tcg", "kvm", "pressure-kvm", "desktop-kvm", "nested-kvm")
+MODES = ("simulate", "upgrade", "apps", "tcg", "kvm", "pressure-kvm", "desktop-kvm", "nested-kvm", "kvm-hosts")
+IMAGES = ("ubuntu-22.04-arm", "ubuntu-24.04-arm", "ubuntu-26.04-arm")
 
 
 def require(ok, message):
@@ -59,6 +60,24 @@ def workflow():
         return yaml.load(source, Loader=yaml.BaseLoader)
 
 
+def device_job(doc, hosts, native_checkout, preflight, context):
+    """Require the same preflight on three fixed runners, without installing anything."""
+    require(doc["permissions"] == {"contents": "read"} and "permissions" not in hosts,
+            "Expected read-only repository access")
+    require(hosts["strategy"] == {"fail-fast": "false", "matrix": {"image": list(IMAGES)}} and
+            hosts["runs-on"] == "${{ matrix.image }}" and "needs" not in hosts,
+            "Expected independent checks of the three ARM64 Linux images")
+    checkout, test = hosts["steps"]
+    require(enabled(checkout, context) and enabled(test, context) and
+            checkout["uses"] == native_checkout["uses"] and checkout["with"] == {
+                "persist-credentials": "false", "sparse-checkout": "/tests/live_kvm.py",
+                "sparse-checkout-cone-mode": "false"}, "Unexpected preflight checkout")
+    require(test["env"] == preflight["env"] == {"BLASTO_KVM_RUNNER": "${{ runner.environment }}"} and
+            test["run"].splitlines() == ["uname -mr", preflight["run"].strip()] and
+            preflight["run"].strip() == "python3 -IS tests/live_kvm.py --hosted arm64 preflight",
+            "The manual device test must use the guest job's preflight")
+
+
 def route(doc, event, ref, cpu, mode):
     trigger = doc["on"]
     require(set(trigger) == {"workflow_dispatch"}, "Expected a manual workflow")
@@ -73,7 +92,9 @@ def route(doc, event, ref, cpu, mode):
                "inputs.guest_cpu": CPUS[cpu], "inputs.package_check": MODES[mode]}
     check = doc["jobs"]["check"]
     native = doc["jobs"]["native-arm64"]
-    require(enabled(check, context) and native["needs"] == "check" and
+    hosts = doc["jobs"]["arm64-kvm-hosts"]
+    windows = doc["jobs"]["windows-setup"]
+    require(native["needs"] == "check" and
             native["runs-on"] == "ubuntu-24.04-arm", "Unexpected native runner")
     guard, *steps, guest = check["steps"]
     require(guard["run"].strip().endswith("exit 1") and "tests/connected-core " in guest["run"],
@@ -87,6 +108,8 @@ def route(doc, event, ref, cpu, mode):
     checkout, compiler, verify, *guest_steps = native["steps"]
     require("actions/checkout@" in checkout["uses"] and "cargo " in compiler["run"] and
             'tests/arm_host.py verify "$REFERENCE"' in verify["run"], "Unexpected native job setup")
+    require("qemu-utils" in compiler["run"].split() and
+            "python3 tests/exports.py" in verify["run"].splitlines(), "Missing native disk conversion test")
     require(all(enabled(s, context) for s in (checkout, compiler, verify)), "Skipped native setup")
     # Check every guest condition even when an outer job would hide it.
     actions = ("arm64 preflight", "qemu-system-arm", "scripts/iso arm64", "arm64 desktop",
@@ -97,6 +120,18 @@ def route(doc, event, ref, cpu, mode):
     flags = tuple(enabled(s, context) for s in guest_steps)
     if ref != 0:
         require(not host_guest and not any(flags), "A guest step is enabled outside main")
+    probe = enabled(hosts, context)
+    if MODES[mode] == "kvm-hosts":
+        require(not selected and not host_guest and not enabled(windows, context),
+                "The device check must not request a build or a guest")
+        require(enabled(check, context) == enabled(guard, context) == (not probe),
+                "Expected either a refusal or device checks alone")
+        if not probe:
+            return 1
+        device_job(doc, hosts, checkout, guest_steps[0], context)
+        return 9
+    require(not probe and enabled(check, context) and enabled(windows, context),
+            "The device check changed the ordinary test jobs")
     if enabled(guard, context):
         require(not selected, "Refused test still requests a native job")
         return 1
@@ -113,6 +148,37 @@ def route(doc, event, ref, cpu, mode):
     choices = (core, pressure, desktop, nested)
     require(sum(choices) == 1, "Expected one KVM test")
     return 5 + choices.index(True)
+
+
+def windows_arm(event, ref, cpu, mode):
+    doc = workflow()
+    require(set(doc["on"]) == {"workflow_dispatch"}, "Expected a manual workflow")
+    if EVENTS[event] not in doc["on"]:
+        return 0
+    kind, name = REFS[ref]
+    context = {"github.event_name": EVENTS[event], "github.ref_type": kind, "github.ref": name,
+               "inputs.guest_cpu": CPUS[cpu], "inputs.package_check": MODES[mode]}
+    job = doc["jobs"]["windows-arm-setup"]
+    server = doc["jobs"]["windows-setup"]
+    require(job["runs-on"] == "windows-11-arm" and server["runs-on"] == "windows-2022" and
+            "needs" not in job and doc["permissions"] == {"contents": "read"} and "permissions" not in job,
+            "Unexpected Windows runners or permissions")
+    checkout, test = job["steps"]
+    require(checkout["uses"] == server["steps"][0]["uses"] and checkout["with"] == {
+        "persist-credentials": "false", "sparse-checkout-cone-mode": "false",
+        "sparse-checkout": "/windows/\n/tests/windows/\n/installer/windows_disk.py\n"
+                           "/recovery/checkpoints.py\n/branding/blasto-mark-solid-512.png\n"},
+        "Unexpected ARM64 setup test files")
+    require(test["shell"] == "powershell" and test["run"] == "tests/windows/test.ps1 -ExpectedCpu arm64" and
+            enabled(checkout, context) and enabled(test, context), "Unexpected Windows test command")
+    selected = enabled(job, context)
+    if selected:
+        require(enabled(server, context), "Keep the x86-64 comparison job")
+    return int(selected)
+
+
+def measure_hosts(event, ref, cpu):
+    return route(workflow(), event, ref, cpu, MODES.index("kvm-hosts"))
 
 
 def measure(event, ref, cpu, mode):

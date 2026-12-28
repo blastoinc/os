@@ -306,6 +306,36 @@ class Snapshot:
         ))
 
 
+def unbound_pvscsi(sysfs):
+    """Recognize an observed controller without guessing which disk it serves."""
+    def matches(path, value):
+        if path.is_symlink() or not path.is_file():
+            return False
+        with path.open("rb") as stream:
+            return stream.read(len(value) + 1) == value
+
+    pci = sysfs / "bus/pci"
+    try:
+        for link in (pci / "devices").iterdir():
+            if not link.is_symlink() or not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", link.name):
+                continue
+            node = link.resolve(strict=True)
+            if (not node.is_relative_to(sysfs / "devices") or node.name != link.name
+                    or not (node / "subsystem").is_symlink()
+                    or (node / "subsystem").resolve(strict=True) != pci
+                    or not matches(node / "vendor", b"0x15ad\n")
+                    or not matches(node / "device", b"0x07c0\n")):
+                continue
+            try:
+                # An unreadable or broken driver link is inconclusive.
+                (node / "driver").lstat()
+            except FileNotFoundError:
+                return node.is_dir()
+    except (OSError, RuntimeError):
+        pass
+    return False
+
+
 def collect(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
     if kind not in ("blank", "windows"):
         raise ValueError("Unknown installer media")
@@ -319,8 +349,12 @@ def collect(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind
     media, source = boot_device(mount, sysfs)
     disk = storage(sysfs, source, machine=vm, windows=kind == "windows")
     route = "windows" if kind == "windows" else profile
+    condition = disk.state
+    if (condition == "absent" and kind == "blank" and vm in ("vmware", "qemu", "kvm")
+            and firmware == "uefi" and media in ("optical", "usb") and unbound_pvscsi(sysfs)):
+        condition = "pvscsi"
     action = subprocess.check_output(
-        [*policy, cpu, vm, firmware, media, route, disk.state, str(disk.mib), str(disk.sector)],
+        [*policy, cpu, vm, firmware, media, route, condition, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
     physical = vm == "none"
     return Snapshot(profile, cpu, vm, firmware, media, disk,

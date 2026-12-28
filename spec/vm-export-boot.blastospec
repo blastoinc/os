@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.export-boot.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify the conversion trial uses checked bases and separate persistent overlays for two offline boots.",
   "inputs": {
-    "scenario": {"min":0,"max":24,"unit":"export-boot-case"}
+    "scenario": {"min":0,"max":27,"unit":"export-boot-case"}
   },
   "output": {"min":0,"max":2,"unit":"export-boot-result"},
   "examples": [
@@ -32,6 +32,9 @@
     {"id":"new-overlay","rule":"Keep each format in a separate firmware directory with a new overlay.","inputs":{"scenario":21},"expected":2},
     {"id":"wrong-selector","rule":"Reject unexpected names returned by the selector.","inputs":{"scenario":22},"expected":0},
     {"id":"incomplete","rule":"Refuse to skip one of the planned disk formats.","inputs":{"scenario":23},"expected":0},
-    {"id":"backing-gone","rule":"Refuse a disk whose declared backing file is missing.","inputs":{"scenario":24},"expected":0}
+    {"id":"backing-gone","rule":"Refuse a disk whose declared backing file is missing.","inputs":{"scenario":24},"expected":0},
+    {"id":"x86-host","rule":"Select download-amd64 on an x86-64 host for either guest.","inputs":{"scenario":25},"expected":1},
+    {"id":"arm-host","rule":"Select download-arm64 on an ARM64 host for either guest.","inputs":{"scenario":26},"expected":1},
+    {"id":"other-host","rule":"Stop on an unsupported build host before attempting a disk conversion.","inputs":{"scenario":27},"expected":0}
   ]
 }

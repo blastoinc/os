@@ -11,7 +11,7 @@
   },
   "output": {"min":0,"max":8,"unit":"dispatch-route"},
   "examples": [
-    {"id":"branch-arm64-simulate","rule":"Check tools on ARM64 and skip all guest work.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0},"expected":2},
+    {"id":"branch-arm64-simulate","rule":"Check tools and local disk conversions on ARM64 and skip all guest work.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0},"expected":2},
     {"id":"branch-arm64-upgrade","rule":"Refuse a guest test off main.","inputs":{"event":0,"ref":1,"cpu":1,"mode":1},"expected":1},
     {"id":"branch-arm64-apps","rule":"Refuse a guest test off main.","inputs":{"event":0,"ref":1,"cpu":1,"mode":2},"expected":1},
     {"id":"branch-arm64-tcg","rule":"Refuse a guest test off main.","inputs":{"event":0,"ref":1,"cpu":1,"mode":3},"expected":1},

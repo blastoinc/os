@@ -1,4 +1,6 @@
 """Exercise the native launcher and monitor without a host KVM device or real VM."""
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -6,7 +8,7 @@ import shutil
 import socket
 import stat
 import subprocess
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -229,6 +231,69 @@ def hosted(arch, case, *, desktop=False, nested=False, pressure=False):
             launch = [str(scripts / "measure-core-pressure.py"), arch, "--kvm"]
         assert command == prefix + ["/usr/bin/python3", "-IS"] + launch
         return 1
+
+
+def timeout(arch, scenario):
+    """Drive the live selector with synthetic bytes and a deterministic timeout."""
+    repeat, case = divmod(scenario, 21)
+    # The private suffix must appear only in the local log.
+    raw = (
+        b"", b"\xff", b"BdsDxe", b"GRUB", b"EFI stub: Booting Linux",
+        b"Booting Linux on physical CPU", b"Linux version 6", b"BLASTO_LIVE_OVERLAY",
+        b"BLASTO_CONSOLE_READY", b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE",
+        b"BLASTO_SESSION_READY", b"BLASTO_SESSION_READY\r\nBdsDxe",
+        b"x" * 65531 + b"BLASTO_CONSOLE_READY", b"BLASTO_OFFLINE_OK",
+        b"BLASTO_OFFLINE_OK", b"BLASTO_CHECK_FAILED", b"BLASTO_CHECK_FAILED",
+        b"BLASTO_SESSION_READ", b"Linux version 6",
+        b"BLASTO_LIVE_OVERLAY\nBLASTO_SESSION_READY\nBLASTO_OFFLINE_OK",
+    )[case]
+    if raw:
+        raw += b"\r\nprivate test input"
+    kvm = case != 19
+    launch = "live-kvm" if kvm else "live"
+    labels = (
+        "no serial output", "no recognized boot marker", "last marker was UEFI firmware",
+        "last marker was GRUB", "last marker was EFI stub", "last marker was Linux kernel",
+        "last marker was live overlay", "last marker was console ready", "last marker was guest report",
+        "last marker was clean base", "last marker was session ready",
+        "waiting for the QEMU monitor", "waiting for VM exit",
+        "waiting for the QEMU monitor after guest check failure", "waiting for VM exit after guest check failure",
+    )
+    with TemporaryDirectory() as tmp, TemporaryFile() as serial:
+        root = Path(tmp)
+        serial.write(raw)
+        serial.seek(0)
+        path = root / "out" / arch / (launch + ("-repeat" if repeat else "") + ".log")
+        with patch.object(boot, "ROOT", root), patch.object(boot, "checks", return_value=b"probe"), \
+                patch.object(boot.subprocess, "Popen") as launch_vm, patch.object(boot, "poweroff") as stop, \
+                patch.object(boot.selectors, "DefaultSelector") as select, redirect_stdout(StringIO()) as output:
+            proc = launch_vm.return_value
+            proc.stdout = serial
+            proc.poll.return_value = None
+            selector = select.return_value.__enter__.return_value
+            selector.select.side_effect = lambda _: case == 20 or serial.tell() < len(raw)
+            if case in (14, 16):
+                stop.side_effect = TimeoutError("private monitor input")
+            if case == 20:
+                proc.wait.side_effect = [subprocess.TimeoutExpired("private process input", 10), 0]
+            try:
+                boot.boot(arch, "live", 30, kvm=kvm, repeat=bool(repeat))
+            except TimeoutError as error:
+                note = str(error)
+            else:
+                raise AssertionError("A timeout cannot pass a boot")
+            proc.terminate.assert_called_once_with()
+            proc.wait.assert_called_with(timeout=10)
+            assert proc.wait.call_count == (2 if case == 20 else 1)
+            assert stop.call_count == int(14 <= case <= 17 or case == 20)
+            assert path.read_bytes() == raw
+            assert "private" not in note.removesuffix(str(path)) and "verified active KVM" not in output.getvalue()
+            if note == f"Timed out, see {path}":
+                return 0
+            for value, label in enumerate(labels, 1):
+                if note == f"KVM live boot {repeat + 1} of 2 timed out ({label}).":
+                    return value
+            raise AssertionError("Unexpected live timeout message")
 
 
 def measure(arch, case):

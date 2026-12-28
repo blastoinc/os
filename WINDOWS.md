@@ -83,6 +83,14 @@ Install the [build prerequisites](BUILD.md). `scripts/windows-setup` creates the
 - This file check cannot establish how unallocated space reads on a physical device or whether another volume will leave old data after a shrink. The live ISO must still read every byte of both partitions. The test cannot establish Windows startup.
 - [The live tests](spec/windows-live.blastospec) compare the actual Windows planner with Linux inspection of a synthetic disk. [The native policy](src/windows-action.blasto) checks whether the installer may inspect, format or add a boot choice.
 
+### Test the wizard on Windows 11 ARM64
+
+In the [manual workflow](.github/workflows/ci.yml), select a reviewed branch other than `main`, choose `arm64` and keep `simulate`. This runs the Windows 11 ARM64 test, the Windows Server 2022 x86-64 test and the Linux tool checks without starting a guest. The Windows 11 job also runs for that selection on `main`, where separate guest steps may run. The jobs make no kit available for download.
+
+The Windows tests use the wizard's native machine query. They stop before creating a VHDX if the machine type differs from the expected CPU or the test process is emulated. The ARM64 job also checks that the Windows client build is at least 22000. The media pairing, partition plan and Windows code all use that CPU. After detachment the Linux reader must reproduce the code for the same architecture and produce a different one for the other CPU.
+
+A pass demonstrates reservation and handoff on one temporary data disk. It leaves Windows startup, a real C: resize, the two boot choices and recovery after interruption open.
+
 ### Reproduce the offline VM exercise
 
 Build the [ordinary guest disk and live tools](BUILD.md#live-iso) for the selected CPU and profile. Install `ntfs-3g` and `python3-virt-firmware` on the Debian 13 build host. Set up a temporary directory on a filesystem with sparse-file support. This example uses Core on amd64. Use `arm64` for ARM or `desktop` to run the GTK path.
@@ -94,11 +102,25 @@ scripts/cache-boot --windows-test
 scripts/iso amd64 core --windows
 tests/windows-vm amd64 core
 tests/windows-vm amd64 core --interrupt
+
+# For the graphical interruption test, build the matching Desktop guest first.
+scripts/iso amd64 desktop --windows
+tests/windows-vm amd64 desktop --interrupt
 ```
 
 The ISO is written under `out/dual-core-amd64/`. The test generates its own sparse 256 GiB disk, NTFS volume, recovery marker, firmware variables and a Windows-path **stand-in** from Debian’s GNU EFI package. No real Windows software is present. The test starts without networking, checks the write map after each boot and discards the VM. The test program stays on the synthetic disk and never enters the ISO.
 
-The optional Core interruption check uses a separate fresh test disk. It seeds a nonzero sector in the system area to test refusal. On a clean fixture it cuts VM power while copying Debian, boots the original firmware entry and tries setup again to check for a safe refusal.
+### Interrupt setup on a virtual disk
+
+Use `--interrupt` only with the disposable fixture above. On Desktop, the test uses the graphical installer for the power cut and the terminal installer to verify refusals. Core uses the terminal throughout. Each run has five starts.
+
+1. Try setup with a nonzero sector in the reservation. Require refusal without writing to the test disk.
+2. Switch to a clean reservation. Wait for Debian copying to begin, observe at least 4 MiB of additional writes to the target, pause the VM and quit QEMU. Reject a stop after the next setup stage. Check that every changed disk cluster is inside the reservation.
+3. Keep the interrupted disk read-only. Boot the original EFI entry with a fresh writable layer on top. Require an empty write map in that layer.
+4. Retry setup. Require refusal on the partially written reservation with no additional writes.
+5. Start the original EFI entry again. Check the default boot choice, saved entry and backing files for changes. Check the original ISO again.
+
+A clean result shows that the firmware stand-in still ran. It cannot establish that Windows, its recovery tools or disk encryption would work. Closing QEMU also cannot reproduce a physical drive losing power.
 
 Before claiming Windows support, record an actual Windows installation, both boot choices, cancellation, interruption and recovery on each target. See [the outstanding test](PLAN.md).
 

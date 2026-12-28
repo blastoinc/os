@@ -8,6 +8,7 @@ import subprocess
 import installer_fixture
 import installed_metrics_fixture
 import host_samples_fixture
+import qemu_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
 import pressure_kvm_fixture
@@ -17,6 +18,7 @@ import firmware_fixture
 import cypress_fixture
 import guest_display_fixture
 import guest_physical_fixture
+import guest_pvscsi_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -81,6 +83,7 @@ import inventory_fixture
 import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
+import license_references_fixture
 import boot_inputs_fixture
 import uefi_rebuild_fixture
 import installer_files_fixture
@@ -112,6 +115,7 @@ import nested_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import windows_power_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_video_fixture
@@ -121,6 +125,7 @@ import desktop_restore_fixture
 import desktop_usb_fixture
 import desktop_efi_fixture
 import desktop_frame_fixture
+import desktop_poweroff_fixture
 import browser_fixture
 import qualification_fixture
 import blastospec_coverage_fixture
@@ -322,6 +327,9 @@ RUNNERS = {
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-pvscsi": ("os.install.pvscsi.v1", {
+        "scenario": span("guest-pvscsi-case", 41),
+    }, span("guest-pvscsi-result", 12), lambda run, v: run("guest-pvscsi", v["scenario"])),
     "install-physical-drivers": ("os.install.physical-drivers.v1", {
         "scenario": span("physical-tree", 43),
     }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
@@ -346,7 +354,7 @@ RUNNERS = {
         "scenario": span("setup-download-case", 48),
     }, span("setup-download-result", 9), lambda run, v: run("setup-download", v["scenario"])),
     "apps-services": ("os.apps.services.v1", {
-        "scenario": span("services-case", 41),
+        "scenario": span("services-case", 51),
     }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
@@ -391,11 +399,11 @@ RUNNERS = {
         "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
-        "scenario": span("export-boot-case", 24),
+        "scenario": span("export-boot-case", 27),
     }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
-        "scenario": span("export-case", 8),
-    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+        "scenario": span("export-case", 11),
+    }, span("export-result", 8), lambda run, v: run("export", v["scenario"])),
     "updates-channel": ("os.updates.channel.v1", {
         "scenario": span("channel-case", 23),
     }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
@@ -422,6 +430,15 @@ RUNNERS = {
         "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
     }, span("dispatch-route", 8), lambda run, v: run(
         "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "windows-arm-dispatch": ("os.build.windows-arm-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
+    }, span("windows-arm-job", 1), lambda run, v: run(
+        "windows-arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "arm-kvm-hosts": ("os.build.arm-kvm-hosts.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1),
+    }, span("dispatch-route", 9), lambda run, v: run("arm-kvm-hosts", v["event"], v["ref"], v["cpu"])),
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
@@ -487,6 +504,9 @@ RUNNERS = {
     "resources-live": ("os.resources.live.v1", {
         "total": KIB, "available": KIB, "disk": KIB,
     }, span("live-status", 1), live),
+    "vm-desktop-poweroff": ("os.vm.desktop-poweroff.v1", {
+        "scenario": span("desktop-poweroff-case", 27),
+    }, span("desktop-poweroff-result", 1), lambda run, v: run("desktop-poweroff", v["scenario"])),
     "vm-desktop-frame": ("os.vm.desktop-frame.v1", {
         "scenario": span("desktop-frame-case", 22),
     }, span("desktop-frame-result", 2), lambda run, v: run("desktop-frame", v["scenario"])),
@@ -610,6 +630,9 @@ RUNNERS = {
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
+    "windows-interruption": ("os.windows.interruption.v1", {
+        "scenario": span("windows-power-case", 63),
+    }, span("windows-power-result", 1), lambda run, v: run("windows-interruption", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
         "scenario": span("windows-live-case", 63),
     }, span("windows-live-result", 9), lambda run, v: run("windows-live", v["scenario"])),
@@ -618,7 +641,7 @@ RUNNERS = {
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
     }, span("decision", 9), windows_action),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 50),
+        "scenario": span("windows-setup-case", 58),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
@@ -663,6 +686,9 @@ RUNNERS = {
     "install-kvm": ("os.install.kvm.v1", {
         "scenario": span("install-kvm-case", 56),
     }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
+    "live-kvm-timeout": ("os.live.kvm-timeout.v1", {
+        "scenario": span("live-timeout-case", 41),
+    }, span("live-timeout-stage", 15), lambda run, v: run("kvm-timeout", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -714,6 +740,9 @@ RUNNERS = {
     "release-common-licenses": ("os.release.common-licenses.v1", {
         "scenario": span("common-license-case", 46),
     }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
+    "release-license-references": ("os.release.license-references.v1", {
+        "scenario": span("license-mention-case", 59),
+    }, span("license-mention-result", 8), lambda run, v: run("license-references", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
         "scenario": span("notice-review-case", 63),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
@@ -738,6 +767,9 @@ RUNNERS = {
     "resources-host-samples": ("os.resources.host-samples.v1", {
         "scenario": span("host-sample-case", 63),
     }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
+    "resources-qemu-samples": ("os.resources.qemu-samples.v1", {
+        "scenario": span("qemu-sample-case", 49),
+    }, span("qemu-sample-result", 2), lambda run, v: run("qemu-samples", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
@@ -764,6 +796,8 @@ def measure(path, target, *, launches=None):
         raise SystemExit(f"Unsupported interface for {path.name}")
 
     def run(tool, *args):
+        if tool == "desktop-poweroff":
+            return desktop_poweroff_fixture.measure(*args)
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
         if tool == "cypress":
@@ -788,6 +822,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "guest-pvscsi":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_pvscsi_fixture.measure(target, policy, *args)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)
@@ -848,6 +885,8 @@ def measure(path, target, *, launches=None):
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
             return reduced_memory_fixture.exercise(target, *args)
+        if tool == "qemu-samples":
+            return qemu_samples_fixture.measure(target, run, *args)
         if tool == "host-samples":
             return host_samples_fixture.measure(target, run, *args)
         if tool == "installed-metrics":
@@ -885,6 +924,10 @@ def measure(path, target, *, launches=None):
             return arm_host_fixture.launches(*args, target)
         if tool == "arm-dispatch":
             return arm_dispatch_fixture.measure(*args)
+        if tool == "windows-arm-dispatch":
+            return arm_dispatch_fixture.windows_arm(*args)
+        if tool == "arm-kvm-hosts":
+            return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
@@ -933,9 +976,13 @@ def measure(path, target, *, launches=None):
             return windows_kit_fixture.measure(target, *args)
         if tool == "windows-mbr":
             return windows_live_fixture.protective(target, *args)
+        if tool == "windows-interruption":
+            return windows_power_fixture.measure(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
+            if args[0] in (57, 58):
+                return windows_live_fixture.detached(target)[args[0] - 57]
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)
@@ -965,6 +1012,8 @@ def measure(path, target, *, launches=None):
             return desktop_kvm_fixture.measure(target, *args)
         if tool == "install-kvm":
             return install_kvm_fixture.measure(target, *args)
+        if tool == "kvm-timeout":
+            return kvm_fixture.timeout(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "efi-media":
@@ -1015,6 +1064,8 @@ def measure(path, target, *, launches=None):
             return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
             return common_licenses_fixture.measure(target, *args)
+        if tool == "license-references":
+            return license_references_fixture.measure(target, *args)
         if tool == "notice-review":
             return notice_review_fixture.measure(target, *args)
         if tool == "source-review":

@@ -356,6 +356,16 @@ BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -no
 
 This checks keyboard navigation, manual copy, errors, closing during refresh and the standard and Windows views with simulated devices. The separate [live guest check](tests/guest-check) opens the actual window on current Desktop images with no target disk and compares its report to `blasto-guest`. It does not use the clipboard. Core keeps the terminal command.
 
+### Check Desktop shutdown
+
+The [installation test](tests/install-vm.py) watches the Desktop serial console until QEMU exits. A guest can show a working panel and still report a graphics problem during power-off. If a Linux warning identifies the VirtIO GPU after systemd or the kernel announces power-off, the test stops. Record the guest kernel version, display adapter and phase. Recheck on a fresh disposable disk and compare a normal start with the [older kernel test](RECOVERY.md#try-an-older-kernel-on-desktop). Keep the console log private.
+
+During a recovery test on x86-64, Debian 6.12.117 reached the panel and then reported a VirtIO GPU warning on two separate disks. The same test with 6.12.122 on the first disk shut down cleanly. Start with the current kernel. If you need to compare versions, record the display type for **each** boot. A successful shutdown with a different adapter leaves the original problem open.
+
+Debian lists [an upstream change to VirtIO GPU shutdown](https://github.com/torvalds/linux/commit/183a08715af1491d381b4e22efd61578fbe05fa5) in 6.12.121. The 6.12.122 driver also skips the device reset at shutdown. We have not established that this change explains the difference between the two kernels.
+
+The [observer](tests/desktop_poweroff.py) looks for specific messages. A quiet console, a different driver or a warning that uses different wording can escape this check. Verify the display and shutdown on the intended VM product separately.
+
 ### Test Desktop input and sound
 
 Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.
@@ -432,6 +442,18 @@ Repeat for the other profile on each CPU. The test checks the ISO checksum, inst
 Each sample waits 120 seconds after the ready signal and measures CPU activity over the last ten seconds. Memory is MemTotal minus MemAvailable. `blasto-status` counts the shared Btrfs filesystem once plus EFI. The first checkpoint, user data and logs contribute to the used blocks. This differs from the uninstalled ext4 development disks. Above-target readings stay in the report.
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
+
+### Save five numbered QEMU records
+
+For a repeatable comparison with [the host measurements](#measure-a-single-machine), build the native budget tool with `scripts/build-tools` on a supported Linux host and use the following option. Choose the same CPU and edition as your standard ISO.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core --record-samples
+```
+
+The guest checks for QEMU, offline interfaces and a standard installation. The runner numbers the five starts, checks each record with the [host reader](tests/host_samples.py) and repeats the budget calculation on the build host. It keeps readings above the targets. Missing, repeated or inconsistent readings stop the run. The reduced-memory workload is a separate test. For all three measurement modes, a [VirtIO GPU warning during Desktop shutdown](tests/desktop_poweroff.py) stops the run even if QEMU exits successfully. Repeat the full run on a fresh VM after investigating the warning.
+
+The private report `out/recorded-core-amd64.json` includes the ISO digest, five readings, summaries, the count within both goals and five measurement records. Each string in `records` has nine lines. To repeat the summary, save each string as a separate text file and use the corresponding `samples` entry’s `ready_seconds` with `tests/host_samples.py` and `--host qemu`. Keep the files in order. The runner discards the rest of the console output and refuses to overwrite an earlier report. A QEMU reading cannot establish physical performance.
 
 #### Try a smaller guest after installation
 

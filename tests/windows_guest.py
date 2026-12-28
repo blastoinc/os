@@ -8,6 +8,8 @@ import socket
 import struct
 import subprocess
 
+import windows_power
+
 VM = runpy.run_path(str(Path(__file__).with_name("install-vm.py")))
 FAIL = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
 CHALLENGE = rb"(?:^|[\r\n])(INSTALL vda [0-9a-f]{8})\r?\n"
@@ -29,11 +31,11 @@ def audit(folder, low, high, *, pristine=False):
     disk = folder / "test.qcow2"
     subprocess.run(["qemu-img", "check", "-f", "qcow2", disk], check=True, stdout=subprocess.DEVNULL)
     info = json.loads(subprocess.check_output(["qemu-img", "map", "--output=json", "-f", "qcow2", disk]))
-    changed = [(r["start"], r["length"]) for r in info if r["depth"] == 0 and r["present"]]
+    changed = windows_power.written_ranges(info)
     if pristine:
         if changed:
-            raise AssertionError("An unsafe reservation received writes")
-        print("Occupied reservation and all other partitions unchanged", flush=True)
+            raise AssertionError("The observation layer received unexpected writes")
+        print("Test disk has no new writes in the observation layer", flush=True)
         return
     if any(start < low or start + size > high for start, size in changed):
         raise AssertionError("A write landed outside the Blasto reservation")
@@ -130,10 +132,10 @@ def show_desktop(console, parent, folder, phase, password):
 
 
 def exercise(arch, profile, folder, phase, password, code, key=None, timeout=3600):
+    if (arch not in ("arm64", "amd64") or profile not in ("core", "desktop") or
+            phase not in windows_power.PHASES + ("setup", "recover", "windows", "installed", "restored")):
+        raise ValueError("Choose a defined phase of the synthetic Windows test")
     parent, channel = socket.socketpair()
-    failure_test = phase in ("occupied", "interrupt", "retry", "original")
-    if failure_test and profile != "core":
-        raise ValueError("Use Core to exercise a power cut")
     live = phase in ("setup", "recover", "occupied", "interrupt", "retry")
     print(arch, phase, flush=True)
     with parent, channel, BytesIO() as private:
@@ -164,16 +166,21 @@ def exercise(arch, profile, folder, phase, password, code, key=None, timeout=360
                 console.wait(b"BLASTO_PRIVATE_READY")
                 desktop = profile == "desktop"
                 if phase == "interrupt":
-                    submit(console, password, code)
-                    console.wait(b"Copying Debian and the Blasto tools")
-                    with VM["monitor"](parent) as execute:
-                        execute({"execute": "stop"})
-                        execute({"execute": "quit"})
-                    print("Cut power during the system copy", flush=True)
+                    if desktop:
+                        VM["graphical_install"](console, parent, folder, FAIL, False, password, False,
+                                                windows_code=code, interrupt_windows=True)
+                    else:
+                        submit(console, password, code)
+                        console.wait(windows_power.COPY)
+                        with VM["monitor"](parent) as execute:
+                            windows_power.cut(execute)
                 elif phase in ("occupied", "retry"):
                     submit(console, password, code, refuse=True)
                     console.wait(rb"Dual boot refused \(preserve-existing\)")
                     unchanged(console)
+                    if desktop:
+                        VM["desktop_ready"](console, FAIL)
+                        VM["poweroff"](parent, None, proc.stdin)
                 elif phase == "setup":
                     check_consent(console, password, code)
                     if desktop:
@@ -197,6 +204,10 @@ def exercise(arch, profile, folder, phase, password, code, key=None, timeout=360
             console.wait()
             if proc.wait(timeout=30):
                 raise RuntimeError("Emulator failed")
+            if phase == "interrupt":
+                if not windows_power.interrupted(private.getvalue(), profile):
+                    raise RuntimeError("Missing or inconsistent system copy evidence")
+                print("Cut power during the system copy", flush=True)
             if password in private.getvalue():
                 raise RuntimeError("Console input was echoed")
             return key

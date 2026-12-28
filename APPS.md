@@ -59,6 +59,8 @@ blasto-install --app-and-trial-link vibe --app pulse --link command-center
 4. **Decide about the whole stack.** Stack Installer sets up Blasto Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
 5. **Finish the selected clients.** A successful Stack Installer exit enables the selected desktop downloads. No other desktop apps install. If a download fails, reopen setup and type `INSTALL APPS` to retry missing apps. No operation grants trial access.
 
+If setup asks you to review a build, run `dpkg-query -W -f='${Version} ${Architecture} ${Installed-Size}\n' node-desktop` with the package named in the message. Two builds can reuse a version. Setup checks the installed CPU, version and size of Stack Installer and the selected clients. A mismatch stops setup before provisioning or downloading clients. It never replaces a conflicting package automatically. Debian runtime libraries can receive separate security updates. These metadata checks can detect a conflict but cannot prove that installed files match. Setup verifies each downloaded archive against the catalog’s SHA-256 digest.
+
 After a service error or interruption, inspect progress in Stack Installer before retrying. A partial deployment can outlive the VM. A successful run records a digest of the chosen release metadata on the separate home volume. It prevents automatic provisioning after a client failure or OS rollback. It contains no credentials and proves neither entitlement nor service health. Restoring a system checkpoint does not reverse cloud changes.
 
 ## Delivery requirements
@@ -215,7 +217,7 @@ BLASTO_PRODUCT_TEST_CA="$PWD/out/fixture-tls-$arch/server.pem" \
 python3 tests/install-vm.py "$arch" --profile desktop --fixture-apps --timeout 4800
 ```
 
-For the graphical Docker combination, set `arch=arm64`, add `BLASTO_INCLUDE_DOCKER=1` to the Desktop build environment and append `--gui --install-docker` to the last command. Run these tests in disposable directories. The test certificate lasts two days. Keep the temporary private key and disk private. Never distribute the test ISO. The test uses a restricted QEMU adapter, verifies the exact HTTPS request sequence, declines consent, cancels the simulated installer, interrupts a client download, retries and restores the initial Btrfs checkpoint.
+For the graphical Docker combination, set `arch=arm64`, add `BLASTO_INCLUDE_DOCKER=1` to the Desktop build environment and append `--gui --install-docker` to the last command. Run these tests in disposable directories. The test certificate lasts two days. Keep the temporary private key and disk private. Never distribute the test ISO. The test uses a restricted QEMU adapter, verifies the exact HTTPS request sequence, declines consent, cancels the simulated installer, interrupts a client download and restores the initial Btrfs checkpoint. It checks that retries after the selected clients are installed make no further requests, both before and after recovery.
 
 To exercise the warning with **unsigned fixtures**, use another clean checkout. From the preceding example keep the Core build, TLS fixture, cache step and test URL. Replace the package preparation, feed, Desktop build and VM invocation with the following commands.
 

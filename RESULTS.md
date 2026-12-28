@@ -89,6 +89,20 @@ The live boots ran offline. Each runner recorded its ISO digest before the first
 
 These tests produced no public downloads. The [nested trial](#two-accelerated-desktop-boots-inside-desktop) covers x86-64 Linux. ARM64 KVM, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
 
+#### ARM64 KVM device checks on December 28
+
+On December 28, 2026 UTC, the [full Core retry](https://github.com/blastoinc/os/actions/runs/52292843503/job/161727264914) at [`635b883`](https://github.com/blastoinc/os/commit/635b883d1b4c67ba32261271ca4bc3567b476bd3) ran all 23 Blasto programs directly on an Ubuntu 24.04 ARM64 runner. The generated Rust matched the x86-64 reference. All **944 examples across 31 operations** passed. The KVM preflight then failed because `/dev/kvm` was missing. The runner skipped the media build, live boots, installation and recovery.
+
+The [device checks](https://github.com/blastoinc/os/actions/runs/52297395222) at [`77b1857`](https://github.com/blastoinc/os/commit/77b18574f8132d83840492a69426e48bbb6d9380) tested three more GitHub-hosted jobs. Each checked out the requested revision, reported `aarch64` and failed at the same device check. These jobs run the preflight alone.
+
+| GitHub runner and log | Linux kernel | `/dev/kvm` |
+| --- | --- | --- |
+| [`ubuntu-22.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735523630) | `6.8.0-1077-azure` | Missing |
+| [`ubuntu-24.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735524485) | `7.0.0-1020-azure` | Missing |
+| [`ubuntu-26.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735524347) | `7.0.0-1024-azure` | Missing |
+
+**The retry stopped before the first of seven accelerated starts.** These results cover the machines allocated to these jobs. To complete the Core trial, use a native ARM64 Linux host with KVM access for [two live boots](VM-HOST.md#verify-a-native-kvm-boot) and [five installation and recovery stages](VM-HOST.md#install-and-recover-core-with-kvm). QEMU must report KVM present and enabled on every start. Check the restored home file, temporary disk and unchanged ISO before recording a pass.
+
 #### Installing Core and restoring a checkpoint with KVM
 
 On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
@@ -165,6 +179,38 @@ We used the [Core build](https://github.com/blastoinc/os/commit/1764dfaa70eb6a79
 The last two stages used separate overlays of the same installed system with the package disk detached. The administrator gave only the test processes access to the existing KVM group. The owner stayed unprivileged and the device permissions did not change. For the two live starts we gave the outer machine two virtual CPUs and 4 GiB RAM. Each inner machine had two virtual CPUs, 2 GiB RAM, a checked ISO copy and no target disk. Both layers stayed offline.
 
 Inside Core, [the live test](https://github.com/blastoinc/os/blob/9376a4207ac8a9949cdf616a5ccb6feecdde733a/tests/boot.py) ran as `python3 -ISu tests/boot.py arm64 --profile core --live-kvm --timeout 1360`. Both launches had to confirm active KVM through QMP. Each checked the live overlay, guest report, clean base, ready session and offline state. These were direct Core launches with a local test harness. The [normal hardware test](VM-HOST.md#install-and-recover-core-with-kvm) and the separate Desktop test still need a native ARM64 host with KVM access.
+
+#### ARM64 Core recovery under software emulation
+
+**All seven inner starts passed twice. Native ARM64 KVM remains unverified.** On December 28, 2026 UTC, an x86-64 machine ran ARM64 Linux through QEMU 10.0.13 software emulation. That ARM64 kernel exposed a working KVM device to a second copy of QEMU. We used the QEMU Machine Protocol (QMP) to confirm that the inner VM had KVM enabled at every start, including the final sign-in after a Btrfs restore. We still need the [native host trial](VM-HOST.md#record-a-native-arm64-core-trial).
+
+We used the [Core 0.6.4-1 preview](docs/PREVIEW-064.md#check-the-files) with ISO SHA-256 `74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1`. The [measurements](evidence/arm64/kvm-emulated.json) identify the build, test revisions, control boots and incomplete trials.
+
+**Host setup.** Installing Core on a disposable 14 GiB VirtIO disk took 661.0 s. Adding 27 Debian packages from a read-only disk took 316.9 s including startup and shutdown. We checked the signed package index and package contents, detached the package disk and gave each trial its own writable layer over the same installation. Neither VM had a network adapter.
+
+**Controls.** With hypervisor mode (EL2) disabled on the virtual ARM64 CPU, Linux had no `/dev/kvm` and the host check refused the test. With EL2 enabled, the device belonged to `root:kvm` with mode `0660`. The ordinary account lacked access. Preflight passed after the administrator gave the test processes access to the existing KVM group.
+
+| Earlier trial | Outcome |
+| --- | --- |
+| Initial live pair | The second live log opened. The run stopped 1,504.2 s later without a complete report. We could not establish why. |
+| [Direct retry](https://github.com/blastoinc/os/commit/3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f) | The first start printed `BLASTO_LIVE_OVERLAY` but never signaled console readiness. It reached the 2,400 s limit without a KVM confirmation. |
+| [Diagnostic tests](https://github.com/blastoinc/os/pull/203) | Separate 90 s limits stopped the first and repeat paths as intended. Both diagnostics identified the correct boot number and Linux kernel marker. Neither start counted as a pass. |
+
+**Two complete trials.** The two earlier incomplete runs used single-threaded emulation. For the complete trials we started the outer system with `-machine virt,gic-version=3,virtualization=on -cpu max -accel tcg,thread=multi -smp 2 -m 4608`. We left the default VM launcher unchanged. The offline checker ran [these tests](https://github.com/blastoinc/os/tree/4652ec7432871d0e1abd06ef44aefadc9f3538db/tests) with two virtual CPUs, `-cpu host -accel kvm` and the normal time limits. Each live boot used 2 GiB RAM. The five installation and recovery stages shared a fresh 4 GiB virtual disk and used 2,560 MiB RAM per start.
+
+We then repeated the timed-out [direct commands](https://github.com/blastoinc/os/tree/3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f/tests) on a new writable layer. The only change to the direct launch script was the outer emulator's switch from `tcg,thread=single` to `tcg,thread=multi`. The ISO, parent disk, test files, commands, limits and checks were identical. The device permissions and account groups were unchanged at the end. This comparison does not establish the cause of the earlier timeout.
+
+| Inner start | Offline checker | Direct repeat | Observation |
+| --- | ---: | ---: | --- |
+| `live1` | 233.2 s | 191.3 s | The live system reached an offline session with a clean base. |
+| `live2` | 229.1 s | 228.7 s | Fresh firmware variables and the same read-only ISO produced a second clean session. |
+| `install` | 666.7 s | 617.1 s | The installer canceled once, then installed Core and created a Btrfs checkpoint. |
+| `installed` | 196.1 s | 183.2 s | The owner signed in from disk and wrote a home file and a file under `/var/tmp`. |
+| `unchanged` | 204.8 s | 208.7 s | A normal reboot preserved both files. |
+| `recover` | 268.2 s | 247.0 s | After one canceled restore, the original ISO restored the checkpoint and retained the previous root. |
+| `restored` | 206.0 s | 168.8 s | The owner signed in. The home file survived and the later system file was gone. |
+
+Each interval includes startup, guest checks and shutdown. We rechecked the original ISO, the backing disks and both disposable test disks. Timings include software emulation and cannot predict performance on a physical ARM64 machine.
 
 #### Earlier host checks
 
@@ -637,6 +683,19 @@ The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) b
 | VMware PVSCSI | Read | **Unavailable** |
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
+
+### VM Check with a PVSCSI controller
+
+On December 28 we booted both original [0.6.4-1 Core ISOs](docs/PREVIEW-064.md#check-the-files) and repeated the test on temporary copies. Each guest had no network and one read-only 4 GiB virtual disk behind an emulated VMware PVSCSI controller. The temporary copies used the [updated reporter](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/installer/guest_report.py) and the program built from the [updated Blasto policy](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/src/guest-check.blasto). We checked the kernel, root filesystem and every other startup file against the original.
+
+| Guest | PCI driver | Original VM Check | Updated VM Check |
+| --- | --- | --- | --- |
+| ARM64 | None bound | No virtual disk detected. Check the controller and disk attachment. | No disk detected. A VMware PVSCSI controller has no driver attached. Try NVMe in a new VM. |
+| x86-64 | `vmw_pvscsi` | Attach a writable virtual disk. | Attach a writable virtual disk. |
+
+On ARM64, the controller was visible but the disk was absent in both runs. The additional advice does not establish which disk is connected. On x86-64, both runs identified the disk size, 512-byte logical sectors and the read-only flag. The virtual disks remained read-only with no blocks allocated. We did not attempt installation.
+
+For [a new VM](INSTALL.md#prepare-a-virtual-machine), start with a blank NVMe disk if the VM product offers it. Check the disk again before installing. These four boots used QEMU software emulation. [Fusion and Workstation](docs/VM-TRIALS.md) need separate installations.
 
 ### Seven disks and two SCSI optical drives
 

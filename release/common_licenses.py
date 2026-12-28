@@ -6,7 +6,6 @@ import json
 import lzma
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tarfile
@@ -17,12 +16,12 @@ sys.path.insert(0, str(ROOT / "release"))
 import inventory as inv
 from inventory import require
 import iso_review
+import license_references
+from license_references import COMMON, NAME
 import preview
 import source_archive
 import source_review as review
 
-COMMON = "/usr/share/common-licenses"
-NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9+._-]{0,95}")
 LIMIT = 1024 ** 2
 HEADER = "image\tversion\tpackage_sha256\tfilename\talias_of\tbytes\ttext_sha256"
 
@@ -95,12 +94,13 @@ def check_image(image, texts, links):
         require(kind == "symlink" and value == target, f"Wrong ISO license alias {name}")
 
 
-def compare(inputs, binaries, images, cache, candidate):
+def compare(inputs, binaries, images, cache, candidate, *, references=False):
     candidate.mkdir()
     directory = candidate / "texts"
     directory.mkdir()
     rows = [HEADER]
     reports = {}
+    by_image = {}
     for label, identity in sorted(inputs["images"].items()):
         kind = "container" if label.startswith("cli-") else "disk"
         key = label, kind, "base-files"
@@ -120,9 +120,11 @@ def compare(inputs, binaries, images, cache, candidate):
             with iso_review.opened(path, sha, label, packages) as (image, _):
                 check_image(image, texts, links)
             details["iso_sha256"] = sha
+        by_image[label] = {}
         for name in sorted(texts.keys() | links.keys()):
             body = texts[links.get(name, name)]
             digest = inv.sha(body)
+            by_image[label][name] = links.get(name, ""), digest
             (directory / (digest + ".txt")).write_bytes(body)
             rows.append("\t".join((label, package.version, checksum, name, links.get(name, ""), str(len(body)), digest)))
         reports[label] = details
@@ -131,11 +133,13 @@ def compare(inputs, binaries, images, cache, candidate):
     summary = {"format": 1, "indexes": inputs["indexes"], "images": reports, "records": len(rows) - 1,
                "unique_texts": len(list(directory.iterdir())), "table_sha256": inv.sha(table),
                "qualification": "review required"}
+    if references:
+        summary["references"] = license_references.write(candidate, binaries, by_image)
     (candidate / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     return summary
 
 
-def build(folders, indexes, cache, args, output):
+def build(folders, indexes, cache, args, output, *, references=False):
     require(indexes and cache.is_dir() and cache.resolve() == cache, "Use signed indexes and a local package cache")
     require(output.parent.resolve() == output.parent and output.name not in ("", ".", "..") and
             not os.path.lexists(output) and not output.is_relative_to(cache), "Use a new, separate report directory")
@@ -146,7 +150,7 @@ def build(folders, indexes, cache, args, output):
     images = iso_review.media(inputs["images"], args)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         candidate = Path(tmp) / "report"
-        summary = compare(inputs, binaries, images, cache, candidate)
+        summary = compare(inputs, binaries, images, cache, candidate, references=references)
         source_archive.publish(candidate, output)
     return summary
 
@@ -159,14 +163,21 @@ def main():
     parser.add_argument("--iso", nargs=2, metavar=("PATH", "SHA256"), action="append", default=[],
                         help="Standard ISO and its known checksum, once per Core or Desktop build")
     parser.add_argument("--output", required=True, type=Path, help="New local report directory")
+    parser.add_argument("--references", action="store_true",
+                        help="Record common-licenses mentions in each saved package notice for human review")
     args = parser.parse_args()
     if not os.geteuid():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     result = build([p.absolute() for p in args.inventory], args.indexes, args.cache.absolute(),
-                   args.iso, args.output.absolute())
+                   args.iso, args.output.absolute(), references=args.references)
     print(f"Compared {result['records']} common license names across {len(result['images'])} images. "
           f"Preserved {result['unique_texts']} distinct texts. Distribution review required.")
+    if args.references:
+        refs = result["references"]
+        stats = refs["by_status"]
+        print(f"Found {refs['occurrences']} mentions across {refs['records_checked']} package records. "
+              f"Review {stats.get('unlisted', 0)} unlisted names and {stats.get('inspect', 0)} other mentions first.")
 
 
 if __name__ == "__main__":

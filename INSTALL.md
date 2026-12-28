@@ -52,6 +52,7 @@ The table below applies to **standard media for a fresh installation**.
 | Observation | What to check |
 | --- | --- |
 | No disk | Shut down and check that a controller and a new virtual disk are connected. Try NVMe for ARM64 if available. |
+| PVSCSI controller without a driver | Shut down the VM. Try a fresh VM with a new blank NVMe disk and run VM Check again. The message means Linux saw the VMware PVSCSI controller without a driver attached and found no target disk. It cannot tell which disk is connected to the controller. The [ARM64 test kernel](RESULTS.md#guest-storage-controllers) lacks this driver. |
 | Multiple disks or removable storage | Shut down, detach extra disks and boot from the read-only virtual optical drive. |
 | 4,096-byte logical sectors | Use another blank VM disk with 512-byte logical sectors. A disk with 4,096-byte physical sectors may still have 512-byte logical sectors. |
 | Partitions found | Keep the disk intact. For a fresh installation use a new disk. See [recovery](#restore-a-checkpoint) for an existing Blasto system. |

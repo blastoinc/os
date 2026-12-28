@@ -76,6 +76,35 @@ def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False, 
         desktop_console.flush()
 
 
+def kvm_timeout(data, repeat, monitor_started, done, failed):
+    """Report observed progress without including guest text in the exception."""
+    if monitor_started:
+        detail = "waiting for VM exit" if done else "waiting for the QEMU monitor"
+        if failed:
+            detail += " after guest check failure"
+    else:
+        detail = "no recognized boot marker" if data else "no serial output"
+        # A guest may restart. Use the last marker seen, even if it belongs
+        # to an earlier phase. These clues never satisfy a guest or QMP check.
+        latest = -1
+        for marker, label in (
+            (b"BdsDxe", "UEFI firmware"),
+            (b"GRUB", "GRUB"),
+            (b"EFI stub:", "EFI stub"),
+            (b"Booting Linux on physical CPU", "Linux kernel"),
+            (b"Linux version ", "Linux kernel"),
+            (b"BLASTO_LIVE_OVERLAY", "live overlay"),
+            (b"BLASTO_CONSOLE_READY", "console ready"),
+            (b"BLASTO_GUEST_REPORT_OK", "guest report"),
+            (b"BLASTO_CLEAN_BASE", "clean base"),
+            (b"BLASTO_SESSION_READY", "session ready"),
+        ):
+            offset = data.rfind(marker)
+            if offset > latest:
+                latest, detail = offset, "last marker was " + label
+    return f"KVM live boot {2 if repeat else 1} of 2 timed out ({detail})."
+
+
 def removable_boot(data):
     # A login shell may send a carriage return after resetting terminal
     # modes just before the first line printed by the guest check.
@@ -153,7 +182,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
         )
         child.close()
         print(f"{arch} {mode} started, see {path}", flush=True)
-        sent = done = failed = False
+        sent = done = failed = monitor_started = False
         ready = None
         data = bytearray()
         try:
@@ -185,6 +214,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         failed = b"BLASTO_CHECK_FAILED" in data
                         if not done and (failed or b"BLASTO_OFFLINE_OK" in data):
                             desktop = profile == "desktop"
+                            monitor_started = True
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
                                      proc.stdin if desktop and not failed else None, require_kvm=kvm,
                                      check_stick=flash is not None)
@@ -206,6 +236,10 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 raise RuntimeError(f"Live overlay missing, see {path}")
             if proc.wait(timeout=10) or not done or failed or (mode != "provision" and ready is None):
                 raise RuntimeError(f"{arch} {mode} failed, see {path}")
+        except (TimeoutError, subprocess.TimeoutExpired):
+            if not kvm:
+                raise
+            raise TimeoutError(kvm_timeout(data, repeat, monitor_started, done, failed)) from None
         finally:
             if proc.poll() is None:
                 proc.terminate()

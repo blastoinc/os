@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "operation": "os.vm.desktop-poweroff.v1",
+  "revision": 1,
+  "purpose": "Stop the Desktop installation test on a Linux VirtIO GPU warning during power-off.",
+  "inputs": {
+    "scenario": {"min":0,"max":27,"unit":"desktop-poweroff-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"desktop-poweroff-result"},
+  "examples": [
+    {"id":"quiet","rule":"Keep a quiet shutdown eligible for the remaining checks.","inputs":{"scenario":0},"expected":1},
+    {"id":"systemd","rule":"Allow an ordinary systemd power-off.","inputs":{"scenario":1},"expected":1},
+    {"id":"kernel","rule":"Allow an ordinary kernel power-off.","inputs":{"scenario":2},"expected":1},
+    {"id":"observed","rule":"Stop on a VirtIO GPU warning after the systemd message.","inputs":{"scenario":3},"expected":0},
+    {"id":"earlier","rule":"Leave warnings before the final power-off message to other checks.","inputs":{"scenario":4},"expected":1},
+    {"id":"other-driver","rule":"Do not treat an unrelated driver as the VirtIO GPU.","inputs":{"scenario":5},"expected":1},
+    {"id":"next-line","rule":"A driver on a different line does not identify the warning.","inputs":{"scenario":6},"expected":1},
+    {"id":"carriage-return","rule":"A carriage return also separates messages.","inputs":{"scenario":7},"expected":1},
+    {"id":"built-in","rule":"Recognize the VirtIO GPU driver source directory without a module tag.","inputs":{"scenario":8},"expected":0},
+    {"id":"module","rule":"Recognize the module tag without a source directory.","inputs":{"scenario":9},"expected":0},
+    {"id":"routine","rule":"Do not reject an ordinary VirtIO GPU message.","inputs":{"scenario":10},"expected":1},
+    {"id":"all-splits","rule":"Catch the warning at every possible boundary between two console reads.","inputs":{"scenario":11},"expected":0},
+    {"id":"one-byte","rule":"Catch a kernel shutdown and warning received a byte at a time.","inputs":{"scenario":12},"expected":0},
+    {"id":"large-output","rule":"Retain the shutdown state past a long stream of other messages.","inputs":{"scenario":13},"expected":0},
+    {"id":"boundary","rule":"Recognize the driver after 512 bytes of warning detail.","inputs":{"scenario":14},"expected":0},
+    {"id":"overlong","rule":"Do not search beyond the 512-byte detail window.","inputs":{"scenario":15},"expected":1},
+    {"id":"not-a-module","rule":"A module name with a suffix must not match.","inputs":{"scenario":16},"expected":1},
+    {"id":"concatenated","rule":"Catch the next warning even with two power-off messages in one read.","inputs":{"scenario":17},"expected":0},
+    {"id":"fresh-guest","rule":"Do not carry the first guest’s power-off state into a second guest.","inputs":{"scenario":18},"expected":1},
+    {"id":"desktop-exit","rule":"Let a Desktop console drain cleanly to end of file.","inputs":{"scenario":19},"expected":1},
+    {"id":"desktop-warning","rule":"Reject a warning even if the emulator exits successfully.","inputs":{"scenario":20},"expected":0},
+    {"id":"already-buffered","rule":"Inspect the warning buffered after the final guest readiness marker.","inputs":{"scenario":21},"expected":0},
+    {"id":"partial-marker","rule":"Keep a partial systemd message across the last guest wait.","inputs":{"scenario":22},"expected":0},
+    {"id":"core","rule":"Leave the Core path unchanged.","inputs":{"scenario":23},"expected":1},
+    {"id":"pre-shutdown","rule":"Do not apply the final wait check while looking for another prompt.","inputs":{"scenario":24},"expected":1},
+    {"id":"partial-warning","rule":"Keep a partial warning across the last guest wait.","inputs":{"scenario":25},"expected":0},
+    {"id":"panic","rule":"Keep rejecting a kernel panic.","inputs":{"scenario":26},"expected":0},
+    {"id":"guest-failure","rule":"Keep rejecting a failed guest test.","inputs":{"scenario":27},"expected":0}
+  ]
+}
