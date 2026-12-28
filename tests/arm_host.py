@@ -31,6 +31,7 @@ POLICIES = {
     "install-guest-window": ("guest-check",),
     "install-guest-windows": ("guest-check",),
     "install-physical-drivers": ("guest-check",),
+    "install-pvscsi": ("guest-check",),
     "install-target": ("plan-fixture",),
     "kernel-menu": ("kernel-action",),
     "recovery-checkpoint": ("snapshot",),
