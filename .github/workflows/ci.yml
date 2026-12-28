@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       guest_cpu:
-        description: Use arm64 with simulate for a native tool check on a review branch. Guest tests require main.
+        description: Use arm64 with simulate on a review branch for native Linux tools and Windows 11 ARM64 setup checks. Guest tests require main.
         required: true
         type: choice
         options: [amd64, arm64]
@@ -42,6 +42,27 @@ jobs:
         run: |
           uname -mr
           python3 -IS tests/live_kvm.py --hosted arm64 preflight
+
+  windows-arm-setup:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'arm64' && inputs.package_check == 'simulate'
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /windows/
+            /tests/windows/
+            /installer/windows_disk.py
+            /recovery/checkpoints.py
+            /branding/blasto-mark-solid-512.png
+          sparse-checkout-cone-mode: false
+      - name: Check ARM64 media pairing and the disposable VHDX on Windows 11
+        shell: powershell
+        run: tests/windows/test.ps1 -ExpectedCpu arm64
 
   windows-setup:
     if: inputs.package_check != 'kvm-hosts'

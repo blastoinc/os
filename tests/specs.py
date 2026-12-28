@@ -414,6 +414,11 @@ RUNNERS = {
         "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
     }, span("dispatch-route", 8), lambda run, v: run(
         "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "windows-arm-dispatch": ("os.build.windows-arm-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
+    }, span("windows-arm-job", 1), lambda run, v: run(
+        "windows-arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
     "arm-kvm-hosts": ("os.build.arm-kvm-hosts.v1", {
         "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
         "cpu": span("dispatch-cpu", 1),
@@ -620,7 +625,7 @@ RUNNERS = {
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
     }, span("decision", 9), windows_action),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 50),
+        "scenario": span("windows-setup-case", 58),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
@@ -890,6 +895,8 @@ def measure(path, target, *, launches=None):
             return arm_host_fixture.launches(*args, target)
         if tool == "arm-dispatch":
             return arm_dispatch_fixture.measure(*args)
+        if tool == "windows-arm-dispatch":
+            return arm_dispatch_fixture.windows_arm(*args)
         if tool == "arm-kvm-hosts":
             return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":
@@ -945,6 +952,8 @@ def measure(path, target, *, launches=None):
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
+            if args[0] in (57, 58):
+                return windows_live_fixture.detached(target)[args[0] - 57]
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)

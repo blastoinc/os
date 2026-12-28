@@ -83,6 +83,14 @@ Install the [build prerequisites](BUILD.md). `scripts/windows-setup` creates the
 - This file check cannot establish how unallocated space reads on a physical device or whether another volume will leave old data after a shrink. The live ISO must still read every byte of both partitions. The test cannot establish Windows startup.
 - [The live tests](spec/windows-live.blastospec) compare the actual Windows planner with Linux inspection of a synthetic disk. [The native policy](src/windows-action.blasto) checks whether the installer may inspect, format or add a boot choice.
 
+### Test the wizard on Windows 11 ARM64
+
+In the [manual workflow](.github/workflows/ci.yml), select a reviewed branch other than `main`, choose `arm64` and keep `simulate`. This runs the Windows 11 ARM64 test, the Windows Server 2022 x86-64 test and the Linux tool checks without starting a guest. The Windows 11 job also runs for that selection on `main`, where separate guest steps may run. The jobs make no kit available for download.
+
+The Windows tests use the wizard's native machine query. They stop before creating a VHDX if the machine type differs from the expected CPU or the test process is emulated. The ARM64 job also checks that the Windows client build is at least 22000. The media pairing, partition plan and Windows code all use that CPU. After detachment the Linux reader must reproduce the code for the same architecture and produce a different one for the other CPU.
+
+A pass demonstrates reservation and handoff on one temporary data disk. It leaves Windows startup, a real C: resize, the two boot choices and recovery after interruption open.
+
 ### Reproduce the offline VM exercise
 
 Build the [ordinary guest disk and live tools](BUILD.md#live-iso) for the selected CPU and profile. Install `ntfs-3g` and `python3-virt-firmware` on the Debian 13 build host. Set up a temporary directory on a filesystem with sparse-file support. This example uses Core on amd64. Use `arm64` for ARM or `desktop` to run the GTK path.

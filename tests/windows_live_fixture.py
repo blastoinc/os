@@ -6,12 +6,14 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 from tempfile import TemporaryDirectory, TemporaryFile
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID
 
+import reserved_bytes_fixture
 import windows_fixture
 import windows_image
 
@@ -271,6 +273,25 @@ def desktop_monitor(case):
     assert [m["execute"] for m in requests] == ["qmp_capabilities"] + ["input-send-event"] * keys + ["screendump"]
     assert sent[-1] == b"DISPLAY=:0 lxqt-leave --shutdown"
     return 9
+
+
+@lru_cache(maxsize=2)
+def detached(arch):
+    """Read a C# plan from a converted disk using each CPU, keeping everything else fixed."""
+    guid, size, parts, code = windows(arch)
+    with TemporaryDirectory() as folder:
+        source = Path(folder) / "test.raw"
+        target = Path(folder) / "test.vhdx"
+        with source.open("xb") as disk:
+            disk.truncate(size)
+            windows_image.table(disk.fileno(), guid, size, parts, windows_span=True)
+            windows_image.boot_record(disk.fileno(), parts)
+        subprocess.run(["qemu-img", "convert", "-f", "raw", "-O", "vhdx", "-o",
+                        "subformat=dynamic,block_size=1048576", source, target], check=True, timeout=90)
+        with target.open("rb") as stream:
+            reader = reserved_bytes_fixture.Detached(stream)
+            other = "amd64" if arch == "arm64" else "arm64"
+            return tuple(6 if reader.inspect(cpu).code == code else 0 for cpu in (arch, other))
 
 
 def measure(arch, case):
