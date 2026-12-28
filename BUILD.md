@@ -225,7 +225,7 @@ scripts/cache-boot --secure-test
 python3 tests/secure_live.py amd64 core ORIGINAL_ISO_SHA256
 ```
 
-The [media check](tests/secure_media.py) validates the standard optical layout and installer. It makes a new virtual DVD with the same five GRUB commands, checks all three live files again and removes the temporary image after the test. Each start uses a fresh copy of the enrolled variables and an isolated guest without a network adapter. The [guest probe](tests/secure-check) checks the CPU, optical device, SecureBoot enabled, SetupMode off and kernel integrity lockdown. The ordinary live checks still have to pass.
+The [media check](tests/secure_media.py) validates the standard optical layout and installer. It makes a new virtual DVD with the matching GRUB configuration, checks all three live files again and removes the temporary image after the test. Each start uses a fresh copy of the enrolled variables and an isolated guest without a network adapter. The [guest probe](tests/secure-check) checks the CPU, optical device, SecureBoot enabled, SetupMode off and kernel integrity lockdown. The ordinary live checks still have to pass.
 
 Keep `live-secure.log` and `live-secure-repeat.log` in the build folder private. Move both logs and any matching Desktop `.ppm` captures aside before repeating the test. Record the firmware versions, printed digests and ISO hash with your results.
 
