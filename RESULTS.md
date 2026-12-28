@@ -89,6 +89,20 @@ The live boots ran offline. Each runner recorded its ISO digest before the first
 
 These tests produced no public downloads. The [nested trial](#two-accelerated-desktop-boots-inside-desktop) covers x86-64 Linux. ARM64 KVM, physical machines and commercial hypervisors still need separate evidence. See the [native host guide](VM-HOST.md#verify-a-native-kvm-boot) to repeat the checks.
 
+#### ARM64 KVM device checks on December 28
+
+On December 28, 2026 UTC, the [full Core retry](https://github.com/blastoinc/os/actions/runs/52292843503/job/161727264914) at [`635b883`](https://github.com/blastoinc/os/commit/635b883d1b4c67ba32261271ca4bc3567b476bd3) ran all 23 Blasto programs directly on an Ubuntu 24.04 ARM64 runner. The generated Rust matched the x86-64 reference. All **944 examples across 31 operations** passed. The KVM preflight then failed because `/dev/kvm` was missing. The runner skipped the media build, live boots, installation and recovery.
+
+The [device checks](https://github.com/blastoinc/os/actions/runs/52297395222) at [`77b1857`](https://github.com/blastoinc/os/commit/77b18574f8132d83840492a69426e48bbb6d9380) tested three more GitHub-hosted jobs. Each checked out the requested revision, reported `aarch64` and failed at the same device check. These jobs run the preflight alone.
+
+| GitHub runner and log | Linux kernel | `/dev/kvm` |
+| --- | --- | --- |
+| [`ubuntu-22.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735523630) | `6.8.0-1077-azure` | Missing |
+| [`ubuntu-24.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735524485) | `7.0.0-1020-azure` | Missing |
+| [`ubuntu-26.04-arm`](https://github.com/blastoinc/os/actions/runs/52297395222/job/161735524347) | `7.0.0-1024-azure` | Missing |
+
+**The retry stopped before the first of seven accelerated starts.** These results cover the machines allocated to these jobs. To complete the Core trial, use a native ARM64 Linux host with KVM access for [two live boots](VM-HOST.md#verify-a-native-kvm-boot) and [five installation and recovery stages](VM-HOST.md#install-and-recover-core-with-kvm). QEMU must report KVM present and enabled on every start. Check the restored home file, temporary disk and unchanged ISO before recording a pass.
+
 #### Installing Core and restoring a checkpoint with KVM
 
 On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
