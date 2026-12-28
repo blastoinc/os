@@ -37,16 +37,21 @@ def location(suite, package, filenames):
     return review.MIRROR + review.ARCHIVES[suite] + "/" + path
 
 
+def verified_notice(folder, notice, name):
+    require(review.SHA.fullmatch(notice), f"Missing notice digest for {name}")
+    root = folder.absolute() / "notices"
+    require(root.resolve() == root, "Use an ordinary inventory notice directory")
+    body = review.ordinary(root / (notice + ".txt"), LIMIT).read_bytes()
+    require(inv.sha(body) == notice, f"Changed inventory notice for {name}")
+    return body
+
+
 def plan(binaries):
     """Validate every inventory copy and every signed path before starting any transfer."""
     todo = {}
     for entry, (cpu, package, _) in sorted(binaries.entries.items()):
         folder, notice = binaries.notices[entry]
-        require(review.SHA.fullmatch(notice), f"Missing notice digest for {package.name}")
-        root = folder.absolute() / "notices"
-        require(root.resolve() == root, "Use an ordinary inventory notice directory")
-        body = review.ordinary(root / (notice + ".txt"), LIMIT).read_bytes()
-        require(inv.sha(body) == notice, f"Changed inventory notice for {package.name}")
+        verified_notice(folder, notice, package.name)
         if package.name == "blasto-hw":
             continue
         key = package.name, package.version, package.arch
