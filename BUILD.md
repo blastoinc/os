@@ -244,6 +244,27 @@ Seconds include startup, guest checks and shutdown under QEMU 10.0.13 software e
 | Desktop x86-64 | 118.6 | 120.8 |
 | Desktop ARM64 | 197.0 | 214.7 |
 
+### Install and restore with enrolled firmware
+
+The [installation trial](tests/secure_install.py) exercises a separate, temporary DVD and a blank NVMe disk. **Do not use this to install a permanent system.** Both test files, all firmware variable changes and the guest logs are discarded at the end of the trial. Nothing is uploaded.
+
+Use the unprivileged Debian 13 account and enrolled QEMU firmware from the [live test](#test-debian-boot-files-with-secure-boot). Build a fresh standard ISO from the checkout under test. Keep the matching native programs in `out/`. Older preview ISOs and Windows kits have different installers and will be refused. Allow space in `out/` for the temporary media and a growing sparse disk with a virtual capacity of 4 GiB for Core or 24 GiB for Desktop. The test accepts no disk argument. Keep the host firmware settings unchanged.
+
+```sh
+scripts/cache-boot --secure-test
+python3 tests/secure_install.py amd64 core ORIGINAL_ISO_SHA256
+```
+
+Supply the original SHA-256 from an independent build record. Use `arm64` for ARM64 or `desktop` for graphical setup. Record the firmware version, printed hashes, build commit and all five stage timings. A failure needs a clean repeat after investigation.
+
+1. The host compares the installer in the original initramfs with a fresh stage of the same sources. It verifies Debian package hashes, extracts the signed optical and disk versions of GRUB separately and checks both disk programs against [pinned hashes](installer/debian_efi.py).
+2. GRUB loads the original live files and [a separate archive](tests/secure_stage.py) containing just one directory and the two disk programs. The test boot option and directory must agree. The installer checks for a blank target, QEMU, no external network interface, enrolled Secure Boot and kernel integrity lockdown before partitioning. The usual controller checks still apply. There is no option for Windows setup or single-file EFI repair on this disc.
+3. Cancel, verify the same preview without disk writes and install offline. The installer verifies the read-only Btrfs checkpoint before publishing the root configuration, disk GRUB and finally shim on the EFI partition.
+4. Start twice from the disk alone, restore the checkpoint from the temporary DVD and start once more without the DVD. The [guest probe](tests/secure-disk-check) checks the actual boot state every time. On disk boots it verifies the EFI partition, both executable hashes and the configuration pointing at the active Btrfs system.
+5. Require the final disk consistency check. Keep any diagnostic copies private.
+
+This tests a specific Debian executable chain on emulated firmware. The ISO, GRUB configuration, initramfs and root filesystem still depend on trusted build records. A public release needs a verified distribution and update process, recovery tests and physical firmware coverage. The regular ISO builder includes neither the extra archive nor the test option.
+
 ### Try a writable USB copy
 
 To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.

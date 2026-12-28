@@ -85,6 +85,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Encrypted home recovery](recovery-encrypted-home.blastospec) | Preserve and verify the mandatory separate home volume | Exercise checkpoint, recovery and active mount validation |
 | [Virtual disk installation](install-action.blastospec) | Confirm and inspect a single eligible disk | Decision from the shared native installer program |
 | [Installer](install-target.blastospec) | Preview one proposed system disk | Message from the same Blasto planner with synthetic observations |
+| [EFI supplement](install-enrolled-media.blastospec) | Validate the separate trial archive and configuration | Matches or refuses |
+| [Enrolled installation](install-secure-boot.blastospec) | Inspect trial commands, guest probe and serial evidence | Matches or refuses |
 | [Debian EFI pair](install-debian-efi.blastospec) | Validate disk boot files for an offline QEMU trial | Accept or refuse before partitioning |
 | [First checkpoint and startup](install-activation.blastospec) | Prepare and verify the system before writing EFI files | Contents and publication order |
 | [EFI recovery](efi-recovery.blastospec) | Identify a missing loader on an offline VM and check consent | Native decision, boot file checks and publication without replacement |
@@ -450,6 +452,8 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 [os.vm.debian-mirror.v1](debian-mirror.blastospec) tests [archive preparation](../tests/guest_mirror.py) and the [reader](../tests/mirror_http.py). The [fixture](../tests/mirror_fixture.py) substitutes the signature verifier on generated documents. Cases 0–17 cover admission of the three suites and one package. Cases 18–27 cover the exact file list and responses. Outputs 0–4 mean rejected preparation, ready, rejected request, delivered package and delivered metadata. Test the real signatures with the [installed guest procedure](../INSTALL.md#test-a-local-debian-mirror).
 
 ### First checkpoint and startup
+
+[os.install.enrolled-media.v1](install-enrolled-media.blastospec) revision 1 uses a [small archive fixture](../tests/secure_stage_fixture.py) with synthetic program bytes. It exercises the extra archive, live GRUB command changes and disk loader selection. [os.install.secure-boot.v1](install-secure-boot.blastospec) revision 1 uses [captured launch commands and example transcripts](../tests/secure_install_fixture.py) to check boot order, isolation, the guest probe and evidence from all five starts. Each returns 1 for a match and 0 for refusal or mismatch. Run the [installation trial](../BUILD.md#install-and-restore-with-enrolled-firmware) to observe actual firmware and disk behavior.
 
 [os.install.debian-efi.v1](install-debian-efi.blastospec) revision 1 checks the [disk programs](../installer/debian_efi.py) for the isolated installation test. The [fixture](../tests/debian_efi_fixture.py) substitutes its own firmware values and known program bytes in a temporary folder. It checks both CPU choices, missing or changed files, firmware setup mode, kernel lockdown, isolation, Windows and single-file repair refusals. A pass does not establish trust in a firmware implementation or any download.
 
