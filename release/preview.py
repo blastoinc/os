@@ -156,7 +156,8 @@ def check_initrd(names, profile, *, windows=False, kind=None):
             "Unexpected VM check menu entry for this edition")
 
 
-def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None):
+def payload(iso, arch, profile, scratch, *, windows=False, expected_loader=None):
+    """Check the optical layout, loader and installer before opening the root filesystem."""
     require(iso.is_file() and not iso.is_symlink(), "Inspect a staged ISO file")
     # A tempfile under /dev/shm is a regular file. Explicitly select file
     # input so xorriso does not treat the path as an optical drive address.
@@ -178,7 +179,11 @@ def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None)
     kind = capture("cpio", "-i", "--to-stdout", "--quiet", TARGET, stdin=initrd) if TARGET in names else None
     check_initrd(names, profile, windows=windows, kind=kind)
     verify_common_apps(initrd, arch, profile)
-    del initrd
+    return media
+
+
+def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None):
+    media = payload(iso, arch, profile, scratch, windows=windows, expected_loader=expected_loader)
     root = scratch / "base"
     squash = media / "system.squashfs"
     capture("unsquashfs", "-no-progress", "-processors", "2", "-d", root, squash)
