@@ -10,8 +10,19 @@ efi_byte() {
 test "$(efi_byte SecureBoot)" = 1
 test "$(efi_byte SetupMode)" = 0
 test "$(cat /sys/kernel/security/lockdown)" = 'none [integrity] confidentiality'
-test "$(cat /sys/block/sr0/ro)" = 1
-test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sr0
+case "$media" in
+    default)
+        test "$(cat /sys/block/sr0/ro)" = 1
+        test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sr0
+        ;;
+    usb-copy)
+        # guest-check also verifies the USB bus, read-only mount and installer refusal.
+        test "$(cat /sys/block/sda/ro)" = 0
+        test "$(cat /sys/block/sda/removable)" = 1
+        test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
+        ;;
+    *) exit 1 ;;
+esac
 test "$(ls /sys/class/net)" = lo
 case "$arch:$(uname -m)" in
     amd64:x86_64|arm64:aarch64) ;;

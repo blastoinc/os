@@ -229,6 +229,22 @@ Keep `live-secure.log` and `live-secure-repeat.log` in the build folder private.
 
 The chain covers specific EFI programs and the Debian kernel. The test generates the GRUB configuration from the checkout. Trust in the initramfs and live system depends on the original ISO hash. Public signing, installed startup, updates, recovery and physical firmware still require separate checks. Never use the temporary DVD for installation or distribution.
 
+#### Try Secure Boot from writable USB storage
+
+After [caching the Debian boot files](#test-debian-boot-files-with-secure-boot), run the USB test against the same standard ISO. Substitute the architecture, edition and original ISO digest. Allow another 4 GiB of temporary space.
+
+```sh
+python3 tests/secure_live.py arm64 desktop ORIGINAL_ISO_SHA256 --usb-copy
+```
+
+The test copies the temporary image with Debian’s signed EFI programs onto a 4 GiB virtual stick. Each of two cold starts gets fresh enrolled firmware variables. The VM has no optical drive, second disk or network adapter. The test accepts no device name and never attaches a host USB drive.
+
+The guest must report Secure Boot and kernel integrity lockdown. It mounts the live filesystem read-only even though the virtual stick is writable. VM Check reports `Boot | uefi | other` because the installer requires a read-only source. The test runs only the preview and requires it to refuse setup.
+
+QEMU must report reads and zero write or discard attempts at the check before shutdown. After each shutdown the host verifies the entire virtual stick, including the zero padding, both ISO files and the original firmware. Keep the `live-secure-usb` and `live-secure-usb-repeat` logs and any screen captures private. Move them aside before another run.
+
+This test leaves the original ISO unsigned. A pass applies only to the tested QEMU firmware and virtual controller. Test startup on each physical target separately.
+
 #### Secure Boot results on temporary copies
 
 On December 28, 2026, enrolled OVMF and AAVMF returned `Access Denied` on all four [original 0.6.4-1 DVDs](docs/PREVIEW-064.md#check-the-files). **The standard downloads remain unsigned.**
