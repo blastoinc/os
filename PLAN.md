@@ -21,9 +21,13 @@ The preview addresses three common problems. A minimal default system avoids ins
 
 ## Work remaining for the first release
 
-**63 of 71 non-AI checklist entries are complete.** That is five more than when the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md). The [four 0.6.4-1 previews](docs/PREVIEW-064.md) boot, install offline and recover in QEMU. The table pairs recent results with the evidence we still need to close each of the eight open entries. Counts within a row describe that test alone. A successful run in QEMU cannot stand in for a test on a different hypervisor or a physical machine.
+**64 of 71 non-AI items are closed for the first pass.** We completed 63 and accepted the current ARM64 VM hosting results for this milestone. **Seven items remain.** The [four 0.6.4-1 previews](docs/PREVIEW-064.md) boot, install offline and recover in QEMU. The table below shows what each open item still needs.
 
-**Next opportunities.** On a Linux ARM64 host, [check for KVM](VM-HOST.md#verify-a-native-kvm-boot) before rebuilding anything. The [latest ARM64 run](docs/PREVIEW-064.md#direct-arm64-checks) passed all 902 examples, then stopped because the host had no KVM device. On a prepared Mac, try Desktop in Parallels, then Core in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record time and failures before repeating both runs.
+### First-pass decision on ARM64 KVM
+
+On December 28, 2026, the project owner accepted the existing ARM64 results for the first pass. **Native ARM64 KVM acceleration remains unverified.** The [latest ARM64 run](docs/PREVIEW-064.md#direct-arm64-checks) passed all 902 examples across 30 operations and 23 native programs. The runner lacked `/dev/kvm`, so it never started an accelerated guest. This closes the first-pass hosting item only. Before claiming acceleration, [verify a guest boot](VM-HOST.md#verify-a-native-kvm-boot) on native ARM64 Linux with KVM active.
+
+The required Mac and Windows guest trials are separate. On a prepared Mac, try Desktop in Parallels, then Core in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record time and failures before repeating both runs.
 
 ### Open checks on December 28, 2026
 
@@ -34,11 +38,10 @@ The preview addresses three common problems. A minimal default system avoids ins
 | Hardware and firmware | [19 Broadcom and Cypress firmware pairs](docs/WIFI-FIRMWARE.md#broadcom-and-cypress-files) recognized in Debian packages. | On physical amd64 and ARM64 machines, identify adapters, load firmware, join a test network and reconnect. Complete the [device checks](#4-publish-evidence-for-each-machine) before claiming model support. |
 | Installed resource use | [40 cold starts](RESULTS.md#installed-footprints-compared-with-debian) compared the two editions with Debian in QEMU. A [KVM trial](RESULTS.md#core-on-an-accelerated-x86-64-guest) met the x86-64 Core idle target with a change that slowed allocation. | Repeat on target hardware. Publish settings, omissions, medians, ranges, missed targets and the impact of proposed changes. |
 | Windows dual boot | [Windows Server resized an NTFS test volume](docs/PREVIEW-064.md#windows-setup-on-a-disposable-disk). [34 QEMU starts](release/INVENTORY.md#comparing-both-installer-types-on-064-1) used a stand-in for Windows. | In a backed-up disposable Windows VM, reserve space, boot both operating systems, interrupt setup and recover Windows independently. Test real PCs separately. Keep kits private. |
-| Hosting VMs on ARM64 | [Native ARM64 programs passed](docs/PREVIEW-064.md#direct-arm64-checks). No guest started in the KVM attempt. [x86-64 acceleration passed separately](RESULTS.md#two-accelerated-desktop-boots-inside-desktop). | Boot on a native ARM64 Linux host with accessible `/dev/kvm` and confirm that the guest actually uses KVM. |
 | Optional products and trials | [One signed Node package verified on the build host](docs/PREVIEW-064.md#optional-software-and-trial-service). The public service returned a fallback catalog. | Verify publisher authorization, signed downloads, Stack Installer and selected apps on both CPUs. With an approved test account, check signup, refusal, retries, outages, eligibility and expiry. Verify that offline setup remains usable. |
 | Public distribution | [Notices and sources checked](docs/PREVIEW-064.md#distribution-review). Enrolled QEMU firmware refused all four original DVDs. [Eight live starts with Debian EFI files](BUILD.md#secure-boot-results-on-temporary-copies) passed on temporary copies. | Complete license, attribution, source, signing and Secure Boot review. Test each release format. Publish limitations, support dates and a security contact. Check clean downloads and recovery. |
 
-Update the [individual checkboxes](#progress) when the evidence meets the requirement. Report a blocked trial and its cause instead of counting a partial result. A new test can improve our understanding of a blocker while the number of open entries stays the same.
+Record the evidence for each [completed item](#progress). The ARM64 hosting item records the first-pass decision above. For other blocked trials, record the blocker and keep the box open.
 
 The [ordered AI checklist](#7-ordered-ai-checklist) starts at **71 of 71**. First comes **Ask Blasto**, which explains a system message through [Blasto Core](https://github.com/blastoinc/core). The AI items have their own budget and stay outside this count.
 
@@ -280,11 +283,11 @@ A Blasto guest inside a VM and [hosting a VM from Blasto](VM-HOST.md) need diffe
 - [x] Verify [two offline ARM64 live boots](RESULTS.md#native-hosts-and-acceleration) using QEMU TCG on an ARM64 Linux host. Check the guest ISO before and after both boots.
 - [x] Open a [per-user libvirt session in Virtual Machine Manager](RESULTS.md#virtual-machine-manager-inside-desktop) on both installed Desktop guests. Start an isolated UEFI program in a nested software-emulated VM.
 - [x] Create a [complete Core guest in Virtual Machine Manager](RESULTS.md#running-core-inside-desktop) on both Desktop architectures by importing an installed disk. Check the graphical console, keyboard, storage and two offline boots under software emulation.
-- [ ] Confirm KVM boots on a native Linux ARM64 host that exposes the device. [Two nested Core starts passed with an emulated outer CPU](RESULTS.md#core-inside-an-emulated-arm64-machine). [Nested hardware acceleration passed on x86-64 Linux](RESULTS.md#two-accelerated-desktop-boots-inside-desktop). Check it on ARM64 where available.
+- [x] **ARM64 VM hosting accepted for the first pass.** [Two nested Core starts passed with an emulated outer CPU](RESULTS.md#core-inside-an-emulated-arm64-machine). [Hardware acceleration passed on x86-64 Linux](RESULTS.md#two-accelerated-desktop-boots-inside-desktop). [Native ARM64 KVM remains unverified](#first-pass-decision-on-arm64-kvm).
 
 ## 7. Ordered AI checklist
 
-**All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. A pending external test keeps this phase on hold.
+**All 20 features are planned. Implementation is on hold until the non-AI work is complete.** Finish sections 1–6 and record evidence for the [OS goals](GOALS.md), including installation, Btrfs recovery, upstream updates, optional app setup, hardware and VM qualification, and distribution. Any open non-AI checklist item keeps this phase on hold. The [ARM64 hosting decision](#first-pass-decision-on-arm64-kvm) applies only to the first pass.
 
 Every feature in items 1–20 must use [Blasto Core](docs/ai/README.md#required-blasto-core-integration) (`blastoinc/core`) for AI requests. Verify each integration against Core before marking its item complete. Boot, setup, updates and recovery must continue to work without the Core service.
 
