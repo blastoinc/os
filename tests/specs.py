@@ -40,6 +40,7 @@ import common_guest_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
+import debian_efi_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -101,6 +102,8 @@ import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
 import secure_live_fixture
+import secure_stage_fixture
+import secure_install_fixture
 import removable_fixture
 import usb_copy_fixture
 import install_usb_fixture
@@ -291,9 +294,21 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "install-secure-boot": ("os.install.secure-boot.v1", {
+        "scenario": span("efi-install-case", 63),
+    }, span("efi-install-result", 1), lambda run, v: run("efi-install", v["scenario"])),
+    "install-enrolled-session": ("os.install.enrolled-session.v1", {
+        "scenario": span("efi-session-case", 11),
+    }, span("efi-session-result", 1), lambda run, v: run("efi-session", v["scenario"])),
+    "install-enrolled-media": ("os.install.enrolled-media.v1", {
+        "scenario": span("efi-archive-case", 42),
+    }, span("efi-archive-result", 1), lambda run, v: run("efi-archive", v["scenario"])),
+    "install-debian-efi": ("os.install.debian-efi.v1", {
+        "scenario": span("debian-efi-case", 58),
+    }, span("debian-efi-result", 1), lambda run, v: run("debian-efi", v["scenario"])),
     "install-activation": ("os.install.activation.v1", {
-        "scenario": span("activation-case", 23),
-    }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
+        "scenario": span("activation-case", 40),
+    }, span("activation-result", 5), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
@@ -844,6 +859,14 @@ def measure(path, target, *, launches=None):
             return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "efi-install":
+            return secure_install_fixture.measure(target, *args)
+        if tool == "efi-session":
+            return secure_install_fixture.session_evidence(target, *args)
+        if tool == "efi-archive":
+            return secure_stage_fixture.measure(target, *args)
+        if tool == "debian-efi":
+            return debian_efi_fixture.measure(target, *args)
         if tool == "activation":
             return activation_fixture.measure(target, run, *args)
         if tool == "efi-recovery":
