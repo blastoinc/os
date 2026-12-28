@@ -5,6 +5,7 @@ import gzip
 import io
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory, TemporaryFile
 from unittest.mock import patch
 
@@ -156,7 +157,8 @@ def trial(root, arch, case):
     iso.with_suffix(".iso.sha256").write_text(f"{fingerprint}  {iso.name}\n")
     boots = []
 
-    def build(cpu, edition, directory, expected, output):
+    def build(cpu, edition, directory, expected, output, *, usb):
+        assert usb is True
         assert (cpu, edition, directory, expected) == (arch, profile, root, fingerprint)
         output.write_bytes(b"x" * 2048)
         return live.digest(output)
@@ -193,6 +195,67 @@ def trial(root, arch, case):
           redirect_stdout(io.StringIO())):
         live.exercise(arch, profile, root, "0" * 64 if case == 63 else fingerprint, 60, usb=True)
     return len(boots) == 2 and not boots[0].exists() and live.digest(iso) == fingerprint
+
+
+def layout(root, arch, case):
+    """Capture the temporary tree and emulate the xorriso readback."""
+    media = live.secure_media
+    payload = root / "files"
+    payload.mkdir()
+    for name in media.FILES:
+        (payload / name).write_bytes(name.encode())
+    usb = {1: False, 5: 1}.get(case, True)
+    output = root / "trial.iso"
+    calls = []
+
+    def xorriso(program, *args, cwd=None):
+        assert program == "xorriso"
+        calls.append(args[0])
+        if cwd:
+            assert args[0] == "-as" and args[-1] == cwd / "tree"
+            info = args[-1] / ".disk/info"
+            if usb:
+                assert info.read_bytes() == b"Blasto OS USB test\n"
+            else:
+                assert not info.parent.exists()
+            (cwd / "candidate.iso").write_bytes(b"trial")
+            return
+        assert args[0] == "-osirrox"
+        pos = args.index("-extract")
+        tree = args[pos + 2].parent / "tree"
+        assert ("/.disk/info" in args) is usb
+        for i in range(pos, len(args), 3):
+            flag, name, dest = args[i:i + 3]
+            assert flag == "-extract"
+            path = tree / name.lstrip("/")
+            if name == "/blasto":
+                shutil.copytree(path, dest)
+            elif name == "/.disk/info" and case in (2, 3):
+                if case == 2:
+                    dest.write_bytes(b"changed")
+            else:
+                shutil.copyfile(path, dest)
+
+    with (patch.object(media.preview, "copy_iso", return_value=(root / "source", "a" * 64)),
+          patch.object(media.preview, "payload", return_value=payload),
+          patch.object(media, "loaders", return_value={}), patch.object(media, "partition"),
+          patch.object(media, "capture", xorriso)):
+        try:
+            digest = media.build(arch, "core", root, "a" * 64, output, install=case == 4, usb=usb)
+        except (ValueError, FileNotFoundError):
+            assert not output.exists()
+            if case >= 4:
+                assert not calls
+            raise
+    return calls == ["-as", "-osirrox"] and live.digest(output) == digest
+
+
+def measure_layout(arch, case):
+    try:
+        with TemporaryDirectory() as tmp:
+            return int(layout(Path(tmp).resolve(), arch, case))
+    except (ValueError, FileNotFoundError):
+        return 0
 
 
 def measure(arch, case):

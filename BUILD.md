@@ -237,7 +237,7 @@ After [caching the Debian boot files](#test-debian-boot-files-with-secure-boot),
 python3 tests/secure_live.py arm64 desktop ORIGINAL_ISO_SHA256 --usb-copy
 ```
 
-The test copies the temporary image with Debian’s signed EFI programs onto a 4 GiB virtual stick. Each of two cold starts gets fresh enrolled firmware variables. The VM has no optical drive, second disk or network adapter. The test accepts no device name and never attaches a host USB drive.
+The firmware opens the EFI partition first. Debian’s signed optical GRUB looks for `/.disk/info` when it cannot find the GRUB directory on that partition. The test adds this marker on the temporary ISO filesystem, checks it in the finished image and copies the image onto a 4 GiB virtual stick. Each of two cold starts gets fresh enrolled firmware variables. The VM has no optical drive, second disk or network adapter. The test accepts no device name and never attaches a host USB drive.
 
 The guest must report Secure Boot and kernel integrity lockdown. It mounts the live filesystem read-only even though the virtual stick is writable. VM Check reports `Boot | uefi | other` because the installer requires a read-only source. The test runs only the preview and requires it to refuse setup.
 

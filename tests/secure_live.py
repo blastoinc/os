@@ -85,7 +85,7 @@ def exercise(arch, profile, directory, expected, timeout, *, usb=False):
     print("Enrolled firmware SHA-256 (code, template)", *before, flush=True)
     with TemporaryDirectory(prefix="secure-live-", dir=directory) as tmp:
         media = Path(tmp) / "trial.iso"
-        checksum = secure_media.build(arch, profile, directory, fingerprint, media)
+        checksum = secure_media.build(arch, profile, directory, fingerprint, media, usb=usb)
 
         drive = media
         if usb:

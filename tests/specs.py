@@ -699,6 +699,9 @@ RUNNERS = {
     "live-secure-boot": ("os.live.secure-boot.v1", {
         "scenario": span("secure-live-case", 56),
     }, span("secure-live-result", 1), lambda run, v: run("secure-live", v["scenario"])),
+    "live-enrolled-marker": ("os.live.enrolled-marker.v1", {
+        "scenario": span("enrolled-marker-case", 5),
+    }, span("enrolled-marker-result", 1), lambda run, v: run("enrolled-marker", v["scenario"])),
     "live-enrolled-usb": ("os.live.enrolled-usb.v1", {
         "scenario": span("enrolled-usb-case", 63),
     }, span("enrolled-usb-result", 1), lambda run, v: run("enrolled-usb", v["scenario"])),
@@ -1024,6 +1027,8 @@ def measure(path, target, *, launches=None):
             return secure_live_fixture.inputs(target, *args)
         if tool == "secure-live":
             return secure_live_fixture.measure(target, *args)
+        if tool == "enrolled-marker":
+            return secure_usb_fixture.measure_layout(target, *args)
         if tool == "enrolled-usb":
             return secure_usb_fixture.measure(target, *args)
         if tool == "usb-proof":
