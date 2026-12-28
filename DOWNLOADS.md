@@ -98,6 +98,8 @@ Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA
 
 On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUMS`. On Windows x86-64 open PowerShell in the matching amd64 folder and run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64.iso`. Compare the ISO digest with the trusted build output before attaching the ISO in a [disposable test VM](INSTALL.md#prepare-a-virtual-machine). A checksum copied beside the image cannot authenticate the publisher.
 
+The [network check](release/network_defaults.py) reads the unmounted live image. It verifies that Core uses DHCP on Ethernet and Desktop selects NetworkManager. It requires the default host name, an empty machine ID, the D-Bus link and the expected Netplan file and permissions. It rejects extra Netplan entries, the persistent interface naming rule, saved NetworkManager connections and leftover data in the checked lease and radio directories. A clean image still needs a networking test on each intended host.
+
 The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
 
 ## Parallels setup to qualify
