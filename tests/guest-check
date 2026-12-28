@@ -18,7 +18,23 @@ if [ "$mode" = live ]; then
     else
         grep -Fqx "Blasto OS | $profile | $arch | VM qemu" <<<"$guest_report"
     fi
-    if [ "${media:-default}" = usb ]; then
+    if [ "${media:-default}" = usb-copy ]; then
+        grep -Fqx 'Boot | uefi | other' <<<"$guest_report"
+        grep -qF '[media]' <<<"$guest_report"
+        test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
+        findmnt -nro OPTIONS -M /run/live/media | grep -Eq '(^|,)ro(,|$)'
+        test "$(cat /sys/block/sda/ro)" = 0
+        test "$(cat /sys/block/sda/removable)" = 1
+        test "$(cat /sys/block/sda/size)" = 8388608
+        readlink -f /sys/block/sda | grep -Eq '/usb[0-9]+/'
+        test "$(ls /sys/class/net)" = lo
+        test ! -e /dev/sr0
+        test ! -e /dev/vda
+        # Ask the normal installer for its read-only preview. Never confirm setup.
+        if answer=$(blasto-install --preview </dev/null 2>&1); then exit 1; else test "$?" = 1; fi
+        test "$answer" = 'Use a read-only virtual CD or a read-only removable USB image.'
+        echo BLASTO_USB_COPY_REFUSED
+    elif [ "${media:-default}" = usb ]; then
         grep -Fqx 'Boot | uefi | usb' <<<"$guest_report"
         grep -qF '[absent]' <<<"$guest_report"
         test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda

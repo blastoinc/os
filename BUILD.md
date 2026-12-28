@@ -210,6 +210,19 @@ With a Desktop ISO, append `--profile desktop`. Each command starts the guest tw
 
 Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. After the two Core live boots, test [offline installation and recovery with KVM](VM-HOST.md#install-and-recover-core-with-kvm) on a fresh virtual disk. Emulated model names cannot establish physical device or hypervisor compatibility.
 
+### Try a writable USB copy
+
+To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
+
+```sh
+python3 tests/usb_copy.py amd64
+python3 tests/usb_copy.py arm64 --profile desktop
+```
+
+Choose either CPU and add `--profile desktop` for Desktop. The test starts twice with fresh UEFI variables and the same drive file. Linux must mount the ISO filesystem read-only while reporting a writable removable device. VM Check must advise using read-only media. A normal `blasto-install --preview` must refuse this source before considering a target.
+
+The test checks QEMU's USB read, write and discard counters before shutdown. It compares the full drive file, including space beyond the image, and rechecks the original ISO after each shutdown. An unchanged final digest alone cannot establish what happened between checks. Keep guest logs and Desktop screen captures private. These tests do not qualify a physical USB stick.
+
 ### Boot the ISO from emulated USB storage
 
 After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.

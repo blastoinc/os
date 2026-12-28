@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False,
-           kvm=False, cpu_model=None, usb_controller=None):
+           kvm=False, cpu_model=None, usb_controller=None, flash=False):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
     if usb_controller is not None:
@@ -25,7 +25,7 @@ def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=Fals
         from live_cpu import PROBE
         source = PROBE + source
     values = f"mode={mode} arch={arch} profile={profile} kernel={kernel} sample={'yes' if sample else 'no'}"
-    values += " media=" + ("usb" if usb else "default")
+    values += " media=" + ("usb-copy" if flash else "usb" if usb else "default")
     values += " accelerator=" + ("kvm" if kvm else "tcg")
     # Use short lines to stay below the serial line discipline's input limit.
     payload = base64.encodebytes(gzip.compress(source, mtime=0)).decode()
@@ -40,7 +40,7 @@ def confirm_kvm(info):
         raise RuntimeError("QEMU did not confirm active KVM acceleration")
 
 
-def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
+def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False, check_stick=False):
     with sock:
         sock.settimeout(10)
         with sock.makefile("rb") as stream:
@@ -49,6 +49,8 @@ def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
             commands = [{"execute": "qmp_capabilities"}]
             if require_kvm:
                 commands.append({"execute": "query-kvm"})
+            if check_stick:
+                commands.append({"execute": "query-blockstats"})
             if screenshot:
                 commands.append({"execute": "screendump", "arguments": {"filename": str(screenshot)}})
             if desktop_console is None:
@@ -62,6 +64,9 @@ def poweroff(sock, screenshot=None, desktop_console=None, *, require_kvm=False):
                     if "return" in reply:
                         if command["execute"] == "query-kvm":
                             confirm_kvm(reply["return"])
+                        if command["execute"] == "query-blockstats":
+                            from usb_copy import check_io
+                            check_io(reply["return"])
                         break
     # LXQt inhibits ACPI power events while its session is active.
     if desktop_console is not None:
@@ -77,7 +82,7 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None):
+         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -104,6 +109,12 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
         name += "-" + cpu_model
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
+    if flash is not None:
+        if (mode != "live" or profile not in ("core", "desktop") or probe is not None or
+                sample or kernel != "none" or ethernet or usb or kvm or cpu_model is not None or
+                usb_controller is not None or not callable(flash)):
+            raise ValueError("Use the writable USB copy only for the offline live exercise")
+        name = "live-usb-copy"
     if probe is not None:
         if (mode, profile, sample, kernel, repeat) != ("live", "core", 0, "none", False):
             raise ValueError("Device checks require a Core ISO test")
@@ -119,8 +130,9 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
     qmp, child = socket.socketpair()
     with path.open("wb") as log, qmp, child:
         started = time.monotonic()
+        launcher = flash if flash is not None else probe
         proc = subprocess.Popen(
-            probe(child.fileno()) if probe else command,
+            launcher(child.fileno()) if launcher is not None else command,
             cwd=ROOT, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             env=dict(os.environ, BLASTO_QMP_FD=str(child.fileno()),
@@ -152,7 +164,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
-                                                    ethernet, usb, kvm, cpu_model, usb_controller))
+                                                    ethernet, usb, kvm, cpu_model, usb_controller, flash is not None))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:
@@ -161,7 +173,8 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         if not done and (failed or b"BLASTO_OFFLINE_OK" in data):
                             desktop = profile == "desktop"
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
-                                     proc.stdin if desktop and not failed else None, require_kvm=kvm)
+                                     proc.stdin if desktop and not failed else None, require_kvm=kvm,
+                                     check_stick=flash is not None)
                             done = True
                     else:
                         done = all(marker in data for marker in (
