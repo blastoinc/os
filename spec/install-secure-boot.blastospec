@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.install.secure-boot.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify isolated QEMU commands, guest checks and five stages of offline installation and recovery under enrolled firmware.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"efi-install-case"}

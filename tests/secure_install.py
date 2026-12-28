@@ -50,8 +50,16 @@ def observed(data, arch, profile, phase):
     desktop = profile == "desktop"
     if not live:
         required = [b"BLASTO_ADMIN_OK", b"BLASTO_DPKG_OK", b"BLASTO_INSTALLED_OK", b"BLASTO_STORAGE_OK nvme"]
+        # The restored home suppresses autostart. The test then opens the
+        # picker manually, so common_guest.welcome confirms two actions.
+        checks = (2 if phase == "restored" else 1) if desktop else 0
+        if (data.count(b"BLASTO_COMMON_") != checks or
+                len(re.findall(rb"BLASTO_COMMON_OK\r?\n", data)) != checks):
+            return False
         if desktop:
-            required.append(b"BLASTO_COMMON_OK")
+            required.append(b"BLASTO_PANEL_OK")
+            if data.find(b"BLASTO_PANEL_OK") > data.find(b"BLASTO_COMMON_OK"):
+                return False
         return (all(data.count(w) == 1 for w in required) and data.count(b"BLASTO_STORAGE_") == 1 and
                 b"BLASTO_LIVE_" not in data and b"BLASTO_GUEST_REPORT" not in data)
     if data.count(b"BLASTO_GUEST_REPORT_OK") != 1 or b"BLASTO_INSTALLED_OK" in data:

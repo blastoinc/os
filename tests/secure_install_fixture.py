@@ -1,22 +1,28 @@
 """Exercise the enrolled trial with synthetic transcripts, firmware files and captured commands."""
 import base64
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+import common_guest
 import secure_install as trial
 import secure_live
 
 VM = runpy.run_path(str(trial.ROOT / "tests/install-vm.py"))
 
 
-def evidence(arch, case):
+def evidence(arch, case, session=None):
     selector = {28: 3, 29: 4, 30: 0, 31: 0, 32: 0, 33: 0, 34: 1, 35: 1, 36: 4, 37: 4, 38: 5, 39: 0}
     version = selector.get(case, case if case < 7 else 6)
     profile = "desktop" if version in (1, 3, 5) else "core"
     phase = ("install", "install", "installed", "unchanged", "recover", "recover", "restored")[version]
+    if session is not None:
+        profile = "core" if session == 7 else "desktop"
+        phase = {0: "installed", 5: "unchanged", 6: "installed", 10: "unchanged"}.get(session, "restored")
     mode = "live" if phase in ("install", "recover") else "disk"
     marker = f"BLASTO_FIRMWARE_OK {mode} {arch}"
     lines = ["Kernel is locked down from EFI Secure Boot", "secureboot: Secure boot enabled",
@@ -43,7 +49,26 @@ def evidence(arch, case):
     else:
         lines.extend(["BLASTO_ADMIN_OK", "BLASTO_DPKG_OK", "BLASTO_INSTALLED_OK", "BLASTO_STORAGE_OK nvme"])
         if profile == "desktop":
-            lines.append("BLASTO_COMMON_OK")
+            lines.append("BLASTO_PANEL_OK")
+            # Capture the actual success waits for this phase without starting a guest.
+            console = Mock()
+            with redirect_stdout(StringIO()):
+                common_guest.welcome(console, phase, b" || false")
+            lines.extend(c.args[0].decode("ascii") for c in console.wait.call_args_list)
+    if session in (2, 3, 9):
+        lines.pop()
+        if session == 3:
+            lines.pop()
+        if session == 9:
+            lines.append("BLASTO_COMMON_OK_EXTRA")
+    if session in (4, 5, 6, 7):
+        lines.append("BLASTO_COMMON_OK")
+    if session == 8:
+        lines.remove("BLASTO_PANEL_OK")
+    if session == 10:
+        lines.append("BLASTO_PANEL_OK")
+    if session == 11:
+        lines.append(lines.pop(lines.index("BLASTO_PANEL_OK")))
 
     remove = {11: marker, 19: lines[0], 20: lines[1], 21: lines[2], 22: "BLASTO_ADMIN_OK",
               23: "BLASTO_DPKG_OK", 24: "BLASTO_INSTALLED_OK", 25: "BLASTO_STORAGE_OK nvme",
@@ -128,6 +153,10 @@ def options(root, arch, case):
     with patch.dict(run.__globals__, launch=Mock(side_effect=AssertionError("invalid launch"))):
         run(arch, "desktop", root, flags.pop("phase", phase), 60, **flags)
     return True
+
+
+def session_evidence(arch, case):
+    return int(evidence(arch, 6, session=case))
 
 
 def measure(arch, case):

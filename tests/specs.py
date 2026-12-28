@@ -292,6 +292,9 @@ RUNNERS = {
     "install-secure-boot": ("os.install.secure-boot.v1", {
         "scenario": span("efi-install-case", 63),
     }, span("efi-install-result", 1), lambda run, v: run("efi-install", v["scenario"])),
+    "install-enrolled-session": ("os.install.enrolled-session.v1", {
+        "scenario": span("efi-session-case", 11),
+    }, span("efi-session-result", 1), lambda run, v: run("efi-session", v["scenario"])),
     "install-enrolled-media": ("os.install.enrolled-media.v1", {
         "scenario": span("efi-archive-case", 42),
     }, span("efi-archive-result", 1), lambda run, v: run("efi-archive", v["scenario"])),
@@ -821,6 +824,8 @@ def measure(path, target, *, launches=None):
             return setup_fixture.exercise(target, *args)
         if tool == "efi-install":
             return secure_install_fixture.measure(target, *args)
+        if tool == "efi-session":
+            return secure_install_fixture.session_evidence(target, *args)
         if tool == "efi-archive":
             return secure_stage_fixture.measure(target, *args)
         if tool == "debian-efi":
