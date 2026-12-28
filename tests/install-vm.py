@@ -239,7 +239,12 @@ def monitor(parent, *, require_kvm=False):
 
 
 def graphical_install(console, parent, folder, failure, apps, password, engine, development=False, *,
-                      unlock=None, windows_code=None, outage=None, controller=None, require_kvm=False):
+                      unlock=None, windows_code=None, outage=None, controller=None, require_kvm=False,
+                      interrupt_windows=False):
+    if interrupt_windows:
+        import windows_power
+        windows_power.check_desktop(windows_code, password, apps or engine or development or require_kvm or
+                                    unlock is not None or outage is not None or controller is not None)
     desktop_ready(console, failure)
     data = (ROOT / "tests/install-gui-guest.py").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
@@ -260,6 +265,10 @@ def graphical_install(console, parent, folder, failure, apps, password, engine, 
         for result in exercise:
             warning = ("warning",) if development and (apps or result != "complete") else ()
             for stage in ("review", "products", *warning, "login", "confirm", result):
+                if stage == "complete" and interrupt_windows:
+                    console.wait(b"BLASTO_GUI_PROGRESS " + windows_power.COPY)
+                    windows_power.cut(execute)
+                    return
                 if stage == "complete":
                     # A fast disk or an older image may finish without a visible meter.
                     if console.wait(rb"BLASTO_GUI_(METER|SHOW complete)").group(1) == b"METER":
