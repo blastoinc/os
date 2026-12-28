@@ -109,6 +109,7 @@ import nested_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import windows_power_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
 import desktop_video_fixture
@@ -595,6 +596,9 @@ RUNNERS = {
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
+    "windows-interruption": ("os.windows.interruption.v1", {
+        "scenario": span("windows-power-case", 63),
+    }, span("windows-power-result", 1), lambda run, v: run("windows-interruption", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
         "scenario": span("windows-live-case", 63),
     }, span("windows-live-result", 9), lambda run, v: run("windows-live", v["scenario"])),
@@ -910,6 +914,8 @@ def measure(path, target, *, launches=None):
             return windows_kit_fixture.measure(target, *args)
         if tool == "windows-mbr":
             return windows_live_fixture.protective(target, *args)
+        if tool == "windows-interruption":
+            return windows_power_fixture.measure(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
