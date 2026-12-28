@@ -105,7 +105,9 @@ On December 28 the [build host checker](../APPS.md#verify-a-published-debian-pac
 
 The build host used an HTTPS proxy. The stricter installer could not reach this list in the test environment. The package was never run. Keep publisher authorization, guest downloads, selection of individual clients and [separate consent for the full stack](../APPS.md) in the release test. The offline OS includes no commercial clients or services.
 
-At 03:41 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
+We also ran the [offline APT simulation](../APPS.md#check-every-client-combination) against the 692 installed packages in the amd64 Desktop image. A private development feed combined the signed Node package with checksum-pinned development builds of Stack Installer, Vibe, Bots and Command Center. The feed as a whole was **unsigned**. APT accepted Stack Installer with `libnotify4` and `libnss3`, followed by each of the 15 nonempty combinations of the four clients. The simulation installed nothing. It did not cover Pulse, ARM64, service provisioning or trial enrollment.
+
+At 03:41 and 07:43 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
 
 ## Distribution review
 
