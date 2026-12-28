@@ -3,13 +3,15 @@ import base64
 from contextlib import redirect_stdout
 import gzip
 import io
+import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from unittest.mock import patch
 
 import boot
 import secure_live as live
 import usb_copy
+from usb_copy_fixture import Monitor
 
 
 def report(arch, profile):
@@ -104,12 +106,39 @@ def launcher(root, arch, case):
             and (work / "vars.fd").read_bytes() == template.read_bytes() == b"enrolled")
 
 
+def payload(root, arch):
+    """Drive boot() through its live console path without launching a VM."""
+    (root / "tests").mkdir()
+    expected = b""
+    for name in ("secure-check", "guest-check"):
+        code = (live.ROOT / "tests" / name).read_bytes()
+        (root / "tests" / name).write_bytes(code)
+        expected += code
+    stats = dict(rd_bytes=4096, rd_operations=1, wr_operations=0, wr_bytes=0, unmap_operations=0,
+                 unmap_bytes=0, invalid_wr_operations=0, failed_wr_operations=0,
+                 invalid_unmap_operations=0, failed_unmap_operations=0)
+    monitor = Monitor([{"device": "stick", "stats": stats}])
+    reader, writer = os.pipe()
+    with os.fdopen(reader, "rb") as stdout, TemporaryFile() as child:
+        with os.fdopen(writer, "wb") as guest:
+            guest.write(b"BLASTO_CONSOLE_READY\n" + b"\n".join(report(arch, "core")) + b"\n")
+        with (patch.object(boot, "ROOT", root), patch.object(boot.socket, "socketpair", return_value=(monitor, child)),
+              patch.object(boot.subprocess, "Popen") as launch, redirect_stdout(io.StringIO())):
+            proc = launch.return_value
+            proc.stdout, proc.stdin = stdout, io.BytesIO()
+            proc.wait.return_value = proc.poll.return_value = 0
+            path, _ = boot.boot(arch, "live", 10, secure=lambda fd: ["trial"], enrolled_usb=True)
+            launch.assert_called_once()
+            assert launch.call_args.args[0] == ["trial"] and path.name == "live-secure-usb.log"
+            sent = proc.stdin.getvalue()
+    source = gzip.decompress(base64.b64decode(b"".join(sent.splitlines()[2:-2])))
+    return (b" media=usb-copy " in sent and source == expected and
+            monitor.commands == ["qmp_capabilities", "query-blockstats", "system_powerdown"])
+
+
 def select(root, arch, case):
     if case == 48:
-        payload = boot.checks(arch, "core", 0, "none", "live", flash=True, secure=True)
-        source = gzip.decompress(base64.b64decode(b"".join(payload.splitlines()[2:-2])))
-        return (b" media=usb-copy " in payload and source ==
-                (live.ROOT / "tests/secure-check").read_bytes() + (live.ROOT / "tests/guest-check").read_bytes())
+        return payload(root, arch)
     replace = [{"secure": None}, {"flash": print}, {"usb": True}, {"kvm": True},
                {"enrolled_usb": 1}, {"secure": "wrong"}][case - 49]
     with (patch.object(boot, "ROOT", root),

@@ -100,9 +100,9 @@ import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
 import secure_live_fixture
-import secure_usb_fixture
 import removable_fixture
 import usb_copy_fixture
+import secure_usb_fixture
 import install_usb_fixture
 import first_use_fixture
 import kvm_fixture

@@ -56,7 +56,7 @@
     {"id":"monitor","rule":"Require a separate QMP socket.","inputs":{"scenario":45},"expected":0},
     {"id":"medium","rule":"Require a boolean medium choice.","inputs":{"scenario":46},"expected":0},
     {"id":"template","rule":"Require enrolled firmware variables.","inputs":{"scenario":47},"expected":0},
-    {"id":"payload","rule":"Send the firmware probe and full USB guest check together.","inputs":{"scenario":48},"expected":1},
+    {"id":"payload","rule":"Send the firmware and USB checks together and query the stick counters before shutdown.","inputs":{"scenario":48},"expected":1},
     {"id":"no-launcher","rule":"Require the Secure Boot launcher.","inputs":{"scenario":49},"expected":0},
     {"id":"two-launchers","rule":"Reject a second launcher.","inputs":{"scenario":50},"expected":0},
     {"id":"two-modes","rule":"Keep read-only USB and enrolled USB separate.","inputs":{"scenario":51},"expected":0},
