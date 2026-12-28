@@ -21,7 +21,7 @@ def formats(arch, profile):
         raise ValueError("Expected an amd64 or arm64 OS guest.")
     selected = []
     for fmt, (product, _) in EXPORT["FORMATS"].items():
-        answer = subprocess.check_output([ROOT / "out/download-amd64", product, arch, profile],
+        answer = subprocess.check_output([EXPORT["selector"](), product, arch, profile],
                                          text=True).strip()
         if answer == f"blasto-{profile}-{arch}.{fmt}":
             selected.append(fmt)
@@ -91,7 +91,7 @@ def test_exports(arch, profile, timeout, *, check_identity=False, check_all_iden
         folder = root / "out/guest"
         folder.mkdir(parents=True)
         script = shutil.copy2(ROOT / "scripts/export-vm", root / "scripts")
-        shutil.copy2(ROOT / "out/download-amd64", root / "out")
+        shutil.copy2(EXPORT["selector"](), root / "out")
         source = folder / "test.qcow2"
         size = (4 if profile == "core" else 8) << 30
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", source, str(size)], check=True)
