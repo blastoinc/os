@@ -2,7 +2,11 @@
 
 These results describe individual development builds. A QEMU pass applies to the guest and settings tested. See the [release plan](PLAN.md#work-remaining-for-the-first-release) for tests still needed in Parallels, VMware and Hyper-V and on physical machines.
 
-[VM preview checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+[VM preview checksums](docs/PREVIEW-064.md#check-the-files) · [Previous checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+
+## Private previews with 0.6.4-1
+
+The [four-image record](docs/PREVIEW-064.md) includes installation times and hashes for both CPU targets. VM Check identified the VirtIO display driver on both live desktops. Each guest passed cancellation on an empty NVMe disk, two sign-ins and a Btrfs restore. The record also distinguishes the product package simulations from a real service installation.
 
 ## Initial guest tests
 
@@ -498,6 +502,21 @@ On December 26, 2026 UTC we ran a [separate first-start test](DOWNLOADS.md#check
 | Desktop | arm64 | 4 of 4 | Yes | Both copies |
 
 All eight guests had a valid machine ID and a D-Bus link to it. Each began without the test file, wrote its own and kept it across shutdown. We also checked the offline Btrfs mounts, locked account restrictions and Desktop sessions. The guest checks retained no machine IDs or comparison values. The test does not qualify a disk for public reuse. Accounts, other identifiers, random seeds, logs and first sign-in still require [release review](LICENSING.md#before-distributing-an-image).
+
+### Two independent copies of every planned format
+
+We installed the [VM Check previews](#private-previews-with-vm-check) on four fresh disks. For each guest, the [copy test](DOWNLOADS.md#check-two-copies-of-a-vm-disk) converted the disk and compared the sectors and virtual size with the installed source. We started two writable copies of every planned format in offline QEMU, shut each one down and started it again. All **40 starts** passed.
+
+| Guest | Disk formats | Copies | Starts | Elapsed seconds |
+| --- | --- | ---: | ---: | ---: |
+| Core x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 1315.3 |
+| Core ARM64 | QCOW2 | 2 | 4 | 730.7 |
+| Desktop x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 2406.0 |
+| Desktop ARM64 | QCOW2 | 2 | 4 | 1409.3 |
+
+Within each installation trial, each new copy had its own machine identity, including across formats. Each copy started without the other copy’s file and retained its own identity and home file after a restart. We used fresh UEFI variables and a private overlay for each copy. The comparison ran in memory. No machine IDs or guest console logs are included here.
+
+Each elapsed time includes setup, conversion, the two starts per copy and the final file checks. Some jobs ran together, so adding the rows overstates the wait. QEMU presented each disk through VirtIO. These checks do not cover native import into a Mac or Windows VM product or authorize distribution of installed disks.
 
 ## Live VM advice
 
@@ -1326,6 +1345,25 @@ A smaller image has tradeoffs. For example, [Common Apps](INSTALL.md#choose-comm
 During the first amd64 console installation, Debian Installer selected an extra SSH server task after a package retry. We kept those [five readings](evidence/amd64/extra-ssh.csv) separate and repeated setup from a new disk with the same tasks as ARM64. The extra trial used 303 packages, with package list SHA-256 `1d2fafb2e228f26c38e38d20664da7ff659469478d477de5ba0ca16d88758444`. We also discarded a graphical setup that completed without LXQt after a retry. The two graphical references required the LXQt task, a working graphical sign-in and a running desktop on every measured boot.
 
 The [earlier build comparison](evidence/earlier-installed-boots.csv) uses 20 additional Blasto boots with the **same** 20 Debian readings. The two files contain 60 distinct boots altogether. Do not average them together. Run the [comparison tool](BUILD.md#rebuild-the-comparison-tables) on each file separately.
+
+### Five starts on each VM Check preview
+
+We tested the [four VM Check previews](#private-previews-with-vm-check) in offline QEMU with software emulation. In this run, **16 of 20** starts met both goals. All 20 met the disk goal. The Core x86-64 median was 267,368 KiB and exceeded the 256 MiB goal by 5,224 KiB. See the [earlier memory experiments](#memory-on-the-x86-64-console-edition) before choosing a different kernel setting.
+
+| Guest | Ready, s | RAM, MiB | RAM range, MiB | Disk, MiB | CPU busy, % | Peak sampled swap, KiB | Within both goals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 55.15 | 261.1 | 247.6–268.1 | 448.7 | 0.35 | 0 | 1 of 5 |
+| Core ARM64 | 76.32 | 175.3 | 171.6–176.4 | 470.7 | 0.85 | 0 | 5 of 5 |
+| Desktop x86-64 | 88.75 | 391.8 | 386.1–394.9 | 988.2 | 0.50 | 0 | 5 of 5 |
+| Desktop ARM64 | 112.04 | 304.9 | 297.7–308.5 | 1071.8 | 1.30 | 0 | 5 of 5 |
+
+The [20 individual readings](evidence/host-samples.csv) use the same units and thresholds as the earlier comparison. Ready time, used RAM, disk use and CPU activity are medians. The test recorded RAM and swap 120 seconds after readiness and CPU activity over the last ten seconds. The disk number counts installed filesystems. It does not describe the space needed to install packages or retain snapshots.
+
+Each fresh installation used Btrfs, two virtual CPUs, 2,560 MiB of RAM and one blank VirtIO disk of 4 GiB for Core or 8 GiB for Desktop. The test signed in from the installed disk before measuring five cold starts. We left Debian's memory settings unchanged. We did not run another VM during these readings. Other build tasks ran on the host, so the elapsed times include scheduling delays.
+
+We used the [single-machine method](BUILD.md#measure-a-single-machine) with the [QEMU harness](tests/measure-installed.py) adapted locally to request numbered samples. Timing included sign-in, sending the script and waiting for the ready marker. On the first x86-64 Core attempt the recorder failed to isolate one complete report. We made the recorder check the full nine-line record, discarded the incomplete series and repeated the test on a new disk. The [host reader](tests/host_samples.py) and the original parser agreed on all five measured fields for each start. The native Blasto program confirmed every budget decision.
+
+This run checks the collection method in QEMU. Repeat measurements on the actual VM product or machine before estimating its performance. The [Debian comparison](#installed-footprints-compared-with-debian) above uses a different build.
 
 ### Memory on the x86-64 console edition
 

@@ -7,6 +7,7 @@ import subprocess
 
 import installer_fixture
 import installed_metrics_fixture
+import host_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
 import pressure_kvm_fixture
@@ -15,6 +16,7 @@ import live_cpu_fixture
 import firmware_fixture
 import cypress_fixture
 import guest_display_fixture
+import guest_physical_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -296,11 +298,14 @@ RUNNERS = {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "install-guest-window": ("os.install.guest-window.v1", {
-        "scenario": span("guest-window-case", 35),
-    }, span("guest-window-heading", 9), lambda run, v: run("guest-window", v["scenario"])),
+        "scenario": span("guest-window-case", 36),
+    }, span("guest-window-heading", 11), lambda run, v: run("guest-window", v["scenario"])),
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-physical-drivers": ("os.install.physical-drivers.v1", {
+        "scenario": span("physical-tree", 43),
+    }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
     "install-guest-display": ("os.install.guest-display.v1", {
         "scenario": span("display-tree", 23),
     }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
@@ -361,7 +366,7 @@ RUNNERS = {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
     "vm-export-identity": ("os.vm.export-identity.v1", {
-        "scenario": span("export-identity-case", 41),
+        "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
         "scenario": span("export-boot-case", 24),
@@ -399,7 +404,7 @@ RUNNERS = {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
-        "scenario": span("wifi-case", 22),
+        "scenario": span("wifi-case", 51),
     }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
@@ -693,6 +698,9 @@ RUNNERS = {
     "resources-workload": ("os.resources.workload.v1", {
         "scenario": span("workload-case", 46),
     }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-host-samples": ("os.resources.host-samples.v1", {
+        "scenario": span("host-sample-case", 63),
+    }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
@@ -743,6 +751,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "physical-drivers":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_physical_fixture.measure(target, policy, *args)
         if tool == "guest-display":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_display_fixture.measure(target, policy, *args)
@@ -790,6 +801,8 @@ def measure(path, target, *, launches=None):
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
             return reduced_memory_fixture.exercise(target, *args)
+        if tool == "host-samples":
+            return host_samples_fixture.measure(target, run, *args)
         if tool == "installed-metrics":
             return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":

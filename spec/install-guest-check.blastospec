@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.install.guest-check.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Report virtual hardware without machine identifiers or an authorization to write.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"vm-observation"}
@@ -16,7 +16,7 @@
     {"id":"kvm","rule":"Recognize KVM separately from guest drivers.","inputs":{"scenario":5},"expected":1},
     {"id":"unknown-cpu","rule":"Mask an unsupported CPU.","inputs":{"scenario":6},"expected":2},
     {"id":"firmware","rule":"Require UEFI.","inputs":{"scenario":7},"expected":3},
-    {"id":"hardware","rule":"Refuse a physical installation.","inputs":{"scenario":8},"expected":4},
+    {"id":"hardware","rule":"Offer the live Wi-Fi report and keep physical installation disabled.","inputs":{"scenario":8},"expected":4},
     {"id":"unknown-vm","rule":"Fail closed for unknown virtualization.","inputs":{"scenario":9},"expected":5},
     {"id":"usb","rule":"Decline a source without matching removable USB evidence.","inputs":{"scenario":10},"expected":6},
     {"id":"writable-media","rule":"Reject writable media.","inputs":{"scenario":11},"expected":6},
@@ -63,7 +63,7 @@
     {"id":"usb-other-format","rule":"An ext4 mount cannot identify a live source.","inputs":{"scenario":52},"expected":6},
     {"id":"usb-missing-id","rule":"Fail closed on an unreadable USB device number.","inputs":{"scenario":53},"expected":6},
     {"id":"usb-unavailable","rule":"Fail closed when a named USB device vanishes.","inputs":{"scenario":54},"expected":6},
-    {"id":"usb-physical","rule":"Keep plain installation on physical machines disabled.","inputs":{"scenario":55},"expected":4},
+    {"id":"usb-physical","rule":"Suggest blasto-hw on physical USB startup and decline installation.","inputs":{"scenario":55},"expected":4},
     {"id":"efi-graphics","rule":"Report the primary EFI framebuffer driver if no DRM card exists.","inputs":{"scenario":56},"expected":1},
     {"id":"efi-no-drm-class","rule":"Detect the EFI display even when the DRM class is missing.","inputs":{"scenario":57},"expected":1},
     {"id":"other-fb","rule":"Do not print an unfamiliar framebuffer driver.","inputs":{"scenario":58},"expected":1},

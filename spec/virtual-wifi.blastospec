@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.virtual-wifi.v1",
-  "revision": 1,
-  "purpose": "Check the isolated test VM, two simulated radios and active NetworkManager peer without touching a real adapter.",
+  "revision": 2,
+  "purpose": "Check the isolated test VM, software switch cycle on two simulated radios and active NetworkManager peer without touching a real adapter.",
   "inputs": {
-    "scenario": {"min":0,"max":22,"unit":"wifi-case"}
+    "scenario": {"min":0,"max":51,"unit":"wifi-case"}
   },
   "output": {"min":0,"max":1,"unit":"wifi-result"},
   "examples": [
@@ -30,6 +30,35 @@
     {"id":"cipher","rule":"Require the configured CCMP cipher capability.","inputs":{"scenario":19},"expected":0},
     {"id":"psk","rule":"Require the configured PSK key management capability.","inputs":{"scenario":20},"expected":0},
     {"id":"address","rule":"Reject a malformed address even if both reports repeat it.","inputs":{"scenario":21},"expected":0},
-    {"id":"missing","rule":"Reject an incomplete active peer report.","inputs":{"scenario":22},"expected":0}
+    {"id":"missing","rule":"Reject an incomplete active peer report.","inputs":{"scenario":22},"expected":0},
+    {"id":"both-on","rule":"Accept two live switches, enabled wireless and two untested interfaces.","inputs":{"scenario":23},"expected":1},
+    {"id":"both-off","rule":"Accept two software blocks and matching disabled replies.","inputs":{"scenario":24},"expected":1},
+    {"id":"nm-off","rule":"Reject an enabled claim while NetworkManager reports disabled.","inputs":{"scenario":25},"expected":0},
+    {"id":"nm-unknown","rule":"Reject an unreadable NetworkManager state.","inputs":{"scenario":26},"expected":0},
+    {"id":"one-blocked","rule":"Require both radios to be software blocked when off.","inputs":{"scenario":27},"expected":0},
+    {"id":"hardware-block","rule":"A hardware block is not a software-only transition.","inputs":{"scenario":28},"expected":0},
+    {"id":"missing-switch-state","rule":"A single switch cannot cover two devices.","inputs":{"scenario":29},"expected":0},
+    {"id":"extra","rule":"An extra switch cannot qualify.","inputs":{"scenario":30},"expected":0},
+    {"id":"invalid-flag","rule":"Kernel fields must be literal zeroes and ones.","inputs":{"scenario":31},"expected":0},
+    {"id":"missing-advice","rule":"The adviser must report both radios.","inputs":{"scenario":32},"expected":0},
+    {"id":"wrong-advice","rule":"Refuse mixed replies when both radios should be off.","inputs":{"scenario":33},"expected":0},
+    {"id":"invented-scan","rule":"An on switch alone cannot prove a scan.","inputs":{"scenario":34},"expected":0},
+    {"id":"unknown","rule":"Both switches need readable block states.","inputs":{"scenario":35},"expected":0},
+    {"id":"cycle","rule":"Observe a complete off and on cycle with both simulated radios.","inputs":{"scenario":36},"expected":1},
+    {"id":"delayed","rule":"Allow a delayed software transition within the limit.","inputs":{"scenario":37},"expected":1},
+    {"id":"third-switch","rule":"Stop before the off command when another switch exists.","inputs":{"scenario":38},"expected":0},
+    {"id":"third-radio","rule":"Refuse a third PHY even when it has no network interface.","inputs":{"scenario":39},"expected":0},
+    {"id":"wrong-type","rule":"Do not touch switches for another radio type.","inputs":{"scenario":40},"expected":0},
+    {"id":"no-switch","rule":"Refuse a radio without a local switch.","inputs":{"scenario":41},"expected":0},
+    {"id":"ambiguous","rule":"Refuse more than one switch per PHY.","inputs":{"scenario":42},"expected":0},
+    {"id":"foreign-switch","rule":"Do not follow a switch outside its own PHY.","inputs":{"scenario":43},"expected":0},
+    {"id":"not-simulated","rule":"Refuse a device bound to another driver before any toggle.","inputs":{"scenario":44},"expected":0},
+    {"id":"stuck-off","rule":"Try to restore power when the off command fails.","inputs":{"scenario":45},"expected":0},
+    {"id":"stale-report","rule":"Do not announce a transition when the adviser stays stale. Try to restore power.","inputs":{"scenario":46},"expected":0},
+    {"id":"stale-on","rule":"Do not announce recovery if the radio does not come back.","inputs":{"scenario":47},"expected":0},
+    {"id":"changed","rule":"Refuse a global power change after another switch appears.","inputs":{"scenario":48},"expected":0},
+    {"id":"installed-stages","rule":"Require both radio observations before the simulated connection in the installed guest.","inputs":{"scenario":49},"expected":1},
+    {"id":"restored-stages","rule":"Repeat both observations after Btrfs rollback.","inputs":{"scenario":50},"expected":1},
+    {"id":"preflight-changed","rule":"Do not issue either power command if the last radio check fails before the first command.","inputs":{"scenario":51},"expected":0}
   ]
 }
