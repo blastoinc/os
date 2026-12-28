@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.install.activation.v1",
-  "revision": 2,
-  "purpose": "Publish the first EFI file only after verifying and flushing the initial Btrfs checkpoint.",
+  "revision": 3,
+  "purpose": "Publish EFI files only after flushing a verified first Btrfs checkpoint. Publish the firmware entry point last.",
   "inputs": {
-    "scenario": {"min":0,"max":23,"unit":"activation-case"}
+    "scenario": {"min":0,"max":40,"unit":"activation-case"}
   },
-  "output": {"min":0,"max":3,"unit":"activation-result"},
+  "output": {"min":0,"max":5,"unit":"activation-result"},
   "examples": [
     {"id":"ready","rule":"Accept the space boundary and publish the complete loader after verification.","inputs":{"scenario":0},"expected":1},
     {"id":"menu","rule":"Stop if the kernel menu cannot be generated.","inputs":{"scenario":1},"expected":0},
@@ -31,6 +31,23 @@
     {"id":"dual","rule":"Publish the Windows chooser only at the dedicated path, after a durable snapshot.","inputs":{"scenario":20},"expected":1},
     {"id":"active-auto-growth","rule":"Do not mount the boot volume if the active root can auto-expand.","inputs":{"scenario":21},"expected":0},
     {"id":"snapshot-auto-growth","rule":"Check the initial rollback root also blocks expansion before activating the menu.","inputs":{"scenario":22},"expected":0},
-    {"id":"existing-chooser","rule":"Preserve an existing chooser on the separate boot volume.","inputs":{"scenario":23},"expected":2}
+    {"id":"existing-chooser","rule":"Preserve an existing chooser on the separate boot volume.","inputs":{"scenario":23},"expected":2},
+    {"id":"debian","rule":"Publish the complete Debian pair with shim last after the verified root reaches storage.","inputs":{"scenario":24},"expected":1},
+    {"id":"debian-new","rule":"Never create EFI paths after initial checkpoint creation fails.","inputs":{"scenario":25},"expected":0},
+    {"id":"debian-verification","rule":"Do not mount EFI after initial checkpoint verification fails.","inputs":{"scenario":26},"expected":0},
+    {"id":"debian-mutation","rule":"Reject a change to the root after staging boot files.","inputs":{"scenario":27},"expected":0},
+    {"id":"debian-sync","rule":"Do not mount EFI when the Btrfs flush fails.","inputs":{"scenario":28},"expected":0},
+    {"id":"debian-moved","rule":"Recheck the disk before opening the EFI partition.","inputs":{"scenario":29},"expected":0},
+    {"id":"debian-mount","rule":"Never activate if the EFI mount fails.","inputs":{"scenario":30},"expected":0},
+    {"id":"debian-config","rule":"Discard a partial configuration file.","inputs":{"scenario":31},"expected":0},
+    {"id":"debian-grub","rule":"A partial GRUB copy leaves only the verified configuration.","inputs":{"scenario":32},"expected":4},
+    {"id":"debian-shim","rule":"A partial shim copy leaves only the configuration and GRUB.","inputs":{"scenario":33},"expected":5},
+    {"id":"debian-existing","rule":"Do not overwrite an existing fallback directory or shim.","inputs":{"scenario":34},"expected":2},
+    {"id":"debian-changed","rule":"Reject modified shim bytes before opening the boot partition.","inputs":{"scenario":35},"expected":0},
+    {"id":"debian-config-moved","rule":"Recheck the disk after the configuration and before GRUB.","inputs":{"scenario":36},"expected":4},
+    {"id":"debian-grub-moved","rule":"Recheck the disk after GRUB and before shim.","inputs":{"scenario":37},"expected":5},
+    {"id":"debian-efi-sync","rule":"Report an EFI flush failure even if all three files are present.","inputs":{"scenario":38},"expected":3},
+    {"id":"debian-foreign","rule":"Reject a loader pair for the other CPU.","inputs":{"scenario":39},"expected":0},
+    {"id":"debian-layout","rule":"Never use a signed test pair on the dedicated Windows path.","inputs":{"scenario":40},"expected":0}
   ]
 }
