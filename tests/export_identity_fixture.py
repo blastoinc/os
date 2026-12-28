@@ -49,7 +49,7 @@ def lifecycle(arch, root, case):
     with (patch.object(identity, "boot", side_effect=replies) as boot,
           patch.object(identity.secrets, "token_hex", return_value=challenge) as token, redirect_stdout(output)):
         try:
-            identity.compare(None, image, size, arch, profile, 500, exercise)
+            identity.Trial(arch, profile, ["qcow2"]).compare(None, image, size, "qcow2", 500, exercise)
         except (ValueError, RuntimeError) as exc:
             assert "independent QCOW2 identities verified" not in output.getvalue()
             assert not any(x.decode() in (str(exc) + output.getvalue()) for x in (first, second))
@@ -122,7 +122,8 @@ def command(root, case):
 
 def selector(arch, root, case):
     formats = ["qcow2"] if arch == "arm64" else ["qcow2", "vmdk", "vhdx", "vdi"]
-    selected = formats if case != 38 else []
+    selected = {38: [], 45: [], 46: formats + ["qcow2"], 47: formats + ["raw"]}.get(case, formats)
+    profile = "desktop" if case == 43 else "core"
     (root / "out").mkdir()
     vm = {"run": Mock()}
     def conversion(command, *, check):
@@ -130,26 +131,30 @@ def selector(arch, root, case):
         if command[0] == "qemu-img":
             assert command[1:5] == ["create", "-q", "-f", "qcow2"] and command[5].name == "test.qcow2"
             return
-        assert command[0].name == "export-vm" and command[2:4] == [arch, "core"]
+        assert command[0].name == "export-vm" and command[2:4] == [arch, profile]
         exports = command[0].parent.parent / "out/exports"
         exports.mkdir(exist_ok=True)
-        (exports / f"blasto-core-{arch}.{command[-1]}").touch(exist_ok=False)
+        (exports / f"blasto-{profile}-{arch}.{command[-1]}").touch(exist_ok=False)
 
     with (patch.object(export_boot, "ROOT", root), patch.object(export_boot, "formats", return_value=selected),
-          patch.object(export_boot.install_usb, "media", side_effect=["one", "two" if case == 41 else "one"]),
+          patch.object(export_boot.install_usb, "media", side_effect=["one", "two" if case in (41, 49) else "one"]),
           patch.object(export_boot.runpy, "run_path", return_value=vm),
           patch.object(export_boot.shutil, "copy2", side_effect=lambda p, dst: dst / p.name),
           patch.object(export_boot.subprocess, "run", side_effect=conversion) as process,
-          patch.object(export_boot, "digest", side_effect=["a", "b" if case == 40 else "a", "a", "a", "a"]),
-          patch.object(export_boot, "exercise") as exercise, patch.object(identity, "compare") as compare,
+          patch.object(export_boot, "digest", side_effect=["a", "b" if case in (40, 48) else "a", "a", "a", "a"]),
+          patch.object(export_boot, "exercise") as exercise, patch.object(identity.Trial, "compare", autospec=True) as compare,
           redirect_stdout(StringIO())):
         try:
-            export_boot.test_exports(arch, "core", 150, check_identity=case != 39)
+            export_boot.test_exports(arch, profile, 150, check_identity=case in (37, 38, 40, 41, 44),
+                                     check_all_identities=case >= 42)
         except ValueError:
-            if case == 38:
+            if case in (38, 44, 45, 46, 47):
                 process.assert_not_called()
-            elif case in (40, 41):
+                vm["run"].assert_not_called()
+            elif case in (40, 41, 48):
                 compare.assert_called_once()
+            elif case == 49:
+                assert compare.call_count == len(formats)
             return 0
         assert vm["run"].call_count == 1 and vm["run"].call_args.args[3] == "install"
         if case == 39:
@@ -157,11 +162,69 @@ def selector(arch, root, case):
             assert [call.args[1] for call in exercise.call_args_list] == selected
         else:
             exercise.assert_not_called()
-            compare.assert_called_once()
-            assert compare.call_args.args[1].name == f"blasto-core-{arch}.qcow2"
-            assert compare.call_args.args[2:] == (4 << 30, arch, "core", 150, exercise)
-            assert process.call_count == 2
+            requested = selected if case >= 42 else ["qcow2"]
+            assert compare.call_count == len(requested) and process.call_count == len(requested) + 1
+            trial = compare.call_args.args[0]
+            assert (trial.arch, trial.profile) == (arch, profile)
+            for fmt, call in zip(requested, compare.call_args_list, strict=True):
+                size = 8 if profile == "desktop" else 4
+                assert call.args[:2] == (trial, vm)
+                assert call.args[2].name == f"blasto-{profile}-{arch}.{fmt}"
+                assert call.args[3:] == (size << 30, fmt, 150, exercise)
         return 1
+
+
+def across_formats(root, case):
+    # These are x86 product layouts, with fake responses on either test host.
+    # The selector cases above exercise the actual plan of each target CPU.
+    formats = ["qcow2", "vmdk", "vhdx", "vdi"]
+    if case == 63:
+        formats.reverse()
+    replies = [f"{i + 1:064x}".encode() for i in range(8) for _ in range(2)]
+    if case in (51, 52, 53, 54):
+        offset, first = {51: (4, 0), 52: (10, 6), 53: (14, 0), 54: (14, 12)}[case]
+        replies[offset:offset + 2] = [replies[first]] * 2
+    if case == 57:
+        replies[11] = replies[0]
+    if case == 58:
+        replies[7] = None
+
+    challenge, output, calls = "d" * 32, StringIO(), []
+    def exercise(path, fmt, size, session):
+        assert path.name == f"disk.{fmt}" and size == 4 << 30
+        calls.append(fmt)
+        for phase in ("installed", "unchanged"):
+            session(root / str(len(calls)), phase)
+
+    with (patch.object(identity, "boot", side_effect=replies) as boot,
+          patch.object(identity.secrets, "token_hex", return_value=challenge) as token, redirect_stdout(output)):
+        try:
+            cpu = "arm64" if case == 60 else "amd64"
+            selected = {59: ["qcow2"], 61: formats[:-1]}.get(case, formats)
+            profile = "other" if case == 62 else "core"
+            trial = identity.Trial(cpu, profile, selected, all_formats=case != 59)
+            for fmt in formats:
+                if case == 56 and fmt == "vmdk":
+                    fmt = "qcow2"
+                suffix = "vdi" if case == 55 else fmt
+                trial.compare(None, root / f"disk.{suffix}", 4 << 30, fmt, 150, exercise)
+        except ValueError as exc:
+            if case in (55, 60, 61, 62):
+                boot.assert_not_called()
+            if case in (56, 59):
+                assert len(calls) == 2
+            assert all(not v or v.decode() not in str(exc) + output.getvalue() for v in replies)
+            assert challenge not in str(exc) + output.getvalue()
+            return 0
+        token.assert_called_once_with(16)
+    assert calls == [fmt for fmt in formats for _ in range(2)] and boot.call_count == 16
+    for i, call in enumerate(boot.call_args_list):
+        assert call.args[:5] == (None, "amd64", "core", root / str(i // 2 + 1), 150)
+        copy = ("one", "two")[(i // 2) % 2]
+        assert call.args[-1] == identity.check_command(challenge, copy, ("installed", "unchanged")[i % 2])
+    assert all(v.decode() not in output.getvalue() for v in replies)
+    assert challenge not in output.getvalue()
+    return 1
 
 
 def measure(arch, case):
@@ -171,4 +234,6 @@ def measure(arch, case):
             return lifecycle(arch, folder, case)
         if case < 37:
             return command(folder, case)
-        return selector(arch, folder, case)
+        if case < 50:
+            return selector(arch, folder, case)
+        return across_formats(folder, case)

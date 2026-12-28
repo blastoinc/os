@@ -40,6 +40,69 @@ def radios(interfaces):
     return sorted(interfaces)
 
 
+def simulated_interfaces():
+    paths = [p for p in NET.iterdir() if (p / "phy80211").is_dir()]
+    interfaces = {p.name: ((p / "phy80211").resolve(strict=True),
+                           (p / "phy80211/device/driver/module").resolve(strict=True)) for p in paths}
+    names = radios(interfaces)
+    # A PHY can exist without an interface or an rfkill entry.
+    phys = [p.resolve(strict=True) for p in (SYS / "ieee80211").iterdir()]
+    require(len(phys) == 2 and set(phys) == {phy for phy, _ in interfaces.values()},
+            "Unexpected wireless radio")
+    return names
+
+
+def switches(names):
+    # NetworkManager toggles all Wi-Fi devices. Refuse any other radio or switch.
+    require(simulated_interfaces() == names, "The simulated radio pair changed")
+    pair = []
+    for name in names:
+        phy = (NET / name / "phy80211").resolve(strict=True)
+        entries = list(phy.glob("rfkill*"))
+        require(len(entries) == 1 and entries[0].resolve(strict=True).parent == phy,
+                "Expected one local switch per radio")
+        switch = entries[0].resolve(strict=True)
+        require((switch / "type").read_text().strip() == "wlan", "Expected a wireless switch")
+        pair.append(switch)
+    visible = {p.resolve(strict=True) for p in (SYS / "rfkill").glob("rfkill*")}
+    require(len(visible) == 2 and visible == set(pair), "Unexpected radio switch")
+    return pair
+
+
+def power_matches(enabled, state, flags, report):
+    expected = ("0", "0" if enabled else "1")
+    prefix = "[untested] " if enabled else "[disabled] "
+    return (state == ("enabled" if enabled else "disabled") and flags == [expected, expected]
+            and len(report) == 2 and all(line.startswith(prefix) for line in report))
+
+
+def await_power(names, enabled):
+    for _ in range(30):
+        flags = [tuple((p / name).read_text().strip() for name in ("hard", "soft"))
+                 for p in switches(names)]
+        state = command("nmcli", "radio", "wifi")
+        report = command("blasto-hw").splitlines()
+        if power_matches(enabled, state, flags, report):
+            return
+        time.sleep(1)
+    raise RuntimeError("NetworkManager, kernel switches and adviser did not agree")
+
+
+def cycle_power(names):
+    await_power(names, True)
+    # Only restore power once we have attempted to switch it off.
+    switches(names)
+    try:
+        command("sudo", "-n", "nmcli", "radio", "wifi", "off")
+        await_power(names, False)
+        print("BLASTO_WIFI_DISABLED", flush=True)
+    finally:
+        switches(names)
+        command("sudo", "-n", "nmcli", "radio", "wifi", "on")
+    await_power(names, True)
+    print("BLASTO_WIFI_ENABLED", flush=True)
+
+
 def verify_peer(active, ssid, address, props):
     require(active and re.fullmatch(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}", address) and
             props.get("HwAddress", "").upper() == address.upper() and
@@ -76,13 +139,10 @@ def exercise():
     require(command("blasto-hw").startswith("[absent]"), "Unexpected Wi-Fi baseline")
     command("sudo", "-n", "modprobe", "mac80211_hwsim", "radios=2")
     command("sudo", "-n", "udevadm", "settle")
-    paths = [p for p in NET.iterdir() if (p / "phy80211").is_dir()]
-    ap, station = radios({p.name: ((p / "phy80211").resolve(strict=True),
-                                  (p / "phy80211/device/driver/module").resolve(strict=True)) for p in paths})
-    report = command("blasto-hw").splitlines()
-    require(len(report) == 2 and all(row.startswith("[untested]") for row in report),
-            "Expected two untested interfaces")
+    names = simulated_interfaces()
+    ap, station = names
     print("BLASTO_WIFI_RADIOS", flush=True)
+    cycle_power(names)
     ssid = "blasto-" + secrets.token_hex(6)
     key = secrets.token_hex(16)
 

@@ -8,6 +8,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 import preview
+import preview_network_fixture
 
 
 def catalog(case):
@@ -73,6 +74,16 @@ def staged(arch, profile, *, windows=False, change=None):
         entries = [path.relative_to(folder).as_posix() for path in folder.rglob("*")]
         preview.check_initrd(["init", "bin/busybox", *entries], profile, windows=windows,
                              kind=(folder / preview.TARGET).read_bytes())
+        menu = folder / "install/usr/local/share/applications/blasto-guest.desktop"
+        window = folder / "install/usr/lib/blasto-live/guest_window.py"
+        if profile == "desktop":
+            assert menu.read_bytes() == (ROOT / "installer/blasto-guest.desktop").read_bytes()
+            assert "Exec=/usr/bin/blasto-guest --gui" in menu.read_text().splitlines()
+            assert "Terminal=false" in menu.read_text().splitlines()
+            assert window.is_file() and not window.is_symlink()
+            assert window.read_bytes() == (ROOT / "installer/guest_window.py").read_bytes()
+        else:
+            assert not menu.exists() and not window.exists()
         for item in owner_files(profile == "desktop"):
             path = folder / item
             assert path.is_file() and not path.is_symlink() and path.stat().st_size > 0
@@ -245,7 +256,9 @@ def measure(arch, run, case):
             return staged(arch, "desktop" if case == 46 else "core")
         if case <= 9:
             return catalog(case)
-        if case <= 13:
+        if case >= 61:
+            preview_network_fixture.check(25 if case == 62 else 0, combined=True, log=case == 63)
+        elif case <= 13:
             preview.check_loader(loader(arch, case), arch)
         elif case <= 19 or case >= 32:
             installer(case)

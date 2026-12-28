@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "operation": "os.apps.product-matrix.v1",
+  "revision": 1,
+  "purpose": "Check that a verified local Desktop can resolve Stack Installer and every offered client combination before staging a feed.",
+  "inputs": {
+    "scenario": {"min":0,"max":30,"unit":"matrix-case"}
+  },
+  "output": {"min":0,"max":32,"unit":"matrix-checks"},
+  "examples": [
+    {"id":"all-clients","rule":"Test the first stage and all 31 nonempty client combinations.","inputs":{"scenario":0},"expected":32},
+    {"id":"core-only","rule":"A Core-only feed needs exactly one APT simulation.","inputs":{"scenario":1},"expected":1},
+    {"id":"one-client","rule":"Check one client after the first stage.","inputs":{"scenario":2},"expected":2},
+    {"id":"pair","rule":"Try both individual clients and the pair.","inputs":{"scenario":3},"expected":4},
+    {"id":"three","rule":"Try all combinations of three clients.","inputs":{"scenario":4},"expected":8},
+    {"id":"post-stack","rule":"Resolve a client dependency on the modeled Stack Installer.","inputs":{"scenario":5},"expected":2},
+    {"id":"missing","rule":"Stop if a client needs an unavailable library.","inputs":{"scenario":6},"expected":0},
+    {"id":"version","rule":"Require the installed Stack Installer version to satisfy a client dependency.","inputs":{"scenario":7},"expected":0},
+    {"id":"conflict","rule":"Reject two conflicting clients even when each works separately.","inputs":{"scenario":8},"expected":0},
+    {"id":"absent","rule":"Reject a missing download file.","inputs":{"scenario":9},"expected":0},
+    {"id":"truncated","rule":"Reject a short archive.","inputs":{"scenario":10},"expected":0},
+    {"id":"changed","rule":"Reject altered bytes of the same size.","inputs":{"scenario":11},"expected":0},
+    {"id":"link","rule":"Reject a symlink in place of an archive.","inputs":{"scenario":12},"expected":0},
+    {"id":"extra","rule":"Reject an unlisted download.","inputs":{"scenario":13},"expected":0},
+    {"id":"no-core","rule":"Never try clients without Core.","inputs":{"scenario":14},"expected":0},
+    {"id":"no-library","rule":"Reject a missing runtime library pin.","inputs":{"scenario":15},"expected":0},
+    {"id":"package-cpu","rule":"Reject one mismatched CPU in the catalog.","inputs":{"scenario":16},"expected":0},
+    {"id":"desktop-cpu","rule":"Require matching installed system architecture.","inputs":{"scenario":17},"expected":0},
+    {"id":"installed","rule":"Start without an existing Stack Installer.","inputs":{"scenario":18},"expected":0},
+    {"id":"runtime-present","rule":"Refuse a preinstalled staged library instead of duplicating its status.","inputs":{"scenario":19},"expected":0},
+    {"id":"wrong-model","rule":"Check the modeled version against the approved archive record.","inputs":{"scenario":20},"expected":0},
+    {"id":"development","rule":"Run the complete matrix for a pinned development catalog.","inputs":{"scenario":21},"expected":32},
+    {"id":"no-build","rule":"Refuse a missing build inventory.","inputs":{"scenario":22},"expected":0},
+    {"id":"core-build","rule":"A Core guest cannot be used to approve Desktop applications.","inputs":{"scenario":23},"expected":0},
+    {"id":"manifest","rule":"Compare the package database against the checked manifest.","inputs":{"scenario":24},"expected":0},
+    {"id":"stale","rule":"Reject an input changed after the manifest was created.","inputs":{"scenario":25},"expected":0},
+    {"id":"locked","rule":"Refuse a running guest instead of reading its disk.","inputs":{"scenario":26},"expected":0},
+    {"id":"read","rule":"Read the sample package database from the verified local image.","inputs":{"scenario":27},"expected":1},
+    {"id":"development-run","rule":"Run the optional check before staging a pinned development feed.","inputs":{"scenario":28},"expected":32},
+    {"id":"atomic-stop","rule":"Leave no delivery directory if Desktop verification fails.","inputs":{"scenario":29},"expected":0},
+    {"id":"signed-run","rule":"Verify the synthetic publisher and both stages before staging the signed test feed.","inputs":{"scenario":30},"expected":32}
+  ]
+}

@@ -1,0 +1,27 @@
+#!/usr/bin/python3 -I
+"""Verify a published Debian package, then discard it. Run on the build host."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+import product_release as release
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("arch", choices=release.ARCHES)
+parser.add_argument("product", choices=sorted(release.PRODUCTS), help="Use core for Stack Installer.")
+parser.add_argument("version", help="Fixed release number, for example 1.0.0")
+parser.add_argument("--keyring", type=Path, required=True, help="Independently trusted publisher certificate")
+args = parser.parse_args()
+if os.geteuid() == 0:
+    parser.error("Use an unprivileged build account.")
+os.umask(0o077)
+try:
+    result = release.check(args.arch, args.product, args.version, args.keyring)
+except (OSError, ValueError, subprocess.SubprocessError) as error:
+    sys.exit(f"Product release check failed. {error}")
+print(f"Verified {release.package_name(args.product)} {result.version} {result.arch} ({result.size} bytes)")
+print(f"SHA-256 {result.digest}")
+print("Build host only. No installation, account or trial.")

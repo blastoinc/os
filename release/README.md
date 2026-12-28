@@ -53,6 +53,27 @@ tests/apt-vm arm64 --channel
 
 The [local test](../tests/check-channel.py) creates a temporary signing identity, uses isolated APT directories and a local file source, and compares the downloaded packages byte for byte. It checks a damaged package, untrusted publisher, edited metadata, expired release, unexpected origin, changed build and repeat assembly. It installs no packages on the host. The [guest test](../tests/apt-guest) receives only the public test certificate and verified repository, installs the tool inside an isolated Btrfs system and verifies it again after a separate failed upgrade and restore. Keep test media private.
 
+## Upgrade a previous Core installation
+
+Use a trusted earlier **Core** ISO for each CPU and keep its original SHA-256 record. Build the newer guest tools on the [Linux build host](../BUILD.md#host-prerequisites) with `scripts/check`. The new `blasto-hw` version must sort after the installed version according to dpkg. Run this test as an ordinary user. It needs QEMU with software emulation, UEFI firmware, xorriso and the local channel test prerequisites.
+
+In a clean build directory, place a copy of the earlier ISO and its matching checksum file at `out/amd64/blasto-core-amd64.iso` and `out/amd64/blasto-core-amd64.iso.sha256`. Use `arm64` in both names and the folder for the other CPU. Each checksum file contains the trusted SHA-256, two spaces, the ISO filename and a newline. Compare the digest against your independently retained record before running. A checksum supplied with an unknown ISO cannot establish who made it.
+
+```sh
+python3 tests/tool_upgrade.py amd64
+python3 tests/tool_upgrade.py arm64
+```
+
+The [runner](../tests/tool_upgrade.py) creates a temporary publisher and a new virtual disk with no network adapter. It verifies the disk structure with `qemu-img check` after each of five boots.
+
+1. Install the earlier Core system with a temporary local owner.
+2. Attach a read-only test archive. [Inside the guest](../tests/upgrade_guest.py), require refusal with the Debian keyring alone. Scope the temporary certificate to this local source under `/run`. Simulate the upgrade and require exactly one package change. Upgrade, record the APT checkpoint and compare the installed files, modes and link destinations with the new package.
+3. Eject the update archive, reboot and check the package database and tools again.
+4. Boot the same previous Core ISO, cancel recovery once, then restore that APT checkpoint.
+5. Boot from disk. Require the previous tools and package database, the original owner file and the absence of the post-upgrade root marker.
+
+See the [0.6.1-1 to 0.6.2-1 results](../RESULTS.md#signed-tool-upgrade-on-an-earlier-core-installation). The test removes its temporary guest and publisher files on exit. A pass checks the local upgrade path only. Production signing, publisher ownership, online enrollment and key rotation need separate evidence.
+
 ## Verification on December 25, 2026
 
 On the Linux build host, isolated APT clients for amd64 and arm64 accepted the test certificate, fetched their matching guest packages byte for byte and rejected modified payloads. A client with only Debian's public keyring refused the test archive.

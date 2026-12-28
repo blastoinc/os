@@ -23,6 +23,8 @@ Choose `amd64` for Intel or AMD x86-64 Windows guests. Choose `arm64` for ARM64 
 
 Find the private ZIP under `out/windows-kits/`. Keep the printed ZIP hash separately. For a dedicated ISO already built and tested in this workspace, `scripts/windows-kit amd64 desktop` runs only the packaging checks. This command audits the guest, EFI architecture, live installer mode and kernel, embeds the exact ISO digest in the wizard and reads the Windows resource back before packaging. It reopens every archive entry and checks its hash. It does not start a VM, publish a release or contact a signing service.
 
+Before handing off the kit, [compare the live dual-boot installer](release/INVENTORY.md#check-dedicated-dual-boot-media) with the original checkout. Use the private ISO digest and matching guest inventory. This read-only check covers the Linux installer. Keep the separate wizard pairing and disposable VM checks.
+
 ## Prepare the disposable Windows guest
 
 1. Verify the ZIP against the original build output before using it. In PowerShell, for example, run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64-windows.zip`. Stop on any difference. Only use a build you trust.
@@ -45,6 +47,8 @@ The [space warning](evidence/windows/shrink.png), [reservation review](evidence/
 ## Install from the matching ISO
 
 Use one fixed GPT test disk. The supported layout needs an EFI system partition and Microsoft Reserved partition before C: and allows up to two recovery partitions. Extra data partitions, multiple Windows installations, 4K logical sectors and legacy BIOS need separate qualification.
+
+In the disposable VM, run `blasto-guest` first. On the dedicated dual-boot ISO, `[windows]` means the VM check saw partitions and suggests comparing the preview with the Windows wizard. It cannot tell which partitions belong to Windows or whether the reservation is valid. If the disk appears empty, stop and check which virtual disk is attached. Never create another disk or delete partitions to pass this check.
 
 1. In Desktop, open **Install alongside Windows**. In Core, run `blasto-install --preview` to inspect the plan and `blasto-install` to start. No network is required for base installation. Check the disk, start, size and partition names against the reservation. A Linux name such as `/dev/vda5` is an example.
 2. Skip the optional apps for offline setup. Set a password for the local administrator. Automatic login is unavailable in this mode.

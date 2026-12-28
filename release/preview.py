@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "release"))
 sys.path.insert(0, str(ROOT / "live"))
 import inventory
 import portable
+import network_defaults
 from audit import audit, check_installer_paths, read
 from inventory import capture
 from source import verify, require
@@ -67,11 +68,13 @@ def layout(entries, regular, metadata, size):
     return offset
 
 
-def check_loader(data, arch):
+def check_loader(data, arch, *, expected=None):
     require(len(data) >= 64 and data[:2] == b"MZ", "Missing UEFI executable")
     start = int.from_bytes(data[60:64], "little")
     require(start >= 64 and data[start:start + 6] == b"PE\0\0" + EFI[arch][1],
             "Wrong CPU for the UEFI loader")
+    if expected is not None:
+        require(data == expected, "The UEFI application differs from the local GRUB rebuild")
 
 
 TARGET = "install/usr/lib/blasto-live/target-kind"
@@ -153,7 +156,7 @@ def check_initrd(names, profile, *, windows=False, kind=None):
             "Unexpected VM check menu entry for this edition")
 
 
-def extract(iso, arch, profile, scratch, *, windows=False):
+def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None):
     require(iso.is_file() and not iso.is_symlink(), "Inspect a staged ISO file")
     # A tempfile under /dev/shm is a regular file. Explicitly select file
     # input so xorriso does not treat the path as an optical drive address.
@@ -166,7 +169,7 @@ def extract(iso, arch, profile, scratch, *, windows=False):
     fallback = "::/EFI/BOOT/" + EFI[arch][0]
     require(capture("mdir", "-b", "-i", drive, "::/EFI/BOOT").decode().splitlines() == [fallback],
             "Unexpected EFI boot directory")
-    check_loader(capture("mtype", "-i", drive, fallback), arch)
+    check_loader(capture("mtype", "-i", drive, fallback), arch, expected=expected_loader)
     media = scratch / "media"
     capture(*command, "-osirrox", "on", "-extract", "/blasto", media)
     with gzip.open(media / "initrd", "rb") as stream:
@@ -184,6 +187,7 @@ def extract(iso, arch, profile, scratch, *, windows=False):
     require(list(root.iterdir()) == [image] and image.is_file() and not image.is_symlink(),
             "Unexpected live filesystem contents")
     capture("e2fsck", "-nf", image)
+    check_system(image, profile)
     return image
 
 
@@ -191,6 +195,11 @@ def check_fresh(records):
     require(set(records) == EMPTY | FRESH and all(v[0] == "regular" for v in records.values())
             and all(records[p][1] == 0 for p in EMPTY),
             "Unexpected initial guest state. Rebuild standard media from a dedicated clean guest")
+
+
+def check_system(image, profile):
+    check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
+    network_defaults.check(image, profile)
 
 
 def inspect(folder, dest, iso, arch, profile, kernel, scratch, *, windows=False):
@@ -205,7 +214,6 @@ def inspect(folder, dest, iso, arch, profile, kernel, scratch, *, windows=False)
     original.unlink()
     image = extract(iso, arch, profile, scratch, windows=windows)
     audit("after", image, state)
-    check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
     require((scratch / "media/vmlinuz").read_bytes() == read(image, "/boot/vmlinuz-" + kernel),
             "Live kernel differs from guest")
     (scratch / "status").write_bytes(read(image, "/var/lib/dpkg/status"))

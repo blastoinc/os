@@ -23,14 +23,39 @@ for interface in "$base"/class/net/*; do
         [ -d "$switch" ] || continue
         hard=$(cat "$switch/hard" 2>/dev/null) || hard=unknown
         soft=$(cat "$switch/soft" 2>/dev/null) || soft=unknown
-        case "$hard/$soft" in
-            1/*) radio=blocked; break ;;
-            */1) radio=disabled ;;
-            0/0) if [ "$radio" = unknown ]; then radio=open; fi ;;
-        esac
+        if [ "$hard" = 1 ]; then
+            radio=blocked
+            break
+        elif [ "$soft" = 1 ]; then
+            radio=disabled
+        elif [ "$hard" = 0 ] && [ "$soft" = 0 ] && [ "$radio" = unknown ]; then
+            radio=open
+        fi
     done
     "$adviser" present "$radio" untested unknown
 done
 if [ "$count" -eq 0 ]; then
+    # A laptop switch can remain visible while Linux has no Wi-Fi interface.
+    # Only use an unambiguous WLAN switch. Never infer firmware or connectivity.
+    wlan=
+    for switch in "$base"/class/rfkill/rfkill[0-9]*; do
+        [ -d "$switch" ] || continue
+        kind=$(cat "$switch/type" 2>/dev/null) || kind=unknown
+        case "$kind" in
+            bluetooth|uwb|wimax|wwan|gps|fm|nfc) continue ;;
+            wlan) if [ -z "$wlan" ]; then wlan=$switch; continue; fi ;;
+        esac
+        # A second WLAN or a switch of uncertain type is ambiguous.
+        exec "$adviser" absent unknown untested unknown
+    done
+    if [ -n "$wlan" ]; then
+        hard=$(cat "$wlan/hard" 2>/dev/null) || hard=unknown
+        soft=$(cat "$wlan/soft" 2>/dev/null) || soft=unknown
+        if [ "$hard" = 1 ]; then
+            exec "$adviser" radio blocked untested unknown
+        elif [ "$hard" = 0 ] && [ "$soft" = 1 ]; then
+            exec "$adviser" radio disabled untested unknown
+        fi
+    fi
     exec "$adviser" absent unknown untested unknown
 fi

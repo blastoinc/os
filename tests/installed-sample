@@ -1,17 +1,52 @@
 #!/bin/bash
-# Invoked only inside an installed, isolated guest. Never emit profile or machine IDs.
+# Read an installed system as an ordinary user. Keep machine and network identifiers private.
 set -euo pipefail
 trap 'echo "BLASTO_SAMPLE_ERROR line $LINENO" >&2' ERR
-[[ $(id -un) == blasto ]]
-vm=$(systemd-detect-virt --vm)
-if [[ ${5-} == kvm ]]; then
-    [[ $# == 5 && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
-    # QEMU can still identify itself as qemu on ARM. The host checks query-kvm on every launch.
-    [[ $vm == kvm || $vm == qemu ]]
+
+# Check the systemd label and link state twice. "none" is not proof of physical hardware.
+check_host() {
+    local container observed result=0 link state
+    container=$(systemd-detect-virt --container) || result=$?
+    [[ $result == 1 && $container == none ]]
+    result=0
+    observed=$(systemd-detect-virt --vm) || result=$?
+    [[ $observed == "$1" ]]
+    case "$observed/$result" in
+        parallels/0|vmware/0|microsoft/0|qemu/0|kvm/0|none/1) ;;
+        *) return 1 ;;
+    esac
+    [[ -r /sys/class/net && -x /sys/class/net && -d /sys/class/net/lo ]]
+    for link in /sys/class/net/*; do
+        [[ $link == /sys/class/net/lo ]] && continue
+        { IFS= read -r state <"$link/operstate"; } 2>/dev/null
+        [[ $state == down ]]
+    done
+}
+
+manual=false
+if [[ ${4-} == --host ]]; then
+    [[ $# == 6 && $6 =~ ^[1-5]$ && ( $1 == amd64 || $1 == arm64 ) ]]
+    [[ $2 == core || $2 == desktop ]]
+    [[ $3 == blasto || $3 == debian ]]
+    [[ $(id -u) =~ ^[1-9][0-9]*$ ]]
+    unset BLASTO_BUDGET GLOBIGNORE
+    set +f
+    shopt -s dotglob
+    check_host "$5"
+    manual=true
 else
-    [[ $vm == qemu ]]
+    [[ $(id -un) == blasto ]]
+    vm=$(systemd-detect-virt --vm)
+    if [[ ${5-} == kvm ]]; then
+        [[ $# == 5 && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
+        # QEMU can still identify itself as qemu on ARM. The host checks query-kvm on every launch.
+        [[ $vm == kvm || $vm == qemu ]]
+    else
+        [[ $vm == qemu ]]
+    fi
+    [[ $(ls /sys/class/net) == lo ]]
 fi
-[[ $(ls /sys/class/net) == lo && $(dpkg --print-architecture) == "$1" ]]
+[[ $(dpkg --print-architecture) == "$1" ]]
 [[ $(findmnt -nro FSTYPE -M /boot/efi) == vfat ]]
 source_os=${3:-blasto}
 case "$source_os" in
@@ -48,6 +83,18 @@ if ! ready "$@"; then
     echo "BLASTO_SAMPLE_TIMEOUT ${pending:-core}" >&2
     exit 1
 fi
+if $manual; then
+    # The default disk calculation includes root, a separate /boot and EFI.
+    # Reject other filesystems under the main installation directories.
+    root_device=$(findmnt -nro SOURCE --nofsroot -T /)
+    [[ $root_device == /dev/?* ]]
+    for directory in /usr /var /var/log /home; do
+        [[ $(findmnt -nro SOURCE --nofsroot -T "$directory") == "$root_device" ]]
+    done
+    total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+    [[ $total =~ ^[1-9][0-9]*$ ]]
+    printf 'BLASTO_SAMPLE_HOST %s %s %s\n' "$5" "$6" "$total"
+fi
 echo BLASTO_SAMPLE_READY
 sleep 110
 awk '/^cpu /{print "CPU_START", $2,$3,$4,$5,$6,$7,$8,$9}' /proc/stat
@@ -66,4 +113,5 @@ else
     printf 'Memory %s KiB | Disk %s KiB\n' "$used" "$disk"
 fi
 ready "$@"
+if $manual; then check_host "$5"; fi
 echo BLASTO_SAMPLE_DONE

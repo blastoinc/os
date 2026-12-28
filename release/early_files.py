@@ -48,7 +48,10 @@ def regular(items, name, executable=False):
 
 
 def startup(path, init):
-    items = entries(path)
+    return checked(entries(path), init)
+
+
+def checked(items, init):
     require(regular(items, "init", True) == init, "Live init differs from this checkout")
     mode, links, name = items.get("bin/sh", (0, 0, b""))
     require(stat.S_ISLNK(mode) and links == 1 and name == b"busybox", "Expected the BusyBox shell link")

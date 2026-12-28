@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.release.dual-installer.v1",
+  "revision": 1,
+  "purpose": "Compare the dedicated live installer for a Windows kit with a matching trusted build.",
+  "inputs": {
+    "scenario": {"min":0,"max":25,"unit":"dual-installer-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"dual-installer-match"},
+  "examples": [
+    {"id":"core","rule":"Match the complete dual-boot Core installer.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Match the Desktop installer and its Windows shortcut.","inputs":{"scenario":1},"expected":1},
+    {"id":"wrong-media","rule":"Require dual-boot media when checking a Windows kit.","inputs":{"scenario":2},"expected":0},
+    {"id":"wrong-mode","rule":"Refuse Windows media in the standard installer check.","inputs":{"scenario":3},"expected":0},
+    {"id":"target-blank","rule":"Reject blank-disk mode on dedicated media.","inputs":{"scenario":4},"expected":0},
+    {"id":"target-missing","rule":"Require the target record.","inputs":{"scenario":5},"expected":0},
+    {"id":"plan","rule":"Compare the native Windows decision tool.","inputs":{"scenario":6},"expected":0},
+    {"id":"plan-missing","rule":"Require the native tool.","inputs":{"scenario":7},"expected":0},
+    {"id":"plan-mode","rule":"Require the executable mode.","inputs":{"scenario":8},"expected":0},
+    {"id":"layout","rule":"Match the Windows partition reader.","inputs":{"scenario":9},"expected":0},
+    {"id":"firmware","rule":"Match the Windows UEFI logic.","inputs":{"scenario":10},"expected":0},
+    {"id":"installer","rule":"Compare the dual-boot installer.","inputs":{"scenario":11},"expected":0},
+    {"id":"shortcut","rule":"Refuse the standard Desktop launcher.","inputs":{"scenario":12},"expected":0},
+    {"id":"extra-exe","rule":"Reject a Windows setup executable inside the live payload.","inputs":{"scenario":13},"expected":0},
+    {"id":"extra-core-ui","rule":"Refuse desktop tools in the console edition.","inputs":{"scenario":14},"expected":0},
+    {"id":"blank-client","rule":"Require the matching terminal installer.","inputs":{"scenario":15},"expected":0},
+    {"id":"unexpected-link","rule":"Reject a linked installer entry.","inputs":{"scenario":16},"expected":0},
+    {"id":"common","rule":"Check the installer for common applications.","inputs":{"scenario":17},"expected":0},
+    {"id":"other-cpu","rule":"Reject a Windows decision tool for the other CPU.","inputs":{"scenario":18},"expected":0},
+    {"id":"extra-folder","rule":"Require the exact directory set.","inputs":{"scenario":19},"expected":0},
+    {"id":"target-permissions","rule":"Match the target record permissions.","inputs":{"scenario":20},"expected":0},
+    {"id":"payload-absent","rule":"Reject a missing Windows UEFI helper.","inputs":{"scenario":21},"expected":0},
+    {"id":"wrong-arch","rule":"Read the CPU from the Windows build input.","inputs":{"scenario":22},"expected":0},
+    {"id":"missing-native","rule":"Reject a missing Windows build input.","inputs":{"scenario":23},"expected":0},
+    {"id":"ordinary-build","rule":"Keep the blank-disk build independent of the Windows action tool.","inputs":{"scenario":24},"expected":1},
+    {"id":"native-paths","rule":"Require all sixteen native paths in the dual-boot stage.","inputs":{"scenario":25},"expected":1}
+  ]
+}

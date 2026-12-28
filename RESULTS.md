@@ -2,7 +2,11 @@
 
 These results describe individual development builds. A QEMU pass applies to the guest and settings tested. See the [release plan](PLAN.md#work-remaining-for-the-first-release) for tests still needed in Parallels, VMware and Hyper-V and on physical machines.
 
-[Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+[VM preview checksums](docs/PREVIEW-064.md#check-the-files) · [Previous checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+
+## Private previews with 0.6.4-1
+
+The [four-image record](docs/PREVIEW-064.md) includes installation times and hashes for both CPU targets. VM Check identified the VirtIO display driver on both live desktops. Each guest passed cancellation on an empty NVMe disk, two sign-ins and a Btrfs restore. The record also distinguishes the product package simulations from a real service installation.
 
 ## Initial guest tests
 
@@ -56,6 +60,16 @@ The [boot test](BUILD.md#test-an-emulated-cpu-model) checks the identity of both
 QEMU uses software emulation and can omit processor extensions. For EPYC-v1, QEMU reported six unavailable features on each processor in every run. They were `fxsr-opt`, `misalignsse`, `osvw`, `topoext`, `nrip-save` and `xsavec`. The results cover live startup. They do not qualify a physical CPU, ARM board, storage controller or commercial hypervisor.
 
 ### Native hosts and acceleration
+
+#### Windows setup advice on a native ARM64 host
+
+On December 27, 2026 UTC, the [three-job run](https://github.com/blastoinc/os/actions/runs/52098845132) at [`40fb454`](https://github.com/blastoinc/os/commit/40fb4541adfae7924d4443c6e3fb985d427d8dfb) finished in 38 minutes 30 seconds, including job scheduling and build setup.
+
+- The [x86-64 runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161094763508) recorded 4,228 matching examples in 123 suites for each CPU. It ran amd64 programs directly and used QEMU user emulation for ARM64 programs.
+- The [native ARM64 runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161098484360) used Blasto 0.8.0, matched the x86-64 build’s generated Rust output and executed all 23 native programs. The [selected operations](https://github.com/blastoinc/os/blob/40fb4541adfae7924d4443c6e3fb985d427d8dfb/tests/arm_host.py) covered 689 examples across 25 operations, including Windows reservation advice, wireless firmware selection and EFI recovery.
+- The [Windows runner](https://github.com/blastoinc/os/actions/runs/52098845132/job/161094763241) accepted an intact setup pair and rejected a modified image before opening storage. The Windows storage test created and read back both reservations on a temporary virtual disk while preserving existing partitions. These checks leave actual Windows startup and dual boot unverified.
+
+On the ARM64 host, the [Core guest](https://github.com/blastoinc/os/actions/runs/52098845132/job/161098484360) used QEMU software emulation. Provisioning took 795.0 seconds. An offline disk start took 142.1 seconds. The live ISO passed twice in 218.5 and 216.2 seconds. The ISO SHA-256 was `6cc7ee5996a6b720badb8d4e144106fecd0dc50b9d0714f29f09084f764f4c9d` before and after the live tests. The job published no installer. ARM64 KVM and the Mac and Windows VM products still need separate tests.
 
 #### All 23 Blasto programs on ARM64
 
@@ -132,7 +146,25 @@ Each interval covers guest launch, checks and shutdown. The third interval **inc
 
 The administrator authorized the owner's test processes to use the existing KVM device group. The test left device permissions and account groups unchanged. After rollback, the ordinary owner saw restricted access to `/dev/kvm`. The optional emulator and later system file were gone. The home file survived. The outer disk passed its consistency check and the ISO retained SHA-256 `359f30882ea15b1185d081ce4db2592325cef34925d297a798c8d0dfb2a0235e`.
 
-This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+This run exercised direct QEMU launches. Installing the inner OS through Virtual Machine Manager, native KVM on ARM64 and commercial VM hosts still need separate tests. No guest images were published.
+
+#### Core inside an emulated ARM64 machine
+
+On December 27, 2026 UTC, we ran two ARM64 Core live sessions inside an installed copy of Core. **The outer CPU was emulated in software.** The inner VM used the Linux KVM interface provided by that emulated machine. This run checks the guest kernel and boot path. It cannot establish native ARM64 acceleration or predict its speed.
+
+We used the [Core build](https://github.com/blastoinc/os/commit/1764dfaa70eb6a79720d67f1594be762778657b2) with ISO SHA-256 `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38`. The outer QEMU 10.0.13 used `-accel tcg,thread=single -machine virt,gic-version=3,virtualization=on -cpu max`. Turning off the virtual CPU's hypervisor mode (EL2) in a separate live test removed `/dev/kvm`. With EL2 enabled, the kernel reported that it had initialized the virtualization host extensions. The device belonged to `root:kvm` with mode `0660`.
+
+| Stage | Observation |
+| --- | --- |
+| Install Core | A new 8 GiB VirtIO disk started the installed system. |
+| Add optional VM software | APT installed 27 packages from a separate read-only disk. We checked the Debian-signed package list, versions and package audit. |
+| Check firmware | The inner QEMU monitor confirmed active KVM and UEFI started a small test image with the default controller and with GICv3 selected explicitly. |
+| Start Core twice | The inner live sessions took 247.4 s and 309.2 s including checks and shutdown. |
+| Recheck the disks | All four completed test disks passed `qemu-img check`. The backing images and original ISO retained their hashes. |
+
+The last two stages used separate overlays of the same installed system with the package disk detached. The administrator gave only the test processes access to the existing KVM group. The owner stayed unprivileged and the device permissions did not change. For the two live starts we gave the outer machine two virtual CPUs and 4 GiB RAM. Each inner machine had two virtual CPUs, 2 GiB RAM, a checked ISO copy and no target disk. Both layers stayed offline.
+
+Inside Core, [the live test](https://github.com/blastoinc/os/blob/9376a4207ac8a9949cdf616a5ccb6feecdde733a/tests/boot.py) ran as `python3 -ISu tests/boot.py arm64 --profile core --live-kvm --timeout 1360`. Both launches had to confirm active KVM through QMP. Each checked the live overlay, guest report, clean base, ready session and offline state. These were direct Core launches with a local test harness. The [normal hardware test](VM-HOST.md#install-and-recover-core-with-kvm) and the separate Desktop test still need a native ARM64 host with KVM access.
 
 #### Earlier host checks
 
@@ -379,6 +411,55 @@ On December 25, 2026 UTC we [extracted each ISO from its ZIP](BUILD.md#test-a-pr
 
 All eight sessions confirmed the removable USB source, completed the guest report and clean base checks and reached the console or LXQt desktop. The [live test](tests/boot.py) confirmed offline operation. This exercises the files a developer transfers. Physical USB boot, native Mac and Windows extraction, Parallels, VMware and Hyper-V still need direct testing.
 
+### Private previews with VM Check
+
+On December 27, 2026 UTC, we built [four unsigned previews](https://github.com/blastoinc/os/pull/163) from [the same commit](https://github.com/blastoinc/os/commit/d35a7bcd4fe937418f32bc860b8402161c289906). All four booted offline in QEMU, installed to a new virtual NVMe disk, accepted two owner sign-ins and restored a Btrfs checkpoint. Each image carries `blasto-hw 0.6.2-1`. For a first [Parallels or VMware trial](docs/VM-TRIALS.md), use ARM64 on Apple silicon or x86-64 on an Intel Mac.
+
+**Before installation** we ran `blasto-guest` and `blasto-install --preview`, cancelled the installer and repeated both commands. The reports matched. The target had no partitions and Linux reported zero completed writes or discards before and after cancellation. In Desktop we left every product skipped, reached the final review and verified that Install stayed disabled with an empty confirmation. In Core we cancelled at the terminal prompt. These results concern fresh disks. They do not establish that an unfamiliar disk is safe to erase.
+
+**In the live Desktop** we opened Blasto VM Check through its installed launcher with the guest desktop API. Copy put the seven lines of the command-line report on the guest clipboard. We checked Refresh, another copy and Escape. A separate run checked the report with the installation disk attached. Core kept the command-line tool. No product account or external service was involved.
+
+**Display identification has a limitation in these ZIPs.** On both Desktop builds the report showed `Graphics | unknown` even though the desktop worked. The DRM card pointed at the PCI transport, with `virtio_gpu` bound to a child. We tested USB clicks and typing at 1280 × 800, at 800 × 600 and back at the original size. Both channels of the emulated audio device passed the separate tone check. Check the screen and input devices on the intended host.
+
+**After installation** we started each guest from disk twice. Common Apps opened for the first Desktop sign-in and stayed closed on the next. We returned to the live ISO to test cancellation and confirmed recovery, then signed in from disk again. The system change was gone and the owner's home file survived.
+
+#### Five offline starts per preview
+
+Each value is elapsed seconds in QEMU software emulation. Setup includes the initial preview, cancellation and installation. Recovery uses the live ISO of the same edition. Totals sum the five displayed values. These measurements include guest startup, checks and shutdown. They exclude image building, downloads and optional app installation. See [the budget](PLAN.md#time-and-budget) for the separate estimate of hands-on time.
+
+| Guest | Setup | First sign-in | Second sign-in | Recovery | Restored start | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 388.7 | 67.8 | 79.7 | 92.0 | 66.2 | 694.4 |
+| Core ARM64 | 402.2 | 125.7 | 115.4 | 112.1 | 101.8 | 857.2 |
+| Desktop x86-64 | 783.0 | 120.4 | 106.6 | 131.6 | 117.7 | 1259.3 |
+| Desktop ARM64 | 1095.3 | 164.8 | 137.7 | 179.2 | 153.9 | 1730.9 |
+
+#### Image preparation and checks
+
+We used an offline package cache. The table gives the installed package count, the number of regular installer files compared against a fresh staging directory, and elapsed seconds for each preparation run. Both live starts used the finished ISO. These four starts per build are separate from the NVMe trial.
+
+| Guest | Packages | Installer files | Provision | Offline disk | Live 1 | Live 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 325 | 52 | 212.8 | 51.9 | 72.3 | 78.7 |
+| Core ARM64 | 324 | 52 | 393.1 | 81.7 | 79.0 | 83.1 |
+| Desktop x86-64 | 692 | 61 | 514.0 | 111.0 | 136.7 | 108.9 |
+| Desktop ARM64 | 690 | 61 | 828.7 | 151.3 | 194.2 | 174.8 |
+
+We read every ZIP member back, checked its manifest and extracted the ISO for the disk trial. The installer bytes and modes matched. The kernel, BusyBox and 49 x86-64 or 48 ARM64 modules matched Debian packages. The EFI boot program matched a separate GRUB build. These checks support review of the selected files. A digest match alone cannot authenticate a publisher.
+
+| Preview file | ZIP bytes | SHA-256 |
+| --- | ---: | --- |
+| Core x86-64 ZIP | 390,693,926 | `467a2053f287692b274cde0329e7556a0a02e4bf0115916a8fb234f8015bfc7e` |
+| Core x86-64 ISO | — | `8500819ba585f81f67cea48ac32cedbb6f61eb95193fc2629e16e6c82d8307d1` |
+| Core ARM64 ZIP | 410,246,189 | `3adb7e887f8eb69dab5d4ef1af3ccf76d9953631442c6424479ecfc9c1f7e732` |
+| Core ARM64 ISO | — | `677b36c042beaaa1ee62d39b608fa55c78995c51618c5b18eea7f14312717aae` |
+| Desktop x86-64 ZIP | 796,754,456 | `cef59b4fdf5f77d11b84638f7e12ea4b422bbc26d020706eeb57d8aabf8efb73` |
+| Desktop x86-64 ISO | — | `13dd018b7a8ed50fc97d1b20083d1f2c3e7471d214daa9a6aba84c12d1c99c03` |
+| Desktop ARM64 ZIP | 803,256,860 | `84571db10d6cd7efc77107fff3e3a61d7e7d195ee2be283bedc3c80d5b597dc1` |
+| Desktop ARM64 ISO | — | `d64d9ed1211aebabb3cb279773593c1f9fd00dd2194b65002202dd2f90b48332` |
+
+These are private development artifacts. Real Parallels Desktop, VMware Fusion, VMware Workstation, Hyper-V, physical USB boot, Windows dual boot and signing remain open. The [ARM64 host test](#windows-setup-advice-on-a-native-arm64-host) used a different commit and software emulation.
+
 ### Private previews with Common Apps
 
 On December 25, 2026 UTC, we made four new [VM preview ZIPs](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc). Each ISO first passed two offline UEFI optical boots in QEMU. After packing, the tests reopened and extracted the ZIP, checked the file list and digests, and compared the extracted ISO byte for byte with the booted file. The two Desktop builds included the SVG loader and VM power defaults.
@@ -421,6 +502,21 @@ On December 26, 2026 UTC we ran a [separate first-start test](DOWNLOADS.md#check
 | Desktop | arm64 | 4 of 4 | Yes | Both copies |
 
 All eight guests had a valid machine ID and a D-Bus link to it. Each began without the test file, wrote its own and kept it across shutdown. We also checked the offline Btrfs mounts, locked account restrictions and Desktop sessions. The guest checks retained no machine IDs or comparison values. The test does not qualify a disk for public reuse. Accounts, other identifiers, random seeds, logs and first sign-in still require [release review](LICENSING.md#before-distributing-an-image).
+
+### Two independent copies of every planned format
+
+We installed the [VM Check previews](#private-previews-with-vm-check) on four fresh disks. For each guest, the [copy test](DOWNLOADS.md#check-two-copies-of-a-vm-disk) converted the disk and compared the sectors and virtual size with the installed source. We started two writable copies of every planned format in offline QEMU, shut each one down and started it again. All **40 starts** passed.
+
+| Guest | Disk formats | Copies | Starts | Elapsed seconds |
+| --- | --- | ---: | ---: | ---: |
+| Core x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 1315.3 |
+| Core ARM64 | QCOW2 | 2 | 4 | 730.7 |
+| Desktop x86-64 | QCOW2, VMDK, VHDX, VDI | 8 | 16 | 2406.0 |
+| Desktop ARM64 | QCOW2 | 2 | 4 | 1409.3 |
+
+Within each installation trial, each new copy had its own machine identity, including across formats. Each copy started without the other copy’s file and retained its own identity and home file after a restart. We used fresh UEFI variables and a private overlay for each copy. The comparison ran in memory. No machine IDs or guest console logs are included here.
+
+Each elapsed time includes setup, conversion, the two starts per copy and the final file checks. Some jobs ran together, so adding the rows overstates the wait. QEMU presented each disk through VirtIO. These checks do not cover native import into a Mac or Windows VM product or authorize distribution of installed disks.
 
 ## Live VM advice
 
@@ -488,6 +584,45 @@ On December 26 we installed a fresh Core build with `blasto-hw` 0.6.0-1 on a dis
 
 This checks the offline tool in QEMU. It cannot show that a particular device loads the file, that Wi-Fi works or that we can redistribute a package. The OS images contain neither the optional firmware downloads nor the private test drive.
 
+
+### Wireless firmware names in two Debian kernels
+
+For a specific missing file, search the [declarations table](evidence/drivers/wireless-declarations.csv) for the exact name reported by the kernel. Check the [offline firmware guide](docs/WIFI-FIRMWARE.md) before downloading anything. A module can name many alternatives, load a different version or construct a board name at runtime. **No physical adapter was tested.**
+
+On December 27, 2026 UTC we compared 27 selected drivers and helper modules per CPU from Debian `linux-image-6.12.122+deb13-*`, version `6.12.122-1`. The kernel package hashes matched those in the Core and Desktop preview inventories. We checked the [amd64](evidence/drivers/wireless-modules-amd64.csv) and [arm64](evidence/drivers/wireless-modules-arm64.csv) modules with `modinfo -F firmware`. Both architectures gave the same results.
+
+| Result for a distinct declaration with 0.6.2-1 | Count | What we observed |
+| --- | ---: | --- |
+| Verified | 90 | The offline checker found the exact regular file and copyright notice in the authenticated package. Two files are in Debian main and 88 in non-free-firmware. |
+| Link refused | 19 | The requested Broadcom name was a symbolic link in `firmware-brcm80211`. The checker refused all 19. |
+| Other package | 1 | The only match for `brcm/brcmfmac43456-sdio.bin` was `raspi-firmware`, outside the supported set. |
+| Pattern | 11 | These names contain a wildcard. We did not guess the filename. |
+| No exact match | 59 | No entry in the tested non-free-firmware file index and neither of the two specific Atheros USB names checked in main. We did not search all Debian components. |
+
+The module tables count all **183 declarations** from 12 modules on each CPU. The other 15 reported none. Intel's `iwlwifi` repeated `iwlwifi-sc-a0-hr-b0-93.ucode` and two MediaTek names appeared in both `mt7921e` and `mt7921u`. Counting each string once gives **180**. This sample measures file lookup only.
+
+We read the 19 link texts as archive metadata and confirmed that each named a different regular Cypress file in the same package. We gave each [target name](evidence/drivers/wireless-targets.csv) separately to the offline checker. Both CPUs verified all 19 targets. No filesystem links were followed. The original 19 requests failed on 0.6.2-1.
+
+#### Broadcom requests with 0.6.3-1
+
+On December 27 we repeated the [19 original requests](evidence/drivers/wireless-targets.csv) with the 0.6.3-1 [checker](scripts/blasto-firmware) and [policy](src/firmware-action.blasto). We used the same signed Trixie 13.8 indexes and [Debian package](evidence/drivers/wireless-packages.csv), `firmware-brcm80211` version `20250410-2`. We ran the amd64 binary directly and the arm64 binary under QEMU user emulation on the same Linux build host.
+
+Each CPU prepared a folder from the authenticated files for `brcm/brcmfmac4356-pcie.bin`. With downloads disabled, all 19 requested links and all 19 separate regular targets passed. Each CPU rejected the other CPU’s package index and a one-byte change to its own copy of the package. The [new check](docs/WIFI-FIRMWARE.md#broadcom-and-cypress-files) compares names and link text inside the archive and requires exactly one owner for each path. We did not install or distribute firmware. These results leave the 0.6.2-1 media and the physical Wi-Fi requirement unchanged.
+
+#### How the files were checked
+
+We authenticated the Debian security index dated December 26 and the Trixie 13.8 indexes dated November 21. For each CPU we checked the kernel archive against the security package list. The module paths in the tables are relative to `kernel/drivers/net/wireless/`. We read the files without loading modules. The [input hashes](evidence/drivers/wireless-inputs.csv) identify the catalogs, kernel packages and checker programs. The [package table](evidence/drivers/wireless-packages.csv) lists the six architecture-independent packages and the counts of matching declarations, excluding the separate target checks.
+
+We used [blasto-hw 0.6.2-1](https://github.com/blastoinc/os/commit/6195b548ca32c8b5ec1a55fcde9970c393aed079) on an amd64 Linux host, running the ARM64 policy executable through QEMU. After checking the package hashes we disabled downloads in the test process and called the checker’s verification routine for each candidate. Each CPU used its own package indexes. The real Atheros preparation test also rejected the opposite CPU’s main index and a changed package byte on each target.
+
+#### Atheros and Realtek inside installed Core
+
+| Private test ISO | Bytes | SHA-256 |
+| --- | ---: | --- |
+| amd64 | 389,818,368 | `7b8a23e08fb12b2b8c0ca889117f56361a10ea5c9aec6a59172b71ffa686e3e5` |
+| arm64 | 409,331,712 | `30c856277978ccb0680b09b145f04ba2d070937b763a897b898847b7c7afc0ca` |
+
+On each architecture, we installed Core from the test ISO on a new 4 GiB virtual disk. We signed in offline. A separate read-only disk held both packages and their indexes. The installed checker verified the AR7010 and AR9271 names and the Realtek `rtw89/rtw8852a_fw.bin` file. It refused an altered copy of each package, a missing name and an Atheros request with the Realtek indexes. Neither package was installed. Both package audits were clean, both owners could sign in after we removed the test disk and both virtual disks passed `qemu-img check`. These are QEMU results. The packages remain separate from the OS.
 
 ## Guest storage controllers
 
@@ -867,6 +1002,22 @@ On December 25, 2026 UTC, both Core installers set up a local owner on fresh 4 G
 
 See the [guest transaction](tests/installed-update) and [reproduction steps](INSTALL.md#reproduce-the-checks). The failure is a local package script returning an error. The tests below cover a separate interruption during APT. Neither test qualifies a Mac or Windows host.
 
+### Signed tool upgrade on an earlier Core installation
+
+On December 27, 2026 UTC, two offline QEMU guests installed **`blasto-hw` 0.6.1-1**, upgraded to **0.6.2-1** and restored the older version. The older package came from the [earlier standard Core media](#private-previews-with-a-disk-check-indicator). The newer package was built from [the firmware change](https://github.com/blastoinc/os/commit/6195b548ca32c8b5ec1a55fcde9970c393aed079). Both runs used a new local owner, a fresh 6 GiB disk and no virtual network adapter.
+
+| SHA-256 input | amd64 | arm64 |
+| --- | --- | --- |
+| Standard Core ISO | `d2aa69d766f4c27d0245df413e521be3a153af2083cdcf6ba084ab7279332738` | `37b88af12df7e17c0705bef34df7be38a4370055161dd2eb15066ef4371f8a38` |
+| 0.6.1-1 package in the build record | `7327ea9b11f108ed08d4488e3f3b32c65d3a175da97bee29a592cc065881a51b` | `ca8ec4dffeb72a1e0a0b4892bd91d3f114bf02ea3fa0c05b18dfa1d2fdc65c1a` |
+| 0.6.2-1 package in the test archive | `0dea6540f21b614e40648bd91b65d58e6b886898c1a9a4c7c2803036cc8ce18f` | `42bfd12d1c95bb816bf2612af7a8665a942054ccf309be61f6d06b02bd691465` |
+
+The test channel carried a temporary public certificate and the local repository on read-only media. APT rejected it with the Debian keyring alone. A source under `/run` then named that test certificate in `Signed-By`. Both guests verified `InRelease`, simulated a change to exactly one package and reported a new pre-upgrade checkpoint.
+
+After ejecting the archive, both machines booted the upgraded package. In the first trial, `blasto-firmware` and its native `firmware-action` matched the new build. A request for `firmware-ath9k-htc` reached the description step. The test left firmware uninstalled. Each guest booted the original ISO, cancelled recovery once, restored the APT checkpoint and started from disk again. Both original tool hashes returned, the request was refused again, the dpkg status hash matched the pre-upgrade value and the owner's file survived. The later system marker was gone. Package audit and disk checks passed on both CPUs.
+
+We repeated the [five-boot exercise](release/README.md#upgrade-a-previous-core-installation) with another fresh installation on each CPU. This time the guest also checked the content and modes of every installed tool file and the symbolic link destinations against the new package. Both runs passed. Elapsed test times were **10 min 8 s** on amd64 and **16 min 17 s** on arm64, including archive staging and disk checks under shared software emulation. These timings exclude the ISO and package builds. This is a local publisher test. Production signing and delivery over a public update service remain unverified.
+
 ### Power loss during APT
 
 On December 25, 2026 UTC, the [interrupted upgrade test](RECOVERY.md#low-space-and-power-loss-during-apt) ran offline on fresh 4 GiB Core disks using the [same ISOs as the setup interruption test](#power-loss-during-setup).
@@ -1194,6 +1345,25 @@ A smaller image has tradeoffs. For example, [Common Apps](INSTALL.md#choose-comm
 During the first amd64 console installation, Debian Installer selected an extra SSH server task after a package retry. We kept those [five readings](evidence/amd64/extra-ssh.csv) separate and repeated setup from a new disk with the same tasks as ARM64. The extra trial used 303 packages, with package list SHA-256 `1d2fafb2e228f26c38e38d20664da7ff659469478d477de5ba0ca16d88758444`. We also discarded a graphical setup that completed without LXQt after a retry. The two graphical references required the LXQt task, a working graphical sign-in and a running desktop on every measured boot.
 
 The [earlier build comparison](evidence/earlier-installed-boots.csv) uses 20 additional Blasto boots with the **same** 20 Debian readings. The two files contain 60 distinct boots altogether. Do not average them together. Run the [comparison tool](BUILD.md#rebuild-the-comparison-tables) on each file separately.
+
+### Five starts on each VM Check preview
+
+We tested the [four VM Check previews](#private-previews-with-vm-check) in offline QEMU with software emulation. In this run, **16 of 20** starts met both goals. All 20 met the disk goal. The Core x86-64 median was 267,368 KiB and exceeded the 256 MiB goal by 5,224 KiB. See the [earlier memory experiments](#memory-on-the-x86-64-console-edition) before choosing a different kernel setting.
+
+| Guest | Ready, s | RAM, MiB | RAM range, MiB | Disk, MiB | CPU busy, % | Peak sampled swap, KiB | Within both goals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 55.15 | 261.1 | 247.6–268.1 | 448.7 | 0.35 | 0 | 1 of 5 |
+| Core ARM64 | 76.32 | 175.3 | 171.6–176.4 | 470.7 | 0.85 | 0 | 5 of 5 |
+| Desktop x86-64 | 88.75 | 391.8 | 386.1–394.9 | 988.2 | 0.50 | 0 | 5 of 5 |
+| Desktop ARM64 | 112.04 | 304.9 | 297.7–308.5 | 1071.8 | 1.30 | 0 | 5 of 5 |
+
+The [20 individual readings](evidence/host-samples.csv) use the same units and thresholds as the earlier comparison. Ready time, used RAM, disk use and CPU activity are medians. The test recorded RAM and swap 120 seconds after readiness and CPU activity over the last ten seconds. The disk number counts installed filesystems. It does not describe the space needed to install packages or retain snapshots.
+
+Each fresh installation used Btrfs, two virtual CPUs, 2,560 MiB of RAM and one blank VirtIO disk of 4 GiB for Core or 8 GiB for Desktop. The test signed in from the installed disk before measuring five cold starts. We left Debian's memory settings unchanged. We did not run another VM during these readings. Other build tasks ran on the host, so the elapsed times include scheduling delays.
+
+We used the [single-machine method](BUILD.md#measure-a-single-machine) with the [QEMU harness](tests/measure-installed.py) adapted locally to request numbered samples. Timing included sign-in, sending the script and waiting for the ready marker. On the first x86-64 Core attempt the recorder failed to isolate one complete report. We made the recorder check the full nine-line record, discarded the incomplete series and repeated the test on a new disk. The [host reader](tests/host_samples.py) and the original parser agreed on all five measured fields for each start. The native Blasto program confirmed every budget decision.
+
+This run checks the collection method in QEMU. Repeat measurements on the actual VM product or machine before estimating its performance. The [Debian comparison](#installed-footprints-compared-with-debian) above uses a different build.
 
 ### Memory on the x86-64 console edition
 

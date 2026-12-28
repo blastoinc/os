@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.release.preview.v1",
-  "revision": 5,
+  "revision": 6,
   "purpose": "Check that a private VM transfer folder contains one reviewed standard build and its checksums.",
   "inputs": {
-    "scenario": {"min":0,"max":60,"unit":"preview-case"}
+    "scenario": {"min":0,"max":63,"unit":"preview-case"}
   },
   "output": {"min":0,"max":2,"unit":"preview-state"},
   "examples": [
@@ -68,6 +68,9 @@
     {"id":"duplicate-guide","rule":"Refuse two copies of a native catalog at the same location.","inputs":{"scenario":57},"expected":0},
     {"id":"core-welcome","rule":"Do not offer the graphical welcome on Core.","inputs":{"scenario":58},"expected":0},
     {"id":"desktop-hint","rule":"Do not add the Core first-login hint to Desktop.","inputs":{"scenario":59},"expected":0},
-    {"id":"live-welcome","rule":"Keep the Common Apps autostart out of the live session.","inputs":{"scenario":60},"expected":0}
+    {"id":"live-welcome","rule":"Keep the Common Apps autostart out of the live session.","inputs":{"scenario":60},"expected":0},
+    {"id":"network-fresh","rule":"Accept the clean Core image through the combined guest and network checks.","inputs":{"scenario":61},"expected":1},
+    {"id":"network-record","rule":"Stop on a retained lease even when the other guest files are clean.","inputs":{"scenario":62},"expected":0},
+    {"id":"network-clean-log","rule":"Stop on the old setup log even when the network settings are clean.","inputs":{"scenario":63},"expected":0}
   ]
 }

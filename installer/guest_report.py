@@ -14,6 +14,17 @@ STORAGE = {"nvme", "virtio_blk", "virtio_scsi", "ahci", "ata_piix", "vmw_pvscsi"
 NETWORK = {"virtio_net", "vmxnet3", "hv_netvsc", "e1000", "e1000e", "r8169", "8139cp", "8139too", "pcnet32", "prl_eth"}
 DISPLAY = {"virtio_gpu", "vmwgfx", "hyperv_drm", "bochs-drm", "qxl", "simple-framebuffer", "vboxvideo"}
 
+# Additional labels for live hardware trials. The bus and the device's
+# own binding must agree. No inference from an installed or loaded module.
+LIVE_DRIVERS = {
+    "drm": {"pci": {"amdgpu", "i915", "nouveau", "xe"}},
+    "net": {
+        "pci": {"ath10k_pci", "ath11k_pci", "brcmfmac", "igb", "igc", "iwlwifi", "mt7921e"},
+        "sdio": {"brcmfmac"},
+        "usb": {"brcmfmac", "r8152"},
+    },
+}
+
 
 def query(*args):
     try:
@@ -41,12 +52,64 @@ def driver(path, devices, allowed):
     return "unknown"
 
 
-def drivers(sysfs, category, allowed):
+def display_driver(path, sysfs, allowed):
+    devices = sysfs / "devices"
+    name = driver(path, devices, allowed)
+    if name != "unknown" or "virtio_gpu" not in allowed:
+        return name
+
+    # DRM can point at the PCI transport. Only use a GPU bound directly
+    # below that very device. A loaded module alone says nothing about it.
+    def bound(node, bus, expected):
+        link = node / "driver"
+        return link.is_symlink() and link.resolve(strict=True) == sysfs / "bus" / bus / "drivers" / expected
+
     try:
-        entries = (sysfs / "class" / category).iterdir()
-        items = {driver(item / "device", sysfs / "devices", allowed) for item in entries
-                 if (category == "net" and item.name != "lo") or
-                 (category == "drm" and re.fullmatch("card[0-9]+", item.name))}
+        pci = path.resolve(strict=True)
+        if pci == devices or not pci.is_relative_to(devices) or not bound(pci, "pci", "virtio-pci"):
+            return "unknown"
+        child, = (p for p in pci.iterdir() if re.fullmatch(r"virtio[0-9]+", p.name))
+        if not child.is_symlink() and child.is_dir() and bound(child, "virtio", "virtio_gpu"):
+            return "virtio_gpu"
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return "unknown"
+
+
+def live_driver(path, sysfs, category):
+    try:
+        device = path.resolve(strict=True)
+        devices = sysfs / "devices"
+        if device == devices or not device.is_relative_to(devices) or not device.is_dir():
+            return "unknown"
+        subsystem = device / "subsystem"
+        link = device / "driver"
+        if not (subsystem.is_symlink() and link.is_symlink()):
+            return "unknown"
+        bus = subsystem.resolve(strict=True)
+        binding = link.resolve(strict=True)
+        if (bus.parent == sysfs / "bus" and binding.parent == bus / "drivers" and binding.is_dir()
+                and binding.name in LIVE_DRIVERS[category].get(bus.name, ())):
+            return binding.name
+    except (OSError, RuntimeError):
+        pass
+    return "unknown"
+
+
+def drivers(sysfs, category, allowed, *, physical=False):
+    try:
+        items = set()
+        for item in (sysfs / "class" / category).iterdir():
+            path = item / "device"
+            if category == "drm" and re.fullmatch("card[0-9]+", item.name):
+                name = display_driver(path, sysfs, allowed)
+            elif category == "net" and item.name != "lo":
+                name = driver(path, sysfs / "devices", allowed)
+            else:
+                continue
+            if physical and name == "unknown":
+                name = live_driver(path, sysfs, category)
+            items.add(name)
         return ", ".join(sorted(items)) or "none"
     except FileNotFoundError:
         return "none" if category == "drm" else "unknown"
@@ -54,9 +117,9 @@ def drivers(sysfs, category, allowed):
         return "unknown"
 
 
-def graphics(sysfs):
+def graphics(sysfs, *, physical=False):
     # Keep a DRM adapter's own result, even if we do not recognize its name.
-    cards = drivers(sysfs, "drm", DISPLAY)
+    cards = drivers(sysfs, "drm", DISPLAY, physical=physical)
     if cards != "none":
         return cards
     try:
@@ -77,6 +140,28 @@ class Storage:
     bus: str = "unknown"
     mib: int = 0
     sector: int = 0
+
+    def terminal(self):
+        state = {"candidate": "no partitions seen", "model": "model unconfirmed"}.get(self.state, self.state)
+        capacity = f"{self.mib} MiB" if self.mib else "unknown size"
+        sector = f"{self.sector} byte sectors" if self.sector else "unknown sectors"
+        return f"{state} | {self.bus} | {capacity} | {sector}"
+
+    def description(self):
+        if self.state == "absent":
+            return "No target detected"
+        if self.state == "multiple":
+            return "Multiple targets detected"
+        state = {"occupied": "Partitions found", "candidate": "No partitions seen",
+                 "model": "Model unconfirmed", "readonly": "Read-only",
+                 "removable": "Removable"}.get(self.state, "State unknown")
+        driver = {"nvme": "NVMe", "virtio_blk": "VirtIO block", "virtio_scsi": "VirtIO SCSI",
+                  "ahci": "AHCI", "unknown": "Driver unknown"}.get(self.bus, self.bus)
+        capacity = f"{self.mib} MiB" if self.mib else "Size unknown"
+        if self.mib and self.mib % 1024 == 0:
+            capacity = f"{self.mib // 1024} GiB"
+        sector = f"{self.sector}-byte sectors" if self.sector else "Sector size unknown"
+        return " · ".join((state, driver, capacity, sector))
 
 
 def number(path):
@@ -113,7 +198,7 @@ def observed_model(disk, devices, machine):
         return False
 
 
-def storage(sysfs, source=None, machine="unknown"):
+def storage(sysfs, source=None, machine="unknown", *, windows=False):
     try:
         disks = [p for p in (sysfs / "block").iterdir() if DISK.fullmatch(p.name) and p.name != source]
         if len(disks) != 1:
@@ -126,7 +211,12 @@ def storage(sysfs, source=None, machine="unknown"):
         removable = number(disk / "removable")
         if readonly > 1 or removable > 1 or blocks % 2048:
             return Storage("unknown", bus)
-        if any((part / "partition").is_file() for part in disk.iterdir() if part.is_dir()):
+        # On dual-boot media partitions are expected, but they must never
+        # hide a read-only or removable target. Standard setup rejects all
+        # occupied disks first and keeps its existing advice.
+        if windows and (readonly or removable):
+            state = "readonly" if readonly else "removable"
+        elif any((part / "partition").is_file() for part in disk.iterdir() if part.is_dir()):
             state = "occupied"
         elif readonly:
             state = "readonly"
@@ -141,7 +231,84 @@ def storage(sysfs, source=None, machine="unknown"):
         return Storage("unknown")
 
 
-def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
+def media_kind(path=Path("/usr/lib/blasto-live/target-kind")):
+    value = path.read_bytes()
+    if value not in (b"blank\n", b"windows\n"):
+        raise ValueError("Unknown installer media")
+    return value[:-1].decode("ascii")
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    profile: str
+    cpu: str
+    vm: str
+    firmware: str
+    media: str
+    disk: Storage
+    display: str
+    network: str
+    action: str
+    kind: str
+
+    @property
+    def note(self):
+        if self.kind == "windows":
+            return "Read-only observations. The Windows reservation and host compatibility remain unverified."
+        return "Read-only observations. Disk contents and host compatibility remain unverified."
+
+    def summary(self):
+        match = re.fullmatch(r"\[([a-z]+)\] (.+)", self.action)
+        if not match or not match[2].isprintable():
+            raise ValueError("Unavailable VM advice")
+        code, message = match.groups()
+        if ((self.kind == "windows" and code in ("occupied", "preview"))
+                or (self.kind == "blank" and code in ("windows", "reservation"))
+                or self.kind not in ("windows", "blank")):
+            raise ValueError("Advice does not match the live installer")
+        heading = {
+            "preview": "Preview the installation",
+            "windows": "Compare the Windows reservation",
+            "reservation": "Check the Windows disk",
+            "occupied": "This disk has partitions",
+            "absent": "No virtual disk found",
+            "model": "Check the disk model",
+            "multiple": "More than one disk found",
+            "firmware": "Check the firmware",
+            "physical": "Use a Windows test VM" if self.kind == "windows" else "Live session only",
+        }.get(code, "Check the VM settings")
+        return heading, message
+
+    def rows(self):
+        machine = {"vmware": "VMware", "parallels": "Parallels", "microsoft": "Hyper-V",
+                   "oracle": "VirtualBox", "qemu": "QEMU", "kvm": "KVM",
+                   "none": "No VM detected", "unknown": "VM unknown"}.get(self.vm, self.vm)
+        boot = {"uefi": "UEFI"}.get(self.firmware, self.firmware)
+        source = {"optical": "read-only ISO", "usb": "read-only USB"}.get(self.media, self.media)
+        route = "Windows dual boot" if self.kind == "windows" else "standard setup"
+        return (
+            ("Guest", f"Blasto OS {self.profile.title()} · {self.cpu} · {machine}"),
+            ("Boot", f"{boot} · {source} · {route}"),
+            ("Disk", self.disk.description()),
+            ("Graphics", self.display),
+            ("Network", self.network),
+        )
+
+    def text(self):
+        return "\n".join((
+            f"Blasto OS | {self.profile} | {self.cpu} | VM {self.vm}",
+            f"Boot | {self.firmware} | {self.media}",
+            f"Disk | {self.disk.terminal()}",
+            "Graphics | " + self.display,
+            "Network | " + self.network,
+            self.action,
+            self.note,
+        ))
+
+
+def collect(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
+    if kind not in ("blank", "windows"):
+        raise ValueError("Unknown installer media")
     cpu = observe("/usr/bin/dpkg", "--print-architecture")
     vm = observe("/usr/bin/systemd-detect-virt", "--vm")
     cpu = cpu if cpu in ARCHES else "unknown"
@@ -150,19 +317,16 @@ def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY):
     firmware = "uefi" if (sysfs / "firmware/efi").is_dir() else "unknown"
     mount = observe("/usr/bin/findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", live / "media")
     media, source = boot_device(mount, sysfs)
-    disk = storage(sysfs, source, machine=vm)
+    disk = storage(sysfs, source, machine=vm, windows=kind == "windows")
+    route = "windows" if kind == "windows" else profile
     action = subprocess.check_output(
-        [*policy, cpu, vm, firmware, media, profile, disk.state, str(disk.mib), str(disk.sector)],
+        [*policy, cpu, vm, firmware, media, route, disk.state, str(disk.mib), str(disk.sector)],
         timeout=10, text=True).strip()
-    capacity = f"{disk.mib} MiB" if disk.mib else "unknown size"
-    sector = f"{disk.sector} byte sectors" if disk.sector else "unknown sectors"
-    state = {"candidate": "no partitions seen", "model": "model unconfirmed"}.get(disk.state, disk.state)
-    return "\n".join((
-        f"Blasto OS | {profile} | {cpu} | VM {vm}",
-        f"Boot | {firmware} | {media}",
-        f"Disk | {state} | {disk.bus} | {capacity} | {sector}",
-        "Graphics | " + graphics(sysfs),
-        "Network | " + drivers(sysfs, "net", NETWORK),
-        action,
-        "Read-only observations. Disk contents and host compatibility remain unverified.",
-    ))
+    physical = vm == "none"
+    return Snapshot(profile, cpu, vm, firmware, media, disk,
+                    graphics(sysfs, physical=physical), drivers(sysfs, "net", NETWORK, physical=physical),
+                    action, kind)
+
+
+def report(sysfs=Path("/sys"), live=LIVE, observe=query, policy=POLICY, *, kind="blank"):
+    return collect(sysfs, live, observe, policy, kind=kind).text()
