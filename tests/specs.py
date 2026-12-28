@@ -47,6 +47,7 @@ import setup_fixture
 import engine_setup_fixture
 import app_media_fixture
 import feed_fixture
+import product_release_fixture
 import product_matrix_fixture
 import metadata_fixture
 import service_fixture
@@ -82,6 +83,7 @@ import common_licenses_fixture
 import boot_inputs_fixture
 import uefi_rebuild_fixture
 import installer_files_fixture
+import dual_installer_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -332,6 +334,9 @@ RUNNERS = {
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
+    "apps-release": ("os.apps.release.v1", {
+        "scenario": span("product-release-case", 47),
+    }, span("product-release-result", 1), lambda run, v: run("product-release", v["scenario"])),
     "apps-product-matrix": ("os.apps.product-matrix.v1", {
         "scenario": span("matrix-case", 30),
     }, span("matrix-checks", 32), lambda run, v: run("product-matrix", v["scenario"])),
@@ -665,6 +670,9 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-dual-installer": ("os.release.dual-installer.v1", {
+        "scenario": span("dual-installer-case", 25),
+    }, span("dual-installer-match", 1), lambda run, v: run("dual-installer", v["scenario"])),
     "release-installer-files": ("os.release.installer-files.v1", {
         "scenario": span("installer-files-case", 34),
     }, span("installer-files-match", 1), lambda run, v: run("installer-files", v["scenario"])),
@@ -771,6 +779,8 @@ def measure(path, target, *, launches=None):
             return service_fixture.exercise(target, *args)
         if tool == "product-metadata":
             return metadata_fixture.exercise(target, *args)
+        if tool == "product-release":
+            return product_release_fixture.measure(target, *args)
         if tool == "product-matrix":
             return product_matrix_fixture.measure(target, *args)
         if tool == "product-feed":
@@ -950,6 +960,8 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "dual-installer":
+            return dual_installer_fixture.measure(target, *args)
         if tool == "installer-files":
             return installer_files_fixture.measure(target, *args)
         if tool == "uefi-rebuild":

@@ -95,7 +95,7 @@ def compare_archive(binaries, cache, identity, kernel, files):
     return {key: (pkg.name, pkg.version, sha, name) for key, name in names.items()}
 
 
-def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=False):
+def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=False, windows=False):
     cpu = label.split("-")[1]
     disk = {k: v[1] for k, v in binaries.entries.items() if k[:2] == (label, "disk")}
     kernels = [k for k in disk if re.fullmatch(r"linux-image-[0-9][0-9a-zA-Z.+~-]+-" + cpu, k[2])]
@@ -107,14 +107,15 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=Fal
         identity = (label, "uefi", f"grub-efi-{cpu}-bin")
         with verified_archive(binaries, cache, identity) as (archive, package, sha):
             loader, grub = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha)
-    with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader) as (image, folder):
+    with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader,
+                           windows=windows) as (image, folder):
         linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()
         require(linux == preview.read(image, "/boot/vmlinuz-" + kernel), "Kernel differs from the live root")
         items = early_files.entries(folder / "initrd")
         early, order = early_files.checked(items, init)
-        if installer:
+        if installer or windows:
             import installer_files
-            stage = installer_files.verify(items, early, cpu, label.split("-")[0])
+            stage = installer_files.verify(items, early, cpu, label.split("-")[0], windows=windows)
         del items
         initrd_hash = preview.digest(folder / "initrd")
 
@@ -129,12 +130,15 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=Fal
                "load_sha256": inv.sha(order), "modules": len(early)}
     if uefi:
         details["uefi"] = grub
-    if installer:
+    if windows:
+        stage["target"] = "windows"
+    if installer or windows:
         details["installer"] = stage
     return rows, details
 
 
-def build(folders, indexes, cache, args, output, *, uefi=False, installer=False):
+def build(folders, indexes, cache, args, output, *, uefi=False, installer=False, windows=False):
+    require(not (installer and windows), "Choose the blank-disk or Windows installer check")
     require(indexes and cache.is_dir() and cache.resolve() == cache, "Use signed indexes and a local cache")
     require(output.parent.resolve() == output.parent and output.name not in ("", ".", "..")
             and not os.path.lexists(output) and not output.is_relative_to(cache), "Choose a new report directory")
@@ -147,7 +151,8 @@ def build(folders, indexes, cache, args, output, *, uefi=False, installer=False)
     init = (ROOT / "live/init").read_bytes()
     rows, results = [HEADER], {}
     for label, (path, checksum) in sorted(images.items()):
-        lines, details = compare(label, path, checksum, binaries, cache, init, uefi=uefi, installer=installer)
+        lines, details = compare(label, path, checksum, binaries, cache, init, uefi=uefi,
+                                 installer=installer, windows=windows)
         rows.extend(lines)
         results[label] = {**inputs["images"][label], **details}
     table = ("\n".join(rows) + "\n").encode("ascii")
@@ -168,9 +173,12 @@ def main():
     parser.add_argument("--indexes", type=Path, required=True, help="Saved signed Debian indexes")
     parser.add_argument("--cache", type=Path, default=ROOT / "out/deb-cache", help="Debian package cache")
     parser.add_argument("--iso", nargs=2, metavar=("PATH", "SHA256"), action="append", required=True,
-                        help="One standard ISO and its known checksum per inventory")
-    parser.add_argument("--installer", action="store_true",
-                        help="Also stage and compare every standard installer file from this checkout")
+                        help="One ISO and its known checksum per inventory")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--installer", action="store_true",
+                      help="Also stage and compare the standard installer for a blank disk")
+    mode.add_argument("--windows-installer", action="store_true",
+                      help="Require dedicated dual-boot ISOs and compare their live installer files")
     parser.add_argument("--uefi", action="store_true",
                         help="Also rebuild and compare the complete live UEFI application")
     parser.add_argument("--output", required=True, type=Path, help="New local report directory")
@@ -179,9 +187,10 @@ def main():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     summary = build([p.absolute() for p in args.inventory], args.indexes, args.cache.absolute(),
-                    args.iso, args.output.absolute(), uefi=args.uefi, installer=args.installer)
+                    args.iso, args.output.absolute(), uefi=args.uefi, installer=args.installer,
+                    windows=args.windows_installer)
     count = len(summary["images"])
-    if args.installer:
+    if args.installer or args.windows_installer:
         total = sum(len(img["installer"]["files"]) for img in summary["images"].values())
         print(f"Verified {total} staged installer files and the live archive layout.")
     if args.uefi:

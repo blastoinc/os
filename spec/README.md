@@ -14,6 +14,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop products](apps-selection.blastospec) | Check one package or link request | Native selection decision |
 | [Product bundle](apps-bundle.blastospec) | Verify local packages against the publisher | Authenticated files and metadata |
 | [Desktop product combinations](apps-product-matrix.blastospec) | Simulate both installation stages before staging a feed | Local package inventory, missing dependencies and client conflicts |
+| [Published Linux products](apps-release.blastospec) | Check a signed versioned Debian release | Selected CPU, publisher, release files, package and transport |
 | [Product feed](apps-feed.blastospec) | Check publisher, Debian inputs and CPU | Digest-named files and catalog contents |
 | [Product transfers](apps-transfer.blastospec) | Validate selected downloads and the Core handoff | Transferred objects, checked bytes or refusal |
 | [Unsigned development](apps-development.blastospec) | Require checksums and warn before test installs | Host staging, native policy, review and service handoff |
@@ -113,6 +114,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Private VM ZIP](release-portable.blastospec) | Wrap and read back a standard preview | File set, checksums, copy integrity and refusal |
 | [Offline comparison](preview-page.blastospec) | Check original ZIP and ISO digests for private transfers | Native download selector, archive reader, page generator and output checks |
+| [Dual-boot installer](release-dual-installer.blastospec) | Compare the dedicated Windows kit ISO with a matching local installer | Target marker, Windows files, native tool and graphical launcher |
 | [Staged installer](release-installer-files.blastospec) | Recreate the standard installer from a matching trusted checkout | Compare archive paths, modes and contents with the local stage |
 | [UEFI rebuild](release-uefi-rebuild.blastospec) | Reproduce the standard live GRUB application for the image CPU | Compare the whole file before publishing a report |
 | [Early boot files](release-boot-inputs.blastospec) | Match live Linux, BusyBox and early drivers with Debian packages | Per-file SHA-256, archive paths and module order |
@@ -385,6 +387,8 @@ Revision 2 includes two signed lists that match deliberately incomplete archives
 [os.apps.services.v1](apps-services.blastospec) tests the [owner handoff](../tests/service_fixture.py). It replaces external service execution and package changes with recorded calls. Outputs 0–10 mean refusal, cancellation, service failure, initial success, resume, user command, installed, absent, selective download, no client needed and restricted APT plan. Results 11 and 12 use real APT and dpkg in a temporary unprivileged database for one or two local archives. A successful run with a fixture cannot qualify a commercial service.
 
 
+[os.apps.release.v1](apps-release.blastospec) exercises the [release reader](../release/product_release.py) on both CPU targets. The [fixture](../tests/product_release_fixture.py) creates temporary signing keys, signs local Debian packages and replaces external downloads. It checks the two signatures, package identity, architecture, size and error handling. Run the [published release check](../APPS.md#verify-a-published-debian-package) for a real package.
+
 [os.apps.product-matrix.v1](apps-product-matrix.blastospec) measures the optional [Desktop check](../vm/product_matrix.py) with the [offline fixture](../tests/product_matrix_fixture.py). A rejection returns zero. A successful matrix counts the Stack Installer simulation and every nonempty client group. The isolated disk reader case returns one for the exact expected status data. Synthetic packages and a disposable filesystem exercise the real APT solver and guest reader without starting a service. See [Check every client combination](../APPS.md#check-every-client-combination).
 
 [os.apps.feed.v1](apps-feed.blastospec) runs the [host builder and catalog reader](../tests/feed_fixture.py) with signed test archives. Scenarios 0–11 cover trust and packaging, 12–22 cover HTTPS address parsing and 23–41 check malformed catalogs. A verified delivery returns 1. Refusals return 0.
@@ -530,6 +534,8 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 [os.release.binaries.v1](release-binaries.blastospec) revision 1 checks the [binary and source index reader](../release/binary_review.py). The [fixture](../tests/binary_review_fixture.py) uses small Debian indexes and temporary inventories. Cases 0–21 exercise exact names, versions, source relationships, architectures, suite conflicts, sizes and digests. Cases 22–36 and 46–48 check early boot inputs, the local tool exception, duplicate records and shared architecture-independent packages. Cases 37–45 and 49 cover index integrity, a folded source field and a source-only run. Case 50 accepts a matching `Built-Using` field. Result 0 means refusal, 1 means all requested records matched, 2 preserves unresolved versions and 3 confirms that the optional binary check was omitted. These are test outcomes. The [real six-inventory exercise](../release/INVENTORY.md#december-26-preview-check) checks signed releases outside the fixture.
 
 ### Debian startup files
+
+[os.release.dual-installer.v1](release-dual-installer.blastospec) revision 1 checks the [Windows kit ISO comparison](../release/INVENTORY.md#check-dedicated-dual-boot-media). The [runner](../tests/dual_installer_fixture.py) stages both installers and compares real program files in disposable live archives. Cases 0–21 cover the two editions, mixed media, altered files, permissions and the target CPU. Cases 22–25 check local build inputs and keep the standard target independent. The fixture supplies package metadata and substitutes the ISO extraction step. Use the separate kit and boot trials for actual media.
 
 [os.release.installer-files.v1](release-installer-files.blastospec) revision 1 covers the optional [installer comparison](../release/installer_files.py). The [runner](../tests/installer_files_fixture.py) stages real Core and Desktop installer files and compiled programs in a small test archive. It exercises changed setup scripts, privilege settings, native tools, file types and unexpected paths with test indexes and simulated ISO extraction. Check [the exact build inputs and actual media](../release/INVENTORY.md#compare-the-staged-installer) separately.
 
