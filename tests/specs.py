@@ -98,6 +98,7 @@ import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
+import usb_copy_fixture
 import install_usb_fixture
 import first_use_fixture
 import kvm_fixture
@@ -649,6 +650,12 @@ RUNNERS = {
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
+    "live-usb-copy": ("os.live.usb-copy.v1", {
+        "scenario": span("usb-copy-case", 34),
+    }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
+    "live-usb-proof": ("os.live.usb-proof.v1", {
+        "scenario": span("usb-proof-case", 45),
+    }, span("usb-proof-result", 1), lambda run, v: run("usb-proof", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 63),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -930,6 +937,10 @@ def measure(path, target, *, launches=None):
             return install_kvm_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
+        if tool == "usb-proof":
+            return usb_copy_fixture.proof(*args)
+        if tool == "usb-copy":
+            return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":
