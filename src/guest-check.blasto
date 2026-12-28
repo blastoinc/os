@@ -58,6 +58,9 @@ function nextStep(cpu: string, vm: string, firmware: string, media: string, prof
     if (minimum === 0) {
         return "[profile] Use a Core or Desktop live ISO.";
     }
+    if (disk === "pvscsi" && sizeMiB === 0 && sector === 0 && (vm === "vmware" || vm === "qemu" || vm === "kvm")) {
+        return "[absent] No disk detected. A VMware PVSCSI controller has no driver attached. Try NVMe in a new VM.";
+    }
     if (disk === "absent") {
         return "[absent] No virtual disk detected. Check the controller and disk attachment.";
     }
@@ -107,6 +110,9 @@ function main(cpu: string, vm: string, firmware: string, media: string, profile:
     console.log(nextStep(cpu, vm, firmware, media, profile, disk, sizeMiB, sector));
 }
 
+test(nextStep("arm64", "vmware", "uefi", "optical", "desktop", "pvscsi", 0, 0) === "[absent] No disk detected. A VMware PVSCSI controller has no driver attached. Try NVMe in a new VM.");
+test(nextStep("amd64", "qemu", "uefi", "usb", "core", "pvscsi", 0, 0) === "[absent] No disk detected. A VMware PVSCSI controller has no driver attached. Try NVMe in a new VM.");
+test(nextStep("amd64", "qemu", "uefi", "optical", "core", "pvscsi", 4096, 512) === "[unknown] Could not read all required disk properties.");
 test(nextStep("arm64", "parallels", "uefi", "optical", "windows", "occupied", 262144, 512) === "[windows] Run blasto-install --preview and compare the disk and sizes with the Windows wizard.");
 test(nextStep("amd64", "microsoft", "uefi", "optical", "windows", "candidate", 32768, 512) === "[reservation] No partitions detected. Stop and check which disk the Windows wizard used.");
 test(nextStep("arm64", "vmware", "uefi", "optical", "windows", "model", 32768, 4096) === "[sector] The Windows test disk must use 512-byte logical sectors.");

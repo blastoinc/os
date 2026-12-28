@@ -135,6 +135,19 @@ def occupy(folder, low):
     command("qemu-io", "-r", "-f", "qcow2", "-c", f"read -P 0x51 {offset} 512", disk)
 
 
+def preserve_partial(folder):
+    """Keep the interrupted disk read-only underneath a new, empty write layer."""
+    disk = folder / "test.qcow2"
+    frozen = folder / "interrupted.qcow2"
+    if (disk.resolve() != disk or not disk.is_file() or disk.stat().st_nlink != 1
+            or frozen.is_symlink() or frozen.exists()):
+        raise ValueError("Expected one private interrupted test disk")
+    disk.rename(frozen)
+    frozen.chmod(0o400)
+    command("qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", frozen, disk)
+    return frozen
+
+
 def build(arch, folder, share):
     from windows_fixture import build as planner
     guid, capacity, parts, code = fields(arch, planner(), folder)

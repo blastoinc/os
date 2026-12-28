@@ -87,7 +87,15 @@ The four installer inventories retained their earlier Debian package records, li
 
 The [ARM64 Linux job](https://github.com/blastoinc/os/actions/runs/52187427253/job/161383318028) matched the reference Rust output and ran 23 Blasto programs directly. All 902 examples across the 30 selected operations passed. The operations include the six VM Check reports, the radio adviser and Broadcom firmware checks. The driver examples use simulated devices.
 
-The [same workflow](https://github.com/blastoinc/os/actions/runs/52187427253) also built a separate ARM64 Core image. Under QEMU software emulation, provisioning took 800.7 seconds, the offline disk start took 146 seconds and the two live starts took 224 and 230.5 seconds. The job used a native ARM64 processor for the compiler and program checks. The guest boots still need separate [KVM verification](../VM-HOST.md#arm64-on-github).
+The [same workflow](https://github.com/blastoinc/os/actions/runs/52187427253) also built a separate ARM64 Core image. Under QEMU software emulation, provisioning took 800.7 seconds, the offline disk start took 146 seconds and the two live starts took 224 and 230.5 seconds. The job used a native ARM64 processor for the compiler and program checks. See the [ARM64 KVM test options](../VM-HOST.md#arm64-on-github).
+
+The [December 28 ARM64 KVM attempt](https://github.com/blastoinc/os/actions/runs/52208229305/job/161450273896) ran on [a later revision](https://github.com/blastoinc/os/commit/9f18eea6fc72a5432090f38eeba2665dc9b49746). Again, all 902 examples across 30 operations and 23 native programs passed. The next step failed while opening `/dev/kvm` because the device was absent. The build and accelerated boot steps were skipped. Run [the preflight](../VM-HOST.md#verify-a-native-kvm-boot) on a host that exposes KVM. A guest started in software emulation cannot supply this evidence.
+
+### ARM64 checks after the preview
+
+On December 28, [the ARM64 job](https://github.com/blastoinc/os/actions/runs/52272607441/job/161660048252) for [the VMware disk guidance](https://github.com/blastoinc/os/pull/199) ran all 23 programs directly on ARM64. The generated Rust matched the x86-64 reference. All 944 examples across 31 operations passed, including 42 new cases for PVSCSI detection and disk advice. This run skipped image building and VM startup. The [earlier KVM result](#direct-arm64-checks) still applies.
+
+The [disk comparison](../RESULTS.md#vm-check-with-a-pvscsi-controller) used separate QEMU boots of Core on both architectures. The downloadable 0.6.4-1 media still have the original VM Check message.
 
 ## Windows setup on a disposable disk
 
@@ -95,8 +103,39 @@ The [Windows Server 2022 job](https://github.com/blastoinc/os/actions/runs/52187
 
 The job checked that the setup executable was unsigned. A separate test used a temporary certificate. Neither test booted Windows after installation or authorized a public installer.
 
+For the paired builds, [the separate installer comparison](../release/INVENTORY.md#comparing-both-installer-types-on-064-1) included six starts for each of the four guests. Each Core guest also made five starts during a separate interruption and refusal test. That gives 34 starts, all on disposable disks with a test EFI program in place of Windows. A real Windows installation still needs to boot after setup and interruption.
+
+## Optional software and trial service
+
+On December 28 the [build host checker](../APPS.md#verify-a-published-debian-package) verified the [signed Node 1.0.0 list](https://downloads.blasto.dev/node-desktop/v1.0.0/SHA256SUMS), its amd64 Debian package and package signature. The independently obtained public certificate matched the website copy. The package was 118,377,000 bytes. Its SHA-256 was `72ed964ab4a093d1b6021428052e8d25aa435b9763f3ba8949c2e3ffa5cbab64`. A different certificate failed. That list did not contain a Debian package for ARM64.
+
+The build host used an HTTPS proxy. The stricter installer could not reach this list in the test environment. The package was never run. Keep publisher authorization, guest downloads, selection of individual clients and [separate consent for the full stack](../APPS.md) in the release test. The offline OS includes no commercial clients or services.
+
+We also ran the [offline APT simulation](../APPS.md#check-every-client-combination) against the 692 installed packages in the amd64 Desktop image. A private development feed combined the signed Node package with checksum-pinned development builds of Stack Installer, Vibe, Bots and Command Center. The feed as a whole was **unsigned**. APT accepted Stack Installer with `libnotify4` and `libnss3`, followed by each of the 15 nonempty combinations of the four clients. The simulation installed nothing. It did not cover Pulse, ARM64, service provisioning or trial enrollment.
+
+At 03:41 and 07:43 UTC the [public trial page check](../APPS.md#check-public-trial-pages) found Vibe, Bots and Pulse in the catalog and a plan selector on all four signup pages. The service identified a **fallback catalog** with a 14-day default. No account was opened. This observation cannot establish eligibility or duration for any user. The service decides the terms. Use an approved non-billable test account to check actual signup, denial, expiry and recovery.
+
+## Distribution review
+
+The private review set covered the four installer inventories and the two CLI container inventories. The [notice review](../release/INVENTORY.md#group-notices-for-a-human-review) included 2,197 package entries and 462 distinct notice texts. The [reference check](../release/INVENTORY.md#check-references-in-package-notices) found 5,082 mentions of `common-licenses` at 807 distinct positions in those texts. A notice can occur in more than one image. Of these mentions, 4,658 name files, 374 name aliases and 34 name the directory. The remaining 16 come from four notices that need review.
+
+| Package | Reference in the original notice | Text available for review |
+| --- | --- | --- |
+| `gzip` 1.13-1+deb13u1 | `/usr/share/common-licenses/GFDL-3` | All six images include `GFDL-1.3`. The four OS images also include the gzip manual with its GFDL 1.3 section. Both CLI images omit the manual. |
+| `python3-debianbts` 4.1.1 | `/usr/share/common-licenses/MIT` | The notice includes the upstream MIT text after normalizing whitespace. Check the separate packaging terms too. |
+| `libffi8` 3.4.8-2 | `/usr/share/common-licenses/{MPL-1.1,GPL-2,LGPL-2.1}` | All three texts were present. Read the surrounding paragraph to determine which terms apply to each file. |
+| `libpcsclite1` 2.3.3-1 | `/use/share/common-licenses/MIT` | The original notice says `/use`. The upstream XML declares MIT. Neither Desktop library package includes that XML. |
+
+Neither `GFDL-3` nor `MIT` appeared among the 26 shared names. We checked the four notices against seven Debian binary archives and reviewed the relevant source files. The original notices remain unchanged. These findings guide the distribution review. They grant no permission to redistribute an image.
+
+Of 535 source versions, one is the local Blasto tool package. We checked all **1,804 Debian source files** against the saved inventory for the other 534 versions, including 70 versions present only in build references. The files totaled 2,552,135,452 bytes. These checks apply to that snapshot. Keep the sources, scripts, notices and signed metadata. Recheck the actual release artifacts and complete the [licensing review](../LICENSING.md#before-distributing-an-image).
+
+The [enrolled firmware trial](../BUILD.md#secure-boot-results-on-temporary-copies) refused all four original DVDs. The eight successful starts used separate temporary DVDs with Debian’s signed shim and optical GRUB. **The original ZIPs and ISOs are still unsigned.** No test here authorizes public distribution.
+
+## Earlier previews
+
 For separate trials on the 0.6.2-1 tools, see the [five idle readings per guest](../RESULTS.md#five-starts-on-each-vm-check-preview) and [forty starts of independent exported copies](../RESULTS.md#two-independent-copies-of-every-planned-format). Those results describe the previous media.
 
 ## What these checks leave open
 
-The [first-release checklist](../PLAN.md#work-remaining-for-the-first-release) still requires Mac and Windows hypervisor trials, physical USB and hardware tests, Windows dual boot, accelerated ARM64 hosting, product and service validation, and release review. Keep the Windows dual-boot kits private. The [CLI archive tests](../CONTAINERS.md) cover a separate container image. The installer and desktop ISO cannot run as Docker images.
+The [first-pass checklist](../PLAN.md#work-remaining-for-the-first-release) still requires Mac and Windows hypervisor trials, physical USB and controller tests, hardware and firmware checks, installed performance measurements, Windows dual boot, product and service validation, and release review. [ARM64 hosting was accepted for this milestone](../PLAN.md#first-pass-decision-on-arm64-kvm). Native ARM64 KVM acceleration remains unverified. Keep the Windows dual-boot kits private. The [CLI archive tests](../CONTAINERS.md) cover a separate container image. The installer and desktop ISO cannot run as Docker images.

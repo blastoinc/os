@@ -24,16 +24,26 @@ ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
 
 
 def installed(name, pin):
-    result = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status} ${Version} ${Architecture}", name],
+    fields = "-f=${db:Status-Status} ${Version} ${Architecture}"
+    if name not in LIBRARIES:
+        fields += " ${Installed-Size}"
+    result = subprocess.run(["dpkg-query", "-W", fields, name],
                             env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     if result.returncode == 1 or result.stdout.startswith(("config-files ", "not-installed ")):
         return False
     parts = result.stdout.split()
-    require(result.returncode == 0 and len(parts) == 3 and parts[0] == "installed" and parts[2] == pin.arch,
+    require(result.returncode == 0 and len(parts) >= 3 and parts[0] == "installed" and parts[2] == pin.arch,
             f"Check the installed state of {name} before continuing.")
     # A Debian security upgrade may already provide a newer library.
-    require(parts[1] == pin.version or name in LIBRARIES,
+    if name in LIBRARIES:
+        require(len(parts) == 3, f"Check the installed state of {name} before continuing.")
+        return True
+    require(parts[1] == pin.version,
             f"Review the installed {name} version before continuing. No downgrade attempted.")
+    # Different builds can share a version. This catches metadata conflicts.
+    # Only the download check verifies the archive digest.
+    require(parts[3:] == [str(pin.kib)],
+            f"Review the installed {name} build before continuing. Its size does not match this release.")
     return True
 
 
@@ -90,9 +100,13 @@ def apt(files, directory, arch):
                    check=True, timeout=1800)
 
 
-def clients(catalog):
+def pending_clients(catalog):
     selected = [name for name in PRODUCTS if name != "core" and name in catalog.entries]
-    pending = [n for n in selected if not installed(package_id(n), catalog.entries[n])]
+    return [n for n in selected if not installed(package_id(n), catalog.entries[n])]
+
+
+def clients(catalog):
+    pending = pending_clients(catalog)
     if not pending:
         return
     needed = {lib for n in pending for lib in catalog.entries[n].libraries}
@@ -121,6 +135,9 @@ def finish(catalog, owner, digest, *, policy=GATE, receipt=RECEIPT):
         if decision != "run-installer":
             print("Cancelled. No services or desktop apps started.")
             return
+        # Avoid provisioning services for a client we already know conflicts.
+        # Check again in clients() after the interactive installer returns.
+        pending_clients(catalog)
         status = run_stack(owner)
         if status != 0:
             raise ValueError("Stack Installer stopped. Check its progress before retrying. No clients downloaded.")
