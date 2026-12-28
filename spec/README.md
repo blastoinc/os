@@ -572,7 +572,9 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 - Event 0 means a manual run, 1 a push and 2 a pull request.
 - Ref 0 means main, 1 another branch, 2 a tag and 3 a pull request merge ref. CPU 0 is amd64 and 1 is arm64.
 - Modes 0–7 follow the workflow choices in order from `simulate` to `nested-kvm`.
-- Results 0–3 mean no native or guest job, refusal outside main, native tools alone, or a guest selection on the x86-64 runner. Result 4 selects the native ARM64 build and two emulated boots. Results 5–8 add Core, pressure, Desktop or nested KVM tests, respectively. A selected step still needs an actual successful run.
+- Results 0–3 mean no native or guest job, refusal of the selection, native tools alone, or a guest selection on the x86-64 runner. Result 4 selects the native ARM64 build and two emulated boots. Results 5–8 add Core, pressure, Desktop or nested KVM tests, respectively. A selected step still needs an actual successful run.
+
+[os.build.arm-kvm-hosts.v1](arm-kvm-hosts.blastospec) revision 1 covers the separate [`kvm-hosts` selection](../VM-HOST.md#find-an-arm64-runner-with-a-kvm-device). It uses the same event, ref, CPU and route numbers. Route 9 selects only the three fixed ARM64 Linux runner images. The fixture checks the matrix, independent failures, checkout and preflight command. It cannot establish that any runner has a KVM device.
 
 [os.build.native-arm.v1](native-arm.blastospec) revision 4 tests the [ARM64 host checks](../tests/arm_host.py) with [temporary files](../tests/arm_host_fixture.py). Cases 41–58 remove the generated Rust or the ARM64 executable for each of nine additional tools. Zero means refused and one means ready to run. The fixture never launches a synthetic executable.
 

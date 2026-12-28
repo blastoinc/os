@@ -154,6 +154,14 @@ The command check observes Python's `subprocess.Popen` events during each suite.
 
 See the [test of all 23 programs](RESULTS.md#all-23-blasto-programs-on-arm64) for the command results and separate guest timings. This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
 
+#### Find an ARM64 runner with a KVM device
+
+In **Actions → Test Blasto OS → Run workflow**, select **main**, **arm64** and **kvm-hosts**. The manual check runs the same [device preflight](tests/live_kvm.py) on GitHub’s standard Ubuntu 22.04, 24.04 and 26.04 ARM64 [runner images](https://github.com/actions/runner-images#available-images). Each job checks out only the preflight file. It skips the compiler builds, Windows tests and guest startup. One failed job leaves the others running.
+
+Check each job’s log. A missing `/dev/kvm` stops the test before QEMU. A runner allocation or checkout failure gives no device result. A pass means the job found the expected character device and could access it. A later allocation can differ. GitHub describes [nested virtualization as experimental](https://github.com/github/docs/blob/main/content/actions/concepts/runners/github-hosted-runners.md).
+
+The full **kvm** job still runs on Ubuntu 24.04 ARM64 and repeats its own preflight. A pass on another image needs a separate full trial on that image. On a prepared ARM64 Linux host, use the [live boots](#verify-a-native-kvm-boot) and [installation and recovery test](#install-and-recover-core-with-kvm). Require active KVM in the QEMU monitor on every start.
+
 ## Optional graphical management
 
 To manage a VM as a regular user, start with a **per-user connection**. The following Bash example uses Debian's QEMU driver, file storage and an ARM64 guest. For x86-64 replace `qemu-system-arm qemu-efi-aarch64` with `qemu-system-x86 ovmf`. Desktop already has `qemu-utils` for disk images. Review the available disk space, the checkpoint and the simulated package changes before installing. Leave the system-wide management service and default virtual network out of this test.
