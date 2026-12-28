@@ -62,6 +62,8 @@ The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged p
 
 Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
 
+If a live KVM boot times out, the [boot test](tests/boot.py) identifies the first or second start. It reports the last recognized serial marker or a wait for the QEMU monitor or VM exit. A firmware marker after a later startup stage can indicate a restart. The message is a clue. The boot still fails. Keep the local serial log private.
+
 ### Install and recover Core with KVM
 
 After both live boots, test the **Core** ISO on a new 4 GiB virtual disk. Allow at least 4 GiB of temporary disk space and enough RAM for a 2,560 MiB guest. Use the same unprivileged Linux account as above. Replace `amd64` with `arm64` on an ARM64 host.

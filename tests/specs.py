@@ -665,6 +665,9 @@ RUNNERS = {
     "install-kvm": ("os.install.kvm.v1", {
         "scenario": span("install-kvm-case", 56),
     }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
+    "live-kvm-timeout": ("os.live.kvm-timeout.v1", {
+        "scenario": span("live-timeout-case", 41),
+    }, span("live-timeout-stage", 15), lambda run, v: run("kvm-timeout", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -971,6 +974,8 @@ def measure(path, target, *, launches=None):
             return desktop_kvm_fixture.measure(target, *args)
         if tool == "install-kvm":
             return install_kvm_fixture.measure(target, *args)
+        if tool == "kvm-timeout":
+            return kvm_fixture.timeout(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "efi-media":
