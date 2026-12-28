@@ -109,14 +109,16 @@ At 03:41 UTC the [public trial page check](../APPS.md#check-public-trial-pages) 
 
 ## Distribution review
 
-The private review set covered the four installer inventories and the two CLI container inventories. The [notice review](../release/INVENTORY.md#group-notices-for-a-human-review) included 2,197 package entries and 462 distinct notice texts. Two literal references need review before release.
+The private review set covered the four installer inventories and the two CLI container inventories. The [notice review](../release/INVENTORY.md#group-notices-for-a-human-review) included 2,197 package entries and 462 distinct notice texts. The [reference check](../release/INVENTORY.md#check-references-in-package-notices) found 5,082 mentions of `common-licenses` at 807 distinct positions in those texts. A notice can occur in more than one image. Of these mentions, 4,658 name files, 374 name aliases and 34 name the directory. The remaining 16 come from four notices that need review.
 
 | Package | Reference in the original notice | Text available for review |
 | --- | --- | --- |
-| `gzip` 1.13-1+deb13u1 | `/usr/share/common-licenses/GFDL-3` | The documentation notice names version 1.3 or later. Debian supplies `GFDL-1.3`. |
-| `python3-debianbts` 4.1.1 | `/usr/share/common-licenses/MIT` | The notice contains the grant and disclaimer. Check the packaging terms too. |
+| `gzip` 1.13-1+deb13u1 | `/usr/share/common-licenses/GFDL-3` | All six images include `GFDL-1.3`. The four OS images also include the gzip manual with its GFDL 1.3 section. Both CLI images omit the manual. |
+| `python3-debianbts` 4.1.1 | `/usr/share/common-licenses/MIT` | The notice includes the upstream MIT text after normalizing whitespace. Check the separate packaging terms too. |
+| `libffi8` 3.4.8-2 | `/usr/share/common-licenses/{MPL-1.1,GPL-2,LGPL-2.1}` | All three texts were present. Read the surrounding paragraph to determine which terms apply to each file. |
+| `libpcsclite1` 2.3.3-1 | `/use/share/common-licenses/MIT` | The original notice says `/use`. The upstream XML declares MIT. Neither Desktop library package includes that XML. |
 
-Neither literal name was present among the 26 shared names. The original notices remain unchanged. A missing path is a reason to inspect the terms.
+Neither `GFDL-3` nor `MIT` appeared among the 26 shared names. We checked the four notices against seven Debian binary archives and reviewed the relevant source files. The original notices remain unchanged. These findings guide the distribution review. They grant no permission to redistribute an image.
 
 Of 535 source versions, one is the local Blasto tool package. We checked all **1,804 Debian source files** against the saved inventory for the other 534 versions, including 70 versions present only in build references. The files totaled 2,552,135,452 bytes. These checks apply to that snapshot. Keep the sources, scripts, notices and signed metadata. Recheck the actual release artifacts and complete the [licensing review](../LICENSING.md#before-distributing-an-image).
 
