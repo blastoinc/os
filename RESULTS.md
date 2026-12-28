@@ -638,6 +638,19 @@ The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) b
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
 
+### VM Check with a PVSCSI controller
+
+On December 28 we booted both original [0.6.4-1 Core ISOs](docs/PREVIEW-064.md#check-the-files) and repeated the test on temporary copies. Each guest had no network and one read-only 4 GiB virtual disk behind an emulated VMware PVSCSI controller. The temporary copies used the [updated reporter](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/installer/guest_report.py) and the program built from the [updated Blasto policy](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/src/guest-check.blasto). We checked the kernel, root filesystem and every other startup file against the original.
+
+| Guest | PCI driver | Original VM Check | Updated VM Check |
+| --- | --- | --- | --- |
+| ARM64 | None bound | No virtual disk detected. Check the controller and disk attachment. | No disk detected. A VMware PVSCSI controller has no driver attached. Try NVMe in a new VM. |
+| x86-64 | `vmw_pvscsi` | Attach a writable virtual disk. | Attach a writable virtual disk. |
+
+On ARM64, the controller was visible but the disk was absent in both runs. The additional advice does not establish which disk is connected. On x86-64, both runs identified the disk size, 512-byte logical sectors and the read-only flag. The virtual disks remained read-only with no blocks allocated. We did not attempt installation.
+
+For [a new VM](INSTALL.md#prepare-a-virtual-machine), start with a blank NVMe disk if the VM product offers it. Check the disk again before installing. These four boots used QEMU software emulation. [Fusion and Workstation](docs/VM-TRIALS.md) need separate installations.
+
 ### Seven disks and two SCSI optical drives
 
 On December 27, 2026 UTC, the seven-disk test booted the original [private Core ISOs](#private-previews-with-a-disk-check-indicator) with the standard optical drive. Each guest then read the 53C895A and SAS1068 test disks as well as its previously supported disks. The two LSI models used `sym53c8xx` and `mptsas`. We set a nonzero address on the SAS controller and a different one on its disk. The amd64 guest read seven labels and the arm64 guest read six. The latter reported the same unbound PVSCSI device. All 14 disk files kept their original SHA-256 hashes.
