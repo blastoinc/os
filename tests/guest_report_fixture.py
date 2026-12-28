@@ -183,7 +183,15 @@ def measure(arch, policy, case, identity=None, *, scsi=None):
                 (disk / "size").write_text(blocks)
             if case != 30:
                 (disk / "queue/logical_block_size").write_text({22: "4096", 34: "0"}.get(case, "512"))
-        text = guest.report(sysfs, live, observe, policy)
+        if scsi:
+            snapshot = guest.collect(sysfs, live, observe, policy)
+            text = snapshot.text()
+            label = "Driver unknown" if bus == private else bus
+            fields = dict(snapshot.rows())
+            assert label in fields["Disk"] and "4 GiB" in fields["Disk"] and "512-byte sectors" in fields["Disk"]
+            assert private not in str(fields) and str(base) not in str(fields)
+        else:
+            text = guest.report(sysfs, live, observe, policy)
         assert not queries and private not in text and "/dev/" not in text and str(base) not in text
         lines = text.splitlines()
         assert len(lines) == 7 and "unverified" in lines[-1]

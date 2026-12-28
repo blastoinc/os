@@ -2,7 +2,7 @@
   "version": 2,
   "operation": "os.install.guest-scsi.v1",
   "revision": 1,
-  "purpose": "Identify a nested SCSI transport without exposing identifiers or giving the installer permission to write.",
+  "purpose": "Identify a SCSI transport in terminal and window reports without exposing identifiers or giving the installer permission to write.",
   "inputs": {
     "scenario": {"min":0,"max":10,"unit":"guest-scsi-case"}
   },
