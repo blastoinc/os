@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.build.arm-kvm-hosts.v1",
+  "revision": 1,
+  "purpose": "Check that the manual kvm-hosts choice only selects the existing device preflight on fixed ARM64 runner images.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"dispatch-event"},
+    "ref": {"min":0,"max":3,"unit":"dispatch-ref"},
+    "cpu": {"min":0,"max":1,"unit":"dispatch-cpu"}
+  },
+  "output": {"min":0,"max":9,"unit":"dispatch-route"},
+  "examples": [
+    {"id":"manual-main-arm64","rule":"Select only the three hosted device checks.","inputs":{"event":0,"ref":0,"cpu":1},"expected":9},
+    {"id":"manual-main-amd64","rule":"Refuse the ARM64 device selection for amd64.","inputs":{"event":0,"ref":0,"cpu":0},"expected":1},
+    {"id":"manual-branch-arm64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":1,"cpu":1},"expected":1},
+    {"id":"manual-branch-amd64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":1,"cpu":0},"expected":1},
+    {"id":"manual-tag-arm64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":2,"cpu":1},"expected":1},
+    {"id":"manual-tag-amd64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":2,"cpu":0},"expected":1},
+    {"id":"manual-pull-ref-arm64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":3,"cpu":1},"expected":1},
+    {"id":"manual-pull-ref-amd64","rule":"Refuse the device check outside main.","inputs":{"event":0,"ref":3,"cpu":0},"expected":1},
+    {"id":"push-main-arm64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":0,"cpu":1},"expected":0},
+    {"id":"push-main-amd64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":0,"cpu":0},"expected":0},
+    {"id":"push-branch-arm64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":1,"cpu":1},"expected":0},
+    {"id":"push-branch-amd64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":1,"cpu":0},"expected":0},
+    {"id":"push-tag-arm64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":2,"cpu":1},"expected":0},
+    {"id":"push-tag-amd64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":2,"cpu":0},"expected":0},
+    {"id":"push-pull-ref-arm64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":3,"cpu":1},"expected":0},
+    {"id":"push-pull-ref-amd64","rule":"Keep device checks manual.","inputs":{"event":1,"ref":3,"cpu":0},"expected":0},
+    {"id":"pr-main-arm64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":0,"cpu":1},"expected":0},
+    {"id":"pr-main-amd64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":0,"cpu":0},"expected":0},
+    {"id":"pr-branch-arm64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":1,"cpu":1},"expected":0},
+    {"id":"pr-branch-amd64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":1,"cpu":0},"expected":0},
+    {"id":"pr-tag-arm64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":2,"cpu":1},"expected":0},
+    {"id":"pr-tag-amd64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":2,"cpu":0},"expected":0},
+    {"id":"pr-pull-ref-arm64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":3,"cpu":1},"expected":0},
+    {"id":"pr-pull-ref-amd64","rule":"Keep device checks manual.","inputs":{"event":2,"ref":3,"cpu":0},"expected":0}
+  ]
+}

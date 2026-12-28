@@ -414,6 +414,10 @@ RUNNERS = {
         "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
     }, span("dispatch-route", 8), lambda run, v: run(
         "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "arm-kvm-hosts": ("os.build.arm-kvm-hosts.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1),
+    }, span("dispatch-route", 9), lambda run, v: run("arm-kvm-hosts", v["event"], v["ref"], v["cpu"])),
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
@@ -883,6 +887,8 @@ def measure(path, target, *, launches=None):
             return arm_host_fixture.launches(*args, target)
         if tool == "arm-dispatch":
             return arm_dispatch_fixture.measure(*args)
+        if tool == "arm-kvm-hosts":
+            return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
