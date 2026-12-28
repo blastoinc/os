@@ -25,3 +25,4 @@ while read -r hash path remote; do
     get "https://deb.debian.org/debian/$remote" "out/cache/$path" "$hash" sha256sum
 done <"$verification/packages"
 sqv --keyring /usr/share/keyrings/debian-archive-keyring.pgp --cleartext --output "$verification/Release" out/cache/InRelease
+python3 -I vm/sudo_update.py cache

@@ -14,6 +14,8 @@ trap 'rm -rf "$stage"' EXIT
 python3 vm/pins.py seed "$arch" "$stage/repo"
 cp "out/blasto-hw-$arch.deb" "$stage/tool.deb"
 cp vm/{user-data,provision} "$stage"
+python3 -I vm/sudo_update.py stage "$arch" "$stage/security"
+cp vm/install-sudo "$stage/security/"
 printf 'instance-id: blasto-%s\nlocal-hostname: blasto\n' "$arch" >"$stage/meta-data"
 extras=()
 if [[ $profile != core ]]; then
@@ -37,5 +39,5 @@ elif [[ $profile == recovery ]]; then
     extras+=("$stage/install")
 fi
 mkfs.vfat -C -n CIDATA "$stage/seed.img" 24576
-mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo} "${extras[@]}" ::
+mcopy -s -i "$stage/seed.img" "$stage"/{user-data,meta-data,provision,tool.deb,repo,security} "${extras[@]}" ::
 mv "$stage/seed.img" "$dir/"

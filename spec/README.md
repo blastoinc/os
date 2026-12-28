@@ -45,6 +45,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
 | [Hardware](hardware-wifi.blastospec) | Distinguish radio blocks on an interface or a standalone WLAN switch | First bracketed advice code from the adviser |
 | [Blasto updates](updates-channel.blastospec) | Bind a package pair to time-limited APT metadata | Complete verified indexes or refusal |
+| [Offline sudo update](upstream-sudo.blastospec) | Select, cache, stage and apply the reviewed Debian security package | Accepted input (0), refused before install (1), upgrade (2), already current (3) or failed transaction or postcheck (4) |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
 | [Common app installation in a VM](apps-common-vm.blastospec) | Run the real picker in a connected owner VM and restore the checkpoint | Workflow, exact menu choices and one new checkpoint |
@@ -381,6 +382,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Debian input signatures
 
 The final three [upstream input cases](upstream-inputs.blastospec) run the refresh program with real `sqv` checks and miniature [synthetic package indexes](../tests/fixtures/inputs/). The fixture uses a disposable signing key. Only its public certificate and signed test files are included. A clean release under that test key must produce an exact candidate. A changed label or use of the Debian production keyring must leave no candidate. The normal command always uses Debian's keyring.
+
+The [sudo update cases](upstream-sudo.blastospec) exercise the Debian version comparison and staging code with inert packages for each architecture. The guest script runs with a simulated package state and a recorder in place of APT. The last group checks both downloads before saving, rejects a real signature under an unrelated test key and covers malformed and held packages. Verify provisioning on disposable disks with the [two-boot test](../BUILD.md#two-boots-from-disk).
 
 ### Optional app setup
 

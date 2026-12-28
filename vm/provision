@@ -41,6 +41,7 @@ if [[ -f /mnt/seed/packages.sha256 ]]; then
     bash /mnt/seed/install-packages
     bash /mnt/seed/install
 fi
+(cd /mnt/seed/security && bash install-sudo)
 btrfs --version
 audit=$(dpkg --audit)
 if [[ -n $audit ]]; then echo "$audit" >&2; exit 1; fi
