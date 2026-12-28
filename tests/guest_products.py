@@ -136,8 +136,17 @@ class Fixture:
         console.wait(rb"Blasto checkpoint [0-9]{8}T[0-9]{6}Z-[a-f0-9]{12} verified")
         console.wait(b"BLASTO_CLIENTS_OK")
         repeats = 1 if phase == "installed" else 2
-        self.check(self.initial + self.selected[:1] + self.selected * repeats)
-        print(phase, "verified Stack and selected HTTPS downloads after owner consent", flush=True)
+        expected = self.initial + self.selected[:1] + self.selected * repeats
+        self.check(expected)
+        # Another retry should recognize every installed client in the guest
+        # database without redeploying services or fetching anything.
+        console.send(command + finish)
+        console.wait(b"INSTALL APPS to resume the selected downloads > ")
+        console.send(b"INSTALL APPS")
+        console.wait(b"Blasto setup finished.")
+        console.wait(b"BLASTO_CLIENTS_OK")
+        self.check(expected)
+        print(phase, "verified service consent, selected HTTPS downloads and a retry with no requests", flush=True)
 
 
 class Outage:

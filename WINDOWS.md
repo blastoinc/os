@@ -94,11 +94,25 @@ scripts/cache-boot --windows-test
 scripts/iso amd64 core --windows
 tests/windows-vm amd64 core
 tests/windows-vm amd64 core --interrupt
+
+# For the graphical interruption test, build the matching Desktop guest first.
+scripts/iso amd64 desktop --windows
+tests/windows-vm amd64 desktop --interrupt
 ```
 
 The ISO is written under `out/dual-core-amd64/`. The test generates its own sparse 256 GiB disk, NTFS volume, recovery marker, firmware variables and a Windows-path **stand-in** from Debian’s GNU EFI package. No real Windows software is present. The test starts without networking, checks the write map after each boot and discards the VM. The test program stays on the synthetic disk and never enters the ISO.
 
-The optional Core interruption check uses a separate fresh test disk. It seeds a nonzero sector in the system area to test refusal. On a clean fixture it cuts VM power while copying Debian, boots the original firmware entry and tries setup again to check for a safe refusal.
+### Interrupt setup on a virtual disk
+
+Use `--interrupt` only with the disposable fixture above. On Desktop, the test uses the graphical installer for the power cut and the terminal installer to verify refusals. Core uses the terminal throughout. Each run has five starts.
+
+1. Try setup with a nonzero sector in the reservation. Require refusal without writing to the test disk.
+2. Switch to a clean reservation. Wait for Debian copying to begin, observe at least 4 MiB of additional writes to the target, pause the VM and quit QEMU. Reject a stop after the next setup stage. Check that every changed disk cluster is inside the reservation.
+3. Keep the interrupted disk read-only. Boot the original EFI entry with a fresh writable layer on top. Require an empty write map in that layer.
+4. Retry setup. Require refusal on the partially written reservation with no additional writes.
+5. Start the original EFI entry again. Check the default boot choice, saved entry and backing files for changes. Check the original ISO again.
+
+A clean result shows that the firmware stand-in still ran. It cannot establish that Windows, its recovery tools or disk encryption would work. Closing QEMU also cannot reproduce a physical drive losing power.
 
 Before claiming Windows support, record an actual Windows installation, both boot choices, cancellation, interruption and recovery on each target. See [the outstanding test](PLAN.md).
 

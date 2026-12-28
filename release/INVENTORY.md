@@ -179,6 +179,21 @@ For installer media, the checker compares the package database with the inventor
 
 A match covers the files supplied by `base-files`. Additional local texts, references in individual notices, separate boot components and the obligations for each work still require review. The supplied disk digest identifies the original build inventory. The checker hashes the ISO directly. It does not reconstruct the original build disk.
 
+### Check references in package notices
+
+Add `--references` to the [common license check](#check-common-license-files) above. Use a new output directory. Complete the [package comparison](#compare-package-notices-with-debian-archives) first. The optional scan verifies the digest of every saved package notice against its own inventory. The archive comparison separately checks the Debian origin of that text.
+
+Read `license-references.tsv` alongside `common-licenses.tsv`. Each row gives an image, scope, package, version, architecture and copyright file digest. Open `notices/<copyright_sha256>.txt` from that inventory. The line number starts at one and counts LF characters. The byte offset starts at zero and points to the word `common-licenses`. Keep repeated references, including identical notices shared by multiple packages. The counts in `summary.json` cover occurrences, plus the total number of package records checked, including notices without a match.
+
+| Status | What to check |
+| --- | --- |
+| `unlisted` | A literal name is absent from this image’s `base-files` list. Check the exact file, the package notice, the applicable upstream terms and any separate license text. |
+| `inspect` | The mention needs interpretation. Check the original spelling, grouped filenames, surrounding punctuation and nonstandard paths. |
+| `directory` | The notice names the directory. Read the surrounding text to identify any applicable terms. |
+| `file` or `alias` | Read `texts/<text_sha256>.txt` and confirm that the name, version and terms apply. For an alias, check `alias_of` as well. |
+
+The [scanner](license_references.py) looks for the ASCII word `common-licenses` anywhere, ignoring case. It matches a file only for a complete, case-sensitive `/usr/share/common-licenses/` path with a simple name and recognized boundaries. It treats a single trailing period as punctuation when the full spelling is absent. It never follows a path from a notice or replaces the original text. This search can miss other references, including a word split across lines. A name match cannot establish redistribution rights. An unlisted path alone cannot establish missing terms.
+
 ### Check the live kernel and early drivers
 
 Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). The default mode checks standard [Core and Desktop media](../DOWNLOADS.md). Use [the dedicated mode](#check-dedicated-dual-boot-media) for Windows kits. Supply the original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
