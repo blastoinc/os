@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.services.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Ask the owner separately before starting Stack Installer and defer the selected clients until it succeeds.",
   "inputs": {
-    "scenario": {"min":0,"max":41,"unit":"services-case"}
+    "scenario": {"min":0,"max":51,"unit":"services-case"}
   },
   "output": {"min":0,"max":12,"unit":"services-result"},
   "examples": [
@@ -49,6 +49,16 @@
     {"id":"wrong-command","rule":"A non-executable file cannot start service provisioning.","inputs":{"scenario":38},"expected":0},
     {"id":"short-circuit","rule":"Do not trust a receipt when the approved installer is absent.","inputs":{"scenario":39},"expected":0},
     {"id":"real-apt","rule":"Pass the local digest-named client file from APT to dpkg in an empty test root.","inputs":{"scenario":40},"expected":11},
-    {"id":"real-apt-pair","rule":"Apply two local verified client packages to the disposable database.","inputs":{"scenario":41},"expected":12}
+    {"id":"real-apt-pair","rule":"Apply two local verified client packages to the disposable database.","inputs":{"scenario":41},"expected":12},
+    {"id":"same-build","rule":"An installed client with matching version, CPU and installed size needs no download.","inputs":{"scenario":42},"expected":6},
+    {"id":"older-rebuild","rule":"Detect a smaller build that reused the selected Node version.","inputs":{"scenario":43},"expected":0},
+    {"id":"missing-size","rule":"Require the installed size for a product even on a version match.","inputs":{"scenario":44},"expected":0},
+    {"id":"larger-rebuild","rule":"A larger build with the same version also needs review.","inputs":{"scenario":45},"expected":0},
+    {"id":"upgraded-library-size","rule":"Allow a Debian runtime library upgrade to change its installed size.","inputs":{"scenario":46},"expected":6},
+    {"id":"stack-rebuild","rule":"Refuse a different Stack Installer build before asking for service consent.","inputs":{"scenario":47},"expected":0},
+    {"id":"stack-rebuild-retry","rule":"A completion record cannot authorize a different Stack Installer build.","inputs":{"scenario":48},"expected":0},
+    {"id":"client-rebuild-retry","rule":"Stop a conflicting retry before downloading and keep the service record.","inputs":{"scenario":49},"expected":0},
+    {"id":"client-rebuild-first","rule":"Detect a conflicting client before starting service deployment.","inputs":{"scenario":50},"expected":0},
+    {"id":"known-build-retry","rule":"Leave an already installed matching client and completed services alone.","inputs":{"scenario":51},"expected":9}
   ]
 }

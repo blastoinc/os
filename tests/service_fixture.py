@@ -48,7 +48,10 @@ def completion(program, catalog, root, case):
             raise OSError("client unavailable")
 
     def installed(name, pin):
-        assert name == "stack-installer" and pin == selected.entries["core"]
+        if name != "stack-installer":
+            assert any(name == feed.package_id(n) and pin == selected.entries[n] for n in names)
+            return False
+        assert pin == selected.entries["core"]
         return case not in (17, 39)
 
     def finish():
@@ -104,7 +107,8 @@ def status(program, catalog, case):
     cpu = pin.arch if case != 28 else "i386"
     state = {25: "config-files", 29: "half-installed"}.get(case, "installed")
     version = "99" if case in (26, 27) else pin.version
-    record = SimpleNamespace(returncode=0, stdout=f"{state} {version} {cpu}")
+    size = "" if package in feed.LIBRARIES else f" {pin.kib}"
+    record = SimpleNamespace(returncode=0, stdout=f"{state} {version} {cpu}{size}")
     with patch.object(subprocess, "run", return_value=record):
         return 6 if program["installed"](package, pin) else 7
 
@@ -160,14 +164,77 @@ def offline_apt(program, root, arch, case):
     return 10
 
 
+def build_check(program, catalog, root, case):
+    """Query a temporary dpkg database, including a same-version rebuild."""
+    from dataclasses import replace
+
+    selected = catalog.subset(["core", "node"])
+    core = selected.entries["core"]
+    node = replace(selected.entries["node"], version="1.0.0", kib=381166)
+    selected = replace(selected, entries={**selected.entries, "node": node}).validate(catalog.arch)
+    receipt, digest = root / "receipt", "5" * 64
+    retry = case in (48, 49, 51)
+    if retry:
+        receipt.write_text(digest + "\n")
+
+    def entry(name, pin, kib):
+        size = "" if kib is None else f"Installed-Size: {kib}\n"
+        return (f"Package: {name}\nStatus: install ok installed\nArchitecture: {pin.arch}\n"
+                f"Version: {pin.version}\n{size}Maintainer: OS Test <test@example.invalid>\n"
+                "Description: test metadata only\n\n")
+
+    status = entry("stack-installer", core, core.kib + int(case in (47, 48)))
+    size = {42: node.kib, 44: None, 45: node.kib + 1, 51: node.kib}.get(case, 319430)
+    status += entry("node-desktop", node, size)
+    status += entry("libnss3", replace(node, version="99"), 123)
+    (root / "status").write_text(status)
+    run = subprocess.run
+    questions = []
+
+    def query(args, **kwargs):
+        if args[0] == "dpkg-query":
+            return run([args[0], f"--admindir={root}", *args[1:]], **kwargs)
+        return run(args, **kwargs)
+
+    def approve(prompt):
+        questions.append(prompt)
+        return "INSTALL APPS" if retry else "SET UP SERVICES"
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Unexpected service, download or package change")
+
+    with patch.object(subprocess, "run", query), patch("builtins.input", approve), \
+            patch.dict(program, run_stack=unexpected, download=unexpected, apt=unexpected), \
+            redirect_stdout(StringIO()):
+        try:
+            if case <= 46:
+                name = "libnss3" if case == 46 else "node-desktop"
+                return 6 if program["installed"](name, node) else 7
+            program["finish"](selected, object(), digest, policy=native(catalog.arch, "stack-action"),
+                              receipt=receipt)
+        except ValueError as error:
+            name = "stack-installer" if case in (47, 48) else "node-desktop"
+            assert f"Review the installed {name} build" in str(error)
+            assert len(questions) == int(case in (49, 50))
+            return 0
+        finally:
+            assert receipt.exists() == retry
+            if retry:
+                assert receipt.read_text() == digest + "\n"
+    assert len(questions) == 1 and "INSTALL APPS" in questions[0]
+    return 9
+
+
 def exercise(arch, case):
-    if case >= 40:
+    if case in (40, 41):
         import local_apt
         return 10 + local_apt.exercise(arch, case == 41)
     with TemporaryDirectory() as tmp, patch.object(sys, "path", sys.path.copy()):
         program = runpy.run_path(str(ROOT / "installer/blasto-products"))["finish"].__globals__
         root = Path(tmp)
         catalog = populate(root, arch)
+        if case >= 42:
+            return build_check(program, catalog, root, case)
         try:
             if case <= 19 or case == 39:
                 return completion(program, catalog, root, case)
