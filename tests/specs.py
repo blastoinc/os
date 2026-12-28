@@ -383,11 +383,11 @@ RUNNERS = {
         "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
-        "scenario": span("export-boot-case", 24),
+        "scenario": span("export-boot-case", 27),
     }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
-        "scenario": span("export-case", 8),
-    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+        "scenario": span("export-case", 11),
+    }, span("export-result", 8), lambda run, v: run("export", v["scenario"])),
     "updates-channel": ("os.updates.channel.v1", {
         "scenario": span("channel-case", 23),
     }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
