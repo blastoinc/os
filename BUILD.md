@@ -260,6 +260,44 @@ Seconds include startup, guest checks and shutdown under QEMU 10.0.13 software e
 | Desktop x86-64 | 118.6 | 120.8 |
 | Desktop ARM64 | 197.0 | 214.7 |
 
+### Install and restore with enrolled firmware
+
+The [installation trial](tests/secure_install.py) exercises a separate, temporary DVD and a blank NVMe disk. **Do not use this to install a permanent system.** Both test files, all firmware variable changes and the guest logs are discarded at the end of the trial. Nothing is uploaded.
+
+Use the unprivileged Debian 13 account and enrolled QEMU firmware from the [live test](#test-debian-boot-files-with-secure-boot). Build a fresh standard ISO from the checkout under test. Keep the matching native programs in `out/`. Older preview ISOs and Windows kits have different installers and will be refused. Allow space in `out/` for the temporary media and a growing sparse disk with a virtual capacity of 4 GiB for Core or 24 GiB for Desktop. The test accepts no disk argument. Keep the host firmware settings unchanged.
+
+```sh
+scripts/cache-boot --secure-test
+python3 tests/secure_install.py amd64 core ORIGINAL_ISO_SHA256
+```
+
+Supply the original SHA-256 from an independent build record. Use `arm64` for ARM64 or `desktop` for graphical setup. Record the firmware version, printed hashes, build commit and all five stage timings. A failure needs a clean repeat after investigation.
+
+1. The host compares the installer in the original initramfs with a fresh stage of the same sources. It verifies Debian package hashes, extracts the signed optical and disk versions of GRUB separately and checks both disk programs against [pinned hashes](installer/debian_efi.py).
+2. GRUB loads the original live files and [a separate archive](tests/secure_stage.py) containing just one directory and the two disk programs. The test boot option and directory must agree. The installer checks for a blank target, QEMU, no external network interface, enrolled Secure Boot and kernel integrity lockdown before partitioning. The usual controller checks still apply. There is no option for Windows setup or single-file EFI repair on this disc.
+3. Cancel, verify the same preview without disk writes and install offline. The installer verifies the read-only Btrfs checkpoint before publishing the root configuration, disk GRUB and finally shim on the EFI partition.
+4. Start twice from the disk alone, restore the checkpoint from the temporary DVD and start once more without the DVD. The [guest probe](tests/secure-disk-check) checks the actual boot state every time. On disk boots it verifies the EFI partition, both executable hashes and the configuration pointing at the active Btrfs system.
+5. Require the final disk consistency check. Keep any diagnostic copies private.
+
+This tests a specific Debian executable chain on emulated firmware. The ISO, GRUB configuration, initramfs and root filesystem still depend on trusted build records. A public release needs a verified distribution and update process, recovery tests and physical firmware coverage. The regular ISO builder includes neither the extra archive nor the test option.
+
+#### Results on disposable NVMe disks
+
+The test used the four [0.6.4-1 builds](docs/PREVIEW-064.md) as inputs for QEMU 10.0.13. On temporary copies we restaged `action`, `install.py` and `debian_efi.py` from `5ff402b3e3a1137e157e5bd606b702ed4eb2f9d4`. We compared every other live archive entry with its original and verified the unchanged kernel and root filesystem. We then built the temporary EFI test media described above. The downloadable preview files are unchanged.
+
+All **20 starts** reported `SecureBoot=1`, `SetupMode=0` and integrity lockdown. Each installation passed the cancellation check before any disk writes. The first, second and final installed starts all ran without an optical drive. The following times are seconds per stage in software emulation. Installation includes cancellation, setup and shutdown. Host load varied across runs.
+
+| Guest | Install | First disk start | Second disk start | Restore from DVD | Start restored disk |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core x86-64 | 320.1 | 105.8 | 98.6 | 122.6 | 87.1 |
+| Core ARM64 | 555.7 | 131.3 | 143.7 | 191.9 | 148.5 |
+| Desktop x86-64 | 1309.5 | 181.1 | 181.5 | 229.7 | 182.9 |
+| Desktop ARM64 | 1581.7 | 204.2 | 182.9 | 216.5 | 176.7 |
+
+The restored Desktop sessions checked that Common Apps stayed closed at sign-in, then opened it manually. Each action produced a separate confirmation.
+
+We repeated the five stages on each ordinary test image without the enrolled firmware or the extra EFI files. A separate six-start run on each paired test image used an EFI stand-in for Windows and checked the partition boundaries. These 44 additional starts used `c4ef0ee68c045844b54f5b08d129aa24f028d29f`. The installer and the ordinary and paired test drivers are identical at the two tested commits. [Windows startup](WINDOWS.md), host firmware compatibility and the distribution review remain open.
+
 ### Try a writable USB copy
 
 To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
@@ -437,6 +475,18 @@ Repeat for the other profile on each CPU. The test checks the ISO checksum, inst
 Each sample waits 120 seconds after the ready signal and measures CPU activity over the last ten seconds. Memory is MemTotal minus MemAvailable. `blasto-status` counts the shared Btrfs filesystem once plus EFI. The first checkpoint, user data and logs contribute to the used blocks. This differs from the uninstalled ext4 development disks. Above-target readings stay in the report.
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
+
+### Save five numbered QEMU records
+
+For a repeatable comparison with [the host measurements](#measure-a-single-machine), build the native budget tool with `scripts/build-tools` on a supported Linux host and use the following option. Choose the same CPU and edition as your standard ISO.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core --record-samples
+```
+
+The guest checks for QEMU, offline interfaces and a standard installation. The runner numbers the five starts, checks each record with the [host reader](tests/host_samples.py) and repeats the budget calculation on the build host. It keeps readings above the targets. Missing, repeated or inconsistent readings stop the run. The reduced-memory workload is a separate test. For all three measurement modes, a [VirtIO GPU warning during Desktop shutdown](tests/desktop_poweroff.py) stops the run even if QEMU exits successfully. Repeat the full run on a fresh VM after investigating the warning.
+
+The private report `out/recorded-core-amd64.json` includes the ISO digest, five readings, summaries, the count within both goals and five measurement records. Each string in `records` has nine lines. To repeat the summary, save each string as a separate text file and use the corresponding `samples` entry’s `ready_seconds` with `tests/host_samples.py` and `--host qemu`. Keep the files in order. The runner discards the rest of the console output and refuses to overwrite an earlier report. A QEMU reading cannot establish physical performance.
 
 #### Try a smaller guest after installation
 

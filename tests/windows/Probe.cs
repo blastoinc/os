@@ -93,6 +93,14 @@ namespace Blasto.Setup
         {
             try
             {
+                if (scenario >= 51)
+                {
+                    ushort[] machines = { 0x8664, 0xaa64, 0x014c, 0x01c4, 0, 0xffff };
+                    int index = scenario - 51;
+                    if (index < 2 && cpu == "arm64") index = 1 - index;
+                    Refused.Check(WindowsStorage.Architecture(machines[index]) == cpu, "wrong machine");
+                    return 6;
+                }
                 if (scenario >= 48)
                 {
                     object status = scenario == 48 ? new ushort[] { 0xd010 } :

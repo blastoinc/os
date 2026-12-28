@@ -15,7 +15,7 @@ import secure_live as live
 import secure_media as media
 
 
-def build_packages(root, arch, case):
+def build_packages(root, arch, case, *, disk=False):
     """Two synthetic Debian packages with distinct EFI files. No maintainer scripts."""
     tag = "x64" if arch == "amd64" else "aa64"
     platform = "x86_64" if arch == "amd64" else "arm64"
@@ -52,7 +52,7 @@ def build_packages(root, arch, case):
     (root / "tests/secure-boot.sha256").write_text("".join(pins))
     (root / "unpacked").mkdir()
     with patch.object(media, "ROOT", root):
-        values = media.loaders(cache, root / "unpacked", arch)
+        values = media.loaders(cache, root / "unpacked", arch, disk=disk)
     return {k: p.read_bytes() for k, p in values.items()} == {
         "BOOT" + tag.upper() + ".EFI": loader(arch, 0) + b"\x00",
         "grub" + tag + ".efi": loader(arch, 0) + b"\x01"}
