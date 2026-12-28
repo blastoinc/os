@@ -552,7 +552,7 @@ RUNNERS = {
         "scenario": span("comparison-case", 43),
     }, span("comparison-kits", 4), lambda run, v: run("preview-page", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 60),
+        "scenario": span("preview-case", 100),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
         "scenario": span("driver-case", 39),

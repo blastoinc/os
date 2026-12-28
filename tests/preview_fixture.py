@@ -8,6 +8,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "release"))
 import preview
+import preview_network_fixture
 
 
 def catalog(case):
@@ -255,7 +256,9 @@ def measure(arch, run, case):
             return staged(arch, "desktop" if case == 46 else "core")
         if case <= 9:
             return catalog(case)
-        if case <= 13:
+        if case >= 61:
+            preview_network_fixture.check(case)
+        elif case <= 13:
             preview.check_loader(loader(arch, case), arch)
         elif case <= 19 or case >= 32:
             installer(case)

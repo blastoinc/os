@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "release"))
 sys.path.insert(0, str(ROOT / "live"))
 import inventory
 import portable
+import network_defaults
 from audit import audit, check_installer_paths, read
 from inventory import capture
 from source import verify, require
@@ -186,6 +187,7 @@ def extract(iso, arch, profile, scratch, *, windows=False, expected_loader=None)
     require(list(root.iterdir()) == [image] and image.is_file() and not image.is_symlink(),
             "Unexpected live filesystem contents")
     capture("e2fsck", "-nf", image)
+    check_system(image, profile)
     return image
 
 
@@ -193,6 +195,11 @@ def check_fresh(records):
     require(set(records) == EMPTY | FRESH and all(v[0] == "regular" for v in records.values())
             and all(records[p][1] == 0 for p in EMPTY),
             "Unexpected initial guest state. Rebuild standard media from a dedicated clean guest")
+
+
+def check_system(image, profile):
+    check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
+    network_defaults.check(image, profile)
 
 
 def inspect(folder, dest, iso, arch, profile, kernel, scratch, *, windows=False):
@@ -207,7 +214,6 @@ def inspect(folder, dest, iso, arch, profile, kernel, scratch, *, windows=False)
     original.unlink()
     image = extract(iso, arch, profile, scratch, windows=windows)
     audit("after", image, state)
-    check_fresh(inventory.stat_paths(image, EMPTY | FRESH | ABSENT))
     require((scratch / "media/vmlinuz").read_bytes() == read(image, "/boot/vmlinuz-" + kernel),
             "Live kernel differs from guest")
     (scratch / "status").write_bytes(read(image, "/var/lib/dpkg/status"))
