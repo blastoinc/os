@@ -335,6 +335,12 @@ BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -no
 
 This checks keyboard navigation, manual copy, errors, closing during refresh and the standard and Windows views with simulated devices. The separate [live guest check](tests/guest-check) opens the actual window on current Desktop images with no target disk and compares its report to `blasto-guest`. It does not use the clipboard. Core keeps the terminal command.
 
+### Check Desktop shutdown
+
+The [installation test](tests/install-vm.py) watches the Desktop serial console until QEMU exits. A guest can show a working panel and still report a graphics problem during power-off. If a Linux warning identifies the VirtIO GPU after systemd or the kernel announces power-off, the test stops. Record the guest kernel version, display adapter and phase. Recheck on a fresh disposable disk and compare a normal start with the [older kernel test](RECOVERY.md#try-an-older-kernel-on-desktop). Keep the console log private.
+
+The [observer](tests/desktop_poweroff.py) looks for specific messages. A quiet console, a different driver or a warning that uses different wording can escape this check. Verify the display and shutdown on the intended VM product separately.
+
 ### Test Desktop input and sound
 
 Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.

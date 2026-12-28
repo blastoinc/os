@@ -100,6 +100,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Host measurements](resources-host-samples.blastospec) | Collect and summarize five cold starts on one machine | Systemd label, offline conditions, sample completion and native budget checks |
 | [Installed resources](resources-installed.blastospec) | Read cold boot and idle samples for Btrfs guests | Check complete sample sets against each profile budget |
 | [Emulated CPU models](live-cpu-model.blastospec) | Select an offline optical VM and check both guest processors | Model choice, observed CPU records or refusal |
+| [Desktop power-off](vm-desktop-poweroff.blastospec) | Watch for a VirtIO GPU warning while the installer test guest shuts down | Continue observing or stop the test |
 | [Owner desktop captures](vm-desktop-frame.blastospec) | Wait for a complete QEMU screen after sign-in | First attempt, retry or failure |
 | [Offline video](live-video.blastospec) | Verify VP8 color changes on the QEMU display | Generated clip, serial transfer, exact order and two loops |
 | [Desktop resolution](live-resize.blastospec) | Check display changes inside a live guest | Single X11 display, mode changes, restoration and captured frame |
@@ -257,6 +258,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.vm.host.v1](vm-host.blastospec) measures [native advice](../src/virtualization.blasto) on both CPUs. The host and guest use the CPU codes above. Emulator values are missing, present and unknown. Device values are accessible, restricted, missing and unknown. Environment values are native, virtual machine and unknown. Outputs 0 through 6 mean unknown, candidate for a KVM test, different CPU families, missing native KVM device, missing nested KVM device, restricted access and missing emulator. The [package tests](../tests/check-tools.py) exercise the unprivileged collector separately. See [VM hosting](../VM-HOST.md) for the limits of a local observation.
 
 ### Owner desktop captures
+
+[os.vm.desktop-poweroff.v1](vm-desktop-poweroff.blastospec) revision 1 checks the [shutdown observer](../tests/desktop_poweroff.py) in the [installation test](../tests/install-vm.py). After the systemd or kernel power-off message, a kernel warning identifying the VirtIO GPU on the same line must fail the Desktop test. The [examples](../tests/desktop_poweroff_fixture.py) cover fragmented reads, buffered output, other drivers, the scope of the final wait and existing error handling. Outcomes 0 and 1 mean stop or continue. Continuing leaves every other guest check in effect.
 
 [os.vm.desktop-frame.v1](vm-desktop-frame.blastospec) revision 1 checks [installer and installed Desktop captures](../tests/desktop_frame.py). A mapped X11 window can precede the first visible frame. The [examples](../tests/desktop_frame_fixture.py) exercise complete, missing, delayed and malformed images, a stale previous result and monitor errors. Outcomes 0–2 mean failure, a complete first capture or a complete capture after retry. These checks reject blank images. Verify the expected application separately in the guest and inspect the screenshot before publishing it.
 
