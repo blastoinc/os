@@ -1,4 +1,4 @@
-"""Compare first-boot machine identity on two private copies of an unstarted VM."""
+"""Compare first-boot machine identity across private copies of unstarted VM disks."""
 import os
 import re
 import secrets
@@ -73,26 +73,50 @@ def boot(vm, arch, profile, folder, timeout, probe):
             proc.stdout.close()
 
 
-def compare(vm, path, size, arch, profile, timeout, exercise):
-    """Reuse the export test's verified read-only origin and per-copy UEFI state."""
-    challenge = secrets.token_hex(16)
-    previous = None
-    for copy in ("one", "two"):
-        observed = []
+def planned(arch):
+    if arch == "arm64":
+        return {"qcow2"}
+    if arch == "amd64":
+        return {"qcow2", "vmdk", "vdi", "vhdx"}
+    raise ValueError("Unsupported guest CPU")
 
-        def session(folder, phase):
-            if len(observed) >= 2 or phase != ("installed", "unchanged")[len(observed)]:
-                raise ValueError("Unexpected copy boot order")
-            reply = boot(vm, arch, profile, folder, timeout, check_command(challenge, copy, phase))
-            if not isinstance(reply, bytes) or not re.fullmatch(rb"[a-f0-9]{64}", reply):
-                raise ValueError("Missing guest comparison value")
-            observed.append(reply)
 
-        exercise(path, "qcow2", size, session)
-        if len(observed) != 2 or observed[0] != observed[1]:
-            raise ValueError("Machine identity did not persist across a restart")
-        if previous == observed[0]:
-            raise ValueError("Independent guests started with the same machine identity")
-        previous = observed[0]
-        print(f"{profile} {arch} copy {copy} kept its identity and private marker", flush=True)
-    print(f"{profile} {arch} independent QCOW2 identities verified", flush=True)
+class Trial:
+    """Keep one comparison challenge and all observed values in memory for this installation only."""
+
+    def __init__(self, arch, profile, selected, *, all_formats=False):
+        allowed = planned(arch)
+        expected = allowed if all_formats else {"qcow2"}
+        if (profile not in ("desktop", "core") or len(selected) != len(expected)
+                or set(selected) != expected):
+            raise ValueError("Invalid copy test plan")
+        self.arch, self.profile = arch, profile
+        self.remaining = set(selected)
+        self.challenge = secrets.token_hex(16)
+        self.seen = set()
+
+    def compare(self, vm, path, size, fmt, timeout, exercise):
+        """Use fresh UEFI state and a distinct writable overlay for each pair of starts."""
+        if fmt not in self.remaining or path.suffix != "." + fmt:
+            raise ValueError("Unexpected or repeated disk format")
+        self.remaining.remove(fmt)
+        for copy in ("one", "two"):
+            observed = []
+
+            def session(folder, phase):
+                if len(observed) >= 2 or phase != ("installed", "unchanged")[len(observed)]:
+                    raise ValueError("Unexpected copy boot order")
+                probe = check_command(self.challenge, copy, phase)
+                reply = boot(vm, self.arch, self.profile, folder, timeout, probe)
+                if not isinstance(reply, bytes) or not re.fullmatch(rb"[a-f0-9]{64}", reply):
+                    raise ValueError("Missing guest comparison value")
+                observed.append(reply)
+
+            exercise(path, fmt, size, session)
+            if len(observed) != 2 or observed[0] != observed[1]:
+                raise ValueError("Machine identity did not persist across a restart")
+            if observed[0] in self.seen:
+                raise ValueError("Independent guests started with the same machine identity")
+            self.seen.add(observed[0])
+            print(f"{self.profile} {self.arch} {fmt} copy {copy} kept its identity and private marker", flush=True)
+        print(f"{self.profile} {self.arch} independent {fmt.upper()} identities verified", flush=True)

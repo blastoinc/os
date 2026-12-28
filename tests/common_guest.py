@@ -117,10 +117,14 @@ def check(console, profile, phase, failure, folder):
 
 
 def welcome(console, phase, failure):
-    require(phase in ("installed", "restored"), "Unexpected graphical check")
-    if phase == "restored":
-        verify(console, failure, [b'test -f "$HOME/.blasto-common-apps-seen"', b"blasto-apps --first-login",
+    require(phase in ("installed", "unchanged", "restored"), "Unexpected graphical check")
+    if phase in ("unchanged", "restored"):
+        verify(console, failure, [b'xwininfo -root >/dev/null', b'test -f "$HOME/.blasto-common-apps-seen"',
+                                  b"timeout 15 blasto-apps --first-login",
                                   b"! xwininfo -name 'Common Apps' 2>/dev/null"])
+        if phase == "unchanged":
+            print("Common Apps stayed closed on the second sign-in.", flush=True)
+            return
         console.send(b"blasto-apps --gui >/dev/null 2>&1 &")
     console.send(b"for i in {1..100}; do xwininfo -name 'Common Apps' 2>/dev/null | grep -q IsViewable "
                  b"&& break; sleep 1; done")

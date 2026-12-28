@@ -142,6 +142,19 @@ python3 tests/install-vm.py amd64 --kernel-recover
 
 Repeat with `arm64`. The test uses a fresh 8 GiB virtual disk and passes a checked older Debian package on a read-only second device after setup. It exercises APT installation, the real GRUB menu, the running-kernel guard, a default boot, APT removal and a confirmed restore from live media. It compares the restored menu, both kernel pairs, module indexes and dpkg status with the saved checksums.
 
+### Try an older kernel on Desktop
+
+Use the same [recovery packages](#installed-kernel-fallback) as the Core test above. Build the standard Desktop ISO and its checksum. Install `tesseract-ocr` and `tesseract-ocr-eng` on the test host for reading the installed GRUB menu. Use a fresh output directory for each run.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --kernel-recover
+python3 tests/install-vm.py arm64 --profile desktop --kernel-recover
+```
+
+The isolated test uses terminal setup, a new 8 GiB VirtIO disk and the matching Desktop ISO for recovery. It attaches the read-only package disk only at first sign-in. GRUB should show exactly two entries, with the current kernel first and the previous 6.12.117 kernel second. The test presses Down once and checks that the highlight moved exactly one line before pressing Enter. Inside the guest, it checks the running kernel and its boot parameters. It verifies that the next normal start uses the current kernel again.
+
+The test removes the older package only after returning to the current kernel. It cancels one restore, confirms the next one, then checks both kernel and initramfs pairs, the menu, package status, the owner's home file and the graphical session. Keep `boot.ppm` and `selected.ppm` private if diagnosing a menu failure. This exercise requires no network access and must never use a real disk.
+
 ## Repair a missing EFI loader
 
 A Btrfs restore cannot recreate the separate FAT boot file. Use this procedure only on a trusted, powered-off **virtual disk** created by the current installer. Back up the VM first. Detach other disks and boot the matching Core ISO. The installed disk must be offline.
@@ -157,11 +170,14 @@ The [repair service](installer/efi.py) checks the paired partitions, the root ma
 
 An existing loader is left untouched, even if it is broken. The inspection cannot establish the integrity of an existing binary or kernel. Unexpected paths, an old fixed menu, an inconsistent volume or a missing fallback directory require separate recovery. This operation cannot repartition a disk, repair damaged FAT structures, replace a firmware boot entry or enable Secure Boot.
 
-To reproduce on a new test disk after building the matching Core ISO, run the following command once per CPU in a separate [test directory](INSTALL.md#reproduce-the-checks).
+Build the matching ISO first. Choose the command for your edition and run it in a separate [test directory](INSTALL.md#reproduce-the-checks) with no existing test disk. Substitute `arm64` for `amd64` to test the other CPU.
 
 ```sh
 python3 tests/install-vm.py amd64 --efi-repair --timeout 4800
+python3 tests/install-vm.py amd64 --profile desktop --gui --efi-repair --timeout 4800
 ```
+
+Desktop uses the same optical image for installation and repair. Omit `--gui` to install from a terminal. The drill creates a new 8 GiB VirtIO disk, checks the ISO and its checksum before setup and between stages, then verifies both disk boots with the optical disc detached. Repair runs in a live terminal with no network adapter. Keep this drill separate from automatic checkpoint recovery.
 
 The [guest exercise](tests/installed-efi) saves the original loader in the disposable account, then removes that one file from the test EFI partition. It requires QEMU, the tagged test disk and the expected mounts. It checks cancellation, repair, a second request that preserves the new file, and boot without the ISO. It also compares the menu, mount table and package database hashes and checks markers on the root and home subvolumes.
 

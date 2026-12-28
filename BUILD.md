@@ -6,6 +6,8 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Native tools
 
+The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` on the build host. Guests need no YAML library for these checks.
+
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 
 Install [Rust](https://rustup.rs/) and [Blasto 0.8.0](https://github.com/blastoinc/blasto/releases/tag/v0.8.0). The Linux x64 release archive used here has SHA-256 `9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a`. From the repository root run these commands.
@@ -18,17 +20,19 @@ scripts/check
 
 Use the official GNU/Linux Rust 1.90.0 distribution with its library documentation. Both guest packages include [the same verified notices](THIRD_PARTY_LICENSES.md#rust-standard-library-notices). A missing or changed notice stops packaging. Inspect the toolchain with `rustc --print sysroot` and reinstall the pinned toolchain if a file is missing.
 
-The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report.
+The usual x86-64 run also checks that each selected operation launches the expected local programs directly. For a second check on an ARM64 Linux host, use the [native ARM64 workflow](VM-HOST.md#arm64-on-github). It compares the generated Rust with the x86-64 build and checks direct execution of all 23 programs, including the installation preview and recovery report. Before merging Blasto changes, select the review branch, **arm64** and **simulate** in that workflow. Check the native job for the current commit and repeat after any change.
 
 Blasto emits Rust for both targets. The build uses rustc with explicit GNU linkers because the default linker on the build host targets x86-64. On a standard Debian install no sysroot override is needed. For an unpacked cross compiler set `ARM_SYSROOT` to its root and `QEMU_LD_PREFIX` to the target library prefix.
 
 Run `BLASTO_ADVISER="$PWD/out/adviser-amd64" scripts/blasto-hw` to inspect local Wi-Fi interfaces without installing a package. The collector reads Linux RF-kill state from sysfs for each Wi-Fi interface. `[switch]` points to a physical switch or airplane mode key. `[disabled]` means software has turned Wi-Fi off. Check the Wi-Fi and airplane mode controls in network settings. If both blocks are present, check the physical switch first and run the command again. Missing or malformed flags cannot establish a block. This check never initiates a scan, guesses at missing firmware or changes the system.
 
-The binary takes four observations for **one** adapter in this order.
+With `blasto-hw` 0.6.4-1 or newer, a laptop may also report a blocked WLAN switch when the interface is absent. The [collector](scripts/blasto-hw) checks `/sys/class/rfkill` only after it can read the network list and finds no Wi-Fi interface. It needs exactly one WLAN entry and no unrecognized switch types. A hardware block takes priority. A software block needs a clear hardware flag. Multiple WLAN entries or incomplete evidence leave the usual no-interface message. This test cannot establish that the machine has a working Wi-Fi adapter.
+
+The binary takes four observations for **one** adapter or standalone switch in this order.
 
 | Field | Valid inputs |
 | --- | --- |
-| Interface | present, absent, unknown |
+| Interface | present, absent, unknown, radio (one WLAN switch with no Wi-Fi interface) |
 | Radio switch | open, blocked (hardware), unknown, disabled (software) |
 | Scan | passed, failed, untested |
 | Required firmware | unknown, missing, verified-usb |
@@ -208,6 +212,32 @@ With a Desktop ISO, append `--profile desktop`. Each command starts the guest tw
 
 Look for two confirmation lines in the terminal. Logs have separate names such as `out/amd64/live-EPYC-v1.log` and `live-EPYC-v1-repeat.log`. Keep them private. Without `--cpu-model` the usual software-emulated boot keeps QEMU's `max` CPU. Use the [separate KVM procedure](VM-HOST.md#verify-a-native-kvm-boot) for native acceleration. After the two Core live boots, test [offline installation and recovery with KVM](VM-HOST.md#install-and-recover-core-with-kvm) on a fresh virtual disk. Emulated model names cannot establish physical device or hypervisor compatibility.
 
+### Try a writable USB copy
+
+To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
+
+```sh
+python3 tests/usb_copy.py amd64
+python3 tests/usb_copy.py arm64 --profile desktop
+```
+
+Choose either CPU and add `--profile desktop` for Desktop. Use a current image with the VM Check window on Desktop. The test starts twice with fresh UEFI variables and the same drive file. Linux must mount the ISO filesystem read-only while reporting a writable removable device. VM Check must advise using read-only media. The Desktop window must show **Check the VM settings** and match the terminal report. A normal `blasto-install --preview` must refuse this source before considering a target.
+
+The test checks QEMU's USB read, write and discard counters before shutdown. It compares the full drive file, including space beyond the image, and rechecks the original ISO after each shutdown. An unchanged final digest alone cannot establish what happened between checks. Keep guest logs and Desktop screen captures private. These tests do not qualify a physical USB stick.
+
+#### Results on the 0.6.4-1 previews
+
+The [test revision](https://github.com/blastoinc/os/commit/c034e5b847759d17e538a428ad9cdc77877d401b) started each [standard ISO](docs/PREVIEW-064.md#check-the-files) twice with an emulated xHCI controller. On all eight starts the live system ran offline and the installer refused the writable source. QEMU reported reads and no write or discard operations at the last sample. After every shutdown both the 4 GiB drive and its source ISO still matched their original checksums.
+
+Seconds include firmware, startup, guest checks and shutdown under software emulation. The times exclude copying and hashing.
+
+| Guest | Start 1, s | Start 2, s |
+| --- | ---: | ---: |
+| Core x86-64 | 61.8 | 69.4 |
+| Core ARM64 | 99.5 | 94.9 |
+| Desktop x86-64 | 160.8 | 153.3 |
+| Desktop ARM64 | 252.7 | 237.3 |
+
 ### Boot the ISO from emulated USB storage
 
 After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.
@@ -261,6 +291,18 @@ printf 'Private test evidence in %s\n' "$dir"
 
 Check `live-usb.log` and `live-usb-repeat.log` for `BLASTO_USB_READY`, `BLASTO_SESSION_READY` and `BLASTO_OFFLINE_OK`. Keep raw logs and captures private. See the [boot results](RESULTS.md#booting-the-extracted-isos).
 
+### Exercise the VM Check window
+
+Run `scripts/build-tools` on an amd64 host first. Use the GTK 3, Inkscape, Xvfb and Xauth packages from the [UI checks](.github/workflows/ci.yml). Use a separate display so **Copy report** never changes your desktop clipboard.
+
+```sh
+xvfb-run -a -s '-screen 0 800x568x24 -nolisten tcp' /usr/bin/python3 tests/guest-window-ui.py
+BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' \
+  /usr/bin/python3 tests/guest-window-ui.py
+```
+
+This checks keyboard navigation, manual copy, errors, closing during refresh and the standard and Windows views with simulated devices. The separate [live guest check](tests/guest-check) opens the actual window on current Desktop images with no target disk and compares its report to `blasto-guest`. It does not use the clipboard. Core keeps the terminal command.
+
 ### Test Desktop input and sound
 
 Use the two locally built Desktop ISOs with QEMU's USB tablet, USB keyboard, Intel HDA output codec and WAV backend. Start these commands from the project root. Each boots a new live session with 2 GiB of memory, no installation disk and no network.
@@ -299,6 +341,19 @@ python3 tests/desktop-devices.py arm64 --ramfb
 ```
 
 The test uses a fixed display with no VirtIO GPU. It requires a single EFI framebuffer, no DRM card, current seat permissions, a non-root user outside the video group and a running Xorg framebuffer session. It checks the graphics line in `blasto-guest`, the displayed wallpaper, USB click, typing and HDA playback at the firmware resolution. The default test still uses VirtIO graphics. A pass here does not verify vendor drivers, 3D acceleration, physical graphics or a particular commercial VM.
+
+### Check offline video playback in Firefox
+
+Install Debian’s `ffmpeg` on the **test host**. Use an ordinary Desktop ISO and the default VirtIO display. These tests attach no network interface or target disk.
+
+```sh
+python3 tests/desktop-devices.py amd64 --video
+python3 tests/desktop-devices.py arm64 --video
+```
+
+After the USB input and sound checks, the [test](tests/desktop_video.py) sends a short, silent VP8 WebM to the live user. Firefox ESR opens it in a temporary profile. Three colored bands rotate every two seconds. The host samples the virtual monitor and requires two complete rotations. Look for `Firefox showed two full VP8 color cycles` and the final stereo check. The seven private `video-*.ppm` files in `out/desktop-ARCH/devices-*/` show the transitions.
+
+The existing sound check uses two separate tones. This video test measures neither audio synchronization nor smoothness. It does not test other codecs, streaming, hardware decoding or playback in another VM product. Use `--basic`, `--resize` and `--ramfb` in separate runs.
 
 ## Evidence and measurements
 
@@ -375,6 +430,34 @@ bash installed-sample arm64 desktop debian
 ```
 
 Pick one command per VM and substitute the matching CPU and profile. Stop timing at `BLASTO_SAMPLE_READY` and collect the sample through `BLASTO_SAMPLE_DONE`. The same 120-second window and CPU counters apply to both distributions. The Debian mode reads kernel and filesystem statistics directly without installing Blasto tools. It requires ext4 and checks the Debian version. The [reader](tests/installed_metrics.py) accepts these records with `source="debian"`. Keep them separate from the Btrfs measurements and record the package selection, storage layout, shutdown method and any remaining differences.
+
+#### Measure a single machine
+
+The [twenty QEMU readings](RESULTS.md#five-starts-on-each-vm-check-preview) include all five measurements for each edition and CPU. They show how to report a missed target.
+
+Use this procedure inside an installed Linux system. It works with one edition and CPU at a time. To compare Blasto with Debian, repeat the five starts on a matching Debian 13 system using the [same selection and layout](#collect-a-debian-reference). Keep test media, personal disks and data detached. Use a disposable VM for installation. This measurement does not add a physical installer.
+
+1. Record the model family, host OS, VM product and version, firmware, kernel, ISO digest, package choices, guest tools, RAM, disk and display settings. Document differences between systems. Use root, optional separate `/boot` and a FAT EFI partition. Keep `/home`, `/usr` and `/var` on the root filesystem. Exclude encrypted home and other split layouts.
+2. Copy [installed-sample](tests/installed-sample) to the guest before timing. Check the copy against the trusted checkout. Sign in once, dismiss any welcome screens and shut down. Disconnect networking and keep adapters down. Never change a machine’s network settings from a remote shell.
+3. On each cold start, time power-on through sign-in and readiness with a separate stopwatch. From a local console as the unprivileged test user run the matching command. Use `core` for the console edition, `amd64` for x86-64 and `debian` for the reference. Replace `parallels` and the final number as appropriate. For Desktop, sign in to LXQt as the same user and leave it idle. Use the same sequence on every boot.
+4. Stop the timer at `BLASTO_SAMPLE_READY`. Let the sample finish. The script waits 120 seconds and measures CPU activity over the last ten. Keep only the output from `BLASTO_SAMPLE_HOST` through `BLASTO_SAMPLE_DONE`. If either marker is missing or an app interrupts the reading, discard the incomplete series and note why.
+5. Save each report privately off the measured system. Record the time separately in seconds, to at most two decimal places. Shut down completely and repeat on starts 2 through 5. Keep manual timings separate from the automated QEMU results. Include any time needed to type commands in the description of your method.
+
+```sh
+bash installed-sample arm64 desktop blasto --host parallels 1
+```
+
+Use the value from `systemd-detect-virt --vm`. Expected values include `parallels`, `vmware` for Fusion or Workstation, `microsoft` for Hyper-V, `qemu` and `kvm`. Check the actual product separately. The label `none` means systemd detected no VM. It cannot identify physical hardware. A `kvm` label cannot establish acceleration. The sampler checks the label, container status and inactive links at the start and end. It cannot prove that the machine stayed isolated in between.
+
+On a trusted Linux build host, run `scripts/build-tools` and summarize the five files in order. Replace these example times with the measured values.
+
+```sh
+python3 tests/host_samples.py arm64 desktop blasto --host parallels \
+    --start 48.3 run-1.txt --start 50.2 run-2.txt --start 47.8 run-3.txt \
+    --start 49.1 run-4.txt --start 48.7 run-5.txt
+```
+
+The JSON includes all readings, medians, minima and maxima. For Blasto it also rechecks each memory and disk decision using the local native budget tool. Keep individual misses. Confirm that all five starts used the same hardware, edition and configuration. Numbers and labels alone cannot establish that. Share the measurements and relevant configuration after review. Keep raw records, device identifiers and login information private.
 
 #### Compare the Desktop package lists
 

@@ -36,7 +36,7 @@ There is no official signed release yet. The local [private VM test folder](#mak
 
 Use this for a **private, unsigned VM test**. Build on a [prepared Linux host](BUILD.md#host-prerequisites). Pick one row. A fresh build checks the native tools, assembles standard media, boots the ISO twice in QEMU and verifies the archive.
 
-For the private previews, see the [Desktop ZIP and ISO checksums with firmware display support](RESULTS.md#desktop-on-a-firmware-display) and the [Core and earlier Desktop checksums](RESULTS.md#private-previews-with-a-disk-check-indicator). Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
+See the [0.6.4-1 ZIP and ISO checksums](docs/PREVIEW-064.md#check-the-files) or the [previous VM Check checksums](RESULTS.md#private-previews-with-vm-check). For earlier builds, see the [Desktop ZIP and ISO checksums with firmware display support](RESULTS.md#desktop-on-a-firmware-display) and the [Core and earlier Desktop checksums](RESULTS.md#private-previews-with-a-disk-check-indicator). Use the hashes for your exact files. If you build a new copy, save the values printed by that build.
 
 | Target computer | Fresh build command | File in `out/previews/` |
 | --- | --- | --- |
@@ -98,6 +98,8 @@ Copy **only** `out/previews/desktop-arm64/` to the second computer. Keep the SHA
 
 On a Mac, open Terminal in the copied folder and run `shasum -a 256 -c SHA256SUMS`. On Windows x86-64 open PowerShell in the matching amd64 folder and run `Get-FileHash -Algorithm SHA256 .\blasto-desktop-amd64.iso`. Compare the ISO digest with the trusted build output before attaching the ISO in a [disposable test VM](INSTALL.md#prepare-a-virtual-machine). A checksum copied beside the image cannot authenticate the publisher.
 
+The [network check](release/network_defaults.py) reads the unmounted live image. It verifies that Core uses DHCP on Ethernet and Desktop selects NetworkManager. It requires the default host name, an empty machine ID, the D-Bus link and the expected Netplan file and permissions. It rejects extra Netplan entries, the persistent interface naming rule, saved NetworkManager connections and leftover data in the checked lease and radio directories. A clean image still needs a networking test on each intended host.
+
 The tool checks the local source manifest, standard ISO file list, UEFI CPU, installer entries, filesystem, kernel and package database. It rejects extra files such as an app bundle and checks for leftover build identity. Use it only with untouched project builds. It cannot sanitize personal disks, establish provenance or certify host support. The [four test folders](RESULTS.md#private-vm-test-folders) are unsigned. Do not redistribute them.
 
 ## Parallels setup to qualify
@@ -158,6 +160,8 @@ The [four installed guest trials](RESULTS.md#booting-exported-disks) passed 20 b
 
 ### Check two copies of a VM disk
 
+The [logged results](RESULTS.md#two-independent-copies-of-every-planned-format) cover 40 QEMU starts from the four VM Check previews. Native imports still need separate trials.
+
 Start with the same standard media and prerequisites as the conversion test above. Run each trial on the build host as an ordinary user.
 
 ```sh
@@ -168,6 +172,15 @@ python3 tests/export_boot.py arm64 --profile desktop --check-identity
 ```
 
 This mode checks just the QCOW2 export. It installs a fresh system, shuts it down and converts the disk before the first installed boot. Two independent copies share that read-only disk. Each gets its own writable overlay and UEFI state. The test starts and shuts down each copy twice without networking.
+
+To repeat the copy test across **all planned formats** from one installation, use this option in place of `--check-identity`.
+
+```sh
+python3 tests/export_boot.py amd64 --check-all-identities
+python3 tests/export_boot.py amd64 --profile desktop --check-all-identities
+```
+
+An amd64 trial covers QCOW2, VMDK, VHDX and VDI. Each gets two fresh overlays with two offline starts each. All eight copies must have distinct machine IDs, including across formats. The two boots of each copy must match. Each ARM64 trial still covers only QCOW2. The test runs the converted files under QEMU with VirtIO storage. It cannot qualify another product's actual import, boot firmware or storage controller.
 
 The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
 

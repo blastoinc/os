@@ -9,8 +9,14 @@ def devices(mode, phase, *, owner, apps, fresh, transaction, profile="core"):
     offline = ["-nic", "none"]
     if mode == "offline":
         return offline
-    if mode not in ("isolated", "internet", "mirror", "virtual-wifi") or not owner or apps or not fresh or transaction:
+    if (mode not in ("isolated", "internet", "mirror", "virtual-wifi", "adapters")
+            or not owner or apps or not fresh or transaction):
         raise ValueError("Network tests require a fresh owner install without package or product tests.")
+    if mode == "adapters":
+        import installed_ethernet
+        if profile not in ("desktop", "core"):
+            raise ValueError("Use Core or Desktop for the Ethernet trial")
+        return installed_ethernet.devices(phase)
     if mode == "virtual-wifi":
         if profile != "desktop" or phase not in ("install", "installed", "recover", "restored"):
             raise ValueError("Simulated Wi-Fi requires a new Desktop VM.")
@@ -29,6 +35,9 @@ def devices(mode, phase, *, owner, apps, fresh, transaction, profile="core"):
 
 
 def check(console, mode, phase, failure):
+    if mode == "adapters":
+        import installed_ethernet
+        return installed_ethernet.check(console, phase, failure)
     if mode not in ("isolated", "internet", "mirror", "virtual-wifi") or phase not in ("installed", "restored"):
         raise ValueError("Invalid network check")
     if mode == "virtual-wifi":
@@ -36,7 +45,7 @@ def check(console, mode, phase, failure):
         payload = base64.encodebytes(gzip.compress(body, mtime=0))
         console.send(b"set -o pipefail; base64 -d <<'BLASTOWIFI' | gzip -d | python3 -I -" +
                      failure + b"\n" + payload + b"BLASTOWIFI")
-        for stage in ("RADIOS", "AP", "CONNECTED", "RECONNECTED", "CLEAN"):
+        for stage in ("RADIOS", "DISABLED", "ENABLED", "AP", "CONNECTED", "RECONNECTED", "CLEAN"):
             console.wait(b"BLASTO_WIFI_" + stage.encode())
             print(f"{phase} virtual Wi-Fi {stage.lower()}", flush=True)
         return

@@ -7,20 +7,29 @@ import subprocess
 
 import installer_fixture
 import installed_metrics_fixture
+import host_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
 import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
+import cypress_fixture
+import guest_display_fixture
+import guest_physical_fixture
 import guest_report_fixture
+import guest_window_fixture
+import guest_windows_fixture
 import guest_audit_fixture
 import storage_fixture
 import network_fixture
+import installed_ethernet_fixture
 import online_upgrade_fixture
+import tool_upgrade_fixture
 import virtual_wifi_fixture
 import arm_host
 import arm_host_fixture
+import arm_dispatch_fixture
 import readonly_reports
 import common_catalog_fixture
 import outage_fixture
@@ -38,6 +47,8 @@ import setup_fixture
 import engine_setup_fixture
 import app_media_fixture
 import feed_fixture
+import product_release_fixture
+import product_matrix_fixture
 import metadata_fixture
 import service_fixture
 import delivery_fixture
@@ -56,6 +67,7 @@ import docker_recovery_fixture
 import controller_fixture
 import early_scsi_fixture
 import vm_power_fixture
+import desktop_session_fixture
 import ethernet_fixture
 import branding
 import exports
@@ -69,6 +81,9 @@ import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
 import boot_inputs_fixture
+import uefi_rebuild_fixture
+import installer_files_fixture
+import dual_installer_fixture
 import source_review_fixture
 import source_archive_fixture
 import guest_sources_fixture
@@ -78,11 +93,14 @@ import download_fixture
 import signing_fixture
 import windows_signing_fixture
 import preview_fixture
+import preview_network_fixture
 import preview_page_fixture
 import kernel_inventory_fixture
 import portable_fixture
 import removable_fixture
+import usb_copy_fixture
 import install_usb_fixture
+import first_use_fixture
 import kvm_fixture
 import install_kvm_fixture
 import desktop_kvm_fixture
@@ -93,8 +111,12 @@ import windows_live_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
 import live_graphics_fixture
+import desktop_video_fixture
 import desktop_resize_fixture
+import desktop_kernel_fixture
 import desktop_restore_fixture
+import desktop_usb_fixture
+import desktop_efi_fixture
 import desktop_frame_fixture
 import browser_fixture
 import qualification_fixture
@@ -122,7 +144,7 @@ def span(unit, maximum):
 
 def wifi(run, values):
     args = (
-        ("present", "absent", "unknown")[values["device"]],
+        ("present", "absent", "unknown", "radio")[values["device"]],
         ("open", "blocked", "unknown", "disabled")[values["radio"]],
         ("passed", "failed", "untested")[values["scan"]],
         ("verified-usb", "missing", "unknown")[values["firmware"]],
@@ -279,6 +301,18 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-window": ("os.install.guest-window.v1", {
+        "scenario": span("guest-window-case", 36),
+    }, span("guest-window-heading", 11), lambda run, v: run("guest-window", v["scenario"])),
+    "install-guest-windows": ("os.install.guest-windows.v1", {
+        "scenario": span("guest-windows-case", 39),
+    }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-physical-drivers": ("os.install.physical-drivers.v1", {
+        "scenario": span("physical-tree", 43),
+    }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
+    "install-guest-display": ("os.install.guest-display.v1", {
+        "scenario": span("display-tree", 23),
+    }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
     "install-guest-model": ("os.install.guest-model.v1", {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
@@ -302,6 +336,12 @@ RUNNERS = {
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
+    "apps-release": ("os.apps.release.v1", {
+        "scenario": span("product-release-case", 47),
+    }, span("product-release-result", 1), lambda run, v: run("product-release", v["scenario"])),
+    "apps-product-matrix": ("os.apps.product-matrix.v1", {
+        "scenario": span("matrix-case", 30),
+    }, span("matrix-checks", 32), lambda run, v: run("product-matrix", v["scenario"])),
     "apps-feed": ("os.apps.feed.v1", {
         "scenario": span("product-feed-case", 41),
     }, span("product-feed-result", 1), lambda run, v: run("product-feed", v["scenario"])),
@@ -333,7 +373,7 @@ RUNNERS = {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
     "vm-export-identity": ("os.vm.export-identity.v1", {
-        "scenario": span("export-identity-case", 41),
+        "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
         "scenario": span("export-boot-case", 24),
@@ -350,6 +390,9 @@ RUNNERS = {
     "debian-mirror": ("os.vm.debian-mirror.v1", {
         "scenario": span("mirror-case", 27),
     }, span("mirror-response", 4), lambda run, v: run("debian-mirror", v["scenario"])),
+    "tool-upgrade": ("os.install.tool-upgrade.v1", {
+        "scenario": span("tool-upgrade-case", 53),
+    }, span("tool-upgrade-result", 1), lambda run, v: run("tool-upgrade", v["scenario"])),
     "online-upgrade": ("os.vm.online-upgrade.v1", {
         "scenario": span("online-upgrade-case", 29),
     }, span("online-upgrade-result", 1), lambda run, v: run("online-upgrade", v["scenario"])),
@@ -359,15 +402,23 @@ RUNNERS = {
     "native-execution": ("os.build.native-execution.v1", {
         "scenario": span("launch-case", 10),
     }, span("launch-result", 1), lambda run, v: run("native-execution", v["scenario"])),
+    "arm-dispatch": ("os.build.arm-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
+    }, span("dispatch-route", 8), lambda run, v: run(
+        "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
     "virtual-wifi": ("os.vm.virtual-wifi.v1", {
-        "scenario": span("wifi-case", 22),
+        "scenario": span("wifi-case", 51),
     }, span("wifi-result", 1), lambda run, v: run("virtual-wifi", v["scenario"])),
     "product-outage": ("os.vm.product-outage.v1", {
         "scenario": span("outage-case", 19),
     }, span("outage-result", 2), lambda run, v: run("product-outage", v["scenario"])),
+    "installed-ethernet": ("os.vm.installed-ethernet.v1", {
+        "scenario": span("adapter-case", 53),
+    }, span("adapter-result", 3), lambda run, v: run("installed-ethernet", v["scenario"])),
     "installed-network": ("os.vm.installed-network.v1", {
         "scenario": span("network-case", 47),
     }, span("network-mode", 4), lambda run, v: run("installed-network", v["scenario"])),
@@ -399,6 +450,9 @@ RUNNERS = {
     "live-clean": ("os.live.clean.v1", {
         "scenario": span("clean-case", 63),
     }, span("clean-result", 1), lambda run, v: run("clean", v["scenario"])),
+    "desktop-session": ("os.desktop.session.v1", {
+        "scenario": span("desktop-login-case", 11),
+    }, span("desktop-login-result", 2), lambda run, v: run("desktop-session", v["scenario"])),
     "desktop-vm-power": ("os.desktop.vm-power.v1", {
         "scenario": span("vm-power-case", 25),
     }, span("vm-power-defaults", 1), lambda run, v: run("vm-power", v["scenario"])),
@@ -424,11 +478,17 @@ RUNNERS = {
     "desktop-branding": ("os.desktop.branding.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-status", 1), lambda run, v: run("artwork", v["scenario"])),
+    "hardware-ath9k": ("os.hardware.ath9k.v1", {
+        "scenario": span("ath9k-case", 24),
+    }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
+    "hardware-cypress": ("os.hardware.cypress.v1", {
+        "scenario": span("cypress-case", 63),
+    }, span("firmware-action", 5), lambda run, v: run("cypress", v["scenario"])),
     "hardware-firmware": ("os.hardware.firmware.v1", {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
-        "device": span("device-state", 2), "radio": span("radio-state", 3),
+        "device": span("device-state", 3), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
     }, span("advice", 9), wifi),
     "apps-bundle": ("os.apps.bundle.v1", {
@@ -499,8 +559,11 @@ RUNNERS = {
     "preview-page": ("os.release.preview-page.v1", {
         "scenario": span("comparison-case", 43),
     }, span("comparison-kits", 4), lambda run, v: run("preview-page", v["scenario"])),
+    "release-network-defaults": ("os.release.network-defaults.v1", {
+        "scenario": span("network-defaults-case", 39),
+    }, span("network-defaults-result", 1), lambda run, v: run("network-defaults", v["scenario"])),
     "preview-kit": ("os.release.preview.v1", {
-        "scenario": span("preview-case", 60),
+        "scenario": span("preview-case", 63),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
         "scenario": span("driver-case", 39),
@@ -520,6 +583,9 @@ RUNNERS = {
     "live-graphics": ("os.live.graphics.v1", {
         "scenario": span("graphics-case", 11),
     }, span("live-boot-kind", 2), lambda run, v: run("live-graphics", v["scenario"])),
+    "live-video": ("os.live.video.v1", {
+        "scenario": span("video-case", 43),
+    }, span("video-check", 1), lambda run, v: run("desktop-video", v["scenario"])),
     "live-devices": ("os.live.devices.v1", {
         "scenario": span("device-case", 63),
     }, span("device-result", 2), lambda run, v: run("desktop-devices", v["scenario"])),
@@ -542,9 +608,24 @@ RUNNERS = {
     "windows-setup": ("os.windows.prepare.v1", {
         "scenario": span("windows-setup-case", 50),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
+    "install-desktop-efi": ("os.install.desktop-efi.v1", {
+        "scenario": span("desktop-efi-case", 55),
+    }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
+    "install-desktop-kernel-menu": ("os.install.desktop-kernel-menu.v1", {
+        "scenario": span("kernel-menu-case", 27),
+    }, span("kernel-menu-selection", 1), lambda run, v: run("desktop-kernel-menu", v["scenario"])),
+    "install-desktop-kernel": ("os.install.desktop-kernel.v1", {
+        "scenario": span("desktop-kernel-case", 57),
+    }, span("kernel-path", 2), lambda run, v: run("desktop-kernel", v["scenario"])),
+    "install-desktop-usb": ("os.install.desktop-usb.v1", {
+        "scenario": span("desktop-usb-case", 34),
+    }, span("desktop-usb-result", 2), lambda run, v: run("desktop-usb", v["scenario"])),
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
+    "install-first-use": ("os.install.first-use.v1", {
+        "scenario": span("first-use-case", 63),
+    }, span("first-use-path", 2), lambda run, v: run("first-use", v["scenario"])),
     "install-usb": ("os.install.usb.v1", {
         "scenario": span("install-usb-case", 35),
     }, span("install-usb-result", 2), lambda run, v: run("install-usb", v["scenario"])),
@@ -573,6 +654,12 @@ RUNNERS = {
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
+    "live-usb-copy": ("os.live.usb-copy.v1", {
+        "scenario": span("usb-copy-case", 34),
+    }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
+    "live-usb-proof": ("os.live.usb-proof.v1", {
+        "scenario": span("usb-proof-case", 45),
+    }, span("usb-proof-result", 1), lambda run, v: run("usb-proof", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 63),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -594,6 +681,15 @@ RUNNERS = {
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
+    "release-dual-installer": ("os.release.dual-installer.v1", {
+        "scenario": span("dual-installer-case", 25),
+    }, span("dual-installer-match", 1), lambda run, v: run("dual-installer", v["scenario"])),
+    "release-installer-files": ("os.release.installer-files.v1", {
+        "scenario": span("installer-files-case", 34),
+    }, span("installer-files-match", 1), lambda run, v: run("installer-files", v["scenario"])),
+    "release-uefi-rebuild": ("os.release.uefi-rebuild.v1", {
+        "scenario": span("uefi-rebuild-case", 25),
+    }, span("uefi-reproduced", 1), lambda run, v: run("uefi-rebuild", v["scenario"])),
     "release-boot-inputs": ("os.release.boot-inputs.v1", {
         "scenario": span("startup-file-case", 49),
     }, span("startup-file-count", 5), lambda run, v: run("boot-inputs", v["scenario"])),
@@ -621,6 +717,9 @@ RUNNERS = {
     "resources-workload": ("os.resources.workload.v1", {
         "scenario": span("workload-case", 46),
     }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-host-samples": ("os.resources.host-samples.v1", {
+        "scenario": span("host-sample-case", 63),
+    }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
     "resources-installed": ("os.resources.installed.v1", {
         "scenario": span("measurement-case", 36),
     }, span("measurement-result", 6), lambda run, v: run("installed-metrics", v["scenario"])),
@@ -649,6 +748,9 @@ def measure(path, target, *, launches=None):
     def run(tool, *args):
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
+        if tool == "cypress":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return cypress_fixture.measure(target, policy, *args)
         if tool == "firmware":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return firmware_fixture.measure(target, policy, *args)
@@ -662,6 +764,18 @@ def measure(path, target, *, launches=None):
             return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-window":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_window_fixture.measure(target, policy, *args)
+        if tool == "guest-windows":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "physical-drivers":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_physical_fixture.measure(target, policy, *args)
+        if tool == "guest-display":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_display_fixture.measure(target, policy, *args)
         if tool == "guest-model":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure_model(target, policy, *args)
@@ -676,6 +790,10 @@ def measure(path, target, *, launches=None):
             return service_fixture.exercise(target, *args)
         if tool == "product-metadata":
             return metadata_fixture.exercise(target, *args)
+        if tool == "product-release":
+            return product_release_fixture.measure(target, *args)
+        if tool == "product-matrix":
+            return product_matrix_fixture.measure(target, *args)
         if tool == "product-feed":
             return feed_fixture.exercise(target, *args)
         if tool == "app-media":
@@ -704,6 +822,8 @@ def measure(path, target, *, launches=None):
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":
             return reduced_memory_fixture.exercise(target, *args)
+        if tool == "host-samples":
+            return host_samples_fixture.measure(target, run, *args)
         if tool == "installed-metrics":
             return installed_metrics_fixture.exercise(target, run, *args)
         if tool == "storage":
@@ -726,6 +846,8 @@ def measure(path, target, *, launches=None):
             return upstream_fixture.inputs(target, *args)
         if tool == "debian-mirror":
             return mirror_fixture.measure(target, *args)
+        if tool == "tool-upgrade":
+            return tool_upgrade_fixture.measure(target, *args)
         if tool == "online-upgrade":
             return online_upgrade_fixture.measure(target, *args)
         if tool == "common":
@@ -735,12 +857,16 @@ def measure(path, target, *, launches=None):
             return common_guest_fixture.measure(target, *args)
         if tool == "native-execution":
             return arm_host_fixture.launches(*args, target)
+        if tool == "arm-dispatch":
+            return arm_dispatch_fixture.measure(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
             return virtual_wifi_fixture.measure(target, *args)
         if tool == "product-outage":
             return outage_fixture.measure(target, *args)
+        if tool == "installed-ethernet":
+            return installed_ethernet_fixture.measure(target, *args)
         if tool == "installed-network":
             return network_fixture.measure(target, *args)
         if tool == "ethernet":
@@ -753,6 +879,8 @@ def measure(path, target, *, launches=None):
             return controller_fixture.measure(target, *args)
         if tool == "manifest":
             return manifest_fixture.measure(target, *args)
+        if tool == "desktop-session":
+            return desktop_session_fixture.measure(target, *args)
         if tool == "vm-power":
             return vm_power_fixture.measure(target, *args)
         if tool == "vm":
@@ -773,6 +901,8 @@ def measure(path, target, *, launches=None):
             return desktop_resize_fixture.measure(*args)
         if tool == "live-graphics":
             return live_graphics_fixture.measure(target, *args)
+        if tool == "desktop-video":
+            return desktop_video_fixture.measure(target, *args)
         if tool == "desktop-devices":
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":
@@ -783,8 +913,18 @@ def measure(path, target, *, launches=None):
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
             return windows_fixture.measure(target, *args)
+        if tool == "desktop-efi":
+            return desktop_efi_fixture.measure(target, *args)
+        if tool == "desktop-kernel-menu":
+            return desktop_kernel_fixture.measure_menu(target, *args)
+        if tool == "desktop-kernel":
+            return desktop_kernel_fixture.measure(target, *args)
+        if tool == "desktop-usb":
+            return desktop_usb_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
+        if tool == "first-use":
+            return first_use_fixture.measure(target, *args)
         if tool == "install-usb":
             return install_usb_fixture.measure(target, *args)
         if tool == "cpu-model":
@@ -803,6 +943,10 @@ def measure(path, target, *, launches=None):
             return install_kvm_fixture.measure(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
+        if tool == "usb-proof":
+            return usb_copy_fixture.proof(*args)
+        if tool == "usb-copy":
+            return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "portable":
@@ -813,6 +957,8 @@ def measure(path, target, *, launches=None):
             return preview_fixture.owner_payload(target, *args)
         if tool == "preview-page":
             return preview_page_fixture.exercise(target, run, *args)
+        if tool == "network-defaults":
+            return preview_network_fixture.measure(*args)
         if tool == "preview-kit":
             return preview_fixture.measure(target, run, *args)
         if tool == "download-index":
@@ -831,6 +977,12 @@ def measure(path, target, *, launches=None):
             return source_archive_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
+        if tool == "dual-installer":
+            return dual_installer_fixture.measure(target, *args)
+        if tool == "installer-files":
+            return installer_files_fixture.measure(target, *args)
+        if tool == "uefi-rebuild":
+            return uefi_rebuild_fixture.measure(target, *args)
         if tool == "boot-inputs":
             return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":

@@ -10,7 +10,7 @@ function action(cpu: string, mode: string, matches: u64, pkg: string, payload: s
     if (matches !== 1) {
         return "refuse";
     }
-    if (pkg !== "firmware-iwlwifi" && pkg !== "firmware-atheros" &&
+    if (pkg !== "firmware-iwlwifi" && pkg !== "firmware-atheros" && pkg !== "firmware-ath9k-htc" &&
         pkg !== "firmware-brcm80211" && pkg !== "firmware-mediatek" && pkg !== "firmware-realtek") {
         return "refuse";
     }
@@ -23,10 +23,13 @@ function action(cpu: string, mode: string, matches: u64, pkg: string, payload: s
         }
         return "local";
     }
-    if (payload === "checked" && mode === "prepare") {
+    if (payload !== "checked" && !(payload === "brcm-pair" && pkg === "firmware-brcm80211")) {
+        return "refuse";
+    }
+    if (mode === "prepare") {
         return "save";
     }
-    if (payload === "checked" && mode === "verify") {
+    if (mode === "verify") {
         return "verified";
     }
     return "refuse";
@@ -37,7 +40,18 @@ function main(cpu: string, mode: string, matches: u64, pkg: string, payload: str
 }
 
 test(action("amd64", "lookup", 1, "firmware-iwlwifi", "pending") === "describe");
+test(action("amd64", "lookup", 1, "firmware-ath9k-htc", "pending") === "describe");
+test(action("arm64", "prepare", 1, "firmware-ath9k-htc", "pending") === "download");
+test(action("arm64", "verify", 1, "firmware-ath9k-htc", "checked") === "verified");
+test(action("amd64", "verify", 0, "firmware-ath9k-htc", "checked") === "refuse");
+test(action("arm64", "install", 1, "firmware-ath9k-htc", "checked") === "refuse");
 test(action("arm64", "prepare", 1, "firmware-brcm80211", "pending") === "download");
+test(action("amd64", "verify", 1, "firmware-brcm80211", "brcm-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-brcm80211", "brcm-pair") === "save");
+test(action("amd64", "lookup", 1, "firmware-brcm80211", "brcm-pair") === "refuse");
+test(action("arm64", "verify", 1, "firmware-ath9k-htc", "brcm-pair") === "refuse");
+test(action("arm64", "prepare", 1, "firmware-realtek", "brcm-pair") === "refuse");
+test(action("amd64", "verify", 2, "firmware-brcm80211", "brcm-pair") === "refuse");
 test(action("arm64", "prepare", 1, "firmware-realtek", "checked") === "save");
 test(action("amd64", "verify", 1, "firmware-atheros", "pending") === "local");
 test(action("arm64", "verify", 1, "firmware-mediatek", "checked") === "verified");

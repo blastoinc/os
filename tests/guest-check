@@ -18,7 +18,23 @@ if [ "$mode" = live ]; then
     else
         grep -Fqx "Blasto OS | $profile | $arch | VM qemu" <<<"$guest_report"
     fi
-    if [ "${media:-default}" = usb ]; then
+    if [ "${media:-default}" = usb-copy ]; then
+        grep -Fqx 'Boot | uefi | other' <<<"$guest_report"
+        grep -qF '[media]' <<<"$guest_report"
+        test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
+        findmnt -nro OPTIONS -M /run/live/media | grep -Eq '(^|,)ro(,|$)'
+        test "$(cat /sys/block/sda/ro)" = 0
+        test "$(cat /sys/block/sda/removable)" = 1
+        test "$(cat /sys/block/sda/size)" = 8388608
+        readlink -f /sys/block/sda | grep -Eq '/usb[0-9]+/'
+        test "$(ls /sys/class/net)" = lo
+        test ! -e /dev/sr0
+        test ! -e /dev/vda
+        # Ask the normal installer for its read-only preview. Never confirm setup.
+        if answer=$(blasto-install --preview </dev/null 2>&1); then exit 1; else test "$?" = 1; fi
+        test "$answer" = 'Use a read-only virtual CD or a read-only removable USB image.'
+        echo BLASTO_USB_COPY_REFUSED
+    elif [ "${media:-default}" = usb ]; then
         grep -Fqx 'Boot | uefi | usb' <<<"$guest_report"
         grep -qF '[absent]' <<<"$guest_report"
         test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sda
@@ -106,6 +122,10 @@ fi
 if dpkg --compare-versions "$tools" ge 0.5.0-1; then
     /usr/lib/blasto/adviser present disabled untested unknown | grep -F '[disabled]'
 fi
+if dpkg --compare-versions "$tools" ge 0.6.4-1; then
+    /usr/lib/blasto/adviser radio blocked untested unknown | grep -F '[switch] No Wi-Fi interface'
+    /usr/lib/blasto/adviser radio disabled untested unknown | grep -F '[disabled] No Wi-Fi interface'
+fi
 if dpkg --compare-versions "$tools" ge 0.6.0-1; then
     blasto-firmware --help | grep -F -- '--verify'
     test -r /usr/share/keyrings/debian-archive-keyring.pgp
@@ -113,6 +133,17 @@ if dpkg --compare-versions "$tools" ge 0.6.0-1; then
     test -x /usr/bin/curl
     test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-realtek pending)" = local
     if diagnostic=$(blasto-firmware "$arch" rtw89/rtw8852a_fw.bin --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use a local directory' <<<"$diagnostic"
+fi
+if dpkg --compare-versions "$tools" ge 0.6.2-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-ath9k-htc pending)" = local
+    if diagnostic=$(blasto-firmware "$arch" ath9k_htc/htc_9271-1.4.0.fw --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use a local directory' <<<"$diagnostic"
+fi
+if dpkg --compare-versions "$tools" ge 0.6.3-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 brcm-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros brcm-pair)" = refuse
+    if diagnostic=$(blasto-firmware "$arch" brcm/brcmfmac4356-pcie.bin --verify /dev/null 2>&1); then exit 1; fi
     grep -Fq 'Use a local directory' <<<"$diagnostic"
 fi
 test -r /usr/share/doc/blasto-hw/copyright
@@ -173,6 +204,42 @@ if [ "$profile" = desktop ]; then
         echo BLASTO_VM_POWER_DEFAULTS
     fi
     python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; assert Gtk.get_major_version() == 3'
+    if [ "$mode" = live ]; then
+        launcher=/usr/local/share/applications/blasto-guest.desktop
+        if grep -Fxq 'Exec=/usr/bin/blasto-guest --gui' "$launcher"; then
+            grep -Fxq 'Terminal=false' "$launcher"
+            python3 -I - "${media:-default}" <<'PYVM'
+import subprocess
+import sys
+import time
+sys.path.insert(0, "/usr/lib/blasto-live")
+from guest_window import Check, Gtk, style
+style()
+window = Check()
+window.show_all()
+deadline = time.monotonic() + 55
+while time.monotonic() < deadline and (window.busy or not window.get_mapped()):
+    while Gtk.events_pending():
+        Gtk.main_iteration_do(False)
+    time.sleep(0.025)
+assert window.get_mapped() and window.latest and window.copy.get_sensitive()
+report = subprocess.check_output(["/usr/bin/blasto-guest"], text=True, timeout=35)
+assert window.latest.text() + "\n" == report
+if sys.argv[1] == "usb-copy":
+    assert "[media] Use a read-only virtual CD or a read-only removable USB image." in report.splitlines()
+    assert window.heading.get_text() == "Check the VM settings"
+else:
+    assert window.heading.get_text() == "No virtual disk found"
+window.destroy()
+print("BLASTO_VM_CHECK_WINDOW")
+PYVM
+        else
+            # Older private media used a terminal. Keep the transfer check usable.
+            grep -Fxq 'Exec=/usr/bin/blasto-guest --wait' "$launcher"
+            grep -Fxq 'Terminal=true' "$launcher"
+            test ! -e /usr/lib/blasto-live/guest_window.py
+        fi
+    fi
     # Check the same symbolic files that the owner guide requests. GTK falls
     # back to one generic image if the small SVG loader is left out.
     guide=/usr/lib/blasto-live/installed/usr/lib/blasto

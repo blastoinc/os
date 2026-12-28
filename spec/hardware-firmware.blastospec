@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.hardware.firmware.v1",
-  "revision": 1,
+  "revision": 3,
   "purpose": "Match one exact firmware file to signed Debian 13 data and keep preparation and offline verification separate.",
   "inputs": {
     "scenario": {"min":0,"max":56,"unit":"firmware-case"}

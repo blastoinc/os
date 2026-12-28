@@ -43,6 +43,9 @@ Try Blasto OS
    Check the guest CPU, boot medium, storage and reported drivers.
    This read-only check cannot approve the disk or qualify the host.
    Try the terminal or LXQt desktop. Shut down to discard the session.
+   If automatic login cannot start the desktop, it pauses. Press Enter
+   at the retry prompt for one more attempt. A frozen display can hide
+   the prompt. Shut down before changing the VM display adapter.
 
    On Desktop, allow five seconds for the usual start. If the display
    goes blank after the menu, restart from the ISO, select the second

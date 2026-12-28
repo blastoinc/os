@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       guest_cpu:
-        description: Choose the guest CPU on main. KVM requires a matching hosted Linux runner.
+        description: Use arm64 with simulate for a native tool check on a review branch. Guest tests require main.
         required: true
         type: choice
         options: [amd64, arm64]
@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build Windows setup and exercise a disposable VHDX
@@ -57,7 +57,7 @@ jobs:
         run: |
           echo "::error::Select main to run a connected guest."
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install the Linux build tools
@@ -65,7 +65,7 @@ jobs:
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
-            python3 curl xz-utils qemu-user qemu-utils debian-archive-keyring \
+            python3 python3-yaml curl xz-utils qemu-user qemu-utils debian-archive-keyring \
             gnupg cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
           curl -fsSL -o /tmp/sqv.deb \
             https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb
@@ -87,13 +87,16 @@ jobs:
         run: |
           export PATH="/usr/sbin:$PATH"
           scripts/check
-      - name: Check the installer and Common Apps on virtual displays
+      - name: Test VM Check, the installer and Common Apps on virtual displays
         timeout-minutes: 5
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             desktop-file-utils python3-gi gir1.2-gtk-3.0 xvfb xauth inkscape
           desktop-file-validate installer/blasto-installer.desktop installer/blasto-apps.desktop \
-            installer/blasto-welcome.desktop
+            installer/blasto-welcome.desktop installer/blasto-guest.desktop
+          xvfb-run -a -s '-screen 0 800x568x24 -nolisten tcp' /usr/bin/python3 tests/guest-window-ui.py
+          BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' \
+            /usr/bin/python3 tests/guest-window-ui.py
           xvfb-run -a -s '-screen 0 800x568x24 -nolisten tcp' /usr/bin/python3 tests/installer-ui.py
           xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' /usr/bin/python3 tests/common-ui.py
           BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -nolisten tcp' \
@@ -103,7 +106,14 @@ jobs:
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
       - name: Record reference Rust digest for the ARM64 host
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.guest_cpu == 'arm64' &&
+          (
+            (github.ref_type == 'branch' && github.ref != 'refs/heads/main' && inputs.package_check == 'simulate') ||
+            (github.ref == 'refs/heads/main' &&
+              (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' ||
+               inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+          )
         id: reference
         run: |
           digest=$(python3 tests/arm_host.py digest)
@@ -130,12 +140,19 @@ jobs:
           tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"
 
   native-arm64:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.guest_cpu == 'arm64' &&
+      (
+        (github.ref_type == 'branch' && github.ref != 'refs/heads/main' && inputs.package_check == 'simulate') ||
+        (github.ref == 'refs/heads/main' &&
+          (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' ||
+           inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+      )
     needs: check
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the pinned compiler on ARM64
@@ -164,12 +181,14 @@ jobs:
         run: |
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
+      # Review branches stop after checking the tools. All guest work stays on main.
       - name: Check for a usable native KVM device before building media
-        if: inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
       - name: Install the ARM64 guest build dependencies
+        if: github.ref == 'refs/heads/main'
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
@@ -182,6 +201,7 @@ jobs:
           keyring=/usr/share/keyrings/debian-archive-keyring.pgp
           sudo install -m644 "archive$keyring" "$keyring"
       - name: Build fresh ARM64 media and verify two TCG boots
+        if: github.ref == 'refs/heads/main'
         env:
           EDITION: ${{ (inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm') && 'desktop' || 'core' }}
         run: |
@@ -204,17 +224,17 @@ jobs:
           python3 tests/boot.py arm64 --profile "$EDITION" --live --timeout 1800
           (cd "$dir" && sha256sum --strict -c "blasto-$EDITION-arm64.iso.sha256")
       - name: Verify graphical Desktop installation and recovery with active KVM
-        if: inputs.package_check == 'desktop-kvm'
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'desktop-kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 desktop
       - name: Verify two offline nested Desktop boots with KVM after connected package setup
-        if: inputs.package_check == 'nested-kvm'
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'nested-kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 nested
       - name: Measure Core memory and restore ten interrupted package updates with active KVM
-        if: inputs.package_check == 'pressure-kvm'
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'pressure-kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: |
@@ -222,7 +242,7 @@ jobs:
           python3 -IS tests/live_kvm.py --hosted arm64 pressure
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
       - name: Verify Core live boots, installation and recovery with active KVM
-        if: inputs.package_check == 'kvm'
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: |

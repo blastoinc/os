@@ -20,6 +20,7 @@ import time
 from boot import confirm_kvm, poweroff
 import guest_network
 import install_usb
+import first_use
 import live_kvm
 import nested_kvm
 import online_upgrade
@@ -38,7 +39,19 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
-           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False):
+           desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None,
+           firmware_keyboard=False):
+    if firmware_keyboard and (profile != "desktop" or live or arch != "arm64" or
+                              network != ["-nic", "none"] or controller or tool_digest is not None
+                              or any((swap, kernel_media, docker_media, usb, windows, desktop_disk, reduced,
+                                      kvm, desktop_kvm, nested_boot, product_server, restore_disk))):
+        raise ValueError("The firmware keyboard belongs to an offline installed ARM64 Desktop guest")
+    if tool_digest is not None:
+        if (live or profile != "core" or network != ["-nic", "none"] or controller is not None
+                or product_server is not None or restore_disk is not None or
+                any((swap, kernel_media, docker_media, usb, windows, desktop_disk, reduced, kvm, desktop_kvm,
+                     nested_boot))):
+            raise ValueError("Attach the test publisher only to an isolated installed Core guest")
     if nested_boot and (live or not desktop_kvm):
         raise ValueError("The nested ISO needs an offline installed KVM desktop.")
     if kvm or desktop_kvm:
@@ -119,6 +132,9 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
         if live or profile != "core" or swap or kernel_media or docker_media or controller or network is not None:
             raise ValueError("An offline restore exercise needs its own isolated Core VM")
         command += restore_interruption.device(folder, restore_disk)
+    if tool_digest is not None:
+        import tool_upgrade
+        command += tool_upgrade.drive(folder, tool_digest)
     if docker_media:
         command += docker_recovery.command(ROOT, arch)
     if kernel_media:
@@ -128,6 +144,10 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     if profile == "desktop":
         command += ["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                     "-device", "virtio-tablet-pci"]
+        if firmware_keyboard:
+            # AAVMF does not read our VirtIO keyboard. Keep it for the guest's
+            # passphrase prompt and attach a separate USB keyboard for GRUB.
+            command += ["-device", "qemu-xhci,id=keys", "-device", "usb-kbd,bus=keys.0"]
     if live or nested_boot:
         images = ROOT / "out" / (arch if profile == "core" else f"{profile}-{arch}")
         if windows:
@@ -368,12 +388,12 @@ def kernel_digest(arch):
     return found[0].encode()
 
 
-def kernel_test(console, arch, folder, phase, failure):
+def kernel_test(console, arch, folder, phase, failure, profile):
     data = (ROOT / "tests/installed-kernel").read_bytes()
     payload = base64.encodebytes(gzip.compress(data, mtime=0))
     digest = b" " + kernel_digest(arch) if phase == "installed" else b""
     console.send(b"set -o pipefail; base64 -d <<'BLASTOKERNEL' | gzip -d | bash -s -- " +
-                 phase.encode() + digest + failure + b"\n" + payload + b"BLASTOKERNEL")
+                 phase.encode() + b" " + profile.encode() + digest + failure + b"\n" + payload + b"BLASTOKERNEL")
     if phase == "installed":
         key = console.wait(rb"BLASTO_KERNEL_SAVED ([0-9]{8}T[0-9]{6}Z-[a-f0-9]{12})").group(1)
         if key == (folder / "checkpoint").read_bytes():
@@ -410,15 +430,46 @@ def repair_test(console, arch, failure):
 def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=None, apt=False, kernel=False,
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
-        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False):
+        kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
+        cancel_setup=False):
+    if cancel_setup and (phase != "install" or controller != "nvme" or not fresh or network != "offline"
+                         or not password or gui != (profile == "desktop")):
+        raise ValueError("Cancellation needs a fresh offline NVMe owner installation")
+    if tools is not None:
+        import tool_upgrade
+        other = controller is not None or nested is not None or any((
+            gui, apps, apt, kernel, docker, engine, mirror, efi, link, download_test, debian_upgrade, unlock,
+            usb, common_apps, kvm, desktop_iso, desktop_kvm, pressure_restore))
+        tool_upgrade.validate(tools, arch, phase, profile, network, password, fresh, other)
     if nested is not None:
         nested_kvm.validate(nested, arch, phase, profile=profile, network=network, owner=bool(password),
                             fresh=fresh, accelerated=desktop_kvm,
                             other=controller is not None or any((gui, apps, apt, kernel, docker, engine, mirror,
                                                                 efi, link, download_test, debian_upgrade, unlock,
                                                                 usb, common_apps, kvm, desktop_iso)))
-    if desktop_iso and (phase != "recover" or profile != "desktop" or network != "offline" or usb or gui or kvm):
-        raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
+    if profile == "desktop" and kernel:
+        if (not password or not fresh or phase not in ("install", "installed", "previous", "current",
+                                                      "recover", "restored")
+                or desktop_iso != (phase == "recover") or network != "offline" or controller is not None
+                or nested is not None or tools is not None
+                or any((gui, apps, apt, docker, engine, mirror, efi, link, download_test,
+                        debian_upgrade, unlock, usb, common_apps, kvm, desktop_kvm,
+                        pressure_restore))):
+            raise ValueError("Desktop kernel tests need a fresh offline guest and matching Desktop recovery ISO")
+    if profile == "desktop" and efi:
+        if (not password or not fresh or phase not in ("install", "installed", "repair", "repaired")
+                or desktop_iso != (phase == "repair") or (gui and phase != "install")
+                or network != "offline" or controller is not None or nested is not None
+                or any((apps, apt, kernel, docker, engine, mirror, link, download_test, debian_upgrade,
+                        unlock, usb, common_apps, kvm, desktop_kvm, pressure_restore))):
+            raise ValueError("Desktop EFI repair needs its own offline disk, owner and Desktop ISO")
+    elif desktop_iso:
+        if phase != "recover" or profile != "desktop" or network != "offline" or gui or kvm:
+            raise ValueError("The Desktop recovery ISO needs an offline restore in a Desktop VM")
+        if usb and (not password or not fresh or controller is not None or
+                    any((apps, apt, kernel, docker, engine, mirror, link, download_test, debian_upgrade,
+                         unlock, common_apps, desktop_kvm, pressure_restore))):
+            raise ValueError("USB Desktop recovery needs a new owner VM and no extra devices or apps")
     if kvm or desktop_kvm:
         edition = "desktop" if desktop_kvm else "core"
         if ((kvm and desktop_kvm) or profile != edition or not password or not fresh or
@@ -435,7 +486,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         apt = True
     requested_profile = profile
     live = phase in ("install", "recover", "repair")
-    update = apt or kernel or docker or debian_upgrade or common_apps
+    update = apt or kernel or docker or debian_upgrade or common_apps or tools is not None
     if phase in ("recover", "repair") and not desktop_iso:
         # By default use the smaller, matching Core ISO for both editions.
         profile = "core"
@@ -453,6 +504,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         proc = launch(arch, profile, folder, live, channel, kvm=kvm, desktop_kvm=desktop_kvm,
                       nested_boot=nested is not None and phase == "unchanged",
                       product_server=server, kernel_media=kernel and phase == "installed",
+                      firmware_keyboard=(kernel and phase == "previous" and
+                                         profile == "desktop" and arch == "arm64"),
+                      tool_digest=tools[2] if tools is not None and phase == "installed" else None,
                       network=options, controller=controller,
                       docker_media=docker and phase == "installed", usb=usb and live,
                       desktop_disk=controller is not None and requested_profile == "desktop")
@@ -460,7 +514,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         try:
             private = BytesIO() if password else None
             console = Serial(proc, private or log, timeout)
-            if kernel and phase == "previous":
+            if profile == "core" and kernel and phase == "previous":
                 # Down and Enter in GRUB on the UEFI serial console. No change
                 # to the config, so the next boot must use the newer kernel.
                 match = console.wait(rb"Blasto OS  \|  Linux 6\.12\.117|Linux version ")
@@ -472,6 +526,9 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 keyboard = None
                 if profile == "desktop":
                     execute = controls.enter_context(monitor(parent, require_kvm=desktop_kvm))
+                    if kernel and phase == "previous":
+                        import desktop_kernel_input
+                        desktop_kernel_input.select(execute, folder, console.deadline)
 
                     def keyboard(secret):
                         # Wait for both virtual drivers, then capture the screen
@@ -506,14 +563,18 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             if controller is not None and phase in ("install", "recover"):
                 storage.report(console, controller, arch, phase, failure,
                                profile=requested_profile, desktop_iso=desktop_iso)
+            if cancel_setup:
+                if gui:
+                    desktop_ready(console, failure)
+                first_use.cancel(console, arch, profile, failure)
             if usb and live:
                 install_usb.report(console, phase, failure)
+            if desktop_iso:
+                desktop_ready(console, failure)
+                desktop_restore.report(console, arch, failure, kvm=desktop_kvm, usb=usb)
             if phase == "repair":
                 repair_test(console, arch, failure)
             elif phase == "recover":
-                if desktop_iso:
-                    desktop_ready(console, failure)
-                    desktop_restore.report(console, arch, failure, kvm=desktop_kvm)
                 if unlock:
                     encrypted_home.locked(console, failure)
                 key = (folder / ("update-checkpoint" if update else "checkpoint")).read_bytes()
@@ -650,6 +711,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     nested_kvm.check(console, arch, nested, failure)
                 if common_apps:
                     common_guest.check(console, profile, phase, failure, folder)
+                if tools is not None:
+                    tool_upgrade.check(console, phase, failure, folder, tools)
                 if debian_upgrade:
                     online_upgrade.check(console, phase, failure, folder)
                 if apt:
@@ -657,7 +720,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if docker:
                     docker_recovery.check(console, ROOT, arch, folder, phase, failure)
                 if kernel:
-                    kernel_test(console, arch, folder, phase, failure)
+                    kernel_test(console, arch, folder, phase, failure, profile)
             if gui:
                 console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
             elif profile == "desktop" and password and not live:
@@ -716,7 +779,7 @@ def main():
                         help="Select Docker in setup, check the owner and test the restricted daemon")
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument("--efi-repair", action="store_true",
-                          help="Remove and rebuild the fallback loader on a fresh disposable Core disk")
+                          help="Remove and rebuild the fallback loader on a fresh disposable Core or Desktop disk")
     recovery.add_argument("--apt-recover", action="store_true",
                           help="Restore a checkpoint after a real failed package upgrade in a Core test VM")
     recovery.add_argument("--kernel-recover", action="store_true",
@@ -726,11 +789,11 @@ def main():
     parser.add_argument("--encrypt-home", action="store_true",
                         help="Exercise a separate LUKS2 home, owner sign-in and locked-home recovery")
     parser.add_argument("--usb-media", action="store_true",
-                        help="Install and restore a new offline VM from read-only virtual USB media")
+                        help="Use read-only virtual USB media. Add --desktop-recovery to reuse a Desktop ISO.")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi"), default="offline",
-                        help="Test DHCP, a Debian mirror, external HTTPS or offline virtual Wi-Fi on a new owner VM")
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi", "adapters"),
+                        default="offline", help="Test DHCP, five isolated NICs, a Debian mirror, HTTPS or virtual Wi-Fi")
     parser.add_argument("--test-common-apps", action="store_true",
                         help="Select htop on Core or Calculator on Desktop, verify a checkpoint and restore")
     parser.add_argument("--test-debian-upgrade", action="store_true",
@@ -739,11 +802,28 @@ def main():
                         help="Check a signup shortcut in Firefox after offline installation and rollback")
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
+    parser.add_argument("--test-first-use", action="store_true",
+                        help="Cancel, preview again, install offline on NVMe, sign in twice and restore the checkpoint")
     args = parser.parse_args()
-    if args.desktop_recovery:
+    if args.test_first_use:
         try:
-            desktop_restore.validate(args)
+            first_use.prepare(args)
         except ValueError as error:
+            parser.error(str(error))
+    desktop_efi = args.efi_repair and args.profile == "desktop"
+    desktop_kernel = args.kernel_recover and args.profile == "desktop"
+    if desktop_kernel:
+        try:
+            desktop_restore.validate(args, kernel=True)
+            digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=True)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+    if args.desktop_recovery or desktop_efi:
+        try:
+            desktop_restore.validate(args, efi=desktop_efi)
+            if desktop_efi:
+                digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=True)
+        except (OSError, ValueError) as error:
             parser.error(str(error))
     if args.fixture_apps or args.fixture_outage:
         if args.usb_media:
@@ -762,6 +842,8 @@ def main():
         except ValueError as error:
             parser.error(str(error))
         args.owner = args.recover = True
+    if args.network_test == "adapters":
+        args.recover = True
     if args.network_test == "mirror":
         if args.profile != "core":
             parser.error("Debian mirror tests require a fresh Core disk")
@@ -778,15 +860,10 @@ def main():
         if transaction or args.efi_repair or args.test_trial_link or args.storage:
             parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
         args.owner = True
-    if args.usb_media:
+    if args.usb_media or args.storage or args.desktop_recovery:
         try:
-            install_usb.validate(args)
-            digests = install_usb.media(ROOT, args.arch, args.profile)
-        except (OSError, ValueError) as error:
-            parser.error(str(error))
-        args.owner = args.recover = True
-    if args.storage or args.desktop_recovery:
-        try:
+            if args.usb_media:
+                install_usb.validate(args)
             if args.storage:
                 storage.validate_options(args)
             digests = install_usb.media(ROOT, args.arch, args.profile, desktop_only=args.desktop_recovery)
@@ -794,8 +871,8 @@ def main():
             parser.error(str(error))
         args.owner = args.recover = True
     if args.efi_repair:
-        if args.profile != "core" or args.recover or args.boot_only or args.network_test != "offline":
-            parser.error("EFI repair needs a new offline Core VM without snapshot recovery")
+        if args.recover or args.boot_only or args.network_test != "offline":
+            parser.error("EFI repair needs a new offline VM without snapshot recovery")
         args.owner = True
     if args.test_common_apps:
         try:
@@ -817,7 +894,7 @@ def main():
             parser.error(str(error))
     if transaction:
         args.owner = args.recover = True
-        if args.profile != "core":
+        if args.profile != "core" and not desktop_kernel:
             parser.error("These package recovery tests need a new Core VM")
     if args.owner and args.boot_only:
         parser.error("Owner sign-in test needs a new VM")
@@ -861,21 +938,34 @@ def main():
             if args.encrypt_home:
                 size = "12G"
             subprocess.run(["qemu-img", "create", "-f", "qcow2", disk, size], check=True)
-            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps, **extra)
+            run(args.arch, args.profile, folder, "install", args.timeout, args.gui, args.fixture_apps,
+                cancel_setup=args.test_first_use, **extra)
+        if desktop_efi:
+            # Verify the repair disc again before the first disk boot removes the test loader.
+            desktop_restore.require_same(ROOT, args.arch, digests)
         run(args.arch, args.profile, folder, "installed", args.timeout, apps=args.fixture_apps, **extra)
+        if args.test_first_use:
+            run(args.arch, args.profile, folder, "unchanged", args.timeout, **extra)
         if args.efi_repair:
-            run(args.arch, args.profile, folder, "repair", args.timeout, **extra)
+            if desktop_efi:
+                desktop_restore.require_same(ROOT, args.arch, digests)
+            run(args.arch, args.profile, folder, "repair", args.timeout, desktop_iso=desktop_efi, **extra)
+            if desktop_efi:
+                desktop_restore.require_same(ROOT, args.arch, digests)
             run(args.arch, args.profile, folder, "repaired", args.timeout, **extra)
         if args.kernel_recover:
             run(args.arch, args.profile, folder, "previous", args.timeout, **extra)
             run(args.arch, args.profile, folder, "current", args.timeout, **extra)
         if args.recover:
-            if args.desktop_recovery:
+            use_desktop = args.desktop_recovery or desktop_kernel
+            if args.test_first_use:
+                first_use.same_media(ROOT, args.arch, args.profile, digests)
+            elif use_desktop:
                 desktop_restore.require_same(ROOT, args.arch, digests)
-            run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=args.desktop_recovery, **extra)
+            run(args.arch, args.profile, folder, "recover", args.timeout, desktop_iso=use_desktop, **extra)
             run(args.arch, args.profile, folder, "restored", args.timeout, apps=args.fixture_apps, **extra)
         subprocess.run(["qemu-img", "check", disk], check=True)
-        if args.desktop_recovery:
+        if args.desktop_recovery or desktop_efi or desktop_kernel:
             desktop_restore.require_same(ROOT, args.arch, digests)
         elif (args.usb_media or args.storage) and digests != install_usb.media(ROOT, args.arch, args.profile):
             raise RuntimeError("The installation media changed")
