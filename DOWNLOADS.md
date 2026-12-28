@@ -129,7 +129,11 @@ out/download-amd64 hyper-v amd64 desktop
 python3 tests/exports.py
 ```
 
-The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. Its executable suffix identifies the computer running the tool. The argument selects the guest CPU. For example, the first command prints `blasto-desktop-arm64.iso` on an x86-64 build host.
+The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. The suffix identifies the host. The argument selects the guest CPU. On the reference x86-64 host, the Parallels example prints `blasto-desktop-arm64.iso`.
+
+On an ARM64 Linux host with [the native tools built](VM-HOST.md#arm64-on-github) and `qemu-utils` installed, run `out/download-arm64 parallels arm64 desktop` and `python3 tests/exports.py`. The exporter and disk boot test select `download-arm64` on this host even for x86-64 guests. If the native tool is missing, run `scripts/build-tools` on a configured build host.
+
+The conversion test checks ten temporary 16 MiB disks. For each edition, it checks QCOW2 on both guest CPUs and VMDK, VHDX and VDI for x86-64 guests. It compares sectors and checksums without starting a VM. Follow the [host test sheet](docs/VM-TRIALS.md) to check an actual installation.
 
 For a local amd64 Desktop disk, use the following examples. Replace the source path with the actual shut-down disk. A label supplied to the tool does not prove which software or CPU is inside the file. Check the guest inventory and architecture first.
 

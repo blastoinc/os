@@ -384,11 +384,11 @@ RUNNERS = {
         "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
     "vm-export-boot": ("os.vm.export-boot.v1", {
-        "scenario": span("export-boot-case", 24),
+        "scenario": span("export-boot-case", 27),
     }, span("export-boot-result", 2), lambda run, v: run("export-boot", v["scenario"])),
     "release-export": ("os.release.export.v1", {
-        "scenario": span("export-case", 8),
-    }, span("export-result", 7), lambda run, v: run("export", v["scenario"])),
+        "scenario": span("export-case", 11),
+    }, span("export-result", 8), lambda run, v: run("export", v["scenario"])),
     "updates-channel": ("os.updates.channel.v1", {
         "scenario": span("channel-case", 23),
     }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
@@ -415,6 +415,15 @@ RUNNERS = {
         "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 7),
     }, span("dispatch-route", 8), lambda run, v: run(
         "arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "windows-arm-dispatch": ("os.build.windows-arm-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
+    }, span("windows-arm-job", 1), lambda run, v: run(
+        "windows-arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "arm-kvm-hosts": ("os.build.arm-kvm-hosts.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1),
+    }, span("dispatch-route", 9), lambda run, v: run("arm-kvm-hosts", v["event"], v["ref"], v["cpu"])),
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
@@ -617,7 +626,7 @@ RUNNERS = {
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
     }, span("decision", 9), windows_action),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 50),
+        "scenario": span("windows-setup-case", 58),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
@@ -662,6 +671,9 @@ RUNNERS = {
     "install-kvm": ("os.install.kvm.v1", {
         "scenario": span("install-kvm-case", 56),
     }, span("install-kvm-result", 2), lambda run, v: run("install-kvm", v["scenario"])),
+    "live-kvm-timeout": ("os.live.kvm-timeout.v1", {
+        "scenario": span("live-timeout-case", 41),
+    }, span("live-timeout-stage", 15), lambda run, v: run("kvm-timeout", v["scenario"])),
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
@@ -889,6 +901,10 @@ def measure(path, target, *, launches=None):
             return arm_host_fixture.launches(*args, target)
         if tool == "arm-dispatch":
             return arm_dispatch_fixture.measure(*args)
+        if tool == "windows-arm-dispatch":
+            return arm_dispatch_fixture.windows_arm(*args)
+        if tool == "arm-kvm-hosts":
+            return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
         if tool == "virtual-wifi":
@@ -942,6 +958,8 @@ def measure(path, target, *, launches=None):
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
         if tool == "windows-setup":
+            if args[0] in (57, 58):
+                return windows_live_fixture.detached(target)[args[0] - 57]
             return windows_fixture.measure(target, *args)
         if tool == "desktop-efi":
             return desktop_efi_fixture.measure(target, *args)
@@ -971,6 +989,8 @@ def measure(path, target, *, launches=None):
             return desktop_kvm_fixture.measure(target, *args)
         if tool == "install-kvm":
             return install_kvm_fixture.measure(target, *args)
+        if tool == "kvm-timeout":
+            return kvm_fixture.timeout(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
         if tool == "efi-media":

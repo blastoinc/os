@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.release.export.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check a local powered-off disk export and the conditions that must leave it unpublished.",
   "inputs": {
-    "scenario": {"min":0,"max":8,"unit":"export-case"}
+    "scenario": {"min":0,"max":11,"unit":"export-case"}
   },
-  "output": {"min":0,"max":7,"unit":"export-result"},
+  "output": {"min":0,"max":8,"unit":"export-result"},
   "examples": [
     {"id":"cold","rule":"A standalone disk exports with exactly matching guest sectors and checksum.","inputs":{"scenario":0},"expected":0},
     {"id":"running","rule":"The launcher owns the disk while its emulator runs.","inputs":{"scenario":1},"expected":1},
@@ -16,6 +16,9 @@
     {"id":"dependent","rule":"Reject a disk that depends on an external backing disk.","inputs":{"scenario":5},"expected":4},
     {"id":"platform","rule":"Decline a Windows ARM64 virtual disk format outside the plan.","inputs":{"scenario":6},"expected":5},
     {"id":"mismatch","rule":"A changed guest sector must prevent publication.","inputs":{"scenario":7},"expected":6},
-    {"id":"redirect","rule":"A symlink must not redirect exports outside the local directory.","inputs":{"scenario":8},"expected":7}
+    {"id":"redirect","rule":"A symlink must not redirect exports outside the local directory.","inputs":{"scenario":8},"expected":7},
+    {"id":"missing-host-tool","rule":"Do not use the alternate CPU path if the host selector is absent.","inputs":{"scenario":9},"expected":8},
+    {"id":"disabled-host-tool","rule":"Refuse an unexecutable host selector before publishing a disk.","inputs":{"scenario":10},"expected":8},
+    {"id":"desktop","rule":"Export the patterned Desktop disk with its own name and matching checksum.","inputs":{"scenario":11},"expected":0}
   ]
 }

@@ -17,7 +17,7 @@ A lightweight desktop and command-line Linux distribution based on **Debian 13 (
 
 **Try a private VM build.** On a [prepared Linux host](BUILD.md#host-prerequisites), run `scripts/build-iso arm64 desktop --preview-zip` for Apple silicon or `scripts/build-iso amd64 desktop --preview-zip` for Intel Macs and x86-64 Windows PCs. [Verify the ZIP and extract the ISO](DOWNLOADS.md#move-one-file-to-a-mac-or-windows-pc) before creating a disposable VM. Keep the [standard Desktop ISO](RESULTS.md#one-desktop-iso-for-setup-and-recovery) for offline checkpoint recovery. The [Core and Desktop trials](docs/PREVIEW-064.md#check-the-files) include ZIP and ISO checksums for each CPU. These previews are unsigned.
 
-**First pass — 64 of 71 items closed.** The [ARM64 hosting decision](PLAN.md#first-pass-decision-on-arm64-kvm) counts toward this milestone. Native ARM64 KVM acceleration remains unverified.
+**First pass — 64 of 71 items closed.** The [ARM64 hosting decision](PLAN.md#first-pass-decision-on-arm64-kvm) counts toward this milestone. Native ARM64 KVM acceleration remains unverified. The [latest tests](RESULTS.md#arm64-kvm-device-checks-on-december-28) found no `/dev/kvm` on the GitHub-hosted ARM64 runners we checked.
 
 Read [what remains before release](PLAN.md#work-remaining-for-the-first-release), [measured times and testing estimates](PLAN.md#time-and-budget) and the [evidence checklist](PLAN.md#progress). The full plan also covers the installer, optional services, release files and all 20 future AI features.
 

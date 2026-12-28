@@ -4,22 +4,68 @@ on:
   workflow_dispatch:
     inputs:
       guest_cpu:
-        description: Use arm64 with simulate for a native tool check on a review branch. Guest tests require main.
+        description: Use arm64 with simulate on a review branch for native Linux tools and Windows 11 ARM64 setup checks. Guest tests require main.
         required: true
         type: choice
         options: [amd64, arm64]
       package_check:
-        description: Select a guest test. Only nested-kvm connects an installed Desktop for QEMU packages.
+        description: Choose kvm-hosts with arm64 on main to check devices only. Only nested-kvm connects an installed Desktop.
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm]
+        options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm, kvm-hosts]
 
 permissions:
   contents: read
 
 jobs:
+  arm64-kvm-hosts:
+    # A separate manual selection. Check each hosted runner even if another lacks KVM.
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.guest_cpu == 'arm64' && inputs.package_check == 'kvm-hosts'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-22.04-arm, ubuntu-24.04-arm, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /tests/live_kvm.py
+          sparse-checkout-cone-mode: false
+      - name: Test ARM64 KVM access without building media or starting a guest
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: |
+          uname -mr
+          python3 -IS tests/live_kvm.py --hosted arm64 preflight
+
+  windows-arm-setup:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'arm64' && inputs.package_check == 'simulate'
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /windows/
+            /tests/windows/
+            /installer/windows_disk.py
+            /recovery/checkpoints.py
+            /branding/blasto-mark-solid-512.png
+          sparse-checkout-cone-mode: false
+      - name: Check ARM64 media pairing and the disposable VHDX on Windows 11
+        shell: powershell
+        run: tests/windows/test.ps1 -ExpectedCpu arm64
+
   windows-setup:
+    if: inputs.package_check != 'kvm-hosts'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -48,14 +94,18 @@ jobs:
         shell: powershell
         run: tests/windows/authenticode.ps1
   check:
+    # Route invalid selections to the refusal step instead of silently skipping every job.
+    if: inputs.package_check != 'kvm-hosts' || github.ref != 'refs/heads/main' || inputs.guest_cpu != 'arm64'
     runs-on: ubuntu-24.04
     outputs:
       generated: ${{ steps.reference.outputs.generated }}
     steps:
-      - name: Require main for connected guest tests
-        if: github.ref != 'refs/heads/main' && inputs.package_check != 'simulate'
+      - name: Check the selected branch and CPU
+        if: >-
+          (github.ref != 'refs/heads/main' && inputs.package_check != 'simulate') ||
+          (inputs.package_check == 'kvm-hosts' && inputs.guest_cpu != 'arm64')
         run: |
-          echo "::error::Select main to run a connected guest."
+          echo "::error::Select main for guest tests. Select main and arm64 for kvm-hosts."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,7 +169,10 @@ jobs:
           digest=$(python3 tests/arm_host.py digest)
           echo "generated=$digest" >> "$GITHUB_OUTPUT"
       - name: Run the selected guest test
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.package_check != 'kvm-hosts' &&
+          !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' ||
+            inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
@@ -160,7 +213,7 @@ jobs:
           test "$(uname -m)" = aarch64
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils qemu-utils
           # The firmware tests verify a temporary signed Debian index before boot tests.
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o sqv.deb \
@@ -181,6 +234,8 @@ jobs:
         run: |
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
+          # Convert small local fixtures with the native selector. No VM starts here.
+          python3 tests/exports.py
       # Review branches stop after checking the tools. All guest work stays on main.
       - name: Check for a usable native KVM device before building media
         if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
@@ -191,7 +246,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
+            qemu-system-arm qemu-efi-aarch64 dosfstools mtools grub-common \
             xorriso squashfs-tools e2fsprogs cpio gzip xz-utils
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o archive.deb \

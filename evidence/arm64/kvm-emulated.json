@@ -1,0 +1,205 @@
+{
+  "test_date_utc": "2026-12-28",
+  "scope": "Core ARM64 on a software-emulated ARM64 Linux host",
+  "native_arm64_verified": false,
+  "outer_host": {
+    "hardware_architecture": "x86_64",
+    "emulated_architecture": "aarch64",
+    "accelerator": "tcg",
+    "qemu": "10.0.13",
+    "machine": "virt",
+    "gic": 3,
+    "cpu": "max",
+    "network_adapter": false
+  },
+  "media": {
+    "edition": "Core",
+    "architecture": "arm64",
+    "blasto_hw": "0.6.4-1",
+    "source": "af5ff1974e43bc05a9a40cff7e5454da2641384b",
+    "iso_sha256": "74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1",
+    "preview_zip_sha256": "566806da604aa0ef4b86fc2445fd3b2b0b3427787b0d336ea6b0ac6946d3038e"
+  },
+  "preflight_controls": [
+    {
+      "el2": false,
+      "kvm_device": "absent",
+      "preflight": "refused"
+    },
+    {
+      "el2": true,
+      "kvm_device": "root:kvm 0660",
+      "preflight": "passed"
+    }
+  ],
+  "outer_setup": {
+    "virtual_disk_gib": 14,
+    "install_seconds": 661,
+    "package_setup_seconds": 316.9,
+    "debian_packages": 27
+  },
+  "timeout_diagnostics": {
+    "source": "4652ec7432871d0e1abd06ef44aefadc9f3538db",
+    "tests": [
+      {
+        "boot": 1,
+        "elapsed_s": 91.7,
+        "last_marker": "Linux kernel",
+        "limited_to_s": 90,
+        "status": "expected timeout"
+      },
+      {
+        "boot": 2,
+        "elapsed_s": 91.8,
+        "last_marker": "Linux kernel",
+        "limited_to_s": 90,
+        "status": "expected timeout"
+      }
+    ]
+  },
+  "attempts": [
+    {
+      "test_source": "af5ff1974e43bc05a9a40cff7e5454da2641384b",
+      "outer_tcg_threads": "single",
+      "completed": false,
+      "live_starts_attempted": 2,
+      "stopped_during": "live-2",
+      "seconds_after_second_start": 1504.2,
+      "cause": "undetermined"
+    },
+    {
+      "test_source": "3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f",
+      "outer_tcg_threads": "single",
+      "completed": false,
+      "live_starts_attempted": 1,
+      "stopped_during": "live-1",
+      "boot_limit_seconds": 2400,
+      "seconds_after_first_start": 2401.2,
+      "live_overlay_seen": true,
+      "console_ready_seen": false,
+      "qmp_confirmations": 0,
+      "cause": "timeout"
+    },
+    {
+      "test_source": "4652ec7432871d0e1abd06ef44aefadc9f3538db",
+      "outer_tcg_threads": "multi",
+      "outer_vcpus": 2,
+      "completed": true,
+      "opened": [
+        "live1",
+        "live2",
+        "install",
+        "installed",
+        "unchanged",
+        "recover",
+        "restored"
+      ],
+      "qmp_confirmations": 7,
+      "inner_qemu": "10.0.13",
+      "starts": [
+        {
+          "inner_active_kvm": true,
+          "seconds": 233.2,
+          "stage": "live1"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 229.1,
+          "stage": "live2"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 666.7,
+          "stage": "install"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 196.1,
+          "stage": "installed"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 204.8,
+          "stage": "unchanged"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 268.2,
+          "stage": "recover"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 206,
+          "stage": "restored"
+        }
+      ],
+      "live_check_seconds": 463.2,
+      "installation_check_seconds": 1557.1,
+      "outer_elapsed_seconds": 2192.6,
+      "outer_disk_check": "passed"
+    },
+    {
+      "test_source": "3a1aa632a5a99d99a07b4aa967a85b5fa3231a5f",
+      "outer_tcg_threads": "multi",
+      "outer_vcpus": 2,
+      "completed": true,
+      "opened": [
+        "live1",
+        "live2",
+        "install",
+        "installed",
+        "unchanged",
+        "recover",
+        "restored"
+      ],
+      "qmp_confirmations": 7,
+      "inner_qemu": "10.0.13",
+      "starts": [
+        {
+          "inner_active_kvm": true,
+          "seconds": 191.3,
+          "stage": "live1"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 228.7,
+          "stage": "live2"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 617.1,
+          "stage": "install"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 183.2,
+          "stage": "installed"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 208.7,
+          "stage": "unchanged"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 247,
+          "stage": "recover"
+        },
+        {
+          "inner_active_kvm": true,
+          "seconds": 168.8,
+          "stage": "restored"
+        }
+      ],
+      "outer_elapsed_seconds": 1987.4,
+      "outer_disk_check": "passed",
+      "same_inputs_as_direct_timeout": true,
+      "device_permissions_and_account_groups_unchanged": true
+    }
+  ],
+  "process_access": {
+    "ordinary_account": "restricted",
+    "preflight_without_access": "refused",
+    "preflight_with_per_process_access": "passed"
+  }
+}

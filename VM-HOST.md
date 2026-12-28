@@ -62,6 +62,8 @@ The [host check](tests/live_kvm.py) requires the matching CPU, an unprivileged p
 
 Each boot must pass the [guest checks](tests/guest-check) and report active KVM through QEMU's monitor before shutdown. Look for two `live boot verified active KVM via QMP` lines and a successful exit. A missing device, a permissions error or an inactive accelerator fails the test. Keep using `--live` for software emulation when acceleration is unavailable.
 
+If a live KVM boot times out, the [boot test](tests/boot.py) identifies the first or second start. It reports the last recognized serial marker or a wait for the QEMU monitor or VM exit. A firmware marker after a later startup stage can indicate a restart. The message is a clue. The boot still fails. Keep the local serial log private.
+
 ### Install and recover Core with KVM
 
 After both live boots, test the **Core** ISO on a new 4 GiB virtual disk. Allow at least 4 GiB of temporary disk space and enough RAM for a 2,560 MiB guest. Use the same unprivileged Linux account as above. Replace `amd64` with `arm64` on an ARM64 host.
@@ -81,6 +83,29 @@ This [offline test](tests/install_kvm.py) uses one private temporary directory. 
 | `restored` | The owner can sign in from disk. The home file survives and the file on the restored root is gone. |
 
 The [amd64 test results](RESULTS.md#installing-core-and-restoring-a-checkpoint-with-kvm) include the measured stage times and hosted log. Require five stage confirmations with `verified active KVM via QMP` followed by `Core offline KVM installation and recovery passed`. The test checks the QCOW2 disk and compares the ISO checksum again before discarding its temporary disk and logs. A checksum verifies the local copy. Obtain the original media from a trusted source.
+
+### Record a native ARM64 Core trial
+
+Confirm the physical CPU with the machine owner or the host inventory. If Linux runs in a VM, record whether its hypervisor uses ARM hardware virtualization or software emulation. On a systemd host, `systemd-detect-virt --vm` can help identify the parent. In our [ARM64 simulation](RESULTS.md#arm64-core-recovery-under-software-emulation), Linux reported `aarch64` and exposed a working `/dev/kvm` device on an x86-64 computer. Those two observations alone cannot prove native ARM64 acceleration.
+
+Use a clean checkout on an ARM64 Linux host with the [Core prerequisites](#install-and-recover-core-with-kvm), `qemu-system-aarch64`, `qemu-img` and AAVMF firmware. Place a trusted Core ARM64 ISO and its matching checksum in `out/arm64`. For the private 0.6.4-1 preview, compare the [published digests](docs/PREVIEW-064.md#check-the-files) first. Run the whole block from the repository root as an ordinary user.
+
+```sh
+(
+  set -e
+  python3 -IS tests/live_kvm.py arm64
+  git rev-parse HEAD
+  uname -rm
+  qemu-system-aarch64 --version
+  (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+  sha256sum out/arm64/blasto-core-arm64.iso
+  python3 -IS tests/boot.py arm64 --profile core --live-kvm
+  python3 -IS tests/install_kvm.py arm64
+  (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+)
+```
+
+Save the host type, kernel and QEMU versions, test revision, ISO digest and result of each start. Check for seven QMP confirmations of active KVM, two from the live boots and five from installation and recovery. Require the final Core recovery pass and both checksum checks. If any command fails or the underlying host is unknown, keep native acceleration unverified. Keep passwords, disk images and raw console logs private.
 
 ### Install and recover Desktop with KVM
 
@@ -136,6 +161,8 @@ For the [nested test](#boot-desktop-inside-an-installed-desktop-with-kvm) choose
 
 For a pull request in this repository, choose **Actions → Test Blasto OS → Run workflow**. Select the review branch, **arm64** and **simulate**. Choose a branch you have inspected. Confirm that the run shows the commit you intend to review. The x86-64 job builds the reference. The ARM64 job then builds the compiler, compares the generated Rust and runs the selected BlastoSpec operations with native binaries. Record the run link, commit, operation count and program count in the PR. A skipped job or a different commit leaves that revision unverified.
 
+The ARM64 job also runs [the disk export checks](DOWNLOADS.md#build-and-check-local-disk-formats). Look for `Disk export selector download-arm64 on aarch64` and all ten lines ending in `and checksum match`. The test converts temporary disks with known data.
+
 The review branch check stops before building or starting a guest. The unsigned Windows tests still run. The following guest options require **main**.
 
 Select `tcg` for two offline software-emulated boots on a runner of the selected CPU type. This option needs no KVM device. Selecting `kvm` still requires hardware acceleration. A failed preflight ends the KVM test. Neither option publishes a download.
@@ -153,6 +180,16 @@ The [ARM64 test](tests/arm_host.py) has three separate outcomes to check in the 
 The command check observes Python's `subprocess.Popen` events during each suite. It retains only the names of directly invoked build outputs and clears the set between suites. A launch event precedes completion, so every measured BlastoSpec answer must pass separately. The test records no command arguments. Firmware tests use temporary signing keys and local package fixtures. No installation or disk write on the runner's system is requested by a guest command.
 
 See the [test of all 23 programs](RESULTS.md#all-23-blasto-programs-on-arm64) for the command results and separate guest timings. This test uses the same software emulation for the initial guest build as the x86-64 workflow. ARM64 programs running directly on a Linux host do not establish support for a specific Mac or ARM board.
+
+#### Find an ARM64 runner with a KVM device
+
+In **Actions → Test Blasto OS → Run workflow**, select **main**, **arm64** and **kvm-hosts**. The manual check runs the same [device preflight](tests/live_kvm.py) on GitHub’s standard Ubuntu 22.04, 24.04 and 26.04 ARM64 [runner images](https://github.com/actions/runner-images#available-images). Each job checks out only the preflight file. It skips the compiler builds, Windows tests and guest startup. One failed job leaves the others running.
+
+Check each job’s log. A missing `/dev/kvm` stops the test before QEMU. A runner allocation or checkout failure gives no device result. A pass means the job found the expected character device and could access it. A later allocation can differ. GitHub describes [nested virtualization as experimental](https://github.com/github/docs/blob/main/content/actions/concepts/runners/github-hosted-runners.md).
+
+On December 28, [all three jobs](RESULTS.md#arm64-kvm-device-checks-on-december-28) reached the preflight and found no `/dev/kvm`. For the next full trial, use an ARM64 Linux host where `python3 -IS tests/live_kvm.py arm64` succeeds as the account that will run QEMU.
+
+The full **kvm** job still runs on Ubuntu 24.04 ARM64 and repeats its own preflight. A pass on another image needs a separate full trial on that image. On a prepared ARM64 Linux host, use the [live boots](#verify-a-native-kvm-boot) and [installation and recovery test](#install-and-recover-core-with-kvm). Require active KVM in the QEMU monitor on every start.
 
 ## Optional graphical management
 
