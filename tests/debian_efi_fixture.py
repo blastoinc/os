@@ -23,7 +23,11 @@ def prepare(root, arch, case):
     pair = live / "test-efi"
     kind = {20: "windows\n", 21: "other\n"}.get(case, "blank\n")
     write(live / "target-kind", kind)
-    if case in (1, 41, 42):
+    key = "blasto.efi_test=1"
+    value = {1: "", 41: "", 42: "", 51: "", 52: key + " " + key, 53: "blasto.efi_test=0",
+             54: "blasto.efi_test", 55: "blasto.efi_test_other=1", 57: "blasto.efi_test=x"}.get(case, key)
+    write(root / "cmdline", f"console=tty0 {value} systemd.gpt_auto=0\n")
+    if case in (1, 41, 42, 50, 55, 56, 57, 58):
         return
     shim, grub = (pair / name for name in programs(arch))
     pair.mkdir()
@@ -86,9 +90,9 @@ def prepare(root, arch, case):
 
 def examine(root, arch, case):
     other = "arm64" if arch == "amd64" else "amd64"
-    if case in range(37, 43):
+    if case in range(37, 43) or case in (56, 58):
         op = {37: "install", 38: "check-efi", 39: "repair-efi", 40: "restore",
-              41: "repair-efi", 42: "install"}[case]
+              41: "repair-efi", 42: "install", 56: "repair-efi", 58: "preview"}[case]
         check.check_action(op, case in (37, 42))
         return 1
     if case == 46:
@@ -100,9 +104,9 @@ def examine(root, arch, case):
 
     pair = check.prepare("other" if case == 16 else arch)
     if pair is None:
-        assert case == 1, "Test media cannot fall back to the ordinary loader"
+        assert case in (1, 55), "Test media cannot fall back to the ordinary loader"
         return 1
-    assert case != 1
+    assert case not in (1, 55)
     if case == 43:
         pair = replace(pair, shim=b"changed")
     if case == 44:
@@ -132,7 +136,8 @@ def measure(arch, case):
         root = Path(tmp)
         prepare(root, arch, case)
         machine = {22: "none", 23: "vmware"}.get(case, "qemu")
-        with patch.multiple(check, LIVE=root / "live", SYS=root / "sys", PROGRAMS=pins,
+        with patch.multiple(check, LIVE=root / "live", SYS=root / "sys", CMDLINE=root / "cmdline",
+                            PROGRAMS=pins,
                             directory=folder, regular=system_file), patch.object(check, "run", return_value=machine):
             try:
                 result = examine(root, arch, case)

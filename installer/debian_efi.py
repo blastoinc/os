@@ -9,6 +9,7 @@ from checkpoints import UUID, directory, regular, require, run
 # The test builds it inside the private initramfs from tests/secure-boot.sha256.
 LIVE = Path("/usr/lib/blasto-live")
 SYS = Path("/sys")
+CMDLINE = Path("/proc/cmdline")
 NAMESPACE = "-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 # These are disk GRUB files, not the optical loaders used by the temporary DVD.
 PROGRAMS = {
@@ -24,10 +25,14 @@ PROGRAMS = {
 
 
 def requested():
+    # A missing or unreadable GRUB supplement must not select the ordinary installer.
+    args = [arg for arg in CMDLINE.read_bytes().split() if arg.partition(b"=")[0] == b"blasto.efi_test"]
     try:
         (LIVE / "test-efi").lstat()
     except FileNotFoundError:
+        require(not args, "Missing Debian EFI test files.")
         return False
+    require(args == [b"blasto.efi_test=1"], "Unexpected Debian EFI test files.")
     return True
 
 

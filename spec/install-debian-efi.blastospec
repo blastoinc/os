@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Verify an optional Debian disk loader pair before blank-disk installation in a temporary, offline QEMU guest with enrolled firmware.",
   "inputs": {
-    "scenario": {"min":0,"max":49,"unit":"debian-efi-case"}
+    "scenario": {"min":0,"max":58,"unit":"debian-efi-case"}
   },
   "output": {"min":0,"max":1,"unit":"debian-efi-result"},
   "examples": [
@@ -57,6 +57,15 @@
     {"id":"missing-input","rule":"Before any disk scan or partitioning, stop a confirmed installation with bad EFI files.","inputs":{"scenario":46},"expected":0},
     {"id":"config-link","rule":"Never use an existing link in place of the configuration file.","inputs":{"scenario":47},"expected":0},
     {"id":"wrong-directory","rule":"Refuse a regular file masquerading as the test directory.","inputs":{"scenario":48},"expected":0},
-    {"id":"short-pair","rule":"Reject swapped programs even if they share the right filenames.","inputs":{"scenario":49},"expected":0}
+    {"id":"short-pair","rule":"Reject swapped programs even if they share the right filenames.","inputs":{"scenario":49},"expected":0},
+    {"id":"missing-tree","rule":"Require the disk archive when the test command line requests it.","inputs":{"scenario":50},"expected":0},
+    {"id":"missing-request","rule":"Ignore neither an unexpected test directory nor a missing command line request.","inputs":{"scenario":51},"expected":0},
+    {"id":"duplicate-request","rule":"Require one test option on the live kernel command line.","inputs":{"scenario":52},"expected":0},
+    {"id":"wrong-request","rule":"Refuse a disabled test option on enrolled media.","inputs":{"scenario":53},"expected":0},
+    {"id":"no-value","rule":"Refuse a test option without a value.","inputs":{"scenario":54},"expected":0},
+    {"id":"unrelated","rule":"A different kernel option must leave the non-test path unchanged.","inputs":{"scenario":55},"expected":1},
+    {"id":"missing-on-repair","rule":"Never fall back to single-file repair if all the test files are missing.","inputs":{"scenario":56},"expected":0},
+    {"id":"changed-argument","rule":"An unrecognized trial mode without disk files cannot authorize ordinary setup.","inputs":{"scenario":57},"expected":0},
+    {"id":"missing-on-preview","rule":"Refuse an incomplete supplement before showing the disk confirmation.","inputs":{"scenario":58},"expected":0}
   ]
 }

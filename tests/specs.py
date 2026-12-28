@@ -287,7 +287,7 @@ MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
     "install-debian-efi": ("os.install.debian-efi.v1", {
-        "scenario": span("debian-efi-case", 49),
+        "scenario": span("debian-efi-case", 58),
     }, span("debian-efi-result", 1), lambda run, v: run("debian-efi", v["scenario"])),
     "install-activation": ("os.install.activation.v1", {
         "scenario": span("activation-case", 40),
