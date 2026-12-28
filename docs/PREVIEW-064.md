@@ -93,7 +93,9 @@ The [December 28 ARM64 KVM attempt](https://github.com/blastoinc/os/actions/runs
 
 ### ARM64 checks after the preview
 
-On December 28, [the ARM64 job](https://github.com/blastoinc/os/actions/runs/52272607441/job/161660048252) for [the VMware disk guidance](https://github.com/blastoinc/os/pull/199) ran all 23 programs directly on ARM64. The generated Rust matched the x86-64 reference. All 944 examples across 31 operations passed, including 42 new cases for PVSCSI detection and disk advice. This run skipped image building and VM startup. The [earlier KVM result](#direct-arm64-checks) still applies.
+On December 28, [the ARM64 job](https://github.com/blastoinc/os/actions/runs/52272607441/job/161660048252) for [the VMware disk guidance](https://github.com/blastoinc/os/pull/199) ran all 23 programs directly on ARM64. The generated Rust matched the x86-64 reference. All 944 examples across 31 operations passed, including 42 new cases for PVSCSI detection and disk advice. This run skipped image building and VM startup.
+
+A [later KVM retry and three device checks](../RESULTS.md#arm64-kvm-device-checks-on-december-28) found no `/dev/kvm` on the allocated ARM64 runners. No accelerated guest started. The [preview files and checksums](#check-the-files) are unchanged.
 
 The [disk comparison](../RESULTS.md#vm-check-with-a-pvscsi-controller) used separate QEMU boots of Core on both architectures. The downloadable 0.6.4-1 media still have the original VM Check message.
 

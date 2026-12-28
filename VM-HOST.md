@@ -160,6 +160,8 @@ In **Actions → Test Blasto OS → Run workflow**, select **main**, **arm64** a
 
 Check each job’s log. A missing `/dev/kvm` stops the test before QEMU. A runner allocation or checkout failure gives no device result. A pass means the job found the expected character device and could access it. A later allocation can differ. GitHub describes [nested virtualization as experimental](https://github.com/github/docs/blob/main/content/actions/concepts/runners/github-hosted-runners.md).
 
+On December 28, [all three jobs](RESULTS.md#arm64-kvm-device-checks-on-december-28) reached the preflight and found no `/dev/kvm`. For the next full trial, use an ARM64 Linux host where `python3 -IS tests/live_kvm.py arm64` succeeds as the account that will run QEMU.
+
 The full **kvm** job still runs on Ubuntu 24.04 ARM64 and repeats its own preflight. A pass on another image needs a separate full trial on that image. On a prepared ARM64 Linux host, use the [live boots](#verify-a-native-kvm-boot) and [installation and recovery test](#install-and-recover-core-with-kvm). Require active KVM in the QEMU monitor on every start.
 
 ## Optional graphical management
