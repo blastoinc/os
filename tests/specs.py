@@ -17,6 +17,7 @@ import firmware_fixture
 import cypress_fixture
 import guest_display_fixture
 import guest_physical_fixture
+import guest_pvscsi_fixture
 import guest_report_fixture
 import guest_window_fixture
 import guest_windows_fixture
@@ -310,6 +311,9 @@ RUNNERS = {
     "install-guest-windows": ("os.install.guest-windows.v1", {
         "scenario": span("guest-windows-case", 39),
     }, span("guest-windows-result", 16), lambda run, v: run("guest-windows", v["scenario"])),
+    "install-pvscsi": ("os.install.pvscsi.v1", {
+        "scenario": span("guest-pvscsi-case", 41),
+    }, span("guest-pvscsi-result", 12), lambda run, v: run("guest-pvscsi", v["scenario"])),
     "install-physical-drivers": ("os.install.physical-drivers.v1", {
         "scenario": span("physical-tree", 43),
     }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
@@ -787,6 +791,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-windows":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_windows_fixture.measure(target, policy, *args)
+        if tool == "guest-pvscsi":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_pvscsi_fixture.measure(target, policy, *args)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)
