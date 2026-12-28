@@ -229,6 +229,21 @@ Keep `live-secure.log` and `live-secure-repeat.log` in the build folder private.
 
 The chain covers specific EFI programs and the Debian kernel. The test generates the GRUB configuration from the checkout. Trust in the initramfs and live system depends on the original ISO hash. Public signing, installed startup, updates, recovery and physical firmware still require separate checks. Never use the temporary DVD for installation or distribution.
 
+#### Secure Boot results on temporary copies
+
+On December 28, 2026, enrolled OVMF and AAVMF returned `Access Denied` on all four [original 0.6.4-1 DVDs](docs/PREVIEW-064.md#check-the-files). **The standard downloads remain unsigned.**
+
+The [test revision](https://github.com/blastoinc/os/commit/e9732ed83b0766a1317df8d7583f10a8e1bce4f1) then ran two offline starts per image with Debian’s signed boot files on temporary DVDs. All eight reached the live session with `SecureBoot=1`, `SetupMode=0` and kernel integrity lockdown. Desktop opened VM Check each time. The original ISO hashes remained unchanged.
+
+Seconds include startup, guest checks and shutdown under QEMU 10.0.13 software emulation. They exclude making the temporary disc.
+
+| Guest | Start 1, s | Start 2, s |
+| --- | ---: | ---: |
+| Core x86-64 | 69.5 | 68.6 |
+| Core ARM64 | 93.4 | 95.0 |
+| Desktop x86-64 | 118.6 | 120.8 |
+| Desktop ARM64 | 197.0 | 214.7 |
+
 ### Try a writable USB copy
 
 To test the live system on a drive that accepts writes, use these commands after building the standard ISO and checksum file. Use a non-root Linux build account. The test copies the image into a new 4 GiB sparse file and exposes only this file as USB storage. Reserve room for the copy under `out/`. It never accepts a host device or a path to a target disk.
