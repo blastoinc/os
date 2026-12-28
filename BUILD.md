@@ -223,6 +223,19 @@ Choose either CPU and add `--profile desktop` for Desktop. Use a current image w
 
 The test checks QEMU's USB read, write and discard counters before shutdown. It compares the full drive file, including space beyond the image, and rechecks the original ISO after each shutdown. An unchanged final digest alone cannot establish what happened between checks. Keep guest logs and Desktop screen captures private. These tests do not qualify a physical USB stick.
 
+#### Results on the 0.6.4-1 previews
+
+The [test revision](https://github.com/blastoinc/os/commit/c034e5b847759d17e538a428ad9cdc77877d401b) started each [standard ISO](docs/PREVIEW-064.md#check-the-files) twice with an emulated xHCI controller. On all eight starts the live system ran offline and the installer refused the writable source. QEMU reported reads and no write or discard operations at the last sample. After every shutdown both the 4 GiB drive and its source ISO still matched their original checksums.
+
+Seconds include firmware, startup, guest checks and shutdown under software emulation. The times exclude copying and hashing.
+
+| Guest | Start 1, s | Start 2, s |
+| --- | ---: | ---: |
+| Core x86-64 | 61.8 | 69.4 |
+| Core ARM64 | 99.5 | 94.9 |
+| Desktop x86-64 | 160.8 | 153.3 |
+| Desktop ARM64 | 252.7 | 237.3 |
+
 ### Boot the ISO from emulated USB storage
 
 After building a Core ISO, use these additional checks to test the removable drive path on the Linux build host.
