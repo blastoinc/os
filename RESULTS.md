@@ -2,7 +2,11 @@
 
 These results describe individual development builds. A QEMU pass applies to the guest and settings tested. See the [release plan](PLAN.md#work-remaining-for-the-first-release) for tests still needed in Parallels, VMware and Hyper-V and on physical machines.
 
-[VM preview checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+[VM preview checksums](docs/PREVIEW-064.md#check-the-files) · [Previous checksums](#private-previews-with-vm-check) · [Installed size and memory](#installed-footprints-compared-with-debian) · [Live boot](#live-iso) · [Desktop and sound](#desktop-input-and-sound) · [Installing to disk](#virtual-disk-installation) · [Windows simulation](#windows-dual-boot-fixture) · [Common Apps](#common-apps-after-installation) · [Restoring an upgrade](#installed-upgrade-recovery)
+
+## Private previews with 0.6.4-1
+
+The [four-image record](docs/PREVIEW-064.md) includes installation times and hashes for both CPU targets. VM Check identified the VirtIO display driver on both live desktops. Each guest passed cancellation on an empty NVMe disk, two sign-ins and a Btrfs restore. The record also distinguishes the product package simulations from a real service installation.
 
 ## Initial guest tests
 

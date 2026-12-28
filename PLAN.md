@@ -21,7 +21,7 @@ The preview addresses three common problems. A minimal default system avoids ins
 
 ## Work remaining for the first release
 
-The [VM Check builds](RESULTS.md#private-previews-with-vm-check) passed offline installation and recovery in all four QEMU guests. **63 of 71 non-AI checklist entries are complete** as of the December 27, 2026 trials. Since the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md), we added five completed checks. The same eight release requirements remain open. They vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
+The [0.6.4-1 builds](docs/PREVIEW-064.md) passed offline installation and recovery in all four QEMU guests. **63 of 71 non-AI checklist entries are complete** as of the December 28, 2026 trials. Since the [full plan went online](https://github.com/blastoinc/os/blob/c256a12eaf6a8fae9d179a98597a157f7bbf0894/PLAN.md), we added five completed checks. The same eight release requirements remain open. They vary greatly in effort. The live checkboxes below track progress. The [results log](RESULTS.md) records the tested builds and limits of each result.
 
 **Start with one prepared Mac.** Try Desktop in Parallels, then Core on the same host in a fresh VM. Use arm64 on Apple silicon and amd64 on an Intel Mac. Record actual effort, identify blockers and fix reproducible failures before repeating the full matrix. A pass on that Mac qualifies only the build and configuration tested.
 
@@ -60,6 +60,8 @@ The [Core console installation and recovery trial](RESULTS.md#installing-core-an
 The [graphical Desktop test](RESULTS.md#installing-desktop-and-restoring-a-checkpoint-with-kvm) on x86-64 Linux took **193.4 seconds** for five stages with active KVM. It included two disk starts before recovery and a graphical sign-in after rollback. This run used an 8 GiB VirtIO disk. The time excludes building and checking the ISO. Use the host trial below to estimate hands-on hours.
 
 The [offline NVMe trials with VM Check](RESULTS.md#five-offline-starts-per-preview) used the same five stages for both editions and both CPU targets. These checks included cancellation and a second owner sign-in. The times are machine time under software emulation.
+
+All [four 0.6.4-1 preview ZIPs](docs/PREVIEW-064.md#time-to-rebuild-and-test) were ready in 89 minutes. The full run through the last installation and restore took 105.1 minutes elapsed. Their eight jobs added up to 156.4 minutes on the test host. Keep this machine time separate from the hands-on VM estimate.
 
 ### What to budget for VM testing
 
