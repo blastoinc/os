@@ -412,6 +412,18 @@ Each sample waits 120 seconds after the ready signal and measures CPU activity o
 
 After the final image check, look for `out/installed-PROFILE-ARCH.json`. The report contains only the input ISO hash, target, readings and summary. The runner discards the test machine at the end. A stopped or incomplete run leaves no final report. Keep any temporary material from a failed build private.
 
+### Save five numbered QEMU records
+
+For a repeatable comparison with [the host measurements](#measure-a-single-machine), build the native budget tool with `scripts/build-tools` on a supported Linux host and use the following option. Choose the same CPU and edition as your standard ISO.
+
+```sh
+python3 tests/measure-installed.py amd64 --profile core --record-samples
+```
+
+The guest checks for QEMU, offline interfaces and a standard installation. The runner numbers the five starts, checks each record with the [host reader](tests/host_samples.py) and repeats the budget calculation on the build host. It keeps readings above the targets. Missing, repeated or inconsistent readings stop the run. The reduced-memory workload is a separate test.
+
+The private report `out/recorded-core-amd64.json` includes the ISO digest, five readings, summaries, the count within both goals and five measurement records. Each string in `records` has nine lines. To repeat the summary, save each string as a separate text file and use the corresponding `samples` entry’s `ready_seconds` with `tests/host_samples.py` and `--host qemu`. Keep the files in order. The runner discards the rest of the console output and refuses to overwrite an earlier report. A QEMU reading cannot establish physical performance.
+
 #### Try a smaller guest after installation
 
 Use the same media, build host and free space as the [five-start comparison](#measure-an-installed-btrfs-guest). Select one command below. Replace `amd64` with `arm64` to use the other guest CPU.
