@@ -80,6 +80,7 @@ import inventory_fixture
 import binary_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
+import license_references_fixture
 import boot_inputs_fixture
 import uefi_rebuild_fixture
 import installer_files_fixture
@@ -703,6 +704,9 @@ RUNNERS = {
     "release-common-licenses": ("os.release.common-licenses.v1", {
         "scenario": span("common-license-case", 46),
     }, span("common-license-records", 2), lambda run, v: run("common-licenses", v["scenario"])),
+    "release-license-references": ("os.release.license-references.v1", {
+        "scenario": span("license-mention-case", 59),
+    }, span("license-mention-result", 8), lambda run, v: run("license-references", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
         "scenario": span("notice-review-case", 63),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
@@ -998,6 +1002,8 @@ def measure(path, target, *, launches=None):
             return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
             return common_licenses_fixture.measure(target, *args)
+        if tool == "license-references":
+            return license_references_fixture.measure(target, *args)
         if tool == "notice-review":
             return notice_review_fixture.measure(target, *args)
         if tool == "source-review":
