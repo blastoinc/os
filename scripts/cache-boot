@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 list=live/boot.sha256
 if [[ $# == 1 && $1 == --windows-test ]]; then
     list=tests/windows/efi.sha256
+elif [[ $# == 1 && $1 == --secure-test ]]; then
+    list=tests/secure-boot.sha256
 elif [[ $# != 0 ]]; then
-    echo 'Usage: scripts/cache-boot [--windows-test]' >&2
+    echo 'Usage: scripts/cache-boot [--windows-test|--secure-test]' >&2
     exit 2
 fi
 mkdir -p out/cache
@@ -16,7 +18,8 @@ while read -r digest path; do
     arch=${arch%.deb}
     mirror=https://deb.debian.org/debian
     target="out/cache/boot-$arch"
-    if [[ $list == tests/* ]]; then target=out/cache/windows-test; fi
+    if [[ $list == tests/windows/efi.sha256 ]]; then target=out/cache/windows-test; fi
+    if [[ $list == tests/secure-boot.sha256 ]]; then target=out/cache/secure-test; fi
     mkdir -p "$target"
     deb="$target/${path##*/}"
     if [[ ! -f $deb ]]; then

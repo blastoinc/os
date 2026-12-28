@@ -1,0 +1,20 @@
+# Prepend only for the diskless test under enrolled UEFI firmware.
+set -eo pipefail
+test "$(id -u)" != 0
+efi=/sys/firmware/efi/efivars
+efi_byte() {
+    local name="$efi/$1-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+    test "$(stat -c %s "$name")" = 5 || return 1
+    od -An -tu1 -j4 -N1 "$name" | tr -d ' '
+}
+test "$(efi_byte SecureBoot)" = 1
+test "$(efi_byte SetupMode)" = 0
+test "$(cat /sys/kernel/security/lockdown)" = 'none [integrity] confidentiality'
+test "$(cat /sys/block/sr0/ro)" = 1
+test "$(findmnt -nro SOURCE -M /run/live/media)" = /dev/sr0
+test "$(ls /sys/class/net)" = lo
+case "$arch:$(uname -m)" in
+    amd64:x86_64|arm64:aarch64) ;;
+    *) exit 1 ;;
+esac
+printf '\nBLASTO_EFI SecureBoot=1 SetupMode=0 lockdown=integrity %s\n' "$arch"
