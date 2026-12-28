@@ -94,7 +94,7 @@ jobs:
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
-            python3 python3-yaml curl xz-utils qemu-user qemu-utils debian-archive-keyring \
+            python3 python3-yaml curl xz-utils zstd qemu-user qemu-utils debian-archive-keyring \
             gnupg cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
           curl -fsSL -o /tmp/sqv.deb \
             https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb

@@ -12,6 +12,13 @@ def entries(path):
     with gzip.open(path, "rb") as stream:
         data = stream.read(LIMIT + 1)
     require(len(data) <= LIMIT, "Expected a standard live initramfs")
+    result, end = newc(data)
+    require(not data[end:].strip(b"\0"), "Expected a single initramfs")
+    return result
+
+
+def newc(data):
+    """Read one newc archive and return the offset just past its trailer."""
     result = {}
     pos = 0
     while True:
@@ -31,8 +38,8 @@ def entries(path):
         end = start + size
         require(end <= len(data) and uid == gid == 0, "Unexpected initramfs entry")
         if name == "TRAILER!!!":
-            require(size == 0 and not data[end:].strip(b"\0"), "Expected a single initramfs")
-            return result
+            require(size == 0, "Unexpected data in initramfs trailer")
+            return result, end
         require(name not in result and (name == "." or not {"", ".", ".."}.intersection(name.split("/"))),
                 "Expected unique canonical names in the live initramfs")
         result[name] = mode, links, data[start:end]
