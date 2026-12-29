@@ -8,7 +8,6 @@ $folder = Join-Path ([IO.Path]::GetTempPath()) ("blasto-" + [Guid]::NewGuid().To
 $null = New-Item -ItemType Directory -Path $folder
 $exe = Join-Path $folder 'BlastoSetup.exe'
 $test = Join-Path $folder 'VhdTests.exe'
-$image = Join-Path $folder 'fixture.vhdx'
 $script = Join-Path $folder 'create.txt'
 $flags = @('/nologo', '/warnaserror+', '/platform:anycpu', '/r:System.Management.dll')
 & $compiler @flags /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll '/resource:branding/blasto-mark-solid-512.png,blasto.mark' "/out:$exe" windows\*.cs
@@ -71,87 +70,97 @@ function Get-TestDisk {
     return $disk[0]
 }
 
-function Get-TestData([uint64]$ExpectedSize) {
+function Get-TestData([uint64]$ExpectedSize, [uint64]$ExpectedStart) {
     $currentDisk = Get-TestDisk
     if ($currentDisk.Guid -ne $disk.Guid -or $currentDisk.PartitionStyle -ne 'GPT') {
         throw 'Virtual test disk changed'
     }
     $parts = @($currentDisk | Get-Partition | Where-Object { $_.GptType -eq $dataType })
-    if ($parts.Count -ne 1 -or !$parts[0].Guid -or $parts[0].Offset -ne 1GB -or
+    if ($parts.Count -ne 1 -or !$parts[0].Guid -or $parts[0].Offset -ne $ExpectedStart -or
         $parts[0].Size -ne $ExpectedSize -or $parts[0].DiskNumber -ne $currentDisk.Number -or
         $parts[0].IsBoot -ne $false -or $parts[0].IsSystem -ne $false -or
         $parts[0].DriveLetter -notmatch '^[D-Z]$') { throw 'Unexpected data partition' }
     return $parts[0]
 }
 
-try {
-    if ($image -notmatch '^[a-zA-Z]:\\[A-Za-z0-9. _\\-]+$') { throw 'Unexpected temp path' }
-    # Use diskpart only to create and attach this file. Never select a numbered disk.
-    @("create vdisk file=""$image"" maximum=98304 type=expandable", 'attach vdisk') |
-        Set-Content -LiteralPath $script -Encoding ASCII
-    & "$env:WINDIR\System32\diskpart.exe" /s $script
-    if ($LASTEXITCODE) { throw 'Could not create temporary VHDX' }
-    $raw = Get-TestDisk
-    if ($raw.PartitionStyle -ne 'RAW') { throw 'Expected a fresh virtual disk' }
-    Initialize-Disk -InputObject $raw -PartitionStyle GPT
-    $disk = Get-TestDisk
-    if ($disk.PartitionStyle -ne 'GPT' -or !$disk.Guid) { throw 'Missing GPT identity' }
-    $msr = '{e3c9e316-0b5c-4db8-817d-f92df00215ae}'
-    $initial = @(Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($disk.Number)")
-    Write-Output "New GPT has $($disk.NumberOfPartitions) entries and $($initial.Count) Storage partitions"
-    if ($disk.NumberOfPartitions -eq 0 -and $initial.Count -eq 0) {
-        $null = New-Partition -InputObject $disk -Offset 320MB -Size 16MB -GptType $msr
-    }
-    $null = New-Partition -InputObject $disk -Offset 48MB -Size 256MB -GptType '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
-    $dataType = '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}'
-    $created = New-Partition -InputObject $disk -Offset 1GB -Size 91GB -GptType $dataType -AssignDriveLetter
-    $null = New-Partition -InputObject $disk -Offset 92GB -Size 1GB -GptType '{de94bba4-06d1-4d40-a16a-bfd50179d6ac}'
-    $current = Get-TestDisk
-    if ($current.Guid -ne $disk.Guid) { throw 'Virtual disk identity changed' }
-    Write-Output "Fixture with $($current.NumberOfPartitions) GPT entries"
-    Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($current.Number)" |
-        Sort-Object Offset | Format-Table GptType, Offset, Size, IsSystem, IsBoot, IsOffline, IsShadowCopy
-    if ($current.NumberOfPartitions -ne 4) { throw 'Invalid test layout' }
-    # Only the data partition just created in this disposable file can be
-    # formatted or resized. No drive letter or disk number selects the target.
-    $data = Get-TestData 91GB
-    if ($data.Guid -ne $created.Guid) { throw 'New partition identity changed' }
-    $volume = Format-Volume -Partition $data -FileSystem NTFS -NewFileSystemLabel 'BlastoFixture' -Confirm:$false
-    if ($volume.FileSystem -ne 'NTFS' -or $volume.DriveLetter -ne $data.DriveLetter) {
-        throw 'Expected a new NTFS test volume'
-    }
-    $marker = [Guid]::NewGuid().ToString('N')
-    $path = Join-Path ($data.DriveLetter.ToString() + ':\') ("blasto-" + $marker + '.txt')
-    $null = New-Item -Path $path -ItemType File -Value $marker
-    & $test $current.Guid before $cpu
-    if ($LASTEXITCODE) { throw 'Full disk refusal test failed' }
+function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
+    # Shift NTFS and recovery together to leave the final NTFS sector in
+    # the same payload block as the start of the boot reservation.
+    $start = if ($Placement -eq 'shared') { 1GB + 1MB } else { 1GB }
+    $image = Join-Path $folder "fixture-$Placement.vhdx"
+    Write-Output "Checking $Placement VHDX layout."
+    try {
+        if ($image -notmatch '^[a-zA-Z]:\\[A-Za-z0-9. _\\-]+$') { throw 'Unexpected temp path' }
+        # Use diskpart only to create and attach this file. Never select a numbered disk.
+        @("create vdisk file=""$image"" maximum=98304 type=expandable", 'attach vdisk') |
+            Set-Content -LiteralPath $script -Encoding ASCII
+        & "$env:WINDIR\System32\diskpart.exe" /s $script
+        if ($LASTEXITCODE) { throw 'Could not create temporary VHDX' }
+        $raw = Get-TestDisk
+        if ($raw.PartitionStyle -ne 'RAW') { throw 'Expected a fresh virtual disk' }
+        Initialize-Disk -InputObject $raw -PartitionStyle GPT
+        $disk = Get-TestDisk
+        if ($disk.PartitionStyle -ne 'GPT' -or !$disk.Guid) { throw 'Missing GPT identity' }
+        $msr = '{e3c9e316-0b5c-4db8-817d-f92df00215ae}'
+        $initial = @(Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($disk.Number)")
+        Write-Output "New GPT has $($disk.NumberOfPartitions) entries and $($initial.Count) Storage partitions"
+        if ($disk.NumberOfPartitions -eq 0 -and $initial.Count -eq 0) {
+            $null = New-Partition -InputObject $disk -Offset 320MB -Size 16MB -GptType $msr
+        }
+        $null = New-Partition -InputObject $disk -Offset 48MB -Size 256MB -GptType '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
+        $dataType = '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}'
+        $created = New-Partition -InputObject $disk -Offset $start -Size 91GB -GptType $dataType -AssignDriveLetter
+        $null = New-Partition -InputObject $disk -Offset ($start + 91GB) -Size 1GB -GptType '{de94bba4-06d1-4d40-a16a-bfd50179d6ac}'
+        $current = Get-TestDisk
+        if ($current.Guid -ne $disk.Guid) { throw 'Virtual disk identity changed' }
+        Write-Output "Fixture with $($current.NumberOfPartitions) GPT entries"
+        Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_Partition -Filter "DiskNumber=$($current.Number)" |
+            Sort-Object Offset | Format-Table GptType, Offset, Size, IsSystem, IsBoot, IsOffline, IsShadowCopy
+        if ($current.NumberOfPartitions -ne 4) { throw 'Invalid test layout' }
+        # Only the data partition just created in this disposable file can be
+        # formatted or resized. No drive letter or disk number selects the target.
+        $data = Get-TestData 91GB $start
+        if ($data.Guid -ne $created.Guid) { throw 'New partition identity changed' }
+        $volume = Format-Volume -Partition $data -FileSystem NTFS -NewFileSystemLabel 'BlastoFixture' -Confirm:$false
+        if ($volume.FileSystem -ne 'NTFS' -or $volume.DriveLetter -ne $data.DriveLetter) {
+            throw 'Expected a new NTFS test volume'
+        }
+        $marker = [Guid]::NewGuid().ToString('N')
+        $path = Join-Path ($data.DriveLetter.ToString() + ':\') ("blasto-" + $marker + '.txt')
+        $null = New-Item -Path $path -ItemType File -Value $marker
+        & $test $current.Guid before $cpu $Placement
+        if ($LASTEXITCODE) { throw 'Full disk refusal test failed' }
 
-    # Model the owner's separate Shrink Volume action in Windows. Never ship
-    # a resize operation in the Blasto wizard.
-    $full = Get-TestData 91GB
-    if ($full.Guid -ne $created.Guid -or ($full | Get-PartitionSupportedSize).SizeMin -gt 57GB) {
-        throw 'The new NTFS test partition cannot be shrunk'
+        # Model the owner's separate Shrink Volume action in Windows. Never ship
+        # a resize operation in the Blasto wizard.
+        $full = Get-TestData 91GB $start
+        if ($full.Guid -ne $created.Guid -or ($full | Get-PartitionSupportedSize).SizeMin -gt 57GB) {
+            throw 'The new NTFS test partition cannot be shrunk'
+        }
+        Resize-Partition -InputObject $full -Size 57GB -Confirm:$false
+        $smaller = Get-TestData 57GB $start
+        if ($smaller.Guid -ne $created.Guid) { throw 'Identity changed on shrink' }
+        & $test $current.Guid reserve $cpu $Placement
+        if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
+        $final = Get-TestData 57GB $start
+        if ($final.Guid -ne $created.Guid -or $final.DriveLetter -ne $data.DriveLetter -or
+            ($final | Get-Volume).HealthStatus -ne 'Healthy' -or [IO.File]::ReadAllText($path) -cne $marker) {
+            throw 'NTFS marker or previously allocated volume changed'
+        }
+        Write-Output 'Shrank only the test NTFS volume by 34 GiB. Marker and volume verified after reservation.'
+        $after = Get-TestDisk
+        if ($after.Guid -ne $disk.Guid -or $after.NumberOfPartitions -ne 6) { throw 'Unexpected final layout' }
+        Dismount-DiskImage -ImagePath $image | Out-Null
+        & python tests/windows/InspectVhdx.py $folder $cpu $Placement
+        if ($LASTEXITCODE) { throw 'The Linux layout reader rejected the Windows handoff' }
     }
-    Resize-Partition -InputObject $full -Size 57GB -Confirm:$false
-    $smaller = Get-TestData 57GB
-    if ($smaller.Guid -ne $created.Guid) { throw 'Identity changed on shrink' }
-    & $test $current.Guid reserve $cpu
-    if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
-    $final = Get-TestData 57GB
-    if ($final.Guid -ne $created.Guid -or $final.DriveLetter -ne $data.DriveLetter -or
-        ($final | Get-Volume).HealthStatus -ne 'Healthy' -or [IO.File]::ReadAllText($path) -cne $marker) {
-        throw 'NTFS marker or previously allocated volume changed'
+    finally {
+        if (Test-Path -LiteralPath $image) {
+            if ((Get-DiskImage -ImagePath $image).Attached) { Dismount-DiskImage -ImagePath $image | Out-Null }
+            Remove-Item -LiteralPath $image
+        }
     }
-    Write-Output 'Shrank only the test NTFS volume by 34 GiB. Marker and volume verified after reservation.'
-    $after = Get-TestDisk
-    if ($after.Guid -ne $disk.Guid -or $after.NumberOfPartitions -ne 6) { throw 'Unexpected final layout' }
-    Dismount-DiskImage -ImagePath $image | Out-Null
-    & python tests/windows/InspectVhdx.py $folder $cpu
-    if ($LASTEXITCODE) { throw 'The Linux layout reader rejected the Windows handoff' }
 }
-finally {
-    if (Test-Path -LiteralPath $image) {
-        if ((Get-DiskImage -ImagePath $image).Attached) { Dismount-DiskImage -ImagePath $image | Out-Null }
-        Remove-Item -LiteralPath $image
-    }
-}
+
+Test-Reservation aligned
+Test-Reservation shared

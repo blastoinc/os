@@ -651,7 +651,7 @@ RUNNERS = {
         "scenario": span("windows-kit-case", 38),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
     "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
-        "scenario": span("reserved-bytes-case", 21),
+        "scenario": span("reserved-bytes-case", 40),
     }, span("reserved-bytes-result", 3), lambda run, v: reserved_bytes_fixture.measure(v["scenario"])),
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
