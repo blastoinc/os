@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-exchange.v1",
-  "revision": 1,
-  "purpose": "Check the manual Linux to Windows transfer using synthetic data and temporary OpenSSL credentials.",
+  "revision": 2,
+  "purpose": "Check the manual Linux to Windows transfer and its Core opt-in using local synthetic data and temporary OpenSSL credentials.",
   "inputs": {
     "scenario": {"min":0,"max":48,"unit":"exchange-case"}
   },

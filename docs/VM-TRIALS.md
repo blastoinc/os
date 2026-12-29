@@ -61,13 +61,23 @@ This small test ends in the initial filesystem. It omits the normal live root, i
 
 ## Rehearse a private test transfer
 
-The manual [Hyper-V test transfer](../.github/workflows/hyperv.yml) on `main` exchanges **one MiB of synthetic data** between GitHub-hosted Linux and Windows jobs. It starts no VM. Do not supply an ISO, a Windows installer kit, personal data or a release key.
+The manual [Hyper-V test transfer](../.github/workflows/hyperv.yml) on `main` defaults to exchanging **one MiB of synthetic data** between GitHub-hosted Linux and Windows jobs. It starts no VM. Do not supply an ISO, a Windows installer kit, personal data or a release key.
 
 1. In Actions, select **Hyper-V test transfer** on `main` and run the sample.
 2. Check that the Linux job sealed the sample. In the Windows job, look for confirmation that all 1,048,576 bytes matched and the temporary key was removed.
 3. If either job fails, rerun both together. A different run or attempt uses a fresh recipient and separate artifact names.
 
 Anyone with repository read access can download the two temporary Actions artifacts for one day. One contains a public certificate. The other contains an encrypted sample and public checksums. The Windows job creates a temporary private key outside both upload directories. Only that job opens the sample. This assumes both hosted runners, the reviewed workflow, pinned actions and GitHub artifact service are trusted. The certificate identifies this test recipient only. It cannot authenticate an OS publisher or approve redistribution.
+
+## Boot Core on a hosted Hyper-V guest
+
+Run **Hyper-V test transfer** on `main` with **core-live** to test a fresh Linux Core ISO. The default **sample** never builds an image or starts a VM. The live trial uses the same two hosted jobs and private transfer as the sample. Allow up to 105 minutes per job. Rerun both jobs together if either fails.
+
+1. Linux builds the standard x86-64 Core image from the selected commit, without product or dual boot options. It runs two QEMU live boots, checks the file against its digest, inspects the optical layout and installer, then encrypts it for the current Windows job.
+2. Windows checks the run, recipient, byte count, SHA-256 and volume ID. It removes the temporary key before starting a new Generation 2 guest on Windows Server 2022. Only this disposable guest has Secure Boot disabled for the unsigned test DVD. It has no hard drive or network adapter.
+3. Check for successful serial responses from Blasto Core, UEFI and the Hyper-V storage driver, followed by a normal guest shutdown, removal of the VM and verification of the unchanged image. The last step removes the ISO even on a test failure.
+
+GitHub stores a public certificate and the encrypted Core image with public checksums as one-day Actions artifacts. This uses the trust assumptions of the sample. Never put a private Windows installation kit into this workflow. A pass checks one live guest. It does not qualify an installed system, the Desktop edition, or a Windows 11 workstation. Keep the separate host trials below.
 
 ## Before the first boot
 

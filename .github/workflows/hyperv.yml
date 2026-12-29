@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       trial:
-        description: Exchange synthetic data only. This does not start a VM.
+        description: Sample sends synthetic data only. Core-live builds Linux Core and starts one diskless Hyper-V guest.
         type: choice
         required: true
         default: sample
-        options: [sample]
+        options: [sample, core-live]
 
 permissions:
   contents: read
@@ -18,16 +18,19 @@ jobs:
   recipient:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'blastoinc/os' &&
-      github.ref == 'refs/heads/main' && inputs.trial == 'sample'
+      github.ref == 'refs/heads/main' && (inputs.trial == 'sample' || inputs.trial == 'core-live')
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 105
     env:
       BLASTO_TRIAL: ${{ inputs.trial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: /tests/hyperv_exchange.py
+          sparse-checkout: |
+            /tests/hyperv_exchange.py
+            /tests/hyperv_console.py
+            /tests/windows/hyperv-live.ps1
           sparse-checkout-cone-mode: false
       - name: Create a single-use recipient certificate
         run: python -IB tests/hyperv_exchange.py key
@@ -48,25 +51,33 @@ jobs:
           name: hv-sealed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/hv-exchange/sealed
           digest-mismatch: error
-      - name: Open the sample and check every byte
+      - name: Check the selected input and its SHA-256
         run: python -IB tests/hyperv_exchange.py open
-      - name: Remove the temporary key
+      - name: Boot the verified Core DVD without disks or networking
+        if: inputs.trial == 'core-live'
+        timeout-minutes: 9
+        shell: pwsh
+        run: tests/windows/hyperv-live.ps1
+      - name: Remove the temporary key and any test ISO
         if: always()
         run: python -IB tests/hyperv_exchange.py forget
 
   sender:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'blastoinc/os' &&
-      github.ref == 'refs/heads/main' && inputs.trial == 'sample'
+      github.ref == 'refs/heads/main' && (inputs.trial == 'sample' || inputs.trial == 'core-live')
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 105
     env:
       BLASTO_TRIAL: ${{ inputs.trial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: /tests/hyperv_exchange.py
+          sparse-checkout: |
+            /*
+            !/docs/screenshots/*
+            /docs/screenshots/README.md
           sparse-checkout-cone-mode: false
       - name: Wait for the Windows certificate
         env:
@@ -77,7 +88,45 @@ jobs:
           name: hv-recipient-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/hv-exchange/recipient
           digest-mismatch: error
-      - name: Prepare the synthetic data for this recipient
+      - name: Build and boot the standard Linux Core image twice
+        if: inputs.trial == 'core-live'
+        timeout-minutes: 80
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          test ! -e out
+          export PATH="/usr/sbin:$PATH"
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
+            python3 python3-yaml openssl curl xz-utils zstd qemu-user qemu-utils debian-archive-keyring \
+            gnupg cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            qemu-system-x86 qemu-system-arm ovmf qemu-efi-aarch64 dosfstools mtools \
+            grub-common xorriso squashfs-tools gzip seabios
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sqv.deb" \
+            https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb
+          echo "97760aa17acceee0cace13d9edbed781d891b43e0dec0d6ddc4bd5e4c3ac65aa  $RUNNER_TEMP/sqv.deb" | sha256sum -c -
+          sudo apt-get install -y "$RUNNER_TEMP/sqv.deb"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/archive.deb" \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  $RUNNER_TEMP/archive.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/archive.deb" "$RUNNER_TEMP/archive"
+          keyring=/usr/share/keyrings/debian-archive-keyring.pgp
+          sudo install -m644 "$RUNNER_TEMP/archive$keyring" "$keyring"
+          rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu
+          export RUSTUP_TOOLCHAIN=1.90.0
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blasto.tar.gz" \
+            https://github.com/blastoinc/blasto/releases/download/v0.8.0/blasto-0.8.0-linux-x64.tar.gz
+          echo "9d486d8cab8952cda69fd4617a9a60959adf794c836b388c3fc2ce67ff940a3a  $RUNNER_TEMP/blasto.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/blasto.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m755 "$RUNNER_TEMP/blasto" /usr/local/bin/blasto
+          scripts/build-iso amd64 core
+      - name: Seal only the selected input for this recipient
         run: python3 -IB tests/hyperv_exchange.py seal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -22,8 +22,8 @@ def workflow():
     require(doc["permissions"] == {"contents": "read", "actions": "read"} and
             set(doc["on"]) == {"workflow_dispatch"}, "Manual read-only workflow")
     trial = doc["on"]["workflow_dispatch"]["inputs"]["trial"]
-    require(trial["type"] == "choice" and trial["options"] == ["sample"] and
-            trial["default"] == "sample" and trial["required"] == "true", "Synthetic data only")
+    require(trial["type"] == "choice" and trial["options"] == ["sample", "core-live"] and
+            trial["default"] == "sample" and trial["required"] == "true", "Synthetic sample by default")
     require(set(doc["jobs"]) == {"recipient", "sender"}, "Unexpected job")
     for name, job in doc["jobs"].items():
         windows = name == "recipient"
@@ -34,13 +34,18 @@ def workflow():
         ok = {"github.event_name": "workflow_dispatch", "github.ref": "refs/heads/main",
               "github.repository": ex.REPO, "inputs.trial": "sample"}
         require(enabled(job, ok) and not any(enabled(job, {**ok, k: "other"}) for k in ok), "Selection")
+        other = dict(ok, **{"inputs.trial": "core-live"})
+        require(enabled(job, other) and not any(enabled(job, {**other, k: "other"}) for k in ok),
+                "Explicit Core selection")
         steps = job["steps"]
-        upload = steps[2 if windows else 4]
+        upload = steps[2 if windows else 5]
         download = steps[4 if windows else 2]
-        require(len(steps) == (7 if windows else 5) and
+        tree = ("/tests/hyperv_exchange.py\n/tests/hyperv_console.py\n/tests/windows/hyperv-live.ps1\n"
+                if windows else "/*\n!/docs/screenshots/*\n/docs/screenshots/README.md\n")
+        require(len(steps) == (8 if windows else 6) and
                 steps[0]["uses"] == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" and
                 steps[0]["with"] == {"persist-credentials": "false", "sparse-checkout-cone-mode": "false",
-                                     "sparse-checkout": "/tests/hyperv_exchange.py"}, "Checkout")
+                                     "sparse-checkout": tree}, "Checkout")
         require(upload["uses"] == "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" and
                 download["uses"] == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
                 "Pinned transfer actions")
@@ -53,7 +58,20 @@ def workflow():
                                    "retention-days": "1", "if-no-files-found": "error"}, "Exact file allowlist")
         require(download["with"] == {"name": "hv-" + take + suffix, "path": folder + take,
                                      "digest-mismatch": "error"}, "Check digest in this run")
-        commands = [s for s in steps if "run" in s]
+        trial_step = steps[6 if windows else 3]
+        require(not enabled(trial_step, ok) and enabled(trial_step, other) and
+                not enabled(trial_step, {**other, "inputs.trial": "unknown"}) and
+                not {"env", "working-directory", "uses"} & trial_step.keys(), "Opt-in test step")
+        if windows:
+            require(trial_step["shell"] == "pwsh" and trial_step["run"] == "tests/windows/hyperv-live.ps1",
+                    "Run the fixed live test")
+        else:
+            commands = trial_step["run"].splitlines()
+            require(trial_step["shell"] == "bash" and commands[0] == "set -euo pipefail" and
+                    "test ! -e out" in commands and commands[-1] == "scripts/build-iso amd64 core" and
+                    not any("--windows" in line or "BLASTO_PRODUCT" in line for line in commands),
+                    "Only the standard Linux ISO")
+        commands = [s for s in steps if "run" in s and s is not trial_step]
         for step in steps:
             require("continue-on-error" not in step, "Never ignore failure")
         script = ("python" if windows else "python3") + " -IB tests/hyperv_exchange.py "
