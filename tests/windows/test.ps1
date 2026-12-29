@@ -26,6 +26,11 @@ if ($cpu -ceq 'arm64') {
 }
 Write-Output "Native 64-bit Windows test process matched $cpu media."
 
+# Check the computer class without opening the runner's boot volume or logging host strings.
+$guest = & $test guest
+if ($LASTEXITCODE -or $guest -cnotin @('recognized', 'unrecognized')) { throw 'Unexpected guest check result.' }
+Write-Output "Windows VM host check returned $guest on $cpu. No host identifiers recorded."
+
 function Test-BlastoPair {
     # Compile a dummy pairing under the Microsoft toolchain. Never launch the wizard.
     $reader = Join-Path $folder 'VerifyPair.exe'

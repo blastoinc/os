@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.windows.prepare.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check the Windows planner, kit and native CPU checks, and readback through an in-memory provider and a detached VHDX.",
   "inputs": {
-    "scenario": {"min":0,"max":58,"unit":"windows-setup-case"}
+    "scenario": {"min":0,"max":59,"unit":"windows-setup-case"}
   },
   "output": {"min":0,"max":6,"unit":"windows-setup-result"},
   "examples": [
@@ -66,6 +66,7 @@
     {"id":"native-unknown","rule":"Do not guess when the machine code is zero.","inputs":{"scenario":55},"expected":0},
     {"id":"native-upper-bound","rule":"Reject the largest unsigned 16-bit machine code.","inputs":{"scenario":56},"expected":0},
     {"id":"detached-match","rule":"Reproduce the Windows planner code through the detached VHDX reader with matching media.","inputs":{"scenario":57},"expected":6},
-    {"id":"detached-other-cpu","rule":"Change only the media CPU and require a different code on the same VHDX.","inputs":{"scenario":58},"expected":0}
+    {"id":"detached-other-cpu","rule":"Change only the media CPU and require a different code on the same VHDX.","inputs":{"scenario":58},"expected":0},
+    {"id":"not-confirmed","rule":"A missing VM observation cannot satisfy otherwise valid host conditions.","inputs":{"scenario":59},"expected":0}
   ]
 }
