@@ -250,6 +250,21 @@ QEMU must report reads and zero write or discard attempts at the check before sh
 
 This test leaves the original ISO unsigned. A pass applies only to the tested QEMU firmware and virtual controller. Test startup on each physical target separately.
 
+#### Enrolled USB results on the private previews
+
+The initial Core x86-64 test reached Debian GRUB but stopped before Linux. The loader could not find its GRUB directory on the EFI partition or a fallback marker on the ISO filesystem. We added `/.disk/info` on the temporary USB image and checked its contents after building the image. On the ARM64 Desktop test we still saw the initial lookup error for `/boot/` before GRUB found the marked filesystem and started Linux. The original downloads remain unsigned and unchanged.
+
+For each [0.6.4-1 preview](docs/PREVIEW-064.md#check-the-files), we started a fresh 4 GiB virtual USB copy twice under enrolled QEMU firmware. The [USB test](https://github.com/blastoinc/os/blob/8a795dd74a5fa686481997893cc5cd6db50d317a/tests/secure_live.py) confirmed Secure Boot, integrity lockdown and offline startup on all eight starts. The installer refused the writable source, and VM Check opened on both Desktop guests.
+
+| Guest | CPU | First start, s | Second start, s |
+| --- | --- | ---: | ---: |
+| Core | x86-64 | 103.5 | 98.3 |
+| Core | ARM64 | 109.6 | 101.4 |
+| Desktop | x86-64 | 163.6 | 178.2 |
+| Desktop | ARM64 | 180.7 | 181.9 |
+
+Times include emulated startup, guest checks and shutdown. Preparing the copies and rechecking their bytes on the host took additional time. QEMU reported zero write and discard attempts at the check before each shutdown. The full drive contents matched after each shutdown. Physical USB startup remains unverified.
+
 #### Secure Boot results on temporary copies
 
 On December 28, 2026, enrolled OVMF and AAVMF returned `Access Denied` on all four [original 0.6.4-1 DVDs](docs/PREVIEW-064.md#check-the-files). **The standard downloads remain unsigned.**
