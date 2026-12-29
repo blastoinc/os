@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from target import DISK, LIVE, boot_device, platform_model
+from target import DISK, LIVE, boot_device, platform_model, vmware_nvme
 
 POLICY = ("/usr/lib/blasto/guest-check",)
 ARCHES = {"amd64", "arm64"}
@@ -192,8 +192,11 @@ def observed_model(disk, devices, machine):
                 raise ValueError("Invalid virtual disk attribute")
             return value
 
+        model = field("model")
+        if machine == "vmware" and vmware_nvme(disk, devices, model):
+            return True
         vendor = field("vendor") if machine in ("vmware", "microsoft") else ""
-        return platform_model(machine, field("model"), vendor)
+        return platform_model(machine, model, vendor)
     except (OSError, RuntimeError, ValueError):
         return False
 

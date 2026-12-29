@@ -25,6 +25,7 @@ On the Linux build host you can [rehearse cancellation, two sign-ins and rollbac
 
 - Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.
 - Use a **new disposable VM** with UEFI, two virtual CPUs, 4 GiB RAM and a blank 24 GiB virtual disk with 512-byte logical sectors. Start offline with shared folders and physical disk passthrough off. For ARM64 try NVMe first. The current ARM64 kernel lacks VMware PVSCSI.
+- In a VMware guest with NVMe, compare VM Check and `blasto-install --preview` from the same live boot. Record the outcome of each and whether the kernel attached the NVMe driver. If the model is unconfirmed or either check refuses the disk, stop. Keep serial numbers, machine names and raw device reports out of the record.
 - Keep host security settings intact. If the VM requires signed media, record a blocker for this unsigned test. Do not change host firmware, alter disk identifiers or attach a real drive.
 - Install from the ISO. Leave optional vendor integration tools out of the first run. Try them separately and record the version and any changes.
 
