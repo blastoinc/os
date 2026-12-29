@@ -51,13 +51,35 @@ def copy_iso(folder, dest, name):
     return target, checksum
 
 
+def live_volume(hashes):
+    """Match scripts/iso using the three complete payload digests in file name order."""
+    names = ("initrd", "system.squashfs", "vmlinuz")
+    require(set(hashes) == set(names) and
+            all(re.fullmatch("[a-f0-9]{64}", hashes[n]) for n in names), "Invalid live file digests")
+    records = "".join(f"{hashes[n]}  {n}\n" for n in names)
+    return "BLASTO_LIVE_" + hashlib.sha256(records.encode("ascii")).hexdigest()[:20].upper()
+
+
+def volume_id(metadata):
+    labels = [line.partition(":")[2].strip(" ") for line in metadata.splitlines()
+              if re.match(r"^Volume Id +:", line)]
+    require(len(labels) == 1 and re.fullmatch(r"BLASTO_LIVE_[A-F0-9]{20}", labels[0]),
+            "Expected one Blasto live volume ID")
+    return labels[0]
+
+
+def check_volume(folder, volume):
+    hashes = {name: digest(folder / name) for name in ("initrd", "system.squashfs", "vmlinuz")}
+    require(live_volume(hashes) == volume, "Boot files and live root do not match the ISO volume ID")
+
+
 def layout(entries, regular, metadata, size):
     # xorriso quotes each path. Additional files, even an unused private bundle,
     # make the entire image ineligible for a standard test kit.
     for listing, names in ((entries, FILES | {"/", "/blasto", "/boot.catalog"}), (regular, FILES)):
         require(sorted(listing.splitlines()) == sorted(f"'{path}'" for path in names),
                 "Use standard media with no optional bundles or extra files")
-    require(re.search(r"(?m)^Volume Id +: BLASTO_LIVE *$", metadata), "Unexpected live volume")
+    volume_id(metadata)
     records = [line.partition(":")[2].split() for line in metadata.splitlines()
                if line.startswith("El Torito boot img")]
     require(len(records) == 1 and len(records[0]) == 8 and
@@ -170,9 +192,13 @@ def payload(iso, arch, profile, scratch, *, windows=False, expected_loader=None)
     fallback = "::/EFI/BOOT/" + EFI[arch][0]
     require(capture("mdir", "-b", "-i", drive, "::/EFI/BOOT").decode().splitlines() == [fallback],
             "Unexpected EFI boot directory")
+    volume = volume_id(metadata)
+    if callable(expected_loader):
+        expected_loader = expected_loader(volume)
     check_loader(capture("mtype", "-i", drive, fallback), arch, expected=expected_loader)
     media = scratch / "media"
     capture(*command, "-osirrox", "on", "-extract", "/blasto", media)
+    check_volume(media, volume)
     with gzip.open(media / "initrd", "rb") as stream:
         initrd = stream.read()
     names = capture("cpio", "-it", "--quiet", stdin=initrd).decode().splitlines()

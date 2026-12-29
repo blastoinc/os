@@ -8,6 +8,9 @@ from boot_inputs_fixture import check, fields, inv, put
 from preview_fixture import loader
 
 
+VOLUME = "BLASTO_LIVE_AB1234567890ABCDEF01"
+
+
 def original(cpu, profile):
     # Use the existing ISO script as an independent fixture, without evaluating shell code.
     script = (Path(__file__).resolve().parents[1] / "scripts/iso").read_text()
@@ -17,10 +20,13 @@ def original(cpu, profile):
     assert stop
     line, = [s for s in script.splitlines() if s.startswith(f"    {cpu}) efi=")]
     port = line.split(" port=")[1].split()[0]
+    template = template.replace("$volume", VOLUME)
     return (template.replace("$arch", cpu).replace("$profile", profile).replace("$port", port) + "\n").encode()
 
 
 class Rebuild:
+    volume = VOLUME
+
     def __init__(self, cpu, case):
         self.cpu, self.case = cpu, case
         self.platform = "x86_64-efi" if cpu == "amd64" else "arm64-efi"
@@ -77,7 +83,7 @@ class Rebuild:
         assert folder == target.parent / "debian/usr/lib/grub" / self.platform
         assert (folder / "linux.mod").read_bytes() == b"linux"
         assert args[1:-2] == ("-O", self.platform, "--locales=", "--fonts=", "--themes=",
-                             "--modules=normal linux iso9660 search search_fs_file part_gpt part_msdos", "-o")
+                             "--modules=normal linux iso9660 search search_label part_gpt part_msdos", "-o")
         cfg = target.parent / "grub.cfg"
         assert args[-1] == f"boot/grub/grub.cfg={cfg}" and cfg.read_bytes() == self.config
         if self.case == 12:

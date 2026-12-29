@@ -7,25 +7,27 @@ import inventory as inv
 from inventory import require
 import preview
 
-MODULES = "normal linux iso9660 search search_fs_file part_gpt part_msdos"
+MODULES = "normal linux iso9660 search search_label part_gpt part_msdos"
 
 
-def config_bytes(cpu, profile):
-    """Independently reproduce the five command lines emitted by scripts/iso."""
+def config_bytes(cpu, profile, volume):
+    """Reproduce the stand-alone GRUB commands for this exact live volume."""
     require(cpu in ("amd64", "arm64") and profile in ("core", "desktop"), "Unknown live image")
+    require(re.fullmatch("BLASTO_LIVE_[A-F0-9]{20}", volume), "Invalid live volume ID")
     port = "ttyS0" if cpu == "amd64" else "ttyAMA0"
-    return (b"search --no-floppy --file --set=root /blasto/system.squashfs\n"
-            + f'echo "Starting Blasto OS {profile} ({cpu}) in a temporary session"\n'.encode("ascii")
-            + f"linux /blasto/vmlinuz console=tty0 console={port},115200 systemd.gpt_auto=0\n".encode("ascii")
-            + b"initrd /blasto/initrd\nboot\n")
+    return (f"if search --no-floppy --label --set=root {volume}; then\n"
+            f'echo "Starting Blasto OS {profile} ({cpu}) in a temporary session"\n'
+            f"linux /blasto/vmlinuz console=tty0 console={port},115200 systemd.gpt_auto=0 blasto.volume={volume}\n"
+            "initrd /blasto/initrd\nboot\nfi\n"
+            'echo "Cannot start this Blasto OS image. Check your boot media."\n').encode("ascii")
 
 
-def rebuild(archive, cpu, profile, package, digest):
+def rebuild(archive, cpu, profile, package, digest, volume):
     platform = {"amd64": "x86_64-efi", "arm64": "arm64-efi"}[cpu]
     name = preview.EFI[cpu][0]
     require(profile in ("core", "desktop") and package.arch == cpu and
             package.name == f"grub-efi-{cpu}-bin", "Expected the matching Debian GRUB package")
-    config = config_bytes(cpu, profile)
+    config = config_bytes(cpu, profile, volume)
     version = re.fullmatch(rb"grub-mkstandalone \(GRUB\) ([0-9][a-zA-Z0-9.+:~_-]*)\n",
                            inv.capture("grub-mkstandalone", "--version"))
     require(version, "Cannot identify the GRUB builder")

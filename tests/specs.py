@@ -111,6 +111,7 @@ import hyperv_dvd_fixture
 import preview_host_fixture
 import preview_transfer_fixture
 import secure_live_fixture
+import live_volume_fixture
 import secure_stage_fixture
 import secure_install_fixture
 import removable_fixture
@@ -587,7 +588,7 @@ RUNNERS = {
         "scenario": span("ethernet-case", 20),
     }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
     "live-scsi": ("os.live.scsi.v1", {
-        "scenario": span("early-scsi-case", 35),
+        "scenario": span("early-scsi-case", 45),
     }, span("early-scsi-result", 1), lambda run, v: run("early-scsi", v["scenario"])),
     "vm-controllers": ("os.vm.controllers.v1", {
         "scenario": span("controller-case", 32),
@@ -754,6 +755,9 @@ RUNNERS = {
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
+    "live-volume-id": ("os.live.volume-id.v1", {
+        "scenario": span("live-volume-case", 57),
+    }, span("live-volume-match", 1), lambda run, v: run("live-volume", v["scenario"])),
     "live-signed-media": ("os.live.signed-media.v1", {
         "scenario": span("efi-media-case", 32),
     }, span("efi-media-result", 1), lambda run, v: run("efi-media", v["scenario"])),
@@ -1114,6 +1118,8 @@ def measure(path, target, *, launches=None):
             return kvm_fixture.timeout(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
+        if tool == "live-volume":
+            return live_volume_fixture.measure(target, *args)
         if tool == "efi-media":
             return secure_live_fixture.inputs(target, *args)
         if tool == "secure-live":

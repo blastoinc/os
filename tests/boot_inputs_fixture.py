@@ -153,7 +153,7 @@ def run(root, cpu, case, *, loader=None, installer=None, dual=False):
         if loader is None:
             assert expected_loader is None
         else:
-            loader.compare(expected_loader)
+            loader.compare(expected_loader(loader.volume))
         assert arch == cpu and edition == profile and copy != fixture
         put(scratch / "media/vmlinuz", KERNEL)
         put(scratch / "media/initrd", initrd)

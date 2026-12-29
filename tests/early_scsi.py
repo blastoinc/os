@@ -2,6 +2,7 @@
 import argparse
 import io
 import os
+import re
 from pathlib import Path
 import runpy
 import subprocess
@@ -17,6 +18,19 @@ MODELS = ("sas1068", "scsi895a")
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def volume_id(iso):
+    # Direct kernel loading bypasses GRUB. Pass the selected disc's primary
+    # volume ID exactly as the bootloader would, without stripping padding.
+    with iso.open("rb") as stream:
+        stream.seek(16 * 2048)
+        descriptor = stream.read(2048)
+    require(len(descriptor) == 2048 and descriptor[:7] == b"\x01CD001\x01",
+            "Missing ISO primary volume descriptor")
+    label = descriptor[40:72]
+    require(re.fullmatch(rb"BLASTO_LIVE_[A-F0-9]{20}", label), "Invalid test volume ID")
+    return label.decode("ascii")
 
 
 def command(arch, model, iso, folder, share):
@@ -35,7 +49,7 @@ def command(arch, model, iso, folder, share):
     if arch == "amd64":
         args += ["-bios", str(share / "seabios/bios-256k.bin")]
     args += ["-kernel", str(kernel), "-initrd", str(initrd),
-             "-append", f"console=tty0 console={console},115200 systemd.gpt_auto=0"]
+             "-append", f"console=tty0 console={console},115200 systemd.gpt_auto=0 blasto.volume={volume_id(iso)}"]
     controller = "lsi53c895a,id=optical"
     device = "scsi-cd,bus=optical.0,drive=cd,bootindex=1"
     if model == "sas1068":

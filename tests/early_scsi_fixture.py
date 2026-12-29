@@ -66,6 +66,13 @@ def launch(root, arch, case):
     kernel, initrd = root / "vmlinuz", root / "initrd"
     for path in (iso, kernel, initrd):
         path.write_bytes(b"fixture")
+    volume = b"BLASTO_LIVE_" + (b"0F" if case == 36 else b"AB") * 10
+    label = {37: b"BLASTO_LIVE".ljust(32), 38: b"OTHER" + volume[5:],
+             39: volume.lower(), 40: volume[:25] + b" init=x"}.get(case, volume)
+    header = {42: b"\x02CD001\x01", 43: b"\x01CD000\x01", 44: b"\x01CD001\x02"}.get(case, b"\x01CD001\x01")
+    descriptor = (header.ljust(40, b" ") + label).ljust(2048, b"\0")
+    prefix = bytes((17 if case == 45 else 16) * 2048)
+    iso.write_bytes(prefix + (descriptor[:-1] if case == 41 else descriptor))
     if case in (13, 14, 15):
         (iso, kernel, initrd)[case - 13].unlink()
     if case in (16, 17, 18):
@@ -81,7 +88,10 @@ def launch(root, arch, case):
     assert args[0] == "qemu-system-" + cpu and args[args.index("-machine") + 1] == board
     assert args[args.index("-nic") + 1] == "none" and "-netdev" not in args
     assert args[args.index("-kernel") + 1] == str(kernel) and args[args.index("-initrd") + 1] == str(initrd)
-    assert "console=" + port + ",115200" in args[args.index("-append") + 1]
+    assert args.count("-append") == 1
+    assert args[args.index("-append") + 1].split() == [
+        "console=tty0", "console=" + port + ",115200", "systemd.gpt_auto=0", "blasto.volume=" + volume.decode("ascii"),
+    ]
     assert args.count("-drive") == 1 and args.count("-device") == 2
     assert args[-3] == "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + str(iso).replace(",", ",,")
     assert args[-1].startswith("scsi-cd,bus=optical.0,drive=cd,bootindex=1")
@@ -93,7 +103,7 @@ def launch(root, arch, case):
 
 def measure(arch, case):
     try:
-        if case <= 22:
+        if case <= 22 or 36 <= case <= 45:
             with TemporaryDirectory() as work:
                 root = Path(work).resolve()
                 return assemble(root, case) if case < 9 else launch(root, arch, case)

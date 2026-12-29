@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.install.enrolled-media.v1",
-  "revision": 1,
-  "purpose": "Build and verify an independent EFI supplement for a freshly checked installer without modifying its live payload.",
+  "revision": 2,
+  "purpose": "Build and verify the test EFI supplement while keeping the selected live volume and original payload.",
   "inputs": {
     "scenario": {"min":0,"max":42,"unit":"efi-archive-case"}
   },
