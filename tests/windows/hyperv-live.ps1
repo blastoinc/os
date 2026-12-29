@@ -1,8 +1,8 @@
-# Only the manually selected, diskless trial on the hosted Windows runner.
+# Installation requires the local Windows build job and an explicit choice.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-function Test-CoreLive([string] $Root, [string] $Image) {
+function Test-CoreVM([string] $Root, [string] $Image) {
     $name = 'blasto-core-' + [guid]::NewGuid().ToString('N')
     $created = $null
     try {
@@ -17,6 +17,10 @@ function Test-CoreLive([string] $Root, [string] $Image) {
             throw 'Unexpected optical device on a new guest.'
         }
         if ($initial.Count) { $initial[0] | Remove-VMDvdDrive -Confirm:$false }
+        if ($choice -ceq 'core-install') {
+            Test-CoreInstall $created $Root $Image
+            return
+        }
         $dvd = Add-VMDvdDrive -VM $created -Path $Image -Passthru
         # Only this temporary guest uses unsigned development media.
         Set-VMFirmware -VM $created -EnableSecureBoot Off -FirstBootDevice $dvd
@@ -57,11 +61,12 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cne 'core-live' -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Core boot on this runner.'
     }
+    $choice = $env:BLASTO_WINDOWS_CHECK
     $stage = Join-Path $env:RUNNER_TEMP $env:BLASTO_LOCAL_FOLDER
     $report = Join-Path $stage 'checks.json'
 } else {
@@ -69,12 +74,13 @@ if ($env:GITHUB_JOB -cne 'recipient') {
         $null -ne $env:BLASTO_WINDOWS_CHECK) {
         throw 'Select the manual Core trial.'
     }
+    $choice = 'core-live'
     $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
     $report = Join-Path $stage 'sealed/checks.json'
 }
 $iso = Join-Path $stage 'blasto-core-amd64.iso'
 $note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-if ($note.trial -cne 'core-live' -or $note.run -cne $env:GITHUB_RUN_ID -or
+if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
     $note.attempt -cne $env:GITHUB_RUN_ATTEMPT -or $note.commit -cne $env:GITHUB_SHA -or
     $note.sha256 -cnotmatch '\A[a-f0-9]{64}\z' -or
     (Get-Item -LiteralPath $iso).Length -ne $note.size -or
@@ -82,14 +88,22 @@ if ($note.trial -cne 'core-live' -or $note.run -cne $env:GITHUB_RUN_ID -or
     throw 'The Core image does not match the selected run.'
 }
 $null = Get-VMHost -ErrorAction Stop
-$folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
-$null = New-Item -ItemType Directory -Path $folder
-try {
-    Test-CoreLive $folder $iso
-    if ((Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
-        throw 'The Core image changed.'
+if ($choice -ceq 'core-install') {
+    . (Join-Path $PSScriptRoot 'hyperv-install.ps1')
+}
+$count = if ($choice -ceq 'core-install') { 2 } else { 1 }
+foreach ($pass in 1..$count) {
+    $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path $folder
+    try {
+        Test-CoreVM $folder $iso
+        if ((Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
+            throw 'The Core image changed.'
+        }
+        Write-Output 'Verified the unchanged Core ISO.'
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force
     }
-    Write-Output 'Verified the unchanged Core ISO.'
-} finally {
-    Remove-Item -LiteralPath $folder -Recurse -Force
+    if (Test-Path -LiteralPath $folder) { throw 'Temporary guest cleanup failed.' }
+    if ($choice -ceq 'core-install') { Write-Output "Removed the temporary files for guest $pass." }
 }

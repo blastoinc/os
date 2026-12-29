@@ -58,6 +58,7 @@ def checksum_of_original():
 
 
 def handoff(n, base):
+    env = dict(ENV, BLASTO_WINDOWS_CHECK="core-install") if n == 37 else ENV
     calls = []
     active = [("other", Path("private"), 2)] if n == 19 else []
 
@@ -78,8 +79,8 @@ def handoff(n, base):
         assert args[1:] == ["status", "--porcelain"]
         return b"changed" if n == 21 else b""
 
-    def apply(folder):
-        assert folder == base and calls == ["copy"]
+    def apply(folder, trial):
+        assert trial == env["BLASTO_WINDOWS_CHECK"] and folder == base and calls == ["copy"]
         calls.append("boot")
         if n == 22:
             with boot.iso.open("r+b") as stream:
@@ -89,9 +90,9 @@ def handoff(n, base):
         if n == 24:
             raise ValueError("Guest failure")
 
-    boot = live.Boot(base, live.selection(ENV))
+    boot = live.Boot(base, live.selection(env))
     size = {7: COUNT - 1, 8: (640 << 20) + 1, 9: True, 10: COUNT + 1}.get(n, COUNT)
-    with patch.dict(os.environ, ENV, clear=True), patch.object(live, "copy", copy), \
+    with patch.dict(os.environ, env, clear=True), patch.object(live, "copy", copy), \
             patch.object(live, "power", apply), patch.object(live.host, "registered", return_value=active), \
             patch.object(subprocess, "check_output", git):
         if n == 14:
@@ -116,7 +117,7 @@ def handoff(n, base):
         try:
             boot.start()
         finally:
-            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24) else ["copy"])
+            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37) else ["copy"])
 
 
 def powershell(n, base):
@@ -134,14 +135,14 @@ def powershell(n, base):
     def run(args, **kw):
         assert args[:5] == ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File"]
         assert Path(args[-1]) == Path(__file__).parent / "windows" / "hyperv-live.ps1"
-        assert kw["capture_output"] and kw["stdin"] == subprocess.DEVNULL and kw["timeout"] == 900
+        assert kw["capture_output"] and kw["stdin"] == subprocess.DEVNULL and kw["timeout"] == 6600
         assert kw["env"]["BLASTO_LOCAL_FOLDER"] == base.name
         return subprocess.CompletedProcess(args, int(n == 36), data, b"private")
 
     trace = StringIO()
     with patch.object(subprocess, "run", run), redirect_stdout(trace):
         try:
-            live.power(base)
+            live.power(base, "core-live")
         finally:
             assert "private" not in trace.getvalue()
 
@@ -152,7 +153,7 @@ def measure(scenario):
             base = Path(folder).resolve()
             if scenario < 6:
                 extract(scenario, base)
-            elif scenario < 28:
+            elif scenario < 28 or scenario == 37:
                 handoff(scenario, base)
             else:
                 powershell(scenario, base)
