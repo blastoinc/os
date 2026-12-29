@@ -1,0 +1,128 @@
+"""Talk only to COM1 on the temporary Hyper-V guest. Never emit console text."""
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hyperv_exchange import context, MEDIA, require
+
+MAX_LOG = 2 * 1024**2
+NAME = re.compile(r"blasto-core-[0-9a-f]{32}")
+TOKEN = re.compile(rb"[0-9a-f]{32}")
+PLATFORM = (b'test "$(systemd-detect-virt --vm)" = microsoft && test -d /sys/firmware/efi && '
+            b'test "$(dpkg --print-architecture)" = amd64 && test "$(tty)" = /dev/ttyS0 && '
+            b'test "$(ls /sys/class/net)" = lo && test "$(id -un)" = blasto && '
+            b'grep -qx IMAGE_ID=blasto-os /etc/os-release')
+OPTICAL = (b'test -b /dev/sr0 && test "$(cat /sys/class/block/sr0/ro)" = 1 && '
+           b'test "$(findmnt -nro SOURCE,FSTYPE -M /run/live/media)" = "/dev/sr0 iso9660" && '
+           b'test "$(findmnt -nro FSTYPE -M /)" = overlay && '
+           b'p=$(readlink -f /sys/class/block/sr0/device) && h=${p%/target*} && '
+           b'test "$(readlink -f "$h/../driver")" = /sys/bus/vmbus/drivers/hv_storvsc && '
+           b'test "$(cat /sys/class/scsi_host/${h##*/}/proc_name)" = storvsc_host')
+DISKLESS = (b'devices=$(lsblk -dnro TYPE) && grep -qx rom <<<"$devices" && '
+            b'! grep -qx disk <<<"$devices"')
+LIVE = (b'test "$(cat /usr/lib/blasto-live/target-kind)" = blank && test -x /usr/bin/blasto-install && '
+        b'test -x /usr/bin/blasto-guest && test ! -e /usr/bin/blasto-installer && '
+        b'audit=$(dpkg --audit) && test -z "$audit" && '
+        b'blasto-status | grep -Fxq "Current sample | live session, installed disk use unavailable"')
+
+
+class Console:
+    def __init__(self, stream, nonce):
+        require(TOKEN.fullmatch(nonce), "Bad test identity.")
+        self.stream = stream
+        self.nonce = nonce
+        self.buffer = b""
+        self.total = 0
+        self.phase = 'login'
+
+    def send(self, line):
+        require(len(line) <= 2048 and re.fullmatch(rb"[ -~]*", line), "Invalid command.")
+        data = line + b"\n"
+        while data:
+            n = self.stream.write(data)
+            require(n is not None and 0 < n <= len(data), "Short write.")
+            data = data[n:]
+        self.stream.flush()
+
+    def expect(self, pattern):
+        # A separate supervising process bounds the whole session, including
+        # a blocked named-pipe read. Consume the transcript strictly in order.
+        while True:
+            result = re.search(pattern, self.buffer)
+            failure = re.search(rb"HV_FAILURE|Kernel panic|UEFI Interactive Shell", self.buffer)
+            if failure and (result is None or failure.start() <= result.start()):
+                raise ValueError("Guest check failed.")
+            if result:
+                self.buffer = self.buffer[result.end():]
+                return result
+            chunk = self.stream.read(4096)
+            require(chunk, "Guest disconnected.")
+            self.total += len(chunk)
+            require(self.total <= MAX_LOG, "Unexpected output size.")
+            self.buffer += chunk
+            if len(self.buffer) > 65536:
+                self.buffer = self.buffer[-65536:]
+
+    def check(self, label, command):
+        # The response never occurs in the echoed command.
+        require(re.fullmatch(rb"[A-Z]+", label), "Invalid stage name.")
+        self.phase = label.decode("ascii")
+        self.send(b"if " + command + b"; then printf '\\nHV_%s_%s\\n' " + label + b" " + self.nonce +
+                  b"; else printf '\\nHV_%s\\n' FAILURE; fi")
+        self.expect(rb"(?:^|[\r\n])HV_" + label + b"_" + self.nonce + rb"\r?\n")
+
+    def ready(self):
+        self.expect(rb"(?:^|[\r\n])BLASTO_CONSOLE_READY\r?\n")
+        self.check(b"SILENT", b"stty -echo && export TERM=dumb")
+
+
+def probe(console):
+    console.ready()
+    console.check(b"PLATFORM", PLATFORM)
+    console.check(b"OPTICAL", OPTICAL)
+    console.check(b"DISKLESS", DISKLESS)
+    console.check(b"LIVE", LIVE)
+
+
+def connect(name):
+    require(NAME.fullmatch(name), "Unexpected guest name.")
+    limit = time.monotonic() + 25
+    while time.monotonic() < limit:
+        try:
+            return open(r"\\.\pipe" + "\\" + name, "r+b", buffering=0)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (2, 231) and exc.errno not in (2, 16):
+                raise
+            time.sleep(0.25)
+    raise ValueError("No serial connection.")
+
+
+def run(args):
+    trial = context(os.environ, "Windows", "open")
+    require(os.name == "nt" and trial["trial"] == MEDIA and os.environ.get("GITHUB_JOB") == "recipient"
+            and len(args) == 2 and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
+            "Use the manual Windows job.")
+    action, name = args
+    if action == "worker":
+        with connect(name) as stream:
+            session = Console(stream, secrets.token_hex(16).encode())
+            try:
+                probe(session)
+            except (OSError, ValueError):
+                sys.exit("Stopped during the " + session.phase + " check.")
+    else:
+        subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "worker", name],
+                       stdin=subprocess.DEVNULL, timeout=300, check=True)
+        print("Verified the live Core console, UEFI, Hyper-V optical driver and diskless guest.")
+
+
+if __name__ == "__main__":
+    try:
+        run(sys.argv[1:])
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit("Core console check failed. " + type(exc).__name__)
