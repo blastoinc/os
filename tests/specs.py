@@ -17,6 +17,7 @@ import live_cpu_fixture
 import firmware_fixture
 import cypress_fixture
 import brcm_board_fixture
+import firmware_aliases_fixture
 import guest_display_fixture
 import guest_physical_fixture
 import guest_pvscsi_fixture
@@ -524,6 +525,9 @@ RUNNERS = {
     "hardware-ath9k": ("os.hardware.ath9k.v1", {
         "scenario": span("ath9k-case", 24),
     }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
+    "hardware-aliases": ("os.hardware.aliases.v1", {
+        "scenario": span("firmware-alias-case", 63),
+    }, span("firmware-action", 5), lambda run, v: run("firmware-alias", v["scenario"])),
     "hardware-brcm-board": ("os.hardware.brcm-board.v1", {
         "scenario": span("brcm-board-case", 47),
     }, span("firmware-action", 5), lambda run, v: run("brcm-board", v["scenario"])),
@@ -842,6 +846,9 @@ def measure(path, target, *, launches=None):
             return desktop_poweroff_fixture.measure(*args)
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
+        if tool == "firmware-alias":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return firmware_aliases_fixture.measure(target, policy, *args)
         if tool == "brcm-board":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return brcm_board_fixture.measure(target, policy, *args)

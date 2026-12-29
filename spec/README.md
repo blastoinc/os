@@ -42,6 +42,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows ARM64 job](windows-arm-dispatch.blastospec) | Select the Windows 11 ARM64 setup test | Manual workflow, checkout and CPU |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
 | [Atheros USB firmware](hardware-ath9k.blastospec) | Check two firmware names against Debian main | Candidate, prepared folder or offline check |
+| [Wireless firmware links](hardware-aliases.blastospec) | Check exact WCN6855 and Broadcom aliases | Signed fixtures for both packages and the native policy |
 | [Broadcom board files](hardware-brcm-board.blastospec) | Check board names with spaces and two same-directory links | Signed test archives and the native firmware policy |
 | [Broadcom and Cypress firmware](hardware-cypress.blastospec) | Match both names to the same authenticated package | Prepared folder, offline verification or refusal |
 | [Wi-Fi firmware](hardware-firmware.blastospec) | Select one package for a named firmware file | Signed catalog lookup, optional download and offline checks |
@@ -289,6 +290,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Wi-Fi firmware
 
 [os.hardware.firmware.v1](hardware-firmware.blastospec) revision 3 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+
+[os.hardware.aliases.v1](hardware-aliases.blastospec) checks [39 recorded links](../evidence/drivers/firmware-aliases.csv) using the [firmware fixture](../tests/firmware_aliases_fixture.py). Cases 0–38 use the recorded requests. The rest exercise ordinary files, changed links, owner and archive checks and the `ath11k-pair` decision in [Blasto](../src/firmware-action.blasto). Result 0 means refusal, 4 means save and 5 means verified. The package must match the pair even after the initial lookup.
 
 [os.hardware.brcm-board.v1](hardware-brcm-board.blastospec) uses the [board table](../evidence/drivers/broadcom-boards.csv) with [signed fixtures](../tests/brcm_board_fixture.py). The collector accepts only the listed requests with spaces. The `board-request` decision requires a single `firmware-brcm80211` owner before any package download. Seven files must be regular. The two known links use `brcm-pair` after checking the sibling file, link text and both index entries. Results 0 through 5 mean refusal, description, download, local check, saved folder and successful verification. The [Debian package checks](../docs/WIFI-FIRMWARE.md#broadcom-board-names-with-spaces) are separate from device qualification.
 

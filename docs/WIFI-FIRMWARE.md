@@ -2,7 +2,7 @@
 
 `blasto-firmware` can find a file by its exact name, prepare one Debian firmware package on a connected Linux computer and recheck the copy offline. It never installs software, changes APT sources, starts a radio scan or writes a system disk image.
 
-Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#atheros-usb-adapters) need 0.6.2-1 or newer. [Broadcom links](#broadcom-and-cypress-files) need 0.6.3-1 or newer. The [board names with spaces](#broadcom-board-names-with-spaces) need 0.6.5-1 or newer on both computers. Check the installed version with `dpkg-query -W blasto-hw`. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The [0.6.4-1 ZIPs](PREVIEW-064.md) lack the board names with spaces. The earlier 0.5.0-1 builds lack this command.
+Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#atheros-usb-adapters) need 0.6.2-1 or newer. [Broadcom links](#broadcom-and-cypress-files) need 0.6.3-1 or newer. The [board names with spaces](#broadcom-board-names-with-spaces) need 0.6.5-1 or newer on both computers. The [39 additional aliases](#qualcomm-and-broadcom-firmware-aliases) need 0.6.6-1 or newer. Check the installed version with `dpkg-query -W blasto-hw`. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The [0.6.4-1 ZIPs](PREVIEW-064.md) lack the board names with spaces. The earlier 0.5.0-1 builds lack this command.
 
 ## Check the connection first
 
@@ -109,8 +109,32 @@ Debian provides seven names as ordinary files. The Raspberry Pi 4 Model B and Co
 
 On December 28, 2026 UTC, we prepared one folder per CPU using Debian's signed Trixie indexes and `firmware-brcm80211` version `20250410-2`. The package SHA-256 was `266cc703e2299f5253fd1ff9a1fd625d85a2c8e5a88b1a65fcc190ac384ce3d7`. Each offline check accepted all nine board names and the common file. It refused altered spelling, an index for the other CPU and a changed package. The build host ran the x86-64 policy directly and the ARM64 policy under QEMU. These checks leave physical Wi-Fi and board startup unverified.
 
+## Qualcomm and Broadcom firmware aliases
+
+A driver can list a pattern such as `ath11k/WCN6855/hw2.1/*`. Wait for an exact name in the device's messages. The checker refuses wildcards. With `blasto-hw` 0.6.6-1 or newer on both computers, use the request column of the [39 verified aliases](../evidence/drivers/firmware-aliases.csv). Keep the requested path even when the target column mentions a different revision.
+
+For example, if a WCN6855 on an x86-64 machine requests `ath11k/WCN6855/hw2.1/board-2.bin`, prepare the folder on a connected Linux computer.
+
+```sh
+blasto-firmware amd64 ath11k/WCN6855/hw2.1/board-2.bin --prepare wcn-kit
+```
+
+Transfer the entire folder and verify the same request on the offline machine.
+
+```sh
+blasto-firmware amd64 ath11k/WCN6855/hw2.1/board-2.bin --verify wcn-kit
+```
+
+Debian's `firmware-atheros` includes four WCN6855 links from `hw2.1` to files in `hw2.0`. Its `firmware-brcm80211` includes 35 more names for eight board files, including Raspberry Pi 5 and Pinebook Pro configurations. Each link must match the recorded text exactly. The signed index must assign the request and its target to the same package exactly once. The checker reads the target's archive record directly. It rejects a missing, empty, repeated or linked target. An ordinary nonempty file at one of these 39 requested names still follows the regular file checks.
+
+### What we tested
+
+We compared the [11 driver patterns](../evidence/drivers/wireless-declarations.csv) with Debian 13's signed file list. Of 82 matching entries in these [two packages](../evidence/drivers/wireless-packages.csv), 40 were regular firmware or board files, one was a `.notice` file and 41 were links. Two of the links already appear in the [board names with spaces](#broadcom-board-names-with-spaces).
+
+The 0.6.5-1 tools verified all 12 distinct targets individually but refused the 39 additional links. With the same Debian `20250410-2` inputs, the 0.6.6-1 tools verified every listed pair and all 12 separate targets offline. They refused all 11 patterns, wrong-CPU indexes and changed packages. The build host ran the amd64 policy directly and the ARM64 policy under QEMU. These tests checked metadata without installing firmware. They do not establish board boot support, adapter detection or connectivity.
+
 ## What the check covers
 
 The [reader](../scripts/blasto-firmware) uses Debian's local archive keyring and `sqv` to authenticate the Trixie release. It checks the release identity, date and any stated expiry, then verifies the size and SHA-256 of each required index. The selected architecture index must list the package as architecture `all`. [Blasto](../src/firmware-action.blasto) requires one supported package and an explicit preparation request before allowing a package download. Verification checks the package size and digest, the requested file and a nonempty regular copyright notice.
 
-In addition to the two Atheros USB files in `main`, the checker supports `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. The checker refuses other packages, ambiguous entries and every firmware link outside the 19 Broadcom and Cypress pairs and the two Raspberry Pi board links. A direct regular file needs no link or companion. Some board names with special characters are unsupported. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
+In addition to the two Atheros USB files in `main`, the checker supports `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. The checker refuses other packages, ambiguous entries and every firmware link outside the 19 Broadcom and Cypress pairs, the two Raspberry Pi board links and the 39 additional aliases. A direct regular file needs no link or companion. Some board names with special characters are unsupported. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
