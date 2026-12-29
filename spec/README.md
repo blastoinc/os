@@ -362,7 +362,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.build.hyperv-probe.v1](build-hyperv-probe.blastospec) checks the two unprivileged Linux tools and the Windows diagnostic filter. The [fixture](../tests/hyperv_local_fixture.py) simulates a failure of either tool or both. A 1 means the checks passed or the diagnostic was accepted, depending on the case. A 0 means a failed check or an omitted diagnostic.
 
-[os.live.hyperv-progress.v1](live-hyperv-progress.blastospec) checks [Hyper-V installation diagnostics](../docs/VM-TRIALS.md#if-the-installation-test-stops). Its [fixture](../tests/hyperv_progress_fixture.py) tests bounded writes, fixed progress labels and separation of diagnostics from the required results. A 1 accepts the scenario and a 0 rejects it. Use the manual Windows run to test real serial timing.
+[os.live.hyperv-progress.v1](live-hyperv-progress.blastospec) checks [Hyper-V installation diagnostics](../docs/VM-TRIALS.md#if-the-installation-test-stops). Its [fixture](../tests/hyperv_progress_fixture.py) tests shell startup, bounded writes, fixed progress labels and separation of diagnostics from the required results. A 1 accepts the scenario and a 0 rejects it. Use the manual Windows run to test real serial timing.
 
 [os.live.hyperv-install.v1](live-hyperv-install.blastospec) checks the [Windows Core installation test](../docs/VM-TRIALS.md#install-and-recover-core-on-hyper-v). Its [fixture](../tests/hyperv_install_fixture.py) measures the serial protocol, activation, storage checks and final replies with synthetic data. A 1 accepts the scenario and a 0 rejects it. Run the separate manual job to test actual Hyper-V installations.
 

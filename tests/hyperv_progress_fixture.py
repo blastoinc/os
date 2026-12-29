@@ -126,7 +126,7 @@ def sessions(n):
     for step in PHASES:
         group = [entry.split()[2] for entry in status.getvalue().splitlines() if entry.split()[1] == step]
         assert group[0] == "connect" and group[-1] == "ack" and group.count("serial") == 1
-        assert all(label in group for label in ("SILENT", "PLATFORM", "DISK", "DRIVER", "SYNC"))
+        assert all(label in group for label in ("prompt", "SILENT", "quiet-reply", "PLATFORM", "DISK", "DRIVER", "SYNC"))
     if n == 52:
         for step in ("target", "instructions", "confirmation", "checkpoint", "finish"):
             assert "BLASTO_STEP install " + step in status.getvalue().splitlines()
@@ -187,8 +187,62 @@ def host(n):
         assert lines == [expected]
 
 
+def startup(n):
+    banner = b"BLASTO_CONSOLE_READY\r\n"
+    prompt = b"blasto@blasto:~$ "
+    terminal = b"\x1b[?2004h" + prompt
+    expected = {58: "prompt", 59: "prompt", 60: "prompt", 61: "prompt",
+                62: "SILENT", 63: "quiet-reply"}
+    delayed = {56: prompt, 57: terminal, 58: b"", 59: b"guest@blasto:~$ ",
+               60: b"blasto@blasto:~# ", 61: b"HV_FAILURE\r\n" + terminal}.get(n, prompt)
+    remaining = bytearray(banner + delayed)
+    status, sent = StringIO(), bytearray()
+    flushed = False
+
+    class Stream:
+        def read(self, size):
+            limit = min(size, 1 if n == 57 else len(banner))
+            part = bytes(remaining[:limit])
+            del remaining[:limit]
+            return part
+
+        def write(self, chunk):
+            assert not remaining and n not in (58, 59, 60, 61)
+            assert status.getvalue().endswith("BLASTO_STEP install SILENT\n")
+            if n == 62:
+                return 0
+            assert 0 < len(chunk) <= 8
+            sent.extend(chunk)
+            return len(chunk)
+
+        def flush(self):
+            nonlocal flushed
+            assert not flushed and sent.count(b"\n") == 1 and sent.endswith(b"\n")
+            assert b"stty -echo && export TERM=dumb" in sent and TOKEN in sent
+            flushed = True
+            remaining.extend(b"\r\nHV_SILENT_" + (b"a" * 32 if n == 63 else TOKEN) + b"\r\n")
+
+    session = setup.InstallConsole(setup.SerialPort(Stream(), "install", status), TOKEN)
+    session.phase = "ready"
+    with patch.object(setup.time, "sleep") as pauses:
+        try:
+            session.ready()
+        finally:
+            raw = status.getvalue().encode()
+            assert TOKEN not in raw and b"blasto@" not in raw
+            assert setup.failure_hint(raw) == "Last installation step install " + expected.get(n, "quiet-reply")
+            if n in (58, 59, 60, 61, 62):
+                assert not sent and not flushed
+    assert n in (56, 57) and flushed and not remaining
+    assert pauses.call_count == (len(sent) + 7) // 8
+    assert all(0.02 <= args[0] < 0.1 for args, _ in pauses.call_args_list)
+
+
 def measure(scenario):
     try:
+        if 56 <= scenario <= 63:
+            startup(scenario)
+            return 1
         if scenario <= 18:
             return hint(scenario)
         if scenario <= 29:

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-progress.v1",
-  "revision": 1,
-  "purpose": "Pace installation commands and report only a recognized last step when a hosted Hyper-V install fails.",
+  "revision": 2,
+  "purpose": "Wait for the shell, pace installation commands and report only a recognized last step when a hosted Hyper-V install fails.",
   "inputs": {
-    "scenario": {"min":0,"max":55,"unit":"hyperv-progress-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-progress-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-progress-result"},
   "examples": [
@@ -63,6 +63,14 @@
     {"id":"buffered-all","rule":"Report every required check and confirm all five phases on full reads.","inputs":{"scenario":52},"expected":1},
     {"id":"first-write","rule":"Report the new check before the first write can fail.","inputs":{"scenario":53},"expected":0},
     {"id":"already-read","rule":"Label a prompt that is already in memory without reading or writing.","inputs":{"scenario":54},"expected":1},
-    {"id":"first-read","rule":"Keep the active check as the last label if the first bytes signal failure.","inputs":{"scenario":55},"expected":0}
+    {"id":"first-read","rule":"Keep the active check as the last label if the first bytes signal failure.","inputs":{"scenario":55},"expected":0},
+    {"id":"plain-shell","rule":"Wait for the initial Bash prompt before sending a command and allow the port to drain between bursts.","inputs":{"scenario":56},"expected":1},
+    {"id":"split-shell","rule":"Handle the bracketed paste sequence and a prompt delivered one byte at a time.","inputs":{"scenario":57},"expected":1},
+    {"id":"banner-only","rule":"Do not type after the login banner alone.","inputs":{"scenario":58},"expected":0},
+    {"id":"different-account","rule":"Refuse the prompt of a different account without sending a command.","inputs":{"scenario":59},"expected":0},
+    {"id":"admin-shell","rule":"Refuse a root prompt even with the expected user label.","inputs":{"scenario":60},"expected":0},
+    {"id":"failed-prompt","rule":"Do not send input if an error arrived before the prompt.","inputs":{"scenario":61},"expected":0},
+    {"id":"quiet-send","rule":"Identify a write failure while asking the guest to turn off echo.","inputs":{"scenario":62},"expected":0},
+    {"id":"quiet-nonce","rule":"Identify an invalid response after sending the first command.","inputs":{"scenario":63},"expected":0}
   ]
 }
