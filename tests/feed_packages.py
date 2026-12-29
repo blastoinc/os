@@ -26,10 +26,24 @@ Description: Blasto OS integration test. No real service installer.
     cli.parent.mkdir(parents=True)
     cli.write_text("""#!/bin/sh
 set -eu
-[ "$(id -u)" -ne 0 ] && [ "$#" = 1 ] && [ "$1" = install ] || exit 2
+[ "$(id -u)" -ne 0 ] && [ "$#" = 1 ] || exit 2
+result="$HOME/.blasto-test-result"
+if [ "$1" = show ]; then
+    [ ! -t 0 ] && [ ! -t 1 ] && [ ! -t 2 ] || exit 2
+    echo BLASTO_FIXTURE_PRIVATE
+    echo BLASTO_FIXTURE_DIAGNOSTIC >&2
+    [ -d "$result" ] || exit 1
+    exit 0
+fi
+[ "$1" = install ] || exit 2
 echo BLASTO_TEST_STACK_PROMPT
 read -r reply
+if [ "$reply" = signup-only ]; then
+    echo BLASTO_TEST_HANDOFF
+    exit 0
+fi
 [ "$reply" = fixture-only ] || exit 1
+mkdir "$result"
 echo BLASTO_TEST_STACK_OK
 """)
     for path in (source, *source.rglob("*")):

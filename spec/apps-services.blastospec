@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.apps.services.v1",
-  "revision": 2,
-  "purpose": "Ask the owner separately before starting Stack Installer and defer the selected clients until it succeeds.",
+  "revision": 3,
+  "purpose": "Ask the owner separately before starting Stack Installer and require a saved installation result before downloading clients.",
   "inputs": {
     "scenario": {"min":0,"max":51,"unit":"services-case"}
   },
@@ -15,7 +15,7 @@
     {"id":"installer-cancel","rule":"A cancellation in the upstream installer cannot start downloads.","inputs":{"scenario":4},"expected":2},
     {"id":"installer-error","rule":"Preserve a service failure without a completion record.","inputs":{"scenario":5},"expected":2},
     {"id":"installer-interrupted","rule":"Stopping Stack Installer leaves clients pending.","inputs":{"scenario":6},"expected":2},
-    {"id":"one","rule":"Fetch Vibe only after the service command succeeds.","inputs":{"scenario":7},"expected":3},
+    {"id":"one","rule":"Fetch Vibe only after service setup succeeds and a saved result is confirmed.","inputs":{"scenario":7},"expected":3},
     {"id":"many","rule":"Two apps share one interactive setup.","inputs":{"scenario":8},"expected":3},
     {"id":"core-only","rule":"Core by itself has no client downloads.","inputs":{"scenario":9},"expected":3},
     {"id":"all","rule":"Install only the chosen five clients after success.","inputs":{"scenario":10},"expected":3},
