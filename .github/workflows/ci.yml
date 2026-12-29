@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       preview_hosts:
-        description: Add small ZIP transfer checks on macOS and Windows with amd64 and simulate. Use a review branch to skip guest boots.
+        description: Check ZIP transfer and VM prerequisites on macOS and Windows with amd64 and simulate. Use a review branch to skip guest boots.
         required: false
         type: choice
         default: skip
@@ -43,12 +43,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: /tests/preview_transfer.py
+          sparse-checkout: |
+            /tests/preview_transfer.py
+            /tests/preview_host.py
           sparse-checkout-cone-mode: false
       - name: Verify ZIP extraction and checksums on the native host
         env:
           TRANSFER: ${{ needs.check.outputs[matrix.sample] }}
         run: ${{ matrix.python }} -IB tests/preview_transfer.py "${{ matrix.host }}"
+      - name: Observe local VM prerequisites without starting a guest
+        run: ${{ matrix.python }} -IB tests/preview_host.py --observe "${{ matrix.host }}"
 
   arm64-kvm-hosts:
     # A separate manual selection. Check each hosted runner even if another lacks KVM.

@@ -94,7 +94,9 @@ The [transfer test](tests/preview_transfer.py) uses the standard [Linux ZIP writ
 | Intel macOS | amd64 Core and Desktop | `ditto`, `shasum` |
 | x86-64 Windows Server | amd64 Core and Desktop | `Expand-Archive`, `Get-FileHash` |
 
-Each host checks the ZIP digest, extracts into a temporary path with spaces, compares the directory tree and contents, and checks the media digest. The host must detect a changed media file and a shortened ZIP. These checks test the file transfer tools only. Still verify the actual ZIP and ISO from your own build and record [VM installation and recovery](docs/VM-TRIALS.md) on the intended product.
+Each host checks the ZIP digest, extracts into a temporary path with spaces, compares the directory tree and contents, and checks the media digest. The host must detect a changed media file and a shortened ZIP. A separate step [checks local VM prerequisites](docs/VM-TRIALS.md#check-the-host-before-moving-the-iso). It reports both products for the runner OS without starting a guest. A missing app is an observation. A mismatched host OS or CPU fails this step.
+
+Still verify the actual ZIP and ISO from your own build and record [VM installation and recovery](docs/VM-TRIALS.md) on the intended product.
 
 ## Make a private VM test folder
 

@@ -30,16 +30,20 @@ def route(event, ref, cpu, mode, selection):
     check = doc["jobs"]["check"]
     job = doc["jobs"]["preview-hosts"]
     producer, = [s for s in check["steps"] if s.get("id") == "transfer"]
-    checkout, test = job["steps"]
+    checkout, test, observe = job["steps"]
     require(job["needs"] == "check" and job["runs-on"] == "${{ matrix.host }}" and
             doc["permissions"] == {"contents": "read"} and "permissions" not in job and
             job["strategy"]["fail-fast"] == "false", "Unexpected preview permissions or job setup")
     matrix = job["strategy"]["matrix"]
     expected = [{"host": host, "sample": "preview_" + arch, "python": exe} for host, arch, exe in HOSTS]
     require(matrix == {"include": expected}, "Expected two Mac hosts and one Windows host")
+    scripts = "/tests/preview_transfer.py\n/tests/preview_host.py\n"
     require(checkout["uses"] == doc["jobs"]["windows-setup"]["steps"][0]["uses"] and
-            checkout["with"] == {"persist-credentials": "false", "sparse-checkout": "/tests/preview_transfer.py",
-                                 "sparse-checkout-cone-mode": "false"}, "Only the receiver belongs on the host")
+            checkout["with"] == {"persist-credentials": "false", "sparse-checkout": scripts,
+                                 "sparse-checkout-cone-mode": "false"}, "Only the two check scripts belong on the host")
+    require(observe == {"name": "Observe local VM prerequisites without starting a guest",
+                        "run": '${{ matrix.python }} -IB tests/preview_host.py --observe "${{ matrix.host }}"'} and
+            enabled(observe, context), "Unexpected host check command or inputs")
     require(producer["run"] == "python3 -IB tests/preview_transfer.py build" and
             test["run"] == '${{ matrix.python }} -IB tests/preview_transfer.py "${{ matrix.host }}"' and
             test["env"] == {"TRANSFER": "${{ needs.check.outputs[matrix.sample] }}"},

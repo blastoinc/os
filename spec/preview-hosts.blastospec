@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.preview-hosts.v1",
-  "revision": 1,
-  "purpose": "Count the native host checks selected by the test workflow. Only an explicit transfer request can select them.",
+  "revision": 2,
+  "purpose": "Count hosts selected for ZIP transfer and local VM prerequisite checks. Both checks require the same explicit request.",
   "inputs": {
     "event": {"min":0,"max":2,"unit":"transfer-event"},
     "ref": {"min":0,"max":3,"unit":"transfer-ref"},
