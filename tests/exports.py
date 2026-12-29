@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import tempfile
 
+import export_boot
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -42,14 +44,23 @@ def attempt(root, target, scenario, fmt):
         shutil.copy2(ROOT / "scripts" / name, scripts)
     folder = out / target
     folder.mkdir(parents=True)
-    shutil.copy2(ROOT / "out/download-amd64", out)
-    disk = folder / "core.qcow2"
+    tool = export_boot.EXPORT["selector"]()
+    if scenario == 9:
+        # Even if the other program exists, the native selector is required.
+        other = "download-amd64" if tool.name == "download-arm64" else "download-arm64"
+        shutil.copy2(tool, out / other)
+    else:
+        shutil.copy2(tool, out)
+        if scenario == 10:
+            (out / tool.name).chmod(0o600)
+    profile = "desktop" if scenario == 11 else "core"
+    disk = folder / f"{profile}.qcow2"
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "16M"], check=True)
     subprocess.run(["qemu-io", "-f", "qcow2", "-c", "write -P 0xaa 0 1M",
                     "-c", "write -P 0x55 15M 1M", disk], check=True, stdout=subprocess.DEVNULL)
     original = hashlib.sha256(disk.read_bytes()).digest()
     src, arch = disk, target
-    env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], BLASTO_PROFILE="core")
+    env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], BLASTO_PROFILE=profile)
     destination = out / "exports"
     if scenario == 8:
         (root / "elsewhere").mkdir()
@@ -79,13 +90,13 @@ fi
 exec "$REAL_QEMU_IMG" "$@"
 """)
         wrapper.chmod(0o755)
-    output = destination / f"blasto-core-{arch}.{fmt}"
+    output = destination / f"blasto-{profile}-{arch}.{fmt}"
     checksum = destination / f"{output.name}.sha256"
     if scenario in (2, 3):
         (output if scenario == 2 else checksum).write_bytes(b"must remain untouched")
     before = published(destination)
     with running(root, target, env) if scenario == 1 else nullcontext():
-        result = subprocess.run([scripts / "export-vm", src, arch, "core", fmt],
+        result = subprocess.run([scripts / "export-vm", src, arch, profile, fmt],
                                 env=env, capture_output=True, text=True, timeout=90)
     if hashlib.sha256(disk.read_bytes()).digest() != original:
         raise ValueError("Source changed")
@@ -100,7 +111,7 @@ exec "$REAL_QEMU_IMG" "$@"
         raise ValueError("Failed conversion published files")
     for code, reason in enumerate(("in use", "previous export", "regular standalone",
                                    "without a backing file", "not planned", "Guest sectors differ",
-                                   "local export directory"), start=1):
+                                   "local export directory", "Build the native selector"), start=1):
         if reason in result.stderr:
             return code
     raise RuntimeError(result)
@@ -112,8 +123,10 @@ def exercise(target, scenario, fmt="qcow2"):
 
 
 if __name__ == "__main__":
+    print("Disk export selector", export_boot.EXPORT["selector"]().name, "on", os.uname().machine)
     for target in ("amd64", "arm64"):
-        for fmt in (("qcow2", "vhdx", "vmdk", "vdi") if target == "amd64" else ("qcow2",)):
-            if exercise(target, 0, fmt) != 0:
-                raise SystemExit("Expected matching disks")
-            print(f"{target} {fmt} and checksum match")
+        for profile, scenario in (("core", 0), ("desktop", 11)):
+            for fmt in export_boot.formats(target, profile):
+                if exercise(target, scenario, fmt) != 0:
+                    raise SystemExit("Expected matching disks")
+                print(f"{profile} {target} {fmt} and checksum match")

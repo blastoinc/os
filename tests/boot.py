@@ -113,7 +113,8 @@ def removable_boot(data):
 
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
-         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None, secure=None):
+         probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None, secure=None,
+         *, enrolled_usb=False):
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -140,12 +141,15 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
         name += "-" + cpu_model
     if ethernet and probe is None:
         raise ValueError("Ethernet checks require a dedicated restricted launcher")
+    if type(enrolled_usb) is not bool or (enrolled_usb and secure is None):
+        raise ValueError("The enrolled USB copy requires the Secure Boot launcher")
+    writable_stick = flash is not None or enrolled_usb
     if secure is not None:
         if (mode != "live" or profile not in ("core", "desktop") or arch not in ("amd64", "arm64") or
                 probe is not None or flash is not None or sample or kernel != "none" or ethernet or usb or kvm or
                 cpu_model is not None or usb_controller is not None or not callable(secure)):
             raise ValueError("Use enrolled firmware only for the isolated live trial")
-        name = "live-secure"
+        name = "live-secure-usb" if enrolled_usb else "live-secure"
     if flash is not None:
         if (mode != "live" or profile not in ("core", "desktop") or probe is not None or
                 sample or kernel != "none" or ethernet or usb or kvm or cpu_model is not None or
@@ -205,7 +209,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                     if mode in ("offline", "live"):
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
-                                                    ethernet, usb, kvm, cpu_model, usb_controller, flash is not None,
+                                                    ethernet, usb, kvm, cpu_model, usb_controller, writable_stick,
                                                     secure is not None))
                             proc.stdin.flush()
                             sent = True
@@ -217,7 +221,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                             monitor_started = True
                             poweroff(qmp, path.with_suffix(".ppm") if desktop else None,
                                      proc.stdin if desktop and not failed else None, require_kvm=kvm,
-                                     check_stick=flash is not None)
+                                     check_stick=writable_stick)
                             if failed and (flash is not None or secure is not None):
                                 # LXQt can inhibit ACPI shutdown after a failed guest check.
                                 exercise = "Secure Boot" if secure is not None else "USB"

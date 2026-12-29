@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.vm.windows-vhdx.v1",
+  "revision": 1,
+  "purpose": "Check the supplied export path, SHA-256 and virtual byte count against a detached dynamic VHDX for x86-64 Hyper-V.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"windows-vhdx-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"windows-vhdx-result"},
+  "examples": [
+    {"id":"core","rule":"Match a Core export with a lower-case digest.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Allow a space inside a directory name and an upper-case digest for Desktop.","inputs":{"scenario":1},"expected":1},
+    {"id":"network","rule":"Reject a UNC path.","inputs":{"scenario":2},"expected":0},
+    {"id":"device","rule":"Reject a Windows device path.","inputs":{"scenario":3},"expected":0},
+    {"id":"relative","rule":"Require an absolute path on a drive.","inputs":{"scenario":4},"expected":0},
+    {"id":"traversal","rule":"Require a direct path without a parent component.","inputs":{"scenario":5},"expected":0},
+    {"id":"trailing-space","rule":"Reject a trailing space on a folder.","inputs":{"scenario":6},"expected":0},
+    {"id":"trailing-dot","rule":"Reject a trailing dot on a folder.","inputs":{"scenario":7},"expected":0},
+    {"id":"empty","rule":"Reject an empty path component.","inputs":{"scenario":8},"expected":0},
+    {"id":"separator","rule":"Reject mixed directory separators.","inputs":{"scenario":9},"expected":0},
+    {"id":"stream","rule":"Reject an alternate data stream.","inputs":{"scenario":10},"expected":0},
+    {"id":"arm","rule":"Reject an ARM64 file name.","inputs":{"scenario":11},"expected":0},
+    {"id":"edition","rule":"Require an original Blasto export name.","inputs":{"scenario":12},"expected":0},
+    {"id":"short","rule":"Require all 64 digest digits.","inputs":{"scenario":13},"expected":0},
+    {"id":"newline","rule":"Reject text after the digest.","inputs":{"scenario":14},"expected":0},
+    {"id":"digits","rule":"Reject a digest with non-hexadecimal digits.","inputs":{"scenario":15},"expected":0},
+    {"id":"changed","rule":"Refuse a one-byte difference in the file.","inputs":{"scenario":16},"expected":0},
+    {"id":"zero","rule":"Require a positive virtual size.","inputs":{"scenario":17},"expected":0},
+    {"id":"alignment","rule":"Reject a partial sector.","inputs":{"scenario":18},"expected":0},
+    {"id":"one-sector","rule":"Accept one sector in the size check.","inputs":{"scenario":19},"expected":1},
+    {"id":"max","rule":"Accept the 64 TiB virtual size limit.","inputs":{"scenario":20},"expected":1},
+    {"id":"oversize","rule":"Reject an extra sector over 64 TiB.","inputs":{"scenario":21},"expected":0},
+    {"id":"shorter","rule":"Reject a smaller virtual disk.","inputs":{"scenario":22},"expected":0},
+    {"id":"longer","rule":"Reject a larger virtual disk.","inputs":{"scenario":23},"expected":0},
+    {"id":"block","rule":"Require 2 MiB allocation blocks.","inputs":{"scenario":24},"expected":0},
+    {"id":"sector","rule":"Reject 4 KiB logical sectors.","inputs":{"scenario":25},"expected":0},
+    {"id":"fixed","rule":"Reject a fixed disk.","inputs":{"scenario":26},"expected":0},
+    {"id":"child","rule":"Reject a differencing disk.","inputs":{"scenario":27},"expected":0},
+    {"id":"attached","rule":"Reject a disk currently mounted by Windows.","inputs":{"scenario":28},"expected":0},
+    {"id":"folder-stream","rule":"Reject a colon within a path component.","inputs":{"scenario":29},"expected":0}
+  ]
+}
