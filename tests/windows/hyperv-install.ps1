@@ -1,0 +1,80 @@
+# The serial worker generates one random guest password in its own memory.
+# Only fixed phase names and acknowledgements cross these two pipes.
+function Start-SessionWorker([string] $Name) {
+    $options = [Diagnostics.ProcessStartInfo]::new()
+    $options.FileName = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+    $options.UseShellExecute = $false
+    $options.RedirectStandardInput = $true
+    $options.RedirectStandardOutput = $true
+    $options.ArgumentList.Add('-IB')
+    $options.ArgumentList.Add((Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_install.py'))
+    $options.ArgumentList.Add($Name)
+    return [Diagnostics.Process]::Start($options)
+}
+
+function Confirm-Session($Worker, [string] $Phase) {
+    $Worker.StandardInput.WriteLine($Phase)
+    $Worker.StandardInput.Flush()
+    $read = $Worker.StandardOutput.ReadLineAsync()
+    if (!$read.Wait([timespan]::FromMinutes(8)) -or $read.Result -cne "verified $Phase") {
+        throw "Missing confirmation for $Phase."
+    }
+}
+
+function Test-CoreInstall($Guest, [string] $Root, [string] $Image) {
+    if ($Guest.State -ne 'Off' -or (Get-VMNetworkAdapter -VM $Guest) -or
+        (Get-VMHardDiskDrive -VM $Guest) -or (Get-VMDvdDrive -VM $Guest)) {
+        throw 'Start only with an empty guest.'
+    }
+    $path = Join-Path $Root 'empty.vhdx'
+    if (Test-Path -LiteralPath $path) { throw 'Refusing to reuse a disk.' }
+    $disk = New-VHD -Path $path -Dynamic -SizeBytes 4GB -LogicalSectorSizeBytes 512
+    if ($disk.Path -ne $path -or $disk.Size -ne 4GB -or $disk.VhdType -ne 'Dynamic' -or
+        $disk.VhdFormat -ne 'VHDX' -or $disk.ParentPath -or $disk.LogicalSectorSize -ne 512 -or $disk.Attached) {
+        throw 'Expected one new 4 GiB VHDX.'
+    }
+    Add-VMHardDiskDrive -VM $Guest -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0 -Path $path
+    Set-VMFirmware -VM $Guest -EnableSecureBoot Off
+    Set-VMComPort -VMName $Guest.Name -Number 1 -Path "\\.\pipe\$($Guest.Name)"
+    $worker = Start-SessionWorker $Guest.Name
+    try {
+        foreach ($phase in @('install', 'installed', 'unchanged', 'recover', 'restored')) {
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            $live = $phase -in @('install', 'recover')
+            $vm = Get-VM -Id $Guest.Id
+            if ($vm.Name -cne $Guest.Name -or $vm.State -ne 'Off' -or $vm.AutomaticCheckpointsEnabled -or
+                (Get-VMNetworkAdapter -VM $vm) -or (Get-VMDvdDrive -VM $vm)) {
+                throw 'Unexpected VM state between boots.'
+            }
+            $drives = @(Get-VMHardDiskDrive -VM $vm)
+            if ($drives.Count -ne 1 -or $drives[0].Path -ne $path -or $drives[0].ControllerType -ne 'SCSI' -or
+                $drives[0].ControllerNumber -ne 0 -or $drives[0].ControllerLocation -ne 0) {
+                throw 'Unexpected virtual disk.'
+            }
+            $first = $drives[0]
+            if ($live) {
+                $first = Add-VMDvdDrive -VM $vm -Path $Image -Passthru
+                $dvds = @(Get-VMDvdDrive -VM $vm)
+                if ($dvds.Count -ne 1 -or $dvds[0].Path -ne $Image) { throw 'Unexpected live media.' }
+            }
+            Set-VMFirmware -VM $vm -FirstBootDevice $first
+            if ((Get-VMFirmware -VM $vm).SecureBoot -ne 'Off') { throw 'Unsigned guest only.' }
+            Start-VM -VM $vm
+            Confirm-Session $worker $phase
+            Stop-VM -VM $vm -Confirm:$false
+            if ((Get-VM -Id $Guest.Id).State -ne 'Off') { throw 'Guest shutdown failed.' }
+            if ($live) { $first | Remove-VMDvdDrive -Confirm:$false }
+            $ms = $timer.ElapsedMilliseconds
+            Write-Output "Verified Core $phase and guest shutdown in $ms ms."
+        }
+        $worker.StandardInput.Close()
+        if (!$worker.WaitForExit(15000) -or $worker.ExitCode -ne 0 -or !$worker.StandardOutput.EndOfStream) {
+            throw 'The serial test did not complete.'
+        }
+        if (!(Test-VHD -Path $path)) { throw 'The resulting VHDX failed validation.' }
+        Write-Output 'Verified the disposable VHDX after recovery.'
+    } finally {
+        if (!$worker.HasExited) { $worker.Kill($true) }
+        $worker.Dispose()
+    }
+}

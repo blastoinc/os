@@ -22,12 +22,40 @@ RESULTS = [
 ]
 
 
+INSTALL = "core-install"
+PHASES = ("install", "installed", "unchanged", "recover", "restored")
+STAGE = re.compile(rb"Verified Core (install|installed|unchanged|recover|restored) and guest shutdown in ([1-9][0-9]{0,5}) ms\.")
+DISK = b"Verified the disposable VHDX after recovery."
+CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for number in (1, 2)]
+
+
+def replies(lines, trial):
+    """Use only fixed status messages and bounded phase timings."""
+    require(trial in (MEDIA, INSTALL), "Unknown local Hyper-V check")
+    expected = list(RESULTS) if trial == MEDIA else []
+    if trial == INSTALL:
+        for removed in CLEAN:
+            expected.extend([*PHASES, DISK, *RESULTS[2:], removed])
+    steps = []
+    for line in lines:
+        match = STAGE.fullmatch(line)
+        if match:
+            steps.append(match[1].decode("ascii"))
+        elif line in RESULTS or line == DISK or line in CLEAN:
+            steps.append(line)
+        else:
+            continue
+        print(line.decode("ascii"), flush=True)
+    require(steps == expected, "Incomplete Hyper-V result")
+
+
 def selection(env):
-    require(host.context(env) == MEDIA and "BLASTO_TRIAL" not in env,
+    trial = host.context(env)
+    require(trial in (MEDIA, INSTALL) and "BLASTO_TRIAL" not in env,
             "Use the local Core boot check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
-    return {"trial": MEDIA, "commit": env["GITHUB_SHA"], "run": env["GITHUB_RUN_ID"],
+    return {"trial": trial, "commit": env["GITHUB_SHA"], "run": env["GITHUB_RUN_ID"],
             "attempt": env["GITHUB_RUN_ATTEMPT"]}
 
 
@@ -44,15 +72,12 @@ def copy(name, output):
     require(result.returncode == 0, "Could not copy the ISO to Windows")
 
 
-def power(directory):
+def power(directory, trial):
     env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
     result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
-                            capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=900)
-    # Print only exact messages from the guest checks and host cleanup.
-    steps = [line for line in result.stdout.splitlines() if line in RESULTS]
-    for step in steps:
-        print(step.decode("ascii"), flush=True)
-    require(result.returncode == 0 and steps == RESULTS, "Incomplete Hyper-V result")
+                            capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=6600)
+    replies(result.stdout.splitlines(), trial)
+    require(result.returncode == 0, "Host process failed")
 
 
 class Boot:
@@ -93,7 +118,7 @@ class Boot:
                 self.run["commit"] and not subprocess.check_output(["git", "status", "--porcelain"]),
                 "Expected the same clean checkout")
         self.verify()
-        power(self.directory)
+        power(self.directory, self.run["trial"])
         self.verify()
 
 

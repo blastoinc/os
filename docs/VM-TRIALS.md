@@ -79,7 +79,23 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 2. Check the run, commit, attempt and ISO again. The [Hyper-V test](../tests/windows/hyperv-live.ps1) starts a new VM with 2.5 GiB of memory, two processors, a read-only DVD, no hard drive and no network adapter. Confirm UEFI, the Hyper-V storage driver and the live system from inside the guest.
 3. Require a normal shutdown, VM removal and an unchanged image. Remove the temporary Windows copy. A forced shutdown during cleanup cannot pass.
 
-A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate workflow below exchanges files between two runners.
+A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
+
+## Install and recover Core on Hyper-V
+
+Choose **core-install** in **Windows build check** on `main`. This optional trial needs one disposable Windows Server runner. It makes the same [local Core image](#boot-a-new-core-iso-on-its-windows-build-host), then runs the five starts below on **two new VMs**. Its ISO, VM directories and virtual drives stay on that runner.
+
+**This trial writes only to new, disposable 4 GiB virtual disks. The development image is unsigned.** Secure Boot is off in each test VM. There is no guest network, physical disk, existing Windows installation or Windows installer.
+
+| Start | Required result |
+| --- | --- |
+| Install | Recognize the Hyper-V DVD and a blank Microsoft SCSI disk. Cancel, check the unchanged disk, preview again and install Core. |
+| First sign-in | Boot from disk with the DVD detached. Sign in as the new owner, verify administrative access and create files in the home directory and under `/var/tmp`. |
+| Second sign-in | Check both files and the installed storage again. |
+| Recover | Start from the DVD, find the installation checkpoint and restore it. |
+| Restored | Boot from disk again and check that the home file survived while the change under `/var/tmp` was rolled back. |
+
+The [serial test](../tests/hyperv_install.py) keeps a different temporary owner password in memory for each VM. It prints no credentials in the build log. Each start requires a normal shutdown. Check the VHDX after recovery, remove the VM, verify the ISO and remove the guest files before starting again. Delete the ISO after the second guest. Keep the separate Windows PC and dual-boot checks open.
 
 ## Boot Core on a hosted Hyper-V guest
 

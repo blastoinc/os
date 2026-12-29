@@ -105,7 +105,7 @@ def connect(name):
 def allowed(env):
     if env.get("GITHUB_JOB") == "probe":
         from hyperv_local_live import selection
-        selection(env)
+        require(selection(env)["trial"] == MEDIA, "Expected the local diskless trial.")
         require(re.fullmatch("blasto-local-[a-z0-9_]{8}", env.get("BLASTO_LOCAL_FOLDER", "")),
                 "Expected the local Core job.")
     else:

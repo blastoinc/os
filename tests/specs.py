@@ -109,6 +109,7 @@ import installed_drivers_fixture
 import portable_fixture
 import hyperv_console_fixture
 import hyperv_exchange_fixture
+import hyperv_install_fixture
 import hyperv_local_live_fixture
 import hyperv_local_build_fixture
 import hyperv_local_fixture
@@ -631,6 +632,9 @@ RUNNERS = {
         "cpu": span("transfer-cpu", 1), "mode": span("transfer-mode", 8),
         "selection": span("transfer-selection", 2),
     }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
+    "live-hyperv-install": ("os.live.hyperv-install.v1", {
+        "scenario": span("hyperv-install-case", 63),
+    }, span("hyperv-install-result", 1), lambda run, v: run("hyperv-install", v["scenario"])),
     "live-hyperv-core": ("os.live.hyperv-core.v1", {
         "scenario": span("hyperv-core-case", 63),
     }, span("hyperv-core-result", 1), lambda run, v: run("hyperv-core", v["scenario"])),
@@ -641,13 +645,13 @@ RUNNERS = {
         "scenario": span("user-probe-case", 27),
     }, span("user-probe-result", 1), lambda run, v: run("hyperv-probe", v["scenario"])),
     "build-hyperv-boot": ("os.build.hyperv-boot.v1", {
-        "scenario": span("local-boot-case", 36),
+        "scenario": span("local-boot-case", 37),
     }, span("local-boot-result", 1), lambda run, v: run("hyperv-boot", v["scenario"])),
     "build-hyperv-image": ("os.build.hyperv-image.v1", {
         "scenario": span("local-image-case", 51),
     }, span("local-image-result", 1), lambda run, v: run("hyperv-image", v["scenario"])),
     "build-hyperv-local": ("os.build.hyperv-local.v1", {
-        "scenario": span("local-build-case", 58),
+        "scenario": span("local-build-case", 60),
     }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
@@ -1157,6 +1161,8 @@ def measure(path, target, *, launches=None):
             return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "hyperv-install":
+            return hyperv_install_fixture.measure(*args)
         if tool == "hyperv-core":
             return hyperv_console_fixture.measure(*args)
         if tool == "hyperv-exchange":

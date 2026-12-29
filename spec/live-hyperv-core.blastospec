@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-core.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Check the standard Core ISO selection, isolated Hyper-V guest and console responses for manual live trials.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-core-case"}
@@ -54,7 +54,7 @@
     {"id":"long","rule":"Reject a longer command.","inputs":{"scenario":43},"expected":0},
     {"id":"foreign","rule":"Reject a non-ASCII console command.","inputs":{"scenario":44},"expected":0},
     {"id":"token","rule":"Reject a malformed session identifier.","inputs":{"scenario":45},"expected":0},
-    {"id":"host","rule":"Check the isolated VM settings, shutdown and cleanup.","inputs":{"scenario":46},"expected":1},
+    {"id":"host","rule":"Check that the diskless path skips the separate installer and retains the isolation, shutdown and cleanup checks.","inputs":{"scenario":46},"expected":1},
     {"id":"receiving","rule":"Allow a Core live test on the designated recipient.","inputs":{"scenario":47},"expected":1},
     {"id":"recipient-folder","rule":"Refuse a local directory in the recipient.","inputs":{"scenario":48},"expected":0},
     {"id":"recipient-choice","rule":"Refuse a local build choice in the recipient.","inputs":{"scenario":49},"expected":0},

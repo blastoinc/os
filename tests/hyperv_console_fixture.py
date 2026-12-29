@@ -133,14 +133,15 @@ def host():
     script = path.read_text()
     offset = 0
     for marker in ("New-VM -Name $name -Generation 2 -NoVHD", "-AutomaticCheckpointsEnabled $false",
-                   "Remove-VMNetworkAdapter", "Add-VMDvdDrive -VM $created -Path $Image",
+                   "Remove-VMNetworkAdapter", "$choice -ceq 'core-install'",
+                   "Test-CoreInstall $created $Root $Image", "return", "Add-VMDvdDrive -VM $created -Path $Image",
                    "-EnableSecureBoot Off -FirstBootDevice $dvd", "Set-VMComPort",
                    "Get-VMHardDiskDrive -VM $created", "Get-VMNetworkAdapter -VM $created",
                    "Start-VM -VM $created", "python -IB $console probe $name", "if ($LASTEXITCODE)",
                    "Stop-VM -VM $created -Confirm:$false", "finally {", "Get-VM -Id $created.Id",
                    "Remove-VM -VM $target", "RUNNER_ENVIRONMENT -cne 'github-hosted'",
                    "GITHUB_JOB -cne 'recipient'", "BLASTO_TRIAL -cne 'core-live'",
-                   "Get-FileHash -LiteralPath $iso", "Test-CoreLive $folder $iso", "Get-FileHash -LiteralPath $iso"):
+                   "Get-FileHash -LiteralPath $iso", "Test-CoreVM $folder $iso", "Get-FileHash -LiteralPath $iso"):
         offset = script.index(marker, offset) + len(marker)
     ex.require(not any(k in script for k in ("New-VHD", "Mount-", "Add-VMHardDiskDrive", "Add-VMNetworkAdapter")),
                "Expected a diskless and disconnected VM")

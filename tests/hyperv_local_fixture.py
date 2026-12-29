@@ -24,14 +24,14 @@ def workflow():
     stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
     require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
             stage["type"] == "choice" and stage["required"] == "true" and
-            stage["default"] == "probe" and stage["options"] == ["probe", "core", "core-live"],
+            stage["default"] == "probe" and stage["options"] == ["probe", "core", "core-live", "core-install"],
             "Probe is the default")
     job = doc["jobs"]["probe"]
     require(set(job) == {"if", "runs-on", "timeout-minutes", "steps", "env"} and job["runs-on"] == "windows-2025"
-            and job["timeout-minutes"] == "230" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
+            and job["timeout-minutes"] == "325" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
             and job["if"] == (
                 "github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' && "
-                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live')"), "Hosted Windows on main")
+                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live' || inputs.stage == 'core-install')"), "Hosted Windows on main")
     checkout, step = job["steps"]
     require(checkout == {
         "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -149,10 +149,12 @@ def lifecycle(n):
             choice = "core" if n in (53, 54) else "probe"
             if 55 <= n <= 57:
                 choice = "core-live"
-            guest = Guest() if n in (55, 56, 58) else None
+            if n in (59, 60):
+                choice = "core-install"
+            guest = Guest() if n in (55, 56, 58, 59) else None
             host.trial(base, choice, "8" * 40, guest)
         finally:
-            if n in (21, 57, 58):
+            if n in (21, 57, 58, 60):
                 assert not calls
             elif n in {22, 23, 25, 26, 34}:
                 assert "remove" not in calls
@@ -160,7 +162,7 @@ def lifecycle(n):
                 assert calls.count("remove") == 1
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
-        extra = {53: ["build"], 55: ["build", "save"]}.get(n, [])
+        extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"]}.get(n, [])
         assert calls == ["fetch", "import", "apt", "guest"] + extra + ["remove"]
 
 

@@ -46,7 +46,7 @@ def context(env):
     require(all(env.get(k) == v for k, v in expected.items()) and
             re.fullmatch("[a-f0-9]{40}", env.get("GITHUB_SHA", "")),
             "Use the manual Windows build probe on main")
-    require(env.get("BLASTO_WINDOWS_CHECK") in ("probe", "core", "core-live"), "Unknown Windows build check")
+    require(env.get("BLASTO_WINDOWS_CHECK") in ("probe", "core", "core-live", "core-install"), "Unknown Windows build check")
     return env["BLASTO_WINDOWS_CHECK"]
 
 
@@ -150,8 +150,8 @@ def build_core(name, commit):
 
 
 def trial(folder, stage, commit, guest=None):
-    require(stage in ("probe", "core", "core-live"), "Select a supported stage")
-    require((stage == "core-live") == (guest is not None), "Expected the selected guest check")
+    require(stage in ("probe", "core", "core-live", "core-install"), "Select a supported stage")
+    require((stage in ("core-live", "core-install")) == (guest is not None), "Expected the selected guest check")
     require(not registered(), "Start with an empty hosted WSL account")
     name = "BlastoProbe-" + uuid.uuid4().hex
     archive = folder / "debian.tar"
@@ -175,7 +175,7 @@ def trial(folder, stage, commit, guest=None):
                      *env, "HOME=/home/probe", "USER=probe", "/usr/bin/python3", "-IB", "-"],
                     PROBE.read_bytes(), timeout=300)
         require(reply.splitlines() == REPLIES, "Incomplete Linux probe")
-        if stage in ("core", "core-live"):
+        if stage in ("core", "core-live", "core-install"):
             require(registered() == [(*owner, 2)], "Check the build account")
             receipt = build_core(name, commit)
             if guest is not None:
@@ -201,7 +201,7 @@ def main():
             not subprocess.check_output(["git", "status", "--porcelain"]), "Need a clean checkout")
     with ExitStack() as cleanup:
         guest = None
-        if stage == "core-live":
+        if stage in ("core-live", "core-install"):
             driver = runpy.run_path(str(Path(__file__).with_name("hyperv_local_live.py")))
             guest = cleanup.enter_context(driver["workspace"]())
         folder = Path(tempfile.mkdtemp(dir=root, prefix="blasto-probe-"))

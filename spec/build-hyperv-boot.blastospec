@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check a same-runner x86-64 Core ISO copy, boot preconditions, shutdown and post-boot integrity.",
   "inputs": {
-    "scenario": {"min":0,"max":36,"unit":"local-boot-case"}
+    "scenario": {"min":0,"max":37,"unit":"local-boot-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-boot-result"},
   "examples": [
@@ -44,6 +44,7 @@
     {"id":"wrong-order","rule":"Reject out of order replies.","inputs":{"scenario":33},"expected":0},
     {"id":"repeat","rule":"Reject repeated replies.","inputs":{"scenario":34},"expected":0},
     {"id":"trailing","rule":"Reject a modified confirmation and avoid printing it.","inputs":{"scenario":35},"expected":0},
-    {"id":"failed","rule":"Refuse a failed host process even if all confirmations arrived.","inputs":{"scenario":36},"expected":0}
+    {"id":"failed","rule":"Refuse a failed host process even if all confirmations arrived.","inputs":{"scenario":36},"expected":0},
+    {"id":"install-mode","rule":"Check the same ISO under a distinct installation request.","inputs":{"scenario":37},"expected":1}
   ]
 }
