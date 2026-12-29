@@ -4,6 +4,18 @@ Use a Linux x86-64 host. Run the build as an ordinary user. Products go to `out/
 
 The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system-management4.0-cil libmono-system-windows-forms4.0-cil` on the build host. Guests need none of these packages. For an unsigned Windows wizard and matching ISO in one ZIP, [build a Windows kit](WINDOWS.md#build-one-windows-kit). The [dual-boot VM exercise](WINDOWS.md#reproduce-the-offline-vm-exercise) uses a separate ISO, GNU EFI test program, NTFS tools and disposable UEFI variables.
 
+## Check the Windows build prerequisites
+
+The manual [Check Windows build prerequisites](.github/workflows/hyperv-local.yml) job asks whether a clean Windows Server 2022 runner can run two of the Linux tools needed to build Blasto OS. In Actions, choose that workflow on `main`. It has no inputs and uploads no files.
+
+The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 1 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
+
+1. Check the compressed size and SHA-256 of the [Debian 13.8 x86-64 layer](https://github.com/debuerreotype/docker-debian-artifacts/tree/487d9833dca11a746bb161bf9c7d7277a17c41b3/trixie/oci) and the size and SHA-256 of its unpacked tar archive. The OCI manifest and configuration supply the two digests.
+2. Import into a fresh local directory and install the test tools from Debian's signed repositories inside the temporary distribution. As an unprivileged user, check the exit status of an ARM64 test program. Start QEMU in software emulation with UEFI firmware, a blank 64 MiB file and no network device. Check its monitor over an inherited socket and ask it to exit.
+3. Check that the test removed its own WSL registration and directory. An unexpected distribution name or location stops the test.
+
+A pass checks these prerequisites only. The probe builds no OS image and starts no Hyper-V guest. Keep the [host tests](docs/VM-TRIALS.md) open until the actual images have been installed and recovered.
+
 ## Native tools
 
 The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` and `openssl` (OpenSSL 3) on the build host. The [Hyper-V transfer checks](spec/build-hyperv-exchange.blastospec) exercise the local OpenSSL command with synthetic data and a temporary key. No network access or Windows host is required for these examples.

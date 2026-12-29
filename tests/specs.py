@@ -109,6 +109,7 @@ import installed_drivers_fixture
 import portable_fixture
 import hyperv_console_fixture
 import hyperv_exchange_fixture
+import hyperv_local_fixture
 import hyperv_dvd_fixture
 import preview_host_fixture
 import preview_transfer_fixture
@@ -634,6 +635,9 @@ RUNNERS = {
     "build-hyperv-exchange": ("os.build.hyperv-exchange.v1", {
         "scenario": span("exchange-case", 48),
     }, span("exchange-result", 1), lambda run, v: run("hyperv-exchange", v["scenario"])),
+    "build-hyperv-local": ("os.build.hyperv-local.v1", {
+        "scenario": span("local-build-case", 42),
+    }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
         "mode": span("dvd-mode", 8), "transfer": span("dvd-transfer", 2), "action": span("dvd-action", 3),
@@ -1146,6 +1150,8 @@ def measure(path, target, *, launches=None):
             return hyperv_console_fixture.measure(*args)
         if tool == "hyperv-exchange":
             return hyperv_exchange_fixture.measure(*args)
+        if tool == "hyperv-local":
+            return hyperv_local_fixture.measure(*args)
         if tool == "hyperv-dvd":
             return hyperv_dvd_fixture.measure(*args)
         if tool == "preview-host":
