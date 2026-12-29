@@ -14,7 +14,10 @@ function action(cpu: string, mode: string, matches: u64, pkg: string, payload: s
         pkg !== "firmware-brcm80211" && pkg !== "firmware-mediatek" && pkg !== "firmware-realtek") {
         return "refuse";
     }
-    if (payload === "pending") {
+    if (payload === "board-request" && pkg !== "firmware-brcm80211") {
+        return "refuse";
+    }
+    if (payload === "pending" || payload === "board-request") {
         if (mode === "lookup") {
             return "describe";
         }
@@ -46,6 +49,11 @@ test(action("arm64", "verify", 1, "firmware-ath9k-htc", "checked") === "verified
 test(action("amd64", "verify", 0, "firmware-ath9k-htc", "checked") === "refuse");
 test(action("arm64", "install", 1, "firmware-ath9k-htc", "checked") === "refuse");
 test(action("arm64", "prepare", 1, "firmware-brcm80211", "pending") === "download");
+test(action("amd64", "lookup", 1, "firmware-brcm80211", "board-request") === "describe");
+test(action("arm64", "prepare", 1, "firmware-brcm80211", "board-request") === "download");
+test(action("amd64", "verify", 1, "firmware-brcm80211", "board-request") === "local");
+test(action("arm64", "prepare", 1, "firmware-realtek", "board-request") === "refuse");
+test(action("amd64", "prepare", 2, "firmware-brcm80211", "board-request") === "refuse");
 test(action("amd64", "verify", 1, "firmware-brcm80211", "brcm-pair") === "verified");
 test(action("arm64", "prepare", 1, "firmware-brcm80211", "brcm-pair") === "save");
 test(action("amd64", "lookup", 1, "firmware-brcm80211", "brcm-pair") === "refuse");

@@ -2,7 +2,7 @@
 
 `blasto-firmware` can find a file by its exact name, prepare one Debian firmware package on a connected Linux computer and recheck the copy offline. It never installs software, changes APT sources, starts a radio scan or writes a system disk image.
 
-Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#atheros-usb-adapters) need 0.6.2-1 or newer. [Broadcom links](#broadcom-and-cypress-files) need 0.6.3-1 or newer on both computers. Check the installed version with `dpkg-query -W blasto-hw`. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The earlier preview ZIPs use 0.5.0-1 and lack this command.
+Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#atheros-usb-adapters) need 0.6.2-1 or newer. [Broadcom links](#broadcom-and-cypress-files) need 0.6.3-1 or newer. The [board names with spaces](#broadcom-board-names-with-spaces) need 0.6.5-1 or newer on both computers. Check the installed version with `dpkg-query -W blasto-hw`. On a [prepared Linux build host](../BUILD.md#host-prerequisites), run `scripts/build-tools` and use `scripts/blasto-firmware` in place of `blasto-firmware`. The [0.6.4-1 ZIPs](PREVIEW-064.md) lack the board names with spaces. The earlier 0.5.0-1 builds lack this command.
 
 ## Check the connection first
 
@@ -89,8 +89,28 @@ blasto-firmware arm64 brcm/brcmfmac4356-pcie.bin --verify brcm-kit
 
 For this link the checker compares the stored text with `../cypress/cyfmac4356-pcie.bin`. The signed index must assign both names to `firmware-brcm80211` exactly once. The checker reads the target as a separate, nonempty regular entry in the same package. It never follows the link. A device may also require board settings or regulatory files. Check each exact name separately.
 
+## Broadcom board names with spaces
+
+If the kernel requests one of [these nine board configurations](../evidence/drivers/broadcom-boards.csv), keep the exact case and spacing. Put the whole file name in quotes. For example, use the following commands only when the **full** request matches the Raspberry Pi 4 Model B entry.
+
+On the connected Linux computer, prepare a fresh folder for the target CPU.
+
+```sh
+blasto-firmware arm64 'brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt' --prepare pi-kit
+```
+
+Copy the whole folder to the offline computer and verify it there.
+
+```sh
+blasto-firmware arm64 'brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt' --verify pi-kit
+```
+
+Debian provides seven names as ordinary files. The Raspberry Pi 4 Model B and Compute Module 4 names are links to the same configuration, `brcmfmac43455-sdio.raspberrypi,4-model-b.txt`. The reader checks that literal link text and the separate regular file inside the package. Both names must have one matching owner in the signed index. Do not substitute a nearby model or enter a wildcard.
+
+On December 28, 2026 UTC, we prepared one folder per CPU using Debian's signed Trixie indexes and `firmware-brcm80211` version `20250410-2`. The package SHA-256 was `266cc703e2299f5253fd1ff9a1fd625d85a2c8e5a88b1a65fcc190ac384ce3d7`. Each offline check accepted all nine board names and the common file. It refused altered spelling, an index for the other CPU and a changed package. The build host ran the x86-64 policy directly and the ARM64 policy under QEMU. These checks leave physical Wi-Fi and board startup unverified.
+
 ## What the check covers
 
 The [reader](../scripts/blasto-firmware) uses Debian's local archive keyring and `sqv` to authenticate the Trixie release. It checks the release identity, date and any stated expiry, then verifies the size and SHA-256 of each required index. The selected architecture index must list the package as architecture `all`. [Blasto](../src/firmware-action.blasto) requires one supported package and an explicit preparation request before allowing a package download. Verification checks the package size and digest, the requested file and a nonempty regular copyright notice.
 
-In addition to the two Atheros USB files in `main`, the checker supports `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. The checker refuses other packages, ambiguous entries and every firmware link outside the 19 recorded pairs. A direct regular file needs no link or companion. Some board names with special characters are unsupported. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
+In addition to the two Atheros USB files in `main`, the checker supports `firmware-iwlwifi`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek` and `firmware-realtek` in Debian's `non-free-firmware` component. The checker refuses other packages, ambiguous entries and every firmware link outside the 19 Broadcom and Cypress pairs and the two Raspberry Pi board links. A direct regular file needs no link or companion. Some board names with special characters are unsupported. The checker cannot confirm adapter compatibility, determine the newest release offline or grant redistribution rights. Keep these optional packages separate from OS downloads pending [license review](../LICENSING.md).
