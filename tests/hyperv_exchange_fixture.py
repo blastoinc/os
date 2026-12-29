@@ -30,8 +30,7 @@ def workflow():
         runner = "windows-2022" if windows else "ubuntu-24.04"
         require(job["runs-on"] == runner and not {"permissions", "needs", "secrets"} & job.keys(),
                 "Independent hosted jobs")
-        require(job["env"] == {"BLASTO_TRIAL": "$" + "{{ inputs.trial }}",
-                               "BLASTO_HOSTED": "$" + "{{ runner.environment }}"}, "Environment")
+        require(job["env"] == {"BLASTO_TRIAL": "$" + "{{ inputs.trial }}"}, "Environment")
         ok = {"github.event_name": "workflow_dispatch", "github.ref": "refs/heads/main",
               "github.repository": ex.REPO, "inputs.trial": "sample"}
         require(enabled(job, ok) and not any(enabled(job, {**ok, k: "other"}) for k in ok), "Selection")
@@ -70,13 +69,13 @@ def workflow():
 def environment(case):
     data = {"GITHUB_REPOSITORY": "blastoinc/os", "GITHUB_EVENT_NAME": "workflow_dispatch",
             "GITHUB_REF_TYPE": "branch", "GITHUB_REF": "refs/heads/main",
-            "GITHUB_ACTIONS": "true", "BLASTO_HOSTED": "github-hosted", "RUNNER_ARCH": "X64",
+            "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_ARCH": "X64",
             "BLASTO_TRIAL": "sample", "RUNNER_OS": "Windows", "GITHUB_RUN_ID": "101",
             "GITHUB_RUN_ATTEMPT": "3", "GITHUB_SHA": "4" * 40}
     fields = (None, ("RUNNER_OS", "Linux"), ("GITHUB_REPOSITORY", "fork/os"),
               ("GITHUB_EVENT_NAME", "push"), ("GITHUB_EVENT_NAME", "pull_request"),
               ("GITHUB_REF_TYPE", "tag"), ("GITHUB_REF", "refs/heads/trial"), ("GITHUB_ACTIONS", "false"),
-              ("BLASTO_HOSTED", "self-hosted"), ("RUNNER_ARCH", "ARM64"), ("BLASTO_TRIAL", "unknown"),
+              ("RUNNER_ENVIRONMENT", "self-hosted"), ("RUNNER_ARCH", "ARM64"), ("BLASTO_TRIAL", "unknown"),
               ("GITHUB_RUN_ID", "0"), ("GITHUB_RUN_ID", "1/2"), ("GITHUB_RUN_ATTEMPT", "-1"),
               ("GITHUB_RUN_ATTEMPT", "1" * 20), ("GITHUB_SHA", "g" * 40), ("GITHUB_SHA", "0" * 39),
               ("RUNNER_OS", "Linux"), None, None)

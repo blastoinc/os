@@ -27,7 +27,7 @@ def require(condition, message):
 def context(env, system, step):
     expected = {"GITHUB_REPOSITORY": REPO, "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "GITHUB_REF_TYPE": "branch", "GITHUB_REF": "refs/heads/main",
-                "GITHUB_ACTIONS": "true", "BLASTO_HOSTED": "github-hosted",
+                "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted",
                 "RUNNER_OS": system, "RUNNER_ARCH": "X64", "BLASTO_TRIAL": "sample"}
     require(step in STEPS.get(system, ()) and all(env.get(k) == v for k, v in expected.items()),
             "Select the manual hosted sample on main.")
