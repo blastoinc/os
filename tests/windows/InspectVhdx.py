@@ -115,6 +115,29 @@ class Detached:
         need(sum(totals.values()) == size, "Incomplete reservation scan")
         return totals
 
+    def reservations(self, layout, placement):
+        """Require the two specific shrink layouts from the Windows test."""
+        need(placement in ("aligned", "shared"), "Unknown fixture layout")
+        shift = MIB if placement == "shared" else 0
+        data, boot, root = (layout.one(k) for k in (gpt.DATA, gpt.BOOT, gpt.ROOT))
+        need(data.start == GIB + shift and data.size == 57 * GIB and data.end == boot.start
+             and boot.size == 128 * MIB and boot.end == root.start and layout.capacity == 32 * GIB
+             and layout.one(gpt.RECOVERY).start == 92 * GIB + shift,
+             "Unexpected final Windows geometry")
+        need(boot.start % self.block == shift, "Unexpected VHDX block alignment")
+        if shift:
+            # The last NTFS sector and the first boot sector must share a
+            # real payload. Never infer an NTFS copy from an unmapped block.
+            first = self.pread(self, 512, data.start)
+            last = self.pread(self, 512, data.end - 512)
+            need(first[3:11] == b"NTFS    " and first[510:] == b"\x55\xaa" and last == first,
+                 "Missing or changed NTFS backup boot sector")
+        checked = self.reservation(boot.start, boot.size)
+        if shift:
+            need(checked[6] >= min(self.block - shift, boot.size),
+                 "The shared payload was not checked")
+        return {"boot": checked, "system": self.reservation(root.start, root.size)}
+
     def describe(self):
         # This is a synthetic disk. Print geometry to distinguish a fixture
         # adapter problem from a cross-platform layout mismatch. Do not log
@@ -138,9 +161,10 @@ class Detached:
             return gpt.inspect(self, self.size, arch)
 
 
-def main(folder, arch):
+def main(folder, arch, placement):
+    need(placement in ("aligned", "shared"), "Expected a Windows fixture placement")
     need(arch in ("amd64", "arm64"), "Expected the native media architecture")
-    file = folder / "fixture.vhdx"
+    file = folder / f"fixture-{placement}.vhdx"
     need(file.is_file() and file.resolve() == file and folder.name.startswith("blasto-"),
          "Expected only the detached file in the temporary test directory")
     with file.open("rb") as stream:
@@ -148,22 +172,19 @@ def main(folder, arch):
         need(disk.size == 96 * GIB, "Wrong VHDX size")
         disk.describe()
         layout = disk.inspect(arch)
-        need(layout.code == (folder / "handoff.txt").read_text(encoding="ascii").strip(),
+        need(layout.code == (folder / f"handoff-{placement}.txt").read_text(encoding="ascii").strip(),
              "Windows setup and the live installer computed different codes")
         other = "amd64" if arch == "arm64" else "arm64"
         need(disk.inspect(other).code != layout.code, "Windows code did not distinguish the media CPU")
         print(f"Detached handoff matched {arch} and differed for {other}.")
-        need(layout.one(gpt.DATA).size == 57 * GIB and layout.one(gpt.BOOT).start == 58 * GIB
-             and layout.capacity == 32 * GIB and layout.one(gpt.RECOVERY).start == 92 * GIB,
-             "Unexpected final Windows geometry")
+        results = disk.reservations(layout, placement)
         print("Live installer accepted both GPT copies, NTFS and the Windows code after shrink.")
-        for name, kind in (("boot", gpt.BOOT), ("system", gpt.ROOT)):
-            part = layout.one(kind)
-            counts = disk.reservation(part.start, part.size)
+        print(f"Checked {placement} layout with {disk.block} byte VHDX payload blocks.")
+        for name, counts in results.items():
             print(f"Reservation {name}, bytes checked in payload {counts[6]}, "
                   f"explicit zero {counts[2]}, unallocated {counts[0]}")
 
 
 if __name__ == "__main__":
-    need(len(sys.argv) == 3, "Expected the temporary test directory and CPU")
-    main(Path(sys.argv[1]).absolute(), sys.argv[2])
+    need(len(sys.argv) == 4, "Expected the temporary test directory, CPU and placement")
+    main(Path(sys.argv[1]).absolute(), sys.argv[2], sys.argv[3])
