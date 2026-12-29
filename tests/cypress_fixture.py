@@ -139,8 +139,8 @@ def make_archive(root, package, pkg, name, dest, case, link_text):
                    check=True, cwd=root)
 
 
-def exercise(root, cpu, case, name, dest, *, link_text=None):
-    pkg = PKG if case in ("other-package", "board-package") else BRCM
+def exercise(root, cpu, case, name, dest, *, link_text=None, source=BRCM):
+    pkg = PKG if case in ("other-package", "board-package") else source
     pool = POOL.replace(PKG, pkg)
     if case == "wrong-target":
         dest = "cypress/cyfmac4356-sdio.bin"

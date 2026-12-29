@@ -18,6 +18,7 @@ POLICIES = {
     "docker-preview": ("engine",),
     "docker-setup": ("engine-choice", "app-choice", "transaction"),
     "efi-recovery": ("efi-action",),
+    "hardware-aliases": ("firmware-action",),
     "hardware-ath9k": ("firmware-action",),
     "hardware-brcm-board": ("firmware-action",),
     "hardware-cypress": ("firmware-action",),

@@ -49,6 +49,72 @@ BRCM_PAIRS = {
     )
     for chip in chips
 }
+# For non-space aliases, keep accepting a future regular file. If a package
+# uses a link, compare its literal spelling with this table. The destination
+# is an independent archive member, never a path resolved from the link.
+ATHEROS = "firmware-atheros"
+ALIASES = {
+    (BRCM, "brcm/" + source): (name, "brcm/" + name)
+    for name, sources in {
+        "brcmfmac43362-sdio.WC121.txt": (
+            "brcmfmac43362-sdio.kobo,aura.txt",
+            "brcmfmac43362-sdio.kobo,tolino-shine2hd.txt",
+        ),
+        "brcmfmac43362-sdio.cubietech,cubietruck.txt": (
+            "brcmfmac43362-sdio.lemaker,bananapro.txt",
+        ),
+        "brcmfmac43430-sdio.AP6212.txt": (
+            "brcmfmac43430-sdio.beagle,beaglev-starlight-jh7100-a1.txt",
+            "brcmfmac43430-sdio.beagle,beaglev-starlight-jh7100-r0.txt",
+            "brcmfmac43430-sdio.friendlyarm,nanopi-r1.txt",
+            "brcmfmac43430-sdio.sinovoip,bananapi-m64.txt",
+            "brcmfmac43430-sdio.sinovoip,bpi-m2-plus.txt",
+            "brcmfmac43430-sdio.sinovoip,bpi-m2-ultra.txt",
+            "brcmfmac43430-sdio.sinovoip,bpi-m2-zero.txt",
+            "brcmfmac43430-sdio.sinovoip,bpi-m3.txt",
+            "brcmfmac43430-sdio.starfive,visionfive-v1.txt",
+        ),
+        "brcmfmac43430-sdio.raspberrypi,3-model-b.txt": (
+            "brcmfmac43430-sdio.raspberrypi,model-zero-2-w.txt",
+            "brcmfmac43430-sdio.raspberrypi,model-zero-w.txt",
+        ),
+        "brcmfmac43455-sdio.AW-CM256SM.txt": (
+            "brcmfmac43455-sdio.beagle,am5729-beagleboneai.txt",
+            "brcmfmac43455-sdio.pine64,pinebook-pro.txt",
+            "brcmfmac43455-sdio.pine64,pinenote-v1.1.txt",
+            "brcmfmac43455-sdio.pine64,pinenote-v1.2.txt",
+            "brcmfmac43455-sdio.pine64,pinephone-pro.txt",
+            "brcmfmac43455-sdio.pine64,quartz64-a.txt",
+            "brcmfmac43455-sdio.pine64,quartz64-b.txt",
+            "brcmfmac43455-sdio.pine64,rockpro64-v2.0.txt",
+            "brcmfmac43455-sdio.pine64,rockpro64-v2.1.txt",
+            "brcmfmac43455-sdio.pine64,soquartz-blade.txt",
+            "brcmfmac43455-sdio.pine64,soquartz-cm4io.txt",
+            "brcmfmac43455-sdio.pine64,soquartz-model-a.txt",
+        ),
+        "brcmfmac43455-sdio.raspberrypi,3-model-b-plus.txt": (
+            "brcmfmac43455-sdio.raspberrypi,3-model-a-plus.txt",
+        ),
+        "brcmfmac43455-sdio.raspberrypi,4-model-b.txt": (
+            "brcmfmac43455-sdio.raspberrypi,4-compute-module.txt",
+            "brcmfmac43455-sdio.raspberrypi,5-compute-module.txt",
+            "brcmfmac43455-sdio.raspberrypi,5-model-b.txt",
+            "brcmfmac43455-sdio.raspberrypi,500.txt",
+        ),
+        "brcmfmac4356-sdio.AP6356S.txt": (
+            "brcmfmac4356-sdio.firefly,firefly-rk3399.txt",
+            "brcmfmac4356-sdio.friendlyarm,nanopi-m4.txt",
+            "brcmfmac4356-sdio.khadas,vim2.txt",
+            "brcmfmac4356-sdio.vamrs,rock960.txt",
+        ),
+    }.items()
+    for source in sources
+}
+ALIASES.update({
+    (ATHEROS, "ath11k/WCN6855/hw2.1/" + name):
+        ("../hw2.0/" + name, "ath11k/WCN6855/hw2.0/" + name)
+    for name in ("amss.bin", "board-2.bin", "m3.bin", "regdb.bin")
+})
 KEYS = "/usr/share/keyrings/debian-archive-keyring.pgp"
 MIB = 1 << 20
 HERE = Path(__file__).resolve()
@@ -197,11 +263,15 @@ def inspect(package, pkg, wanted):
     """Read the authenticated archive as a stream. Do not extract or run its contents."""
     notice = f"usr/share/doc/{pkg}/copyright"
     pair = BRCM_PAIRS.get(wanted) if pkg == BRCM else None
-    board = BRCM_BOARDS.get(wanted.removeprefix("usr/lib/firmware/")) if pkg == BRCM else None
+    name = wanted.removeprefix("usr/lib/firmware/")
+    board = BRCM_BOARDS.get(name) if pkg == BRCM else None
+    alias = ALIASES.get((pkg, name))
     if board:
         link_text, target = board, request("brcm/" + board)
     elif pair:
         link_text, target = "../" + pair, request(pair)
+    elif alias:
+        link_text, target = alias[0], request(alias[1])
     else:
         link_text = target = None
     targets = 0
@@ -218,9 +288,9 @@ def inspect(package, pkg, wanted):
                         regular_target = member.isfile() and member.size > 0
                     if name in (wanted, notice):
                         require(name not in seen, "Repeated firmware or copyright entry.")
-                        if name == wanted and (board or (pair and member.issym())):
+                        if name == wanted and (board or (target and member.issym())):
                             require(member.issym() and member.linkname == link_text,
-                                    "Unexpected Broadcom firmware link.")
+                                    "Unexpected firmware link.")
                             linked = True
                         else:
                             require(member.isfile() and member.size > 0,
@@ -309,9 +379,9 @@ def resolve(cpu, name, mode, folder=None):
             target = inspect(package, pkg, wanted)
             payload = "checked"
             if target is not None:
-                require(pkg == BRCM and owners(contents, target) == matches,
+                require(pkg in (BRCM, ATHEROS) and owners(contents, target) == matches,
                         "The signed index must assign both firmware names to the same package.")
-                payload = "brcm-pair"
+                payload = "brcm-pair" if pkg == BRCM else "ath11k-pair"
             final = decision(cpu, mode, count, pkg, payload)
             if mode == "prepare":
                 require(final == "save", "The download was not approved for offline use.")
