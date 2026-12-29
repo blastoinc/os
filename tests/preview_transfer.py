@@ -93,10 +93,14 @@ def native(host):
 
 
 def windows(script, archive):
+    # The host job can start in PowerShell 7. Let Windows PowerShell discover
+    # its own built-in modules instead of inheriting the other edition's paths.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["SAMPLE_FILE"] = archive.name
     return subprocess.check_output(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
          "$ErrorActionPreference = 'Stop'\n" + script],
-        cwd=archive.parent, env=dict(os.environ, SAMPLE_FILE=archive.name), timeout=90, text=True)
+        cwd=archive.parent, env=env, timeout=90, text=True)
 
 
 def matches(host, path, expected):
@@ -105,7 +109,9 @@ def matches(host, path, expected):
     else:
         value = subprocess.check_output(["/usr/bin/shasum", "-a", "256", path.name],
                                         cwd=path.parent, timeout=30, text=True).split()[0]
-    return value.lower() == expected
+    value = value.lower()
+    require(len(value) == 64 and all(c in "0123456789abcdef" for c in value), "Invalid host digest")
+    return value == expected
 
 
 def extract(host, archive):

@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Measure transfer integrity for synthetic ZIPs and the link between host CPU and media. Native host extraction is a separate manual check.",
   "inputs": {
-    "scenario": {"min":0,"max":21,"unit":"transfer-case"}
+    "scenario": {"min":0,"max":23,"unit":"transfer-case"}
   },
   "output": {"min":0,"max":1,"unit":"transfer-result"},
   "examples": [
@@ -29,6 +29,8 @@
     {"id":"windows","rule":"Select amd64 on x86-64 Windows.","inputs":{"scenario":18},"expected":1},
     {"id":"arm-windows","rule":"Refuse an ARM Windows machine for the x86-64 test.","inputs":{"scenario":19},"expected":0},
     {"id":"translated","rule":"Reject an emulated Intel process on Apple silicon.","inputs":{"scenario":20},"expected":0},
-    {"id":"wrong-mac","rule":"Reject an Intel Mac for the ARM64 test.","inputs":{"scenario":21},"expected":0}
+    {"id":"wrong-mac","rule":"Reject an Intel Mac for the ARM64 test.","inputs":{"scenario":21},"expected":0},
+    {"id":"windows-modules","rule":"Start both Windows tools without the caller's module search path and preserve the parent environment.","inputs":{"scenario":22},"expected":1},
+    {"id":"host-digest","rule":"Reject malformed output from a host checksum command even during a test of changed data.","inputs":{"scenario":23},"expected":0}
   ]
 }

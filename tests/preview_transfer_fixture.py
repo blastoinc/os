@@ -3,6 +3,8 @@ import base64
 from functools import lru_cache
 from io import BytesIO
 import json
+import os
+from pathlib import Path
 from unittest.mock import patch
 import zipfile
 
@@ -63,6 +65,30 @@ def measure(cpu, case):
     edition = "desktop" if case == 1 else "core"
     iso, files = transfer.contents(cpu, edition)
     record = json.loads(build(cpu))[edition]
+    if case == 22:
+        # Inspect both calls before starting a child. Only the host job runs PowerShell.
+        path = Path("test folder") / (Path(iso).stem + "-preview.zip")
+        source = {"PSModulePath": "custom modules", "SystemRoot": "root"}
+        with patch.dict(os.environ, source, clear=True), \
+                patch.object(transfer.subprocess, "check_output", return_value=record["sha"].upper()) as run:
+            if not transfer.matches("windows-2022", path, record["sha"]):
+                return 0
+            transfer.extract("windows-2022", path)
+            if os.environ.get("PSModulePath") != source["PSModulePath"] or run.call_count != 2:
+                return 0
+            for call, command in zip(run.call_args_list, ("Get-FileHash", "Expand-Archive")):
+                env = {k.upper(): v for k, v in call.kwargs["env"].items()}
+                if env != {"SAMPLE_FILE": path.name, "SYSTEMROOT": "root"} or \
+                        call.kwargs["cwd"] != path.parent or command not in call.args[0][-1]:
+                    return 0
+        return 1
+    if case == 23:
+        with patch.object(transfer, "windows", return_value="?" * 64):
+            try:
+                transfer.matches("windows-2022", Path(iso), record["sha"])
+            except ValueError:
+                return 0
+        return 1
     if case in (16, 17, 18, 19, 20, 21):
         host, machine = {16: ("macos-15", "arm64"), 17: ("macos-15-intel", "x86_64"),
                          18: ("windows-2022", "AMD64"), 19: ("windows-2022", "ARM64"),

@@ -600,7 +600,7 @@ RUNNERS = {
         "selection": span("transfer-selection", 2),
     }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
     "release-preview-transfer": ("os.release.preview-transfer.v1", {
-        "scenario": span("transfer-case", 21),
+        "scenario": span("transfer-case", 23),
     }, span("transfer-result", 1), lambda run, v: run("preview-transfer", v["scenario"])),
     "release-portable": ("os.release.portable.v1", {
         "scenario": span("portable-case", 40),
