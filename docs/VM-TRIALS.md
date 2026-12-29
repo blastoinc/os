@@ -101,6 +101,10 @@ The [serial test](../tests/hyperv_install.py) keeps a different temporary owner 
 
 The [first Windows Server 2025 attempt](https://github.com/blastoinc/os/actions/runs/52611482782/job/162802577969) built Core and verified its Windows copy. The log reported that the first temporary VM was removed. It contained no completed installation phase. The available messages could not distinguish a slow install from a missed console response.
 
+The [second attempt](https://github.com/blastoinc/os/actions/runs/52630102648/job/162865980001) reached the login banner. The last step was `install SILENT`. No completed installation was reported before the worker timed out. The banner comes from [a login script](../vm/provision) that runs before Bash finishes starting. The log alone cannot tell us why the reply was missing.
+
+The installation check now waits for the `blasto` shell prompt and allows 25 milliseconds after each write. The `prompt` step means the worker is waiting for the account’s first prompt. During `SILENT` it sends the command to disable terminal echo. At `quiet-reply` the write has finished and the worker requires a reply matching this boot. None of these steps confirms disk access.
+
 The worker now sends serial input in bursts of at most eight bytes with a short pause between writes. On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check or event. The worker reports a check before writing to the serial port or looking for a response, even when the previous read already returned the response. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
 
 If no label arrived, verify the worker and its connection before repeating the test on fresh disks. Keep raw console output, the temporary password and disk details private. A label cannot replace a confirmation. Each guest must still complete all five boots and pass the disk and cleanup checks.

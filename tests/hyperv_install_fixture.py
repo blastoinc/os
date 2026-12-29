@@ -35,7 +35,7 @@ class Wire:
         live = phase in ("install", "recover")
         if not live:
             lines.extend([b"blasto login: ", b"Password: "])
-        lines.append(b"BLASTO_CONSOLE_READY")
+        lines.extend([b"BLASTO_CONSOLE_READY", b"\x1b[?2004hblasto@blasto:~$ "])
         for label in ("SILENT", "PLATFORM", "DISK", "DRIVER"):
             check(label)
         if live:

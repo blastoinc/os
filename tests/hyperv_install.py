@@ -49,7 +49,7 @@ PERSIST = {
 # Only these labels may cross the failure reporting channel. Never copy guest
 # data or a process error message to the Actions log.
 STEPS = frozenset((
-    "connect", "login", "serial", "passphrase", "ready", "SILENT",
+    "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply",
     "PLATFORM", "DISK", "DRIVER", "OPTICAL", "LIVE", "PREVIEW", "BLANK",
     "target", "instructions", "confirmation", "cancelled", "NOCHANGE",
     "password", "repeat", "checkpoint", "finish", "OWNER", "sudo",
@@ -102,7 +102,7 @@ class SerialPort:
         # Leave time for the guest to drain the UART between short bursts.
         count = self.stream.write(data[:8])
         require(count is not None and 0 < count <= min(8, len(data)), "Short serial write")
-        time.sleep(0.004)
+        time.sleep(0.025)
         return count
 
     def flush(self):
@@ -117,8 +117,18 @@ class InstallConsole(Console):
         return super().send(line)
 
     def expect(self, pattern):
+        if self.phase == "SILENT":
+            self.phase = "quiet-reply"
         self.stream.enter(self.phase)
         return super().expect(pattern)
+
+    def ready(self):
+        # The profile prints the banner before Bash finishes login startup.
+        # Wait for this account's initial prompt before typing into the UART.
+        self.expect(rb"(?:^|[\r\n])BLASTO_CONSOLE_READY\r?\n")
+        self.phase = "prompt"
+        self.expect(rb"(?:^|[\r\n])(?:\x1b\[\?2004h)?blasto@[a-zA-Z0-9_.-]{1,64}:~\$ ")
+        self.check(b"SILENT", b"stty -echo && export TERM=dumb")
 
 
 def offer(session):
