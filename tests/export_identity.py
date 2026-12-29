@@ -38,7 +38,7 @@ def boot(vm, arch, profile, folder, timeout, probe):
         proc = vm["launch"](arch, profile, folder, False, channel, network=["-nic", "none"])
         channel.close()
         try:
-            console = vm["Serial"](proc, sink, timeout)
+            console = vm["Serial"](proc, sink, timeout, desktop=profile == "desktop")
             console.wait(b"BLASTO_CONSOLE_READY")
             fail = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
             console.send(b"stty -echo && export TERM=dumb && printf 'BLASTO_%s_READY\\n' PRIVATE" + fail)

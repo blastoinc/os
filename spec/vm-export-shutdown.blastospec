@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "operation": "os.vm.export-shutdown.v1",
+  "revision": 1,
+  "purpose": "Check that each exported disk copy shuts down cleanly before accepting its reply. Keep VirtIO GPU warnings specific to Desktop shutdown.",
+  "inputs": {
+    "scenario": {"min":0,"max":9,"unit":"export-shutdown-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"export-shutdown-result"},
+  "examples": [
+    {"id":"core-off","rule":"Accept a clean Core copy shutdown.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop-off","rule":"Accept a clean Desktop copy shutdown.","inputs":{"scenario":1},"expected":1},
+    {"id":"buffered","rule":"Reject a VirtIO GPU warning already buffered after the copy reply.","inputs":{"scenario":2},"expected":0},
+    {"id":"split-warning","rule":"Reject a warning split between the copy reply and the final serial drain.","inputs":{"scenario":3},"expected":0},
+    {"id":"after-reply","rule":"Reject a VirtIO GPU warning after the reply even if QEMU exits successfully.","inputs":{"scenario":4},"expected":0},
+    {"id":"core-scope","rule":"Keep the GPU shutdown check specific to Desktop.","inputs":{"scenario":5},"expected":1},
+    {"id":"other-warning","rule":"Ignore unrelated warnings during Desktop shutdown.","inputs":{"scenario":6},"expected":1},
+    {"id":"before-stop","rule":"Keep the shutdown check within the power-off interval.","inputs":{"scenario":7},"expected":1},
+    {"id":"qemu-failed","rule":"Reject a nonzero QEMU exit after a complete reply.","inputs":{"scenario":8},"expected":0},
+    {"id":"split-stop","rule":"Detect a split shutdown marker followed by a GPU warning.","inputs":{"scenario":9},"expected":0}
+  ]
+}
