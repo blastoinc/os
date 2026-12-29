@@ -1,0 +1,11 @@
+profile,architecture,format,virtual_bytes,first_copy_seconds,second_copy_seconds
+core,amd64,qcow2,4294967296,155.5,151.4
+core,amd64,vmdk,4294967296,155.6,142.9
+core,amd64,vhdx,4294967296,154.5,151.6
+core,amd64,vdi,4294967296,150.0,134.2
+core,arm64,qcow2,4294967296,177.7,178.9
+desktop,amd64,qcow2,8589934592,242.2,222.9
+desktop,amd64,vmdk,8589934592,235.6,231.8
+desktop,amd64,vhdx,8589934592,233.3,240.9
+desktop,amd64,vdi,8589934592,245.8,221.1
+desktop,arm64,qcow2,8589934592,277.8,280.1
