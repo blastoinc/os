@@ -498,7 +498,11 @@ The [installer tests](../APPS.md#tests) also exercise the real CLI and GTK contr
 
 ### Windows dual boot
 
-[os.windows.prepare.v1](windows-setup.blastospec) revision 3 extends the [AnyCPU planner tests](../tests/windows/Probe.cs) with the wizard's machine code table. Cases 51–56 check both native 64-bit machine codes, 32-bit Intel and ARM codes and the lower and upper bounds. Cases 57–58 read the same C# layout on a detached QEMU VHDX with the [Linux reader](../tests/windows_live_fixture.py) on the matching and opposite media CPUs. Only a matching supported CPU returns 6. Refusal before disk changes returns 0. The existing host and partition decisions still apply.
+[os.windows.vm-host.v1](windows-vm-host.blastospec) measures two independent checks. Cases 0–29 pass simulated computer identities to the [Windows host checks](../windows/WindowsStorage.cs). Result 1 passes those conditions. Cases 30–51 simulate VM detection and live mounts, including a removable USB device. Result 2 reaches the start of disk discovery in the [live fixture](../tests/windows_live_fixture.py). Result 0 stops before disk selection. Neither check authorizes a write. The native Windows test reads the same two properties and reports only the classification, then exercises the disk provider on a temporary file.
+
+[os.windows.prepare.v1](windows-setup.blastospec) revision 4 requires a recognized guest before a system disk can be selected. Case 59 removes that observation from otherwise valid host conditions. Other host examples supply the required guest observation.
+
+Revision 3 extends the [AnyCPU planner tests](../tests/windows/Probe.cs) with the wizard's machine code table. Cases 51–56 check both native 64-bit machine codes, 32-bit Intel and ARM codes and the lower and upper bounds. Cases 57–58 read the same C# layout on a detached QEMU VHDX with the [Linux reader](../tests/windows_live_fixture.py) on the matching and opposite media CPUs. Only a matching supported CPU returns 6. Refusal before disk changes returns 0. The existing host and partition decisions still apply.
 
 [os.build.windows-arm-dispatch.v1](windows-arm-dispatch.blastospec) uses the [workflow reader](../tests/arm_dispatch_fixture.py) with the same event, ref, CPU and mode numbers as the ARM64 dispatch checks, including mode 8 for device discovery. One selects the [ARM64 Windows test](../WINDOWS.md#test-the-wizard-on-windows-11-arm64) and zero skips it. A selected job still needs a successful run on the requested machine.
 

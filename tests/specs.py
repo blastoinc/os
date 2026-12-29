@@ -658,8 +658,11 @@ RUNNERS = {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
     }, span("decision", 9), windows_action),
+    "windows-vm-host": ("os.windows.vm-host.v1", {
+        "scenario": span("windows-host-case", 51),
+    }, span("windows-host-result", 2), lambda run, v: run("windows-vm-host", v["scenario"])),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 58),
+        "scenario": span("windows-setup-case", 59),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
@@ -1014,6 +1017,8 @@ def measure(path, target, *, launches=None):
             return windows_power_fixture.measure(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
+        if tool == "windows-vm-host":
+            return windows_live_fixture.windows_host(target, *args)
         if tool == "windows-setup":
             if args[0] in (57, 58):
                 return windows_live_fixture.detached(target)[args[0] - 57]

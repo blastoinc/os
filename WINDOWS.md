@@ -31,6 +31,14 @@ Before handing off the kit, [compare the live dual-boot installer](release/INVEN
 2. Extract the ZIP. Keep one ISO copy accessible to the host for the VM's virtual optical drive. Copy the EXE and matching ISO together into a local folder in the test guest. Confirm the backup includes the VM disk **and** UEFI variables.
 3. Right-click `BlastoSetup.exe` in the Windows guest and select **Run as administrator**. Close before confirming if anything looks wrong. An unsupported system or security policy is a reason to stop. The wizard never changes Secure Boot or BitLocker.
 
+## Which hosts can start setup
+
+The Windows wizard checks the computer manufacturer and model together before reading the system disk and again before each partition request. A PC can run a hypervisor for its own security features. That alone does not qualify it as a guest. The [development checks](windows/WindowsStorage.cs) recognize selected Hyper-V, VMware, Parallels, VirtualBox and QEMU guest pairs. A different version can report other values. Stop if the host is unrecognized. Never change the reported identity to get past this step.
+
+The matching [live installer](installer/target.py) independently requires a recognized VM and a read-only virtual optical drive before disk discovery, including for recovery. Attach the ISO as a CD or DVD. USB startup remains a separate test with standard installation media.
+
+**Keep real disks detached.** These checks can catch a mistaken launch. They cannot detect every disk passed through to a VM or prove a backup works. Earlier unsigned kits may lack these checks. Use a new matched pair and a disposable guest.
+
 ## How the wizard works
 
 1. A paired kit consists of `BlastoSetup.exe` and one matching ISO. Check the kit source before running anything as administrator. The app compares the entire ISO against the digest embedded in the executable on every scan and just before a reservation. This detects a mixed or changed ISO. A signed release executable names the publisher. An unsigned executable cannot prove who published it. See [code signing](docs/CODE_SIGNING.md).

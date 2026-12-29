@@ -56,6 +56,17 @@ namespace Blasto.Setup
                 Console.WriteLine(arch);
                 return;
             }
+            if (args.Length == 1 && args[0] == "guest")
+            {
+                if (!RecognizedGuest("Microsoft Corporation", "Virtual Machine") ||
+                    RecognizedGuest("Microsoft Corporation", "Surface Pro") ||
+                    RecognizedGuest(null, "Virtual Machine") ||
+                    RecognizedGuest("Example Computer", "Virtual Machine") ||
+                    RecognizedGuest("VMware, Inc.", "VMware20,1\n"))
+                    throw new InvalidOperationException("Unexpected Windows VM policy result.");
+                Console.WriteLine(ReadGuest() ? "recognized" : "unrecognized");
+                return;
+            }
             if (args.Length != 3 || args[2] != arch || (args[1] != "before" && args[1] != "reserve"))
                 throw new InvalidOperationException("Expected the test disk, stage and native CPU.");
             var provider = new VirtualDisk(Guid.Parse(args[0]), arch);

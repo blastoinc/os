@@ -294,6 +294,94 @@ def detached(arch):
             return tuple(6 if reader.inspect(cpu).code == code else 0 for cpu in (arch, other))
 
 
+def windows_host(arch, case):
+    """Measure the wizard conditions or stop live discovery before opening a disk."""
+    if case < 30:
+        outcome = windows_fixture.measure(arch, 60 + case)
+        if outcome not in (0, 6):
+            raise AssertionError("The Windows host probe reached an unexpected step")
+        return int(outcome == 6)
+
+    import install_usb_fixture
+    import target
+
+    name, status, source = (
+        ("qemu", 0, "cd"),
+        ("kvm", 0, "cd"),
+        ("microsoft", 0, "cd"),
+        ("vmware", 0, "cd"),
+        ("parallels", 0, "cd"),
+        ("oracle", 0, "cd"),
+        ("none", 1, "cd"),
+        ("none", 0, "cd"),
+        ("", 0, "cd"),
+        ("kvm", 1, "cd"),
+        ("qemu", 2, "cd"),
+        ("unrecognized", 0, "cd"),
+        ("docker", 0, "cd"),
+        ("qemu\nvmware", 0, "cd"),
+        ("microsoft ", 0, "cd"),
+        ("microsoft", 0, "rw"),
+        ("qemu", 0, "disk"),
+        ("vmware", 0, "usb"),
+        ("parallels", 0, "other"),
+        ("oracle", 0, "suffix"),
+        ("kvm", 0, "two"),
+        ("qemu", 0, "absent"),
+    )[case - 30]
+    cd = "iso9660 /dev/sr0 ro,nosuid 11:0"
+    mount = {
+        "cd": cd, "rw": "iso9660 /dev/sr0 rw 11:0",
+        "disk": "iso9660 /dev/vda ro 252:0", "usb": "iso9660 /dev/sda ro 8:0",
+        "other": "ext4 /dev/sr0 ro 11:0", "suffix": "iso9660 /dev/sr0p1 ro 11:0",
+        "two": cd + "\n" + cd, "absent": "",
+    }[source]
+
+    class Enumerated(Exception):
+        pass
+
+    def paths(path):
+        if path == "/sys/firmware/efi":
+            return SimpleNamespace(is_dir=lambda: True)
+        if path == "/sys/block":
+            return SimpleNamespace(iterdir=enumerate_disks)
+        raise AssertionError("Unexpected host access")
+
+    def enumerate_disks():
+        raise Enumerated
+
+    def find(*args):
+        assert args[:2] == ("findmnt", "-nro") and args[3] == "-M"
+        if args[2] == "FSTYPE" and args[4] == "/":
+            return "overlay"
+        if args[2] == "FSTYPE,OPTIONS":
+            return {"media": "iso9660 ro", "base": "ext4 ro"}[args[4].name]
+        assert args[4] == target.LIVE / "media"
+        assert args[2] == "FSTYPE,SOURCE,OPTIONS,MAJ:MIN"
+        return mount
+
+    def detect(args, **kwargs):
+        assert args == ["systemd-detect-virt", "--vm"]
+        return SimpleNamespace(returncode=status, stdout=name + "\n")
+
+    with TemporaryDirectory() as folder:
+        sysfs = Path(folder)
+        install_usb_fixture.select(sysfs, 22)
+        boot_device = target.boot_device
+        assert boot_device("iso9660 /dev/sda ro 8:0", sysfs) == ("usb", "sda")
+        with (patch.object(target, "os", SimpleNamespace(geteuid=lambda: 0)),
+              patch.object(target, "Path", paths), patch.object(target, "run", find),
+              patch.object(target, "subprocess", SimpleNamespace(run=detect)),
+              patch.object(target, "boot_device", lambda value: boot_device(value, sysfs))):
+            try:
+                target.detect(windows=True)
+            except Enumerated:
+                return 2
+            except Refused:
+                return 0
+    raise AssertionError("Windows host fixture cannot return a real disk")
+
+
 def measure(arch, case):
     if case >= 59:
         return desktop_monitor(case)

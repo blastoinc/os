@@ -127,18 +127,16 @@ def detect(*, windows=False):
                 "Expected read-only Blasto installation media.")
     if windows:
         observed = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True, text=True)
-        machine = observed.stdout.strip()
-        require((observed.returncode == 0 and machine in
-                 ("qemu", "kvm", "vmware", "microsoft", "oracle", "parallels")) or
-                (observed.returncode == 1 and machine == "none"), "Unsupported Windows host.")
+        machine = observed.stdout.removesuffix("\n")
+        require(observed.returncode == 0 and machine in
+                ("qemu", "kvm", "vmware", "microsoft", "oracle", "parallels"),
+                "Dual boot requires a recognized disposable Windows VM. Keep physical disks detached.")
+        mount = run("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", LIVE / "media")
+        require(boot_device(mount)[0] == "optical", "Attach the Windows kit ISO as a read-only virtual CD.")
     else:
         machine = run("systemd-detect-virt", "--vm")
     disks = [path for path in Path("/sys/block").iterdir() if DISK.fullmatch(path.name)]
-    if windows:
-        medium = run("findmnt", "-nro", "SOURCE", "-M", LIVE / "media")
-        disks = [d for d in disks if not (medium == f"/dev/{d.name}" and
-                                        (d / "removable").read_text().strip() == "1")]
-    else:
+    if not windows:
         mount = run("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", LIVE / "media")
         disks = candidates(disks, mount)
     require(len(disks) == 1, "Attach exactly one target disk.")
@@ -146,10 +144,7 @@ def detect(*, windows=False):
     name = root.name
     path = Path("/dev") / name
     model, vendor, serial = [run("lsblk", "-ndo", field, path) for field in ("MODEL", "VENDOR", "SERIAL")]
-    if windows:
-        if machine == "none":
-            require(storage_driver(root) in ("nvme", "ahci"), "Unsupported Windows storage controller.")
-    else:
+    if not windows:
         require(supported(machine, name, model, vendor, serial), "Unrecognized virtual disk. No writes allowed.")
     dev = (root / "dev").read_text().strip()
     seq = (root / "diskseq").read_text().strip()
