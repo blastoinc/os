@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Probe runs the tools. Core builds and twice boots the standard x86-64 ISO in WSL on the same runner.
+        description: Probe runs the tools. Core builds and boots x86-64 in WSL. Core-live also boots it on Hyper-V with no disks or network.
         type: choice
         required: true
         default: probe
-        options: [probe, core]
+        options: [probe, core, core-live]
 
 permissions:
   contents: read
@@ -17,9 +17,9 @@ jobs:
   probe:
     if: >-
       github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core')
+      github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live')
     runs-on: windows-2025
-    timeout-minutes: 210
+    timeout-minutes: 230
     env:
       BLASTO_WINDOWS_CHECK: ${{ inputs.stage }}
     steps:

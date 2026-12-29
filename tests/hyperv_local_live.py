@@ -1,0 +1,112 @@
+"""Test a new standard Core ISO on its build host. No media leaves the runner."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hyperv_local as host
+from hyperv_exchange import check_iso, check_size, digest, incoming, ISO, MEDIA, require
+
+
+SCRIPT = Path(__file__).resolve().parent / "windows" / "hyperv-live.ps1"
+RESULTS = [
+    b"Verified the live Core console, UEFI, Hyper-V optical driver and diskless guest.",
+    b"Hyper-V completed the requested guest shutdown.",
+    b"Removed the temporary Core VM.",
+    b"Verified the unchanged Core ISO.",
+]
+
+
+def selection(env):
+    require(host.context(env) == MEDIA and "BLASTO_TRIAL" not in env,
+            "Use the local Core boot check")
+    for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
+        require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
+    return {"trial": MEDIA, "commit": env["GITHUB_SHA"], "run": env["GITHUB_RUN_ID"],
+            "attempt": env["GITHUB_RUN_ATTEMPT"]}
+
+
+def copy(name, output):
+    require(re.fullmatch("BlastoProbe-[0-9a-f]{32}", name), "Expected a temporary distribution")
+    command = Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe"
+    args = [command, "--distribution", name, "--user", "builder", "--exec",
+            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/amd64/" + ISO]
+    with output.open("xb") as stream:
+        result = subprocess.run(args, cwd=Path(os.environ["LOCALAPPDATA"]),
+                                stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE,
+                                env={k: v for k, v in os.environ.items() if k.upper() != "WSLENV"},
+                                timeout=300)
+    require(result.returncode == 0, "Could not copy the ISO to Windows")
+
+
+def power(directory):
+    env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
+    result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
+                            capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=900)
+    # Print only exact messages from the guest checks and host cleanup.
+    steps = [line for line in result.stdout.splitlines() if line in RESULTS]
+    for step in steps:
+        print(step.decode("ascii"), flush=True)
+    require(result.returncode == 0 and steps == RESULTS, "Incomplete Hyper-V result")
+
+
+class Boot:
+    def __init__(self, directory, run):
+        self.directory = directory
+        self.run = run
+        self.iso = directory / ISO
+        self.note = directory / "checks.json"
+        self.receipt = None
+
+    def verify(self):
+        require(self.receipt is not None, "Missing local build result")
+        incoming(self.directory, [ISO, self.note.name])
+        require(self.note.stat().st_size <= 512 and self.note.read_bytes() == self.receipt,
+                "The local run report changed")
+        report = json.loads(self.receipt)
+        check_iso(self.iso)
+        require(report["size"] == self.iso.stat().st_size and report["sha256"] == digest(self.iso),
+                "The local ISO changed")
+
+    def save(self, name, count, checksum):
+        require(self.receipt is None, "Use a new directory")
+        check_size(count, MEDIA)
+        require(re.fullmatch("[a-f0-9]{64}", checksum), "Expected a SHA-256 digest")
+        incoming(self.directory, [])
+        copy(name, self.iso)
+        data = json.dumps(dict(self.run, size=count, sha256=checksum)).encode("ascii")
+        with self.note.open("xb") as stream:
+            require(stream.write(data) == len(data), "Incomplete local report")
+        self.receipt = data
+        self.verify()
+        print("Matched the Windows copy to the checked Core build.", flush=True)
+
+    def start(self):
+        require(self.run == selection(os.environ) and not host.registered(),
+                "Use the same job after removing its temporary distribution")
+        require(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() ==
+                self.run["commit"] and not subprocess.check_output(["git", "status", "--porcelain"]),
+                "Expected the same clean checkout")
+        self.verify()
+        power(self.directory)
+        self.verify()
+
+
+@contextmanager
+def workspace():
+    run = selection(os.environ)
+    root = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    require(os.name == "nt" and re.fullmatch("[A-Za-z]:", root.drive) and root.is_dir(),
+            "Expected a local Windows temporary directory")
+    with tempfile.TemporaryDirectory(dir=root, prefix="blasto-local-") as folder:
+        directory = Path(folder)
+        require(directory.resolve() == directory and directory.parent == root and
+                re.fullmatch("blasto-local-[a-z0-9_]{8}", directory.name), "Unexpected boot directory")
+        yield Boot(directory, run)
+    require(not directory.exists(), "Temporary Windows copy remains")
+    print("Removed the temporary Windows copy.", flush=True)

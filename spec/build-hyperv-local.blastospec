@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
   "inputs": {
-    "scenario": {"min":0,"max":54,"unit":"local-build-case"}
+    "scenario": {"min":0,"max":58,"unit":"local-build-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-build-result"},
   "examples": [
@@ -62,6 +62,10 @@
     {"id":"windows","rule":"Refuse a Windows kit.","inputs":{"scenario":51},"expected":0},
     {"id":"desktop","rule":"Refuse an unsupported profile.","inputs":{"scenario":52},"expected":0},
     {"id":"optional","rule":"Build only after the tools have passed and remove the temporary registration.","inputs":{"scenario":53},"expected":1},
-    {"id":"failed","rule":"Remove the temporary registration when a build fails.","inputs":{"scenario":54},"expected":0}
+    {"id":"failed","rule":"Remove the temporary registration when a build fails.","inputs":{"scenario":54},"expected":0},
+    {"id":"local-boot","rule":"Copy only the checked build to the local boot test before unregistering.","inputs":{"scenario":55},"expected":1},
+    {"id":"local-copy","rule":"Remove our temporary distribution after a failed local ISO copy.","inputs":{"scenario":56},"expected":0},
+    {"id":"local-required","rule":"Refuse a boot request without a local guest check.","inputs":{"scenario":57},"expected":0},
+    {"id":"local-denied","rule":"Refuse a guest check in the default probe.","inputs":{"scenario":58},"expected":0}
   ]
 }

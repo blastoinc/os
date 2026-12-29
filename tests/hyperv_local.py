@@ -1,4 +1,5 @@
 """Probe a build on one clean Windows runner. Never exchange images between jobs."""
+from contextlib import ExitStack
 import gzip
 import hashlib
 import os
@@ -45,7 +46,7 @@ def context(env):
     require(all(env.get(k) == v for k, v in expected.items()) and
             re.fullmatch("[a-f0-9]{40}", env.get("GITHUB_SHA", "")),
             "Use the manual Windows build probe on main")
-    require(env.get("BLASTO_WINDOWS_CHECK") in ("probe", "core"), "Unknown Windows build check")
+    require(env.get("BLASTO_WINDOWS_CHECK") in ("probe", "core", "core-live"), "Unknown Windows build check")
     return env["BLASTO_WINDOWS_CHECK"]
 
 
@@ -145,11 +146,12 @@ def wsl(args, source=None, timeout=180):
 
 def build_core(name, commit):
     builder = runpy.run_path(str(Path(__file__).with_name("hyperv_local_builder.py")))
-    builder["build"](wsl, name, commit)
+    return builder["build"](wsl, name, commit)
 
 
-def trial(folder, stage, commit):
-    require(stage in ("probe", "core"), "Select a supported stage")
+def trial(folder, stage, commit, guest=None):
+    require(stage in ("probe", "core", "core-live"), "Select a supported stage")
+    require((stage == "core-live") == (guest is not None), "Expected the selected guest check")
     require(not registered(), "Start with an empty hosted WSL account")
     name = "BlastoProbe-" + uuid.uuid4().hex
     archive = folder / "debian.tar"
@@ -173,9 +175,11 @@ def trial(folder, stage, commit):
                      *env, "HOME=/home/probe", "USER=probe", "/usr/bin/python3", "-IB", "-"],
                     PROBE.read_bytes(), timeout=300)
         require(reply.splitlines() == REPLIES, "Incomplete Linux probe")
-        if stage == "core":
+        if stage in ("core", "core-live"):
             require(registered() == [(*owner, 2)], "Check the build account")
-            build_core(name, commit)
+            receipt = build_core(name, commit)
+            if guest is not None:
+                guest.save(name, *receipt)
     finally:
         current = registered()
         if current:
@@ -195,14 +199,21 @@ def main():
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     require(sha == os.environ["GITHUB_SHA"] and
             not subprocess.check_output(["git", "status", "--porcelain"]), "Need a clean checkout")
-    folder = Path(tempfile.mkdtemp(dir=root, prefix="blasto-probe-"))
-    try:
-        trial(folder, stage, sha)
-    finally:
-        # Never remove a folder while a distribution could still depend on it.
-        if not registered():
-            shutil.rmtree(folder)
-    require(not folder.exists(), "Temporary probe directory remains")
+    with ExitStack() as cleanup:
+        guest = None
+        if stage == "core-live":
+            driver = runpy.run_path(str(Path(__file__).with_name("hyperv_local_live.py")))
+            guest = cleanup.enter_context(driver["workspace"]())
+        folder = Path(tempfile.mkdtemp(dir=root, prefix="blasto-probe-"))
+        try:
+            trial(folder, stage, sha, guest)
+        finally:
+            # Never remove a folder while a distribution could still depend on it.
+            if not registered():
+                shutil.rmtree(folder)
+        require(not folder.exists(), "Temporary probe directory remains")
+        if guest is not None:
+            guest.start()
     print("Verified user emulation, QEMU control and WSL cleanup.")
 
 
