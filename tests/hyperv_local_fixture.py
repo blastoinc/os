@@ -19,19 +19,25 @@ def workflow():
     path = Path(__file__).resolve().parents[1] / ".github/workflows/hyperv-local.yml"
     doc = yaml.load(path.read_bytes(), Loader=yaml.BaseLoader)
     require(set(doc) == {"name", "on", "permissions", "jobs"} and doc["permissions"] == {"contents": "read"}
-            and doc["on"] == {"workflow_dispatch": ""} and list(doc["jobs"]) == ["probe"],
+            and list(doc["on"]) == ["workflow_dispatch"] and list(doc["jobs"]) == ["probe"],
             "One manual read-only job")
+    stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
+    require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
+            stage["type"] == "choice" and stage["required"] == "true" and
+            stage["default"] == "probe" and stage["options"] == ["probe", "core"],
+            "Probe is the default")
     job = doc["jobs"]["probe"]
-    require(set(job) == {"if", "runs-on", "timeout-minutes", "steps"} and job["runs-on"] == "windows-2025"
-            and job["timeout-minutes"] == "28" and job["if"] == (
+    require(set(job) == {"if", "runs-on", "timeout-minutes", "steps", "env"} and job["runs-on"] == "windows-2025"
+            and job["timeout-minutes"] == "210" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
+            and job["if"] == (
                 "github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' && "
-                "github.event_name == 'workflow_dispatch'"), "Hosted Windows on main")
+                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core')"), "Hosted Windows on main")
     checkout, step = job["steps"]
     require(checkout == {
         "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
         "with": {"persist-credentials": "false", "sparse-checkout-cone-mode": "false",
-                 "sparse-checkout": "/tests/hyperv_local.py\n/tests/hyperv_local_probe.py\n"}},
-        "Only the two reviewed programs")
+                 "sparse-checkout": "/*\n!/docs/screenshots/*\n/docs/screenshots/README.md\n"}},
+        "Use the reviewed checkout without gallery payloads")
     require(set(step) == {"name", "run"} and step["run"] == "python -IB tests/hyperv_local.py",
             "No input path, build flags or artifact operations")
 
@@ -41,7 +47,10 @@ def selection(n):
            "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_JOB": "probe",
            "GITHUB_REF_TYPE": "branch", "GITHUB_REF": "refs/heads/main",
            "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Windows",
-           "RUNNER_ARCH": "X64", "GITHUB_SHA": "8" * 40}
+           "RUNNER_ARCH": "X64", "GITHUB_SHA": "8" * 40, "BLASTO_WINDOWS_CHECK": "probe"}
+    if n >= 49:
+        env["BLASTO_WINDOWS_CHECK"] = ("core", "", "windows-kit", "desktop")[n - 49]
+        return host.context(env)
     env.update(({}, {"GITHUB_REPOSITORY": "fork/os"}, {"GITHUB_EVENT_NAME": "push"},
                 {"GITHUB_JOB": "recipient"}, {"GITHUB_REF_TYPE": "tag"},
                 {"GITHUB_REF": "refs/heads/work"}, {"RUNNER_ENVIRONMENT": "self-hosted"},
@@ -115,12 +124,20 @@ def lifecycle(n):
                 return b"\r\n".join({29: lines[:1], 30: lines[::-1], 31: lines + [b"x"]}.get(n, lines))
         return b""
 
+    def build(name, commit):
+        assert entries == [(name, base / "temporary", 2)] and commit == "8" * 40
+        assert calls == ["fetch", "import", "apt", "guest"]
+        calls.append("build")
+        if n == 54:
+            raise ValueError("Build failed")
+
     with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), \
+            patch.object(host, "build_core", build), \
             patch.object(host, "registered", side_effect=lambda: list(entries)), \
             patch.object(host, "download", download), patch.object(host, "wsl", wsl):
         base = Path(folder)
         try:
-            host.trial(base)
+            host.trial(base, "core" if n in (53, 54) else "probe", "8" * 40)
         finally:
             if n == 21:
                 assert not calls
@@ -130,7 +147,7 @@ def lifecycle(n):
                 assert calls.count("remove") == 1
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
-        assert calls == ["fetch", "import", "apt", "guest", "remove"]
+        assert calls == ["fetch", "import", "apt", "guest"] + (["build"] if n == 53 else []) + ["remove"]
 
 
 def socket_check(n):
@@ -289,11 +306,11 @@ def measure(scenario):
     try:
         if scenario == 0:
             workflow()
-        elif scenario <= 10:
+        elif scenario <= 10 or 49 <= scenario <= 52:
             selection(scenario)
         elif scenario <= 19:
             layer(scenario)
-        elif scenario <= 34 or scenario in (43, 44):
+        elif scenario <= 34 or scenario in (43, 44, 53, 54):
             lifecycle(scenario)
         elif 45 <= scenario <= 48:
             registration(scenario)

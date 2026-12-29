@@ -109,6 +109,7 @@ import installed_drivers_fixture
 import portable_fixture
 import hyperv_console_fixture
 import hyperv_exchange_fixture
+import hyperv_local_build_fixture
 import hyperv_local_fixture
 import hyperv_dvd_fixture
 import preview_host_fixture
@@ -638,8 +639,11 @@ RUNNERS = {
     "build-hyperv-probe": ("os.build.hyperv-probe.v1", {
         "scenario": span("user-probe-case", 27),
     }, span("user-probe-result", 1), lambda run, v: run("hyperv-probe", v["scenario"])),
+    "build-hyperv-image": ("os.build.hyperv-image.v1", {
+        "scenario": span("local-image-case", 51),
+    }, span("local-image-result", 1), lambda run, v: run("hyperv-image", v["scenario"])),
     "build-hyperv-local": ("os.build.hyperv-local.v1", {
-        "scenario": span("local-build-case", 48),
+        "scenario": span("local-build-case", 54),
     }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
@@ -1155,6 +1159,8 @@ def measure(path, target, *, launches=None):
             return hyperv_exchange_fixture.measure(*args)
         if tool == "hyperv-probe":
             return hyperv_local_fixture.probe_case(*args)
+        if tool == "hyperv-image":
+            return hyperv_local_build_fixture.measure(*args)
         if tool == "hyperv-local":
             return hyperv_local_fixture.measure(*args)
         if tool == "hyperv-dvd":

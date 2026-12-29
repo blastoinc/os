@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
   "inputs": {
-    "scenario": {"min":0,"max":48,"unit":"local-build-case"}
+    "scenario": {"min":0,"max":54,"unit":"local-build-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-build-result"},
   "examples": [
@@ -56,6 +56,12 @@
     {"id":"version-two","rule":"Recognize a DWORD identifying WSL 2 and normalize the Windows path.","inputs":{"scenario":45},"expected":1},
     {"id":"old-generation","rule":"Reject an older WSL registration.","inputs":{"scenario":46},"expected":0},
     {"id":"wrong-type","rule":"Require the numeric registry type.","inputs":{"scenario":47},"expected":0},
-    {"id":"missing-value","rule":"Do not assume WSL 2 when the version field is missing.","inputs":{"scenario":48},"expected":0}
+    {"id":"missing-value","rule":"Do not assume WSL 2 when the version field is missing.","inputs":{"scenario":48},"expected":0},
+    {"id":"core","rule":"Allow the hosted Core build on main.","inputs":{"scenario":49},"expected":1},
+    {"id":"empty","rule":"Refuse an empty stage.","inputs":{"scenario":50},"expected":0},
+    {"id":"windows","rule":"Refuse a Windows kit.","inputs":{"scenario":51},"expected":0},
+    {"id":"desktop","rule":"Refuse an unsupported profile.","inputs":{"scenario":52},"expected":0},
+    {"id":"optional","rule":"Build only after the tools have passed and remove the temporary registration.","inputs":{"scenario":53},"expected":1},
+    {"id":"failed","rule":"Remove the temporary registration when a build fails.","inputs":{"scenario":54},"expected":0}
   ]
 }

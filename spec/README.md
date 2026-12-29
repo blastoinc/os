@@ -138,6 +138,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V live guest](live-hyperv-core.blastospec) | Start a diskless Core VM | Standard Linux media, host isolation, console and cleanup |
 | [Linux to Windows transfer](build-hyperv-exchange.blastospec) | Check an offline rehearsal | Recipient, run, attempt, file selection and cleanup |
 | [Windows emulator checks](build-hyperv-probe.blastospec) | Test the Linux tools independently | Non-root execution, both results, filtering of Windows diagnostics |
+| [Windows Core build](build-hyperv-image.blastospec) | Build and inspect Core in WSL | Source selection, build account, boot confirmation and media report |
 | [Windows build probe](build-hyperv-local.blastospec) | Check Linux prerequisites on a single Windows runner | Debian archive, temporary distribution, user emulation and QEMU control |
 | [Generation 2 job](build-hyperv-dvd.blastospec) | Select the Windows DVD check explicitly | Job and input selection on main and review branches |
 | [Hyper-V DVD](live-hyperv-dvd.blastospec) | Check the test media and a fresh serial report | Debian inputs, layout and boot markers |
@@ -358,7 +359,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.build.hyperv-probe.v1](build-hyperv-probe.blastospec) checks the two unprivileged Linux tools and the Windows diagnostic filter. The [fixture](../tests/hyperv_local_fixture.py) simulates a failure of either tool or both. A 1 means the checks passed or the diagnostic was accepted, depending on the case. A 0 means a failed check or an omitted diagnostic.
 
-[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 3 checks the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
+[os.build.hyperv-image.v1](build-hyperv-image.blastospec) tests the optional [Core build](../BUILD.md#check-the-windows-build-prerequisites) within WSL. The [fixture](../tests/hyperv_local_build_fixture.py) measures source constraints and the sequence of calls and replies, including filtered failure hints. A 1 accepts the input and a 0 rejects it. A full build on Windows needs the manual job.
+
+[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 4 checks both choices for the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 
