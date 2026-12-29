@@ -135,6 +135,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Common Apps files](release-owner-files.blastospec) | Check the exact installed files against the build | Mismatch or complete owner files |
 | [Fresh network settings](release-network-defaults.blastospec) | Verify network settings and identity on unmounted live media | Clean state or refusal |
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
+| [Linux to Windows transfer](build-hyperv-exchange.blastospec) | Check an offline rehearsal | Recipient, run, attempt, file selection and cleanup |
 | [Generation 2 job](build-hyperv-dvd.blastospec) | Select the Windows DVD check explicitly | Job and input selection on main and review branches |
 | [Hyper-V DVD](live-hyperv-dvd.blastospec) | Check the test media and a fresh serial report | Debian inputs, layout and boot markers |
 | [VM host tools](vm-host-tools.blastospec) | Choose a guest CPU and check local prerequisites for VM trials | Simulated native calls and temporary file markers |
@@ -347,6 +348,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.release.owner-files.v1](release-owner-files.blastospec) packs the staged owner files using the same GNU cpio format as the ISO. It compares the file bytes, executable mode, ownership, link count and native catalog with the original local build. It also reads the ELF header to check the native catalog's CPU even if both copies are wrong. The comparison never executes programs from the archive.
 
 [os.release.preview-page.v1](preview-page.blastospec) revision 1 checks the [offline comparison page](../DOWNLOADS.md#compare-private-files-offline). The [fixture](../tests/preview_page_fixture.py) gets installation names from the native selector and prepares temporary archives with the normal inventory writer. It exercises the command on complete builds, damaged records and unsafe paths. Results count the kits in a verified page. Zero means the command refused and preserved the destination. These cases inspect the embedded records, script integrity and network restrictions. For the JavaScript comparison logic, run `node tests/preview-page.test.cjs` with Node.js 22 or later on a test host. That uses Web Crypto and memory buffers. Opening a file in a specific browser or trying a VM requires separate tests.
+
+[os.build.hyperv-exchange.v1](build-hyperv-exchange.blastospec) tests the [manual transfer](../docs/VM-TRIALS.md#rehearse-a-private-test-transfer) with synthetic data. The [fixture](../tests/hyperv_exchange_fixture.py) checks the workflow and both directions of the [helper](../tests/hyperv_exchange.py), including a local OpenSSL CMS round trip. Result 1 means the check succeeded or a single eligible artifact was available. Result 0 means wait or refuse. No hosted job or hypervisor starts during `scripts/check`.
 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 

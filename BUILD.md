@@ -6,7 +6,7 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Native tools
 
-The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` on the build host. Guests need no YAML library for these checks.
+The [manual workflow tests](spec/arm-dispatch.blastospec) in `scripts/check` use PyYAML. Install `python3-yaml` and `openssl` (OpenSSL 3) on the build host. The [Hyper-V transfer checks](spec/build-hyperv-exchange.blastospec) exercise the local OpenSSL command with synthetic data and a temporary key. No network access or Windows host is required for these examples.
 
 The offline signature tests in `scripts/check` require `sqv`, GnuPG and `debian-archive-keyring`. Linux GPG signing and Windows Authenticode signing are described in [code signing](docs/CODE_SIGNING.md).
 

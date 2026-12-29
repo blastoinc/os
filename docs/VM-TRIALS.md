@@ -59,6 +59,16 @@ A successful boot must report x86-64 UEFI, find the DVD on the Hyper-V storage d
 
 This small test ends in the initial filesystem. It omits the normal live root, installer and desktop. Keep the four Windows PC Hyper-V cells open until both full editions pass the [installation and recovery checks](#test-each-installation) in fresh VMs.
 
+## Rehearse a private test transfer
+
+The manual [Hyper-V test transfer](../.github/workflows/hyperv.yml) on `main` exchanges **one MiB of synthetic data** between GitHub-hosted Linux and Windows jobs. It starts no VM. Do not supply an ISO, a Windows installer kit, personal data or a release key.
+
+1. In Actions, select **Hyper-V test transfer** on `main` and run the sample.
+2. Check that the Linux job sealed the sample. In the Windows job, look for confirmation that all 1,048,576 bytes matched and the temporary key was removed.
+3. If either job fails, rerun both together. A different run or attempt uses a fresh recipient and separate artifact names.
+
+Anyone with repository read access can download the two temporary Actions artifacts for one day. One contains a public certificate. The other contains an encrypted sample and public checksums. The Windows job creates a temporary private key outside both upload directories. Only that job opens the sample. This assumes both hosted runners, the reviewed workflow, pinned actions and GitHub artifact service are trusted. The certificate identifies this test recipient only. It cannot authenticate an OS publisher or approve redistribution.
+
 ## Before the first boot
 
 - Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.
