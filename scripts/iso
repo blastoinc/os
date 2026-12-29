@@ -12,8 +12,8 @@ if [[ $# == 3 ]]; then
     mode=windows
 fi
 case "$arch" in
-    amd64) efi=x86_64-efi; boot=BOOTX64.EFI; port=ttyS0 ;;
-    arm64) efi=arm64-efi; boot=BOOTAA64.EFI; port=ttyAMA0 ;;
+    amd64) efi=x86_64-efi; boot=BOOTX64.EFI ;;
+    arm64) efi=arm64-efi; boot=BOOTAA64.EFI ;;
     *) exit 2 ;;
 esac
 case "$profile" in
@@ -83,13 +83,7 @@ python3 -I live/audit.py after "$raw/root.img" "$work/state"
 mksquashfs "$raw/root.img" "$work/iso/blasto/system.squashfs" -noappend -all-root -no-progress -processors 2 -comp zstd -Xcompression-level 3
 # The sparse temporary copy is no longer needed while writing the second ISO copy.
 rm -- "$raw/root.img"
-cat >"$work/grub.cfg" <<GRUB
-search --no-floppy --file --set=root /blasto/system.squashfs
-echo "Starting Blasto OS $profile ($arch) in a temporary session"
-linux /blasto/vmlinuz console=tty0 console=$port,115200 systemd.gpt_auto=0
-initrd /blasto/initrd
-boot
-GRUB
+python3 -IS live/boot_config.py "$arch" "$profile" "$mode" >"$work/grub.cfg"
 grub-mkstandalone --directory="$cache/usr/lib/grub/$efi" -O "$efi" --locales="" --fonts="" --themes="" \
     --modules="normal linux iso9660 search search_fs_file part_gpt part_msdos" \
     -o "$work/$boot" "boot/grub/grub.cfg=$work/grub.cfg"

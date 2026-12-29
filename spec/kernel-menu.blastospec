@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.kernel.menu.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Maintain bootable Debian kernels and their recovery records across installations, updates and removals.",
   "inputs": {
-    "scenario": {"min":0,"max":22,"unit":"menu-case"}
+    "scenario": {"min":0,"max":39,"unit":"menu-case"}
   },
   "output": {"min":0,"max":4,"unit":"menu-state"},
   "examples": [
@@ -30,6 +30,23 @@
     {"id":"hash-candidate","rule":"Include the newer initramfs in the checkpoint when the older image is running.","inputs":{"scenario":19},"expected":4},
     {"id":"menu-edited","rule":"Reject a changed default in a checkpoint.","inputs":{"scenario":20},"expected":4},
     {"id":"uuid-changed","rule":"Reject a menu pointing to another filesystem.","inputs":{"scenario":21},"expected":4},
-    {"id":"lost-running","rule":"Do not publish after removal of the active kernel.","inputs":{"scenario":22},"expected":0}
+    {"id":"lost-running","rule":"Do not publish after removal of the active kernel.","inputs":{"scenario":22},"expected":0},
+    {"id":"desktop","rule":"Offer one basic graphics entry using the first normal Desktop kernel.","inputs":{"scenario":23},"expected":1},
+    {"id":"desktop-upgrade","rule":"Append one basic entry after both current and older kernels.","inputs":{"scenario":24},"expected":2},
+    {"id":"desktop-initrd","rule":"Keep the same choices after a correct initramfs rebuild.","inputs":{"scenario":25},"expected":2},
+    {"id":"desktop-removal","rule":"Keep the basic choice after removing an older kernel.","inputs":{"scenario":26},"expected":3},
+    {"id":"desktop-incomplete","rule":"Keep the existing menu when the new initramfs is missing.","inputs":{"scenario":27},"expected":0},
+    {"id":"legacy-extra","rule":"Reject a legacy header paired with a basic entry.","inputs":{"scenario":28},"expected":4},
+    {"id":"future","rule":"Refuse an unknown menu version.","inputs":{"scenario":29},"expected":4},
+    {"id":"missing-setting","rule":"Require the one-boot option in the basic entry.","inputs":{"scenario":30},"expected":4},
+    {"id":"duplicate-basic","rule":"Reject repeated basic graphics entries.","inputs":{"scenario":31},"expected":4},
+    {"id":"basic-older","rule":"Check that the basic entry reuses the first kernel.","inputs":{"scenario":32},"expected":4},
+    {"id":"basic-initrd","rule":"Refuse a mix of the first kernel and an older initramfs.","inputs":{"scenario":33},"expected":4},
+    {"id":"normal-setting","rule":"Keep the temporary setting out of the default entry.","inputs":{"scenario":34},"expected":4},
+    {"id":"normal-order","rule":"Keep the normal kernel selected on timeout.","inputs":{"scenario":35},"expected":4},
+    {"id":"basic-root","rule":"Require the installed root in the basic entry.","inputs":{"scenario":36},"expected":4},
+    {"id":"missing-entry","rule":"Require every entry promised by the Desktop header.","inputs":{"scenario":37},"expected":4},
+    {"id":"extra-option","rule":"Reject an additional basic kernel option.","inputs":{"scenario":38},"expected":4},
+    {"id":"entry-title","rule":"Reject a misleading label on the basic entry.","inputs":{"scenario":39},"expected":4}
   ]
 }

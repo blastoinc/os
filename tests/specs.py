@@ -120,6 +120,7 @@ import windows_live_fixture
 import windows_power_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
+import live_graphics_fixture
 import desktop_video_fixture
 import desktop_resize_fixture
 import desktop_kernel_fixture
@@ -312,10 +313,10 @@ RUNNERS = {
         "scenario": span("activation-case", 40),
     }, span("activation-result", 5), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
-        "scenario": span("efi-case", 31),
+        "scenario": span("efi-case", 36),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
     "kernel-menu": ("os.kernel.menu.v1", {
-        "scenario": span("menu-case", 22),
+        "scenario": span("menu-case", 39),
     }, span("menu-state", 4), lambda run, v: run("kernel-menu", v["scenario"])),
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
@@ -620,6 +621,9 @@ RUNNERS = {
     "live-resize": ("os.live.resize.v1", {
         "scenario": span("resize-case", 37),
     }, span("display-verified", 1), lambda run, v: run("desktop-resize", v["scenario"])),
+    "live-graphics": ("os.live.graphics.v1", {
+        "scenario": span("graphics-case", 11),
+    }, span("live-boot-kind", 2), lambda run, v: run("live-graphics", v["scenario"])),
     "live-video": ("os.live.video.v1", {
         "scenario": span("video-case", 43),
     }, span("video-check", 1), lambda run, v: run("desktop-video", v["scenario"])),
@@ -652,7 +656,7 @@ RUNNERS = {
         "scenario": span("desktop-efi-case", 55),
     }, span("desktop-efi-result", 2), lambda run, v: run("desktop-efi", v["scenario"])),
     "install-desktop-kernel-menu": ("os.install.desktop-kernel-menu.v1", {
-        "scenario": span("kernel-menu-case", 27),
+        "scenario": span("kernel-menu-case", 55),
     }, span("kernel-menu-selection", 1), lambda run, v: run("desktop-kernel-menu", v["scenario"])),
     "install-desktop-kernel": ("os.install.desktop-kernel.v1", {
         "scenario": span("desktop-kernel-case", 57),
@@ -751,7 +755,7 @@ RUNNERS = {
         "scenario": span("installer-files-case", 34),
     }, span("installer-files-match", 1), lambda run, v: run("installer-files", v["scenario"])),
     "release-uefi-rebuild": ("os.release.uefi-rebuild.v1", {
-        "scenario": span("uefi-rebuild-case", 25),
+        "scenario": span("uefi-rebuild-case", 33),
     }, span("uefi-reproduced", 1), lambda run, v: run("uefi-rebuild", v["scenario"])),
     "release-boot-inputs": ("os.release.boot-inputs.v1", {
         "scenario": span("startup-file-case", 49),
@@ -989,6 +993,8 @@ def measure(path, target, *, launches=None):
             return restore_interruption_fixture.measure(target, *args)
         if tool == "desktop-resize":
             return desktop_resize_fixture.measure(*args)
+        if tool == "live-graphics":
+            return live_graphics_fixture.measure(target, *args)
         if tool == "desktop-video":
             return desktop_video_fixture.measure(target, *args)
         if tool == "desktop-devices":

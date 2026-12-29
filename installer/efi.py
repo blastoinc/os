@@ -5,7 +5,7 @@ import re
 import tempfile
 
 from binding import exclusive, mapped
-from bootmenu import HEADER, recorded
+from bootmenu import menu_kind, recorded
 from checkpoints import Store, boot_files, directory, regular, require, run
 from efi_file import publish
 from install import EFI, build_loader, mounted
@@ -32,7 +32,7 @@ def menu_arch(root, uuid, fat):
     require(mounts == [[f"UUID={fat}", "/boot/efi", "vfat", "umask=0077", "0", "2"]],
             "The EFI partition does not match this installation.")
     menu = text(root, "boot/blasto.cfg", 1024 * 1024)
-    header = menu.partition("\n")[0].removeprefix(HEADER + " ")
+    header, _ = menu_kind(menu)
     first = next((line[9:] for line in menu.splitlines() if line.startswith("# kernel ")), "")
     require(header in EFI and first, "Use a current Blasto kernel menu.")
     recorded(menu, uuid, first)

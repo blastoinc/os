@@ -23,6 +23,16 @@ For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS
 
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
+### If the desktop stays blank
+
+On a newly built standard Desktop ISO, the first entry, **Try or install Blasto OS Desktop**, starts after five seconds. Use it first. If the screen goes blank after the menu, restart the VM with the same ISO. Use **Down** to choose **Try or install Blasto OS Desktop (basic graphics)** and press **Enter**. Earlier preview images, Core and the Windows installer media boot directly.
+
+Basic graphics adds `nomodeset` for this live session. Linux leaves the firmware display in place where supported. Expect a fixed resolution. Open a terminal, check `cat /proc/cmdline` for `nomodeset` and run `blasto-guest` to see the graphics driver. If no menu appears, check the VM's CPU, UEFI boot order, display and attached ISO. A firmware display may be unavailable.
+
+On a **new Desktop installation**, the four-second disk menu also has a **Basic graphics** entry. It appears last, after all ordinary kernel versions. Select it with the arrow keys and press **Enter**. It uses the same kernel as the first entry and lasts for one start. Restart without pressing a key to return to normal graphics. If the problem continues, try a different supported virtual adapter with the VM powered off.
+
+On an older Desktop installation without this entry, highlight the usual kernel and press **e**. Move to the line beginning with `linux`. Press **End** to reach the end of that command, which can wrap across several lines. Append one space and `nomodeset`. Check that the option follows the last argument on that line. Press **F10** to start, or **Esc** to discard the edit. If the firmware ignores keypresses, check the VM's keyboard capture and try an emulated USB keyboard.
+
 ### Power settings during sign-in
 
 On a recognized VM without a battery, power supply or lid, Desktop uses [session defaults](desktop/vm-power.conf) to keep LXQt power notices from covering the installer or app guide. Idle monitoring stays on. The [login check](desktop/vm-power) runs on the current machine, so a laptop or a VM with a power device keeps normal detection. Your own LXQt settings have priority. These defaults do not change the host or turn off other notifications.
@@ -157,8 +167,8 @@ If the newest kernel fails, use the arrow keys during the four-second GRUB menu 
 The [amd64 Core measurements](RESULTS.md#memory-on-the-x86-64-console-edition) compare Linux transparent huge page settings. The default is unchanged. We tried [a package upgrade and checkpoint restore under memory load](RESULTS.md#core-under-load-during-an-interrupted-upgrade) on both CPU families. An [accelerated x86-64 test](RESULTS.md#core-on-an-accelerated-x86-64-guest) also found a tradeoff between idle memory and allocation time. To test the setting yourself, use an isolated, installed **amd64 or ARM64 Core VM**. Check how your applications run as well as the idle reading.
 
 1. Check `cat /sys/kernel/mm/transparent_hugepage/enabled` and note the option in brackets. The tested preview starts with `[always]`.
-2. Restart. In the four-second GRUB menu, highlight the usual kernel and press **e**. Move to the line starting with `linux`. It can wrap across the screen. Press **Ctrl+E** to move to the end of that command. Append one space and `transparent_hugepage=never`. Leave the remaining commands alone. Press **Esc** to discard an uncertain edit.
-3. Press **Ctrl+X** to boot the edited entry. After sign-in, look for `transparent_hugepage=never` in `cat /proc/cmdline` and `[never]` in `cat /sys/kernel/mm/transparent_hugepage/enabled`. Close applications, wait two minutes and run `blasto-status`.
+2. Restart. In the four-second GRUB menu, highlight the usual kernel and press **e**. Move to the line starting with `linux`. It can wrap across the screen. Press **End** or **Ctrl+E** to move to the end of that command. Append one space and `transparent_hugepage=never`. Leave the remaining commands alone. Press **Esc** to discard an uncertain edit.
+3. Press **F10** or **Ctrl+X** to boot the edited entry. After sign-in, look for `transparent_hugepage=never` in `cat /proc/cmdline` and `[never]` in `cat /sys/kernel/mm/transparent_hugepage/enabled`. Close applications, wait two minutes and run `blasto-status`.
 4. Restart without editing the entry. Verify that the extra option is gone, the original setting is active and `blasto-status` still works. There is no need to edit the saved boot menu or EFI files.
 
 ## Choose common apps

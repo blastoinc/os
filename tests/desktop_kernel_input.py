@@ -5,16 +5,26 @@ import subprocess
 import time
 
 
-def kernel_menu(text):
-    """The installed GRUB menu has exactly two entries after adding the previous kernel."""
-    lines = [line for line in text.lower().splitlines() if "linux" in line]
-    if len(lines) != 2 or "grub" not in text.lower():
-        return False
-    versions = [re.search(r"\b6[.,]12[.,]([0-9]{3})\b", line) for line in lines]
-    if not all(versions) or not all("blasto" in line for line in lines):
-        return False
-    current, older = (int(match[1]) for match in versions)
-    return current > older == 117 and all("graphics" not in line for line in lines)
+def menu_versions(text):
+    """Return two normal releases and, on newer images, the default's Basic graphics copy."""
+    lines = [line for line in text.lower().splitlines() if any(s in line for s in ("linux", "blasto", "graphics"))]
+    if len(lines) not in (2, 3) or "grub" not in text.lower():
+        return None
+    versions = []
+    for index, line in enumerate(lines):
+        matches = re.findall(r"\b6[.,]12[.,]([0-9]{3})\b", line)
+        if len(matches) != 1 or "blasto" not in line or line.count("linux") != 1:
+            return None
+        if index < 2:
+            if "graphics" in line or "basic" in line:
+                return None
+        elif not re.search(r"\bbasic\s+graphics\b.*\blinux\b", line):
+            return None
+        versions.append(int(matches[0]))
+    current, older = versions[:2]
+    if current <= older or older != 117 or (len(lines) == 3 and versions[2] != current):
+        return None
+    return tuple(versions)
 
 
 def highlight(frame):
@@ -59,14 +69,15 @@ def entry(frame, index):
     if not position(band, index):
         return None
     # The firmware font can make the final 7 in 6.12.117 look like a question
-    # mark. None of the two labels contains one. Keep exact version checks.
+    # mark. None of our labels contains one. Keep exact version checks.
     result = subprocess.run(["tesseract", frame, "stdout", "-l", "eng", "--psm", "6",
                              "-c", "tessedit_char_blacklist=?"],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             env=dict(os.environ, OMP_THREAD_LIMIT="1"), timeout=8, check=True, text=True)
-    if not kernel_menu(result.stdout) or (index and "automatically" in result.stdout.lower()):
+    versions = menu_versions(result.stdout)
+    if versions is None or (index and "automatically" in result.stdout.lower()):
         return None
-    return band
+    return band, versions
 
 
 def select(execute, folder, deadline):
@@ -91,8 +102,9 @@ def select(execute, folder, deadline):
         send("down")
         time.sleep(0.75)
         second = observe("selected.ppm", 1)
-        width, height, top, bottom, start, line = first
-        if second != (width, height, top, bottom, start + line, line) or time.monotonic() >= stop:
+        (width, height, top, bottom, start, line), versions = first
+        expected = (width, height, top, bottom, start + line, line)
+        if second != (expected, versions) or time.monotonic() >= stop:
             break
         send("ret")
         return

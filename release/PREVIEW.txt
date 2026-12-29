@@ -47,6 +47,12 @@ Try Blasto OS
    at the retry prompt for one more attempt. A frozen display can hide
    the prompt. Shut down before changing the VM display adapter.
 
+   On Desktop, allow five seconds for the usual start. If the display
+   goes blank after the menu, restart from the ISO, select the second
+   entry (basic graphics) and press Enter. This uses the firmware
+   display for one boot. The resolution may be fixed. Core starts
+   directly.
+
 3. To install, run blasto-install --preview and inspect the target first.
    Then run blasto-install, or open Install Blasto OS from System Tools
    on Desktop. Stop if the guest rejects the disk or the details differ.
@@ -59,6 +65,8 @@ Try Blasto OS
    At 100%, keep the VM running until installation finishes. Then shut
    down, eject the ISO and boot from the virtual disk. Verify sign-in.
    Keep this ISO for recovery and back up important data separately.
+   For a blank screen after a Desktop install, try Basic graphics at
+   the bottom of the disk's kernel menu. This affects one boot only.
 
 5. Sign in as the local owner. On Desktop, Common Apps asks what you
    want to do first. Skip for now to stay offline, or add a shortcut

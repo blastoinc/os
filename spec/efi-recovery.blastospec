@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.recovery.efi.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Add a missing UEFI fallback loader to a single verified offline Blasto VM with explicit consent.",
   "inputs": {
-    "scenario": {"min":0,"max":31,"unit":"efi-case"}
+    "scenario": {"min":0,"max":36,"unit":"efi-case"}
   },
   "output": {"min":0,"max":12,"unit":"efi-result"},
   "examples": [
@@ -39,6 +39,11 @@
     {"id":"unrelated-root-file","rule":"Reject extra files at the EFI volume root","inputs":{"scenario":28},"expected":8},
     {"id":"missing-boot-directory","rule":"Leave an unrecognized EFI tree unchanged","inputs":{"scenario":29},"expected":8},
     {"id":"wrong-case-id","rule":"Require an uppercase FAT identifier","inputs":{"scenario":30},"expected":9},
-    {"id":"alternate-kernel","rule":"Validate every kernel in a multi-entry menu","inputs":{"scenario":31},"expected":9}
+    {"id":"alternate-kernel","rule":"Validate every kernel in a multi-entry menu","inputs":{"scenario":31},"expected":9},
+    {"id":"desktop","rule":"Allow verified Desktop boot data when the EFI loader is absent.","inputs":{"scenario":32},"expected":1},
+    {"id":"removed-option","rule":"Reject a Desktop entry with a missing basic option.","inputs":{"scenario":33},"expected":9},
+    {"id":"unknown-version","rule":"Refuse an unknown menu version.","inputs":{"scenario":34},"expected":9},
+    {"id":"legacy-suffix","rule":"Refuse an extra entry in the old format.","inputs":{"scenario":35},"expected":9},
+    {"id":"missing-initrd","rule":"Require the initramfs used by the first and basic entries.","inputs":{"scenario":36},"expected":9}
   ]
 }

@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.live.graphics.v1",
+  "revision": 1,
+  "purpose": "Choose normal or basic graphics when starting a standard Desktop live image. Preserve direct boot on Core and Windows media.",
+  "inputs": {
+    "scenario": {"min":0,"max":11,"unit":"graphics-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"live-boot-kind"},
+  "examples": [
+    {"id":"desktop","rule":"Offer normal and basic graphics. After five seconds start normally.","inputs":{"scenario":0},"expected":2},
+    {"id":"desktop-windows","rule":"Boot the paired Desktop media directly without either menu choice.","inputs":{"scenario":1},"expected":1},
+    {"id":"core","rule":"Keep direct boot on the standard console image.","inputs":{"scenario":2},"expected":1},
+    {"id":"core-windows","rule":"Keep direct boot on the console media paired with Windows.","inputs":{"scenario":3},"expected":1},
+    {"id":"wrong-cpu","rule":"Refuse an unrecognized architecture.","inputs":{"scenario":4},"expected":0},
+    {"id":"wrong-edition","rule":"Reject a different edition.","inputs":{"scenario":5},"expected":0},
+    {"id":"wrong-mode","rule":"Reject an unknown disk layout.","inputs":{"scenario":6},"expected":0},
+    {"id":"missing-mode","rule":"Require a layout argument.","inputs":{"scenario":7},"expected":0},
+    {"id":"extra-flag","rule":"Do not accept a custom boot argument.","inputs":{"scenario":8},"expected":0},
+    {"id":"newline","rule":"Refuse embedded line breaks in the architecture.","inputs":{"scenario":9},"expected":0},
+    {"id":"space","rule":"Reject whitespace in the profile.","inputs":{"scenario":10},"expected":0},
+    {"id":"empty","rule":"Reject an empty layout.","inputs":{"scenario":11},"expected":0}
+  ]
+}
