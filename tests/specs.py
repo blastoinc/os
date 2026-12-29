@@ -362,6 +362,9 @@ RUNNERS = {
     "apps-services": ("os.apps.services.v1", {
         "scenario": span("services-case", 51),
     }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
+    "apps-saved-result": ("os.apps.saved-result.v1", {
+        "scenario": span("saved-result-case", 19),
+    }, span("services-result", 22), lambda run, v: run("services", 52 + v["scenario"])),
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),

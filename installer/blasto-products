@@ -55,16 +55,19 @@ def describe(catalog, complete):
     print("Desktop apps you picked — " + (", ".join(clients) if clients else "None"))
     print("Full service stack — " + SERVICES + ".")
     if complete:
-        print("Stack Installer already completed. This run only checks the selected desktop apps.")
+        print("A setup record exists. We will check the saved Stack Installer result before continuing.")
+        print("This will not run service installation again.")
     else:
         print("All these services are set up together, even when you select one desktop app.")
         print("Stack Installer can deploy locally or to your cloud account. Services may incur costs.")
         print("Review the destination, sign-in and proposed changes inside Stack Installer.")
         print("The service controls trial terms. Desktop apps wait until setup succeeds.")
+        print("Opening a signup page alone leaves Core setup pending.")
+        print("If you tried this before, check any prior deployment first to avoid duplicate charges.")
     print("Press Enter to stop and keep using the OS.")
 
 
-def run_stack(owner):
+def owner_options(owner):
     # The interactive upstream CLI runs as the logged-in user. Its terminal,
     # browser sign-in and private configuration stay outside the root workflow.
     user_env = dict(ENV, USER=owner.pw_name, LOGNAME=owner.pw_name, HOME=owner.pw_dir,
@@ -75,9 +78,26 @@ def run_stack(owner):
         user_env["XAUTHORITY"] = os.path.join(owner.pw_dir, ".Xauthority")
     require(owner.pw_uid != 0 and owner.pw_name == "blasto", "Sign in as the local owner.")
     require(regular(STACK).stat().st_mode & 0o001, "Missing Stack Installer executable.")
-    return subprocess.run([STACK, "install"], cwd=owner.pw_dir, user=owner.pw_uid,
-                          group=owner.pw_gid, extra_groups=os.getgrouplist(owner.pw_name, owner.pw_gid),
-                          env=user_env, umask=0o077).returncode
+    return dict(cwd=owner.pw_dir, user=owner.pw_uid, group=owner.pw_gid,
+                extra_groups=os.getgrouplist(owner.pw_name, owner.pw_gid), env=user_env, umask=0o077)
+
+
+def run_stack(owner):
+    return subprocess.run([STACK, "install"], **owner_options(owner)).returncode
+
+
+def saved_result(owner):
+    # "install" can return zero after opening a signup page. "show" succeeds
+    # for a saved installation and can print sign-in details. Discard all I/O.
+    options = owner_options(owner)
+    try:
+        result = subprocess.run([STACK, "show"], **options, timeout=30, start_new_session=True,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    # The supported show command exits 1 when no result is available.
+    # Other statuses cannot safely authorize provisioning or a download.
+    return {0: True, 1: False}.get(result.returncode)
 
 
 def apt(files, directory, arch):
@@ -138,20 +158,37 @@ def finish(catalog, owner, digest, *, policy=GATE, receipt=RECEIPT):
         # Avoid provisioning services for a client we already know conflicts.
         # Check again in clients() after the interactive installer returns.
         pending_clients(catalog)
-        status = run_stack(owner)
-        if status != 0:
+        # Setup can be interrupted after Stack Installer saves a result but
+        # before the OS writes its own record. Do not start a second deployment.
+        existing = saved_result(owner)
+        require(existing is not None,
+                "Core setup pending. Could not check for an existing installation. "
+                "Check Stack Installer before retrying. No clients downloaded.")
+        if existing:
+            print("Stack Installer has a saved installation for this owner.")
+            print("Check that it is the one you want. This will not set up services again.")
+            if input("Type USE SAVED SETUP to continue with the selections above > ") != "USE SAVED SETUP":
+                print("Cancelled. No services or desktop apps started.")
+                return
+        elif run_stack(owner) != 0:
             raise ValueError("Stack Installer stopped. Check its progress before retrying. No clients downloaded.")
-        # Only a successful interactive install makes this receipt. It is a
-        # retry marker, never evidence of entitlement or current service health.
+    elif count > 1 and input("Type INSTALL APPS to resume the selected downloads > ") != "INSTALL APPS":
+        print("Cancelled. No apps downloaded.")
+        return
+
+    # Recheck even legacy receipts. They survive rollback and cannot on their
+    # own distinguish an installed stack from a browser signup handoff.
+    ready = saved_result(owner)
+    decision = route(policy, "clients", count, True, "owner", "completed" if ready else "none")
+    require(ready and decision == "download-clients",
+            "Core setup pending. Stack Installer could not confirm a saved installation. "
+            "Check your existing services before trying again. No clients downloaded.")
+    if not complete:
+        # A retry marker only. Trial access and service health stay external.
         with receipt.open("x") as stream:
             stream.write(digest + "\n")
             stream.flush()
             os.fsync(stream.fileno())
-    elif count > 1 and input("Type INSTALL APPS to resume the selected downloads > ") != "INSTALL APPS":
-        print("Cancelled. No apps downloaded.")
-        return
-    require(route(policy, "clients", count, True, "owner", "completed") == "download-clients",
-            "Finish Core setup first.")
     clients(catalog)
     print("Blasto setup finished. Signup and trial terms stay with the service.")
 
