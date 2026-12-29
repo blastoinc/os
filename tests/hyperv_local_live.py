@@ -76,6 +76,9 @@ def power(directory, trial):
     env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
     result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
                             capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=6600)
+    if result.returncode and trial == INSTALL:
+        from hyperv_install import failure_hint
+        print(failure_hint(result.stderr), flush=True)
     replies(result.stdout.splitlines(), trial)
     require(result.returncode == 0, "Host process failed")
 

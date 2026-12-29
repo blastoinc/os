@@ -97,6 +97,14 @@ Choose **core-install** in **Windows build check** on `main`. This optional tria
 
 The [serial test](../tests/hyperv_install.py) keeps a different temporary owner password in memory for each VM. It prints no credentials in the build log. Each start requires a normal shutdown. Check the VHDX after recovery, remove the VM, verify the ISO and remove the guest files before starting again. Delete the ISO after the second guest. Keep the separate Windows PC and dual-boot checks open.
 
+### If the installation test stops
+
+The [first Windows Server 2025 attempt](https://github.com/blastoinc/os/actions/runs/52611482782/job/162802577969) built Core and verified its Windows copy. The log reported that the first temporary VM was removed. It contained no completed installation phase. The available messages could not distinguish a slow install from a missed console response.
+
+The worker now sends serial input in bursts of at most eight bytes with a short pause between writes. On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check or event. The worker reports a check before writing to the serial port or looking for a response, even when the previous read already returned the response. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
+
+If no label arrived, verify the worker and its connection before repeating the test on fresh disks. Keep raw console output, the temporary password and disk details private. A label cannot replace a confirmation. Each guest must still complete all five boots and pass the disk and cleanup checks.
+
 ## Boot Core on a hosted Hyper-V guest
 
 Run **Hyper-V test transfer** on `main` with **core-live** to test a fresh Linux Core ISO. The default **sample** never builds an image or starts a VM. The live trial uses the same two hosted jobs and private transfer as the sample. Allow up to 105 minutes per job. Rerun both jobs together if either fails.
