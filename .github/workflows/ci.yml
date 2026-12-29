@@ -3,6 +3,12 @@ name: Test Blasto OS
 on:
   workflow_dispatch:
     inputs:
+      hyperv_dvd:
+        description: Choose amd64 with simulate and skip preview_hosts. Prepare builds a diagnostic DVD. Boot starts a disposable Hyper-V VM on main only.
+        type: choice
+        required: false
+        default: skip
+        options: [skip, prepare, boot]
       preview_hosts:
         description: Check ZIP transfer and VM prerequisites on macOS and Windows with amd64 and simulate. Use a review branch to skip guest boots.
         required: false
@@ -53,6 +59,34 @@ jobs:
         run: ${{ matrix.python }} -IB tests/preview_transfer.py "${{ matrix.host }}"
       - name: Observe local VM prerequisites without starting a guest
         run: ${{ matrix.python }} -IB tests/preview_host.py --observe "${{ matrix.host }}"
+
+  hyperv-dvd:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'skip' &&
+      (inputs.hyperv_dvd == 'prepare' || (inputs.hyperv_dvd == 'boot' && github.ref == 'refs/heads/main'))
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /tests/hyperv_media.py
+            /tests/windows/hyperv-dvd.ps1
+            /tests/secure-boot.sha256
+            /live/boot.sha256
+            /evidence/drivers/wireless-inputs.csv
+          sparse-checkout-cone-mode: false
+      - name: Verify the DVD and run only the selected Hyper-V check
+        shell: pwsh
+        env:
+          BLASTO_HOSTED: ${{ runner.environment }}
+          DVD_MODE: ${{ inputs.hyperv_dvd }}
+          DVD_LAYOUT: ${{ needs.check.outputs.dvd_layout }}
+          DVD_SHA: ${{ needs.check.outputs.dvd_sha }}
+        run: tests/windows/hyperv-dvd.ps1
 
   arm64-kvm-hosts:
     # A separate manual selection. Check each hosted runner even if another lacks KVM.
@@ -151,6 +185,8 @@ jobs:
     if: inputs.package_check != 'kvm-hosts' || github.ref != 'refs/heads/main' || inputs.guest_cpu != 'arm64'
     runs-on: ubuntu-24.04
     outputs:
+      dvd_layout: ${{ steps.dvd.outputs.layout }}
+      dvd_sha: ${{ steps.dvd.outputs.sha }}
       preview_arm64: ${{ steps.transfer.outputs.arm64 }}
       preview_amd64: ${{ steps.transfer.outputs.amd64 }}
       generated: ${{ steps.reference.outputs.generated }}
@@ -167,6 +203,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Refuse invalid Hyper-V selections
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (inputs.hyperv_dvd == 'prepare' || inputs.hyperv_dvd == 'boot') &&
+          (github.ref_type != 'branch' || inputs.guest_cpu != 'amd64' || inputs.package_check != 'simulate' ||
+           inputs.preview_hosts != 'skip' || (inputs.hyperv_dvd == 'boot' && github.ref != 'refs/heads/main'))
+        run: |
+          echo "::error::Choose amd64, simulate and skip preview_hosts. Boot requires main."
+          exit 1
       - name: Package four small ZIP transfer samples
         if: >-
           github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
@@ -186,6 +231,15 @@ jobs:
             | sha256sum -c
           sudo apt-get install -y /tmp/sqv.deb
           sudo ln -sfn debian-archive-keyring.gpg /usr/share/keyrings/debian-archive-keyring.pgp
+      - name: Build an empty DVD layout without Debian package contents
+        id: dvd
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+          inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'skip' &&
+          (inputs.hyperv_dvd == 'prepare' || (inputs.hyperv_dvd == 'boot' && github.ref == 'refs/heads/main'))
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xorriso dosfstools mtools
+          python3 -IB tests/hyperv_media.py layout
       - name: Install Rust and Blasto
         run: |
           rustup toolchain install 1.90.0 --profile minimal --target aarch64-unknown-linux-gnu
