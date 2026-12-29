@@ -3,8 +3,14 @@ name: Test Blasto OS
 on:
   workflow_dispatch:
     inputs:
+      preview_hosts:
+        description: Add small ZIP transfer checks on macOS and Windows with amd64 and simulate. Use a review branch to skip guest boots.
+        required: false
+        type: choice
+        default: skip
+        options: [skip, verify]
       guest_cpu:
-        description: Use arm64 with simulate for a native tool check on a review branch. Guest tests require main.
+        description: Use arm64 with simulate on a review branch for native Linux tools and Windows 11 ARM64 setup checks. Guest tests require main.
         required: true
         type: choice
         options: [amd64, arm64]
@@ -19,6 +25,31 @@ permissions:
   contents: read
 
 jobs:
+  preview-hosts:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'verify'
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: macos-15, sample: preview_arm64, python: python3}
+          - {host: macos-15-intel, sample: preview_amd64, python: python3}
+          - {host: windows-2022, sample: preview_amd64, python: python}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /tests/preview_transfer.py
+          sparse-checkout-cone-mode: false
+      - name: Verify ZIP extraction and checksums on the native host
+        env:
+          TRANSFER: ${{ needs.check.outputs[matrix.sample] }}
+        run: ${{ matrix.python }} -IB tests/preview_transfer.py "${{ matrix.host }}"
+
   arm64-kvm-hosts:
     # A separate manual selection. Check each hosted runner even if another lacks KVM.
     if: >-
@@ -42,6 +73,27 @@ jobs:
         run: |
           uname -mr
           python3 -IS tests/live_kvm.py --hosted arm64 preflight
+
+  windows-arm-setup:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'arm64' && inputs.package_check == 'simulate'
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /windows/
+            /tests/windows/
+            /installer/windows_disk.py
+            /recovery/checkpoints.py
+            /branding/blasto-mark-solid-512.png
+          sparse-checkout-cone-mode: false
+      - name: Check ARM64 media pairing and the disposable VHDX on Windows 11
+        shell: powershell
+        run: tests/windows/test.ps1 -ExpectedCpu arm64
 
   windows-setup:
     if: inputs.package_check != 'kvm-hosts'
@@ -72,12 +124,34 @@ jobs:
       - name: Exercise Authenticode verification with a throwaway certificate
         shell: powershell
         run: tests/windows/authenticode.ps1
+  windows-vhdx:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate'
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Inspect the synthetic Linux export without attaching it
+        shell: powershell
+        env:
+          SAMPLE: ${{ needs.check.outputs.sample }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: tests/windows/export.ps1
+
   check:
     # Route invalid selections to the refusal step instead of silently skipping every job.
     if: inputs.package_check != 'kvm-hosts' || github.ref != 'refs/heads/main' || inputs.guest_cpu != 'arm64'
     runs-on: ubuntu-24.04
     outputs:
+      preview_arm64: ${{ steps.transfer.outputs.arm64 }}
+      preview_amd64: ${{ steps.transfer.outputs.amd64 }}
       generated: ${{ steps.reference.outputs.generated }}
+      sample: ${{ steps.pattern.outputs.sample }}
+      sha: ${{ steps.pattern.outputs.sha }}
     steps:
       - name: Check the selected branch and CPU
         if: >-
@@ -89,12 +163,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Package four small ZIP transfer samples
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+          inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'verify'
+        id: transfer
+        run: python3 -IB tests/preview_transfer.py build
       - name: Install the Linux build tools
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
-            python3 python3-yaml curl xz-utils qemu-user qemu-utils debian-archive-keyring \
+            python3 python3-yaml curl xz-utils zstd qemu-user qemu-utils debian-archive-keyring \
             gnupg cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
           curl -fsSL -o /tmp/sqv.deb \
             https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb
@@ -134,6 +214,12 @@ jobs:
         run: |
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
+      - name: Export a fresh patterned VHDX for the Windows provider
+        id: pattern
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+          inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate'
+        run: python3 tests/vhdx_fixture.py
       - name: Record reference Rust digest for the ARM64 host
         if: >-
           github.event_name == 'workflow_dispatch' && inputs.guest_cpu == 'arm64' &&
@@ -192,7 +278,7 @@ jobs:
           test "$(uname -m)" = aarch64
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils
+            gcc gcc-x86-64-linux-gnu libc6-dev-amd64-cross binutils dpkg-dev python3 curl git gnupg xz-utils qemu-utils
           # The firmware tests verify a temporary signed Debian index before boot tests.
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o sqv.deb \
@@ -213,6 +299,8 @@ jobs:
         run: |
           scripts/build-tools
           python3 tests/arm_host.py verify "$REFERENCE"
+          # Convert small local fixtures with the native selector. No VM starts here.
+          python3 tests/exports.py
       # Review branches stop after checking the tools. All guest work stays on main.
       - name: Check for a usable native KVM device before building media
         if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
@@ -223,7 +311,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools grub-common \
+            qemu-system-arm qemu-efi-aarch64 dosfstools mtools grub-common \
             xorriso squashfs-tools e2fsprogs cpio gzip xz-utils
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 -o archive.deb \

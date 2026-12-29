@@ -614,6 +614,19 @@ Read the full inventories for [Core amd64](evidence/drivers/core-amd64.json), [C
 
 **Physical Wi-Fi is unverified.** All four reports had an empty list of installed packages named `firmware-*`. Record the adapter model, required firmware, association and reconnection on each real computer. No device, physical GPU or commercial hypervisor passed a test just by appearing in the file inventory.
 
+### Storage drivers for the installed system
+
+On December 28, 2026 UTC, we read the installed boot archives from all four [0.6.4-1 previews](docs/PREVIEW-064.md#check-the-files). The [installed driver check](DOWNLOADS.md#check-the-drivers-copied-to-disk) compared 35 distinct module files in each archive, including the dependencies of the selected drivers. Each file matched the copy on the root filesystem, its guest CPU, module name and kernel version. Each report includes the SHA-256 of the ISO and the installed initramfs.
+
+| Preview report | Debian kernel | Included | Built in | Omitted | Absent |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Core x86-64](evidence/drivers/installed-064/core-amd64.json) | `6.12.122+deb13-amd64` | 17 | 1 | 0 | 0 |
+| [Desktop x86-64](evidence/drivers/installed-064/desktop-amd64.json) | `6.12.122+deb13-amd64` | 17 | 1 | 0 | 0 |
+| [Core ARM64](evidence/drivers/installed-064/core-arm64.json) | `6.12.122+deb13-arm64` | 16 | 1 | 0 | 1 |
+| [Desktop ARM64](evidence/drivers/installed-064/desktop-arm64.json) | `6.12.122+deb13-arm64` | 16 | 1 | 0 | 1 |
+
+All four had Btrfs, NVMe, AHCI, VirtIO block and SCSI, and Hyper-V storage. VirtIO PCI was built into both kernels. VMware PVSCSI was absent on ARM64. The 18 names in this table concern disk startup. The earlier table covers the live environment. These file checks leave firmware, device binding and [each host installation](docs/VM-TRIALS.md) unverified.
+
 ### Offline Wi-Fi firmware check
 
 On December 25, 2026 UTC the [firmware checker](docs/WIFI-FIRMWARE.md) on an amd64 Linux build host used the `non-free-firmware` indexes from the Debian 13 release dated November 21. We tried all five example filenames with **both** CPU catalogs. Ten preparations and ten offline checks succeeded. Both catalogs selected the same architecture-independent (`all`) packages, version `20250410-2`. Each offline check authenticated the indexes, matched the package digest and found the requested regular file and its package notice.

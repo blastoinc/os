@@ -31,6 +31,14 @@ Before handing off the kit, [compare the live dual-boot installer](release/INVEN
 2. Extract the ZIP. Keep one ISO copy accessible to the host for the VM's virtual optical drive. Copy the EXE and matching ISO together into a local folder in the test guest. Confirm the backup includes the VM disk **and** UEFI variables.
 3. Right-click `BlastoSetup.exe` in the Windows guest and select **Run as administrator**. Close before confirming if anything looks wrong. An unsupported system or security policy is a reason to stop. The wizard never changes Secure Boot or BitLocker.
 
+## Which hosts can start setup
+
+The Windows wizard checks the computer manufacturer and model together before reading the system disk and again before each partition request. A PC can run a hypervisor for its own security features. That alone does not qualify it as a guest. The [development checks](windows/WindowsStorage.cs) recognize selected Hyper-V, VMware, Parallels, VirtualBox and QEMU guest pairs. A different version can report other values. Stop if the host is unrecognized. Never change the reported identity to get past this step.
+
+The matching [live installer](installer/target.py) independently requires a recognized VM and a read-only virtual optical drive before disk discovery, including for recovery. Attach the ISO as a CD or DVD. USB startup remains a separate test with standard installation media.
+
+**Keep real disks detached.** These checks can catch a mistaken launch. They cannot detect every disk passed through to a VM or prove a backup works. Earlier unsigned kits may lack these checks. Use a new matched pair and a disposable guest.
+
 ## How the wizard works
 
 1. A paired kit consists of `BlastoSetup.exe` and one matching ISO. Check the kit source before running anything as administrator. The app compares the entire ISO against the digest embedded in the executable on every scan and just before a reservation. This detects a mixed or changed ISO. A signed release executable names the publisher. An unsigned executable cannot prove who published it. See [code signing](docs/CODE_SIGNING.md).
@@ -63,13 +71,15 @@ In the disposable VM, run `blasto-guest` first. On the dedicated dual-boot ISO, 
 
 - The Linux stage never writes a partition table. It uses bounded mappings for the new FAT32 boot partition and Btrfs system partition. The Windows EFI filesystem is opened read-only. Setup does not install a fallback loader in the Windows partition or change BCD.
 - Debian's cloud-image initramfs normally tries to grow a root partition. Dual boot installs `/etc/growroot-disabled` before the initial snapshot and verifies the marker before restoring a snapshot. Keep this file in place.
-- After the first read-only checkpoint and the new loader are durable, setup creates one firmware entry and places it before the existing boot order. It preserves the original Windows option. A firmware or power failure can still leave an incomplete change. Some firmware may not recognize a FAT volume with a custom partition type.
+- After the first read-only checkpoint and the new loader are durable, setup creates one firmware entry and places it before the existing boot order. The confirmation covers every option in the original boot order and the proposed new number. Before changing the order, setup checks the original entries and the new chooser again. It reads them back after changing the order. A firmware or power failure can still leave an incomplete change. Some firmware may not recognize a FAT volume with a custom partition type.
 
 **A new partition can contain old bytes.** Windows shrinking a volume does not guarantee zero-filled space. Blasto stops if a single nonzero byte remains in either reservation, including old filesystem data and partial installations. Do not erase the area or force a retry. Revert the test VM to a verified backup. This restriction can rule out an otherwise valid Windows shrink.
 
 ## If anything stops
 
 Close the wizard before confirming to cancel without writes. Once creation starts, keep the VM powered. A provider error or interruption can leave one or both reservations. The wizard does not automatically remove them or retry a partial layout. Keep them unchanged, refuse format prompts and restore the test VM backup if uncertain. A Blasto Btrfs checkpoint cannot restore the GPT, Windows files or firmware.
+
+If setup reports a firmware change, stop. The new entry can exist even when setup leaves the boot order alone. Firmware updates happen in separate writes. If the final check fails, inspect the boot order before restarting. Setup never tries to undo another writer’s changes.
 
 If the menu fails, use the VM's one-time boot picker to start the original **Windows Boot Manager**. For a damaged Blasto root with the boot partition still intact, start the dedicated ISO and run `blasto-install --checkpoints`, then `blasto-install --restore ID` using a verified ID. Review the UUID and ID before confirming. The previous root is retained and home files stay separate. This media refuses the whole-disk EFI repair command.
 
@@ -82,6 +92,14 @@ Install the [build prerequisites](BUILD.md). `scripts/windows-setup` creates the
 - The test binary accepts only a non-system file-backed virtual disk matching its generated ID and size. The [read-only test adapter](tests/windows/InspectVhdx.py) opens the detached VHDX as a file. It passes the real GPT and NTFS metadata through the live installer's parser. For each reservation it checks the backing data for nonzero bytes. The job reports actual bytes read, explicit zero blocks and unallocated space separately. Unsupported block states fail the test.
 - This file check cannot establish how unallocated space reads on a physical device or whether another volume will leave old data after a shrink. The live ISO must still read every byte of both partitions. The test cannot establish Windows startup.
 - [The live tests](spec/windows-live.blastospec) compare the actual Windows planner with Linux inspection of a synthetic disk. [The native policy](src/windows-action.blasto) checks whether the installer may inspect, format or add a boot choice.
+
+### Test the wizard on Windows 11 ARM64
+
+In the [manual workflow](.github/workflows/ci.yml), select a reviewed branch other than `main`, choose `arm64` and keep `simulate`. This runs the Windows 11 ARM64 test, the Windows Server 2022 x86-64 test and the Linux tool checks without starting a guest. The Windows 11 job also runs for that selection on `main`, where separate guest steps may run. The jobs make no kit available for download.
+
+The Windows tests use the wizard's native machine query. They stop before creating a VHDX if the machine type differs from the expected CPU or the test process is emulated. The ARM64 job also checks that the Windows client build is at least 22000. The media pairing, partition plan and Windows code all use that CPU. After detachment the Linux reader must reproduce the code for the same architecture and produce a different one for the other CPU.
+
+A pass demonstrates reservation and handoff on one temporary data disk. It leaves Windows startup, a real C: resize, the two boot choices and recovery after interruption open.
 
 ### Reproduce the offline VM exercise
 

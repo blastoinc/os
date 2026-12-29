@@ -62,13 +62,47 @@ namespace Blasto.Setup
             return value is int ? (int)value : missing;
         }
 
+        // A hypervisor may be active on an ordinary PC. Match both guest
+        // strings and leave all independent storage checks in place.
+        internal static bool RecognizedGuest(string maker, string model)
+        {
+            if (maker == null || model == null) return false;
+            model = model.Trim(' ');
+            switch (maker.Trim(' '))
+            {
+                case "Microsoft Corporation":
+                    return model == "Virtual Machine";
+                case "VMware, Inc.":
+                    return model == "VMware Virtual Platform" ||
+                        System.Text.RegularExpressions.Regex.IsMatch(model, @"\AVMware[1-9][0-9]?,[0-9]{1,2}\z");
+                case "Parallels International GmbH":
+                case "Parallels Software International Inc.":
+                    return model == "Parallels Virtual Platform" || model == "Parallels ARM Virtual Machine";
+                case "Oracle Corporation":
+                case "innotek GmbH":
+                    return model == "VirtualBox";
+                case "QEMU":
+                    return model == "QEMU Virtual Machine" || model == "KVM Virtual Machine" ||
+                        model == "Standard PC (Q35 + ICH9, 2009)" || model == "Standard PC (i440FX + PIIX, 1996)";
+                default:
+                    return false;
+            }
+        }
+
+        static bool ReadGuest()
+        {
+            using (var row = One(@"root\CIMV2", "SELECT Manufacturer,Model FROM Win32_ComputerSystem"))
+                return RecognizedGuest(row["Manufacturer"] as string, row["Model"] as string);
+        }
+
         internal sealed class Conditions
         {
-            internal bool Admin, Uefi, SecureBootOff, FullShutdown, SupportedWindows, CleanNTFS, Decrypted;
+            internal bool Admin, VirtualGuest, Uefi, SecureBootOff, FullShutdown, SupportedWindows, CleanNTFS, Decrypted;
             internal string Native;
             internal void Require(string mediaCpu)
             {
                 Refused.Check(Admin, "Run as administrator in 64-bit Windows.");
+                Refused.Check(VirtualGuest, "Use a recognized disposable Windows VM. Keep physical disks detached.");
                 Refused.Check(Uefi, "UEFI firmware is required.");
                 Refused.Check(Native == mediaCpu && (Native == "amd64" || Native == "arm64"),
                     "Use the Blasto kit that matches your Windows CPU.");
@@ -81,17 +115,29 @@ namespace Blasto.Setup
             }
         }
 
+        internal static string Architecture(ushort machine)
+        {
+            return machine == 0x8664 ? "amd64" : machine == 0xaa64 ? "arm64" : null;
+        }
+
+        static string NativeCpu(out ushort process)
+        {
+            ushort machine;
+            using (Process self = Process.GetCurrentProcess())
+                return IsWow64Process2(self.Handle, out process, out machine) ? Architecture(machine) : null;
+        }
+
         void CheckWindows()
         {
             var host = new Conditions();
             host.Admin = Environment.OSVersion.Platform == PlatformID.Win32NT && Environment.Is64BitProcess &&
                 new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             if (!host.Admin) host.Require(cpu);
+            host.VirtualGuest = ReadGuest();
+            if (!host.VirtualGuest) host.Require(cpu);
             uint firmware;
-            ushort process, machine;
-            using (Process self = Process.GetCurrentProcess())
-                if (IsWow64Process2(self.Handle, out process, out machine))
-                    host.Native = machine == 0x8664 ? "amd64" : machine == 0xaa64 ? "arm64" : null;
+            ushort process;
+            host.Native = NativeCpu(out process);
             host.Uefi = GetFirmwareType(out firmware) && firmware == 2;
             host.SecureBootOff = Setting(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled", -1) == 0;
             host.FullShutdown = Setting(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", -1) == 0 &&

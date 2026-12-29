@@ -1,5 +1,6 @@
 # Exercise the production planner and Storage provider on a unique temporary VHDX.
 # This test never queries, resizes, reformats or selects the runner's boot volume.
+param([ValidateSet('amd64', 'arm64')][string] $ExpectedCpu = 'amd64')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -15,17 +16,32 @@ if ($LASTEXITCODE) { throw 'Windows setup compilation failed' }
 & $compiler @flags "/out:$test" windows\Reservation.cs windows\WindowsStorage.cs tests\windows\VirtualDisk.cs
 if ($LASTEXITCODE) { throw 'VHD test compilation failed' }
 
+# Match the same native machine code used by setup before creating any test disk.
+$cpu = & $test architecture
+if ($LASTEXITCODE -or $cpu -cne $ExpectedCpu) { throw 'Unexpected Windows CPU.' }
+if ($cpu -ceq 'arm64') {
+    $os = Get-CimInstance -ClassName Win32_OperatingSystem -Property ProductType,BuildNumber
+    if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Expected a Windows 11 client.' }
+    Write-Output "Windows 11 ARM64 build $($os.BuildNumber) verified."
+}
+Write-Output "Native 64-bit Windows test process matched $cpu media."
+
+# Check the computer class without opening the runner's boot volume or logging host strings.
+$guest = & $test guest
+if ($LASTEXITCODE -or $guest -cnotin @('recognized', 'unrecognized')) { throw 'Unexpected guest check result.' }
+Write-Output "Windows VM host check returned $guest on $cpu. No host identifiers recorded."
+
 function Test-BlastoPair {
     # Compile a dummy pairing under the Microsoft toolchain. Never launch the wizard.
     $reader = Join-Path $folder 'VerifyPair.exe'
-    $iso = Join-Path $folder 'blasto-core-amd64.iso'
+    $iso = Join-Path $folder "blasto-core-$cpu.iso"
     $record = Join-Path $folder 'record.txt'
     try {
         & $compiler @flags "/out:$reader" windows\Media.cs windows\Reservation.cs tests\windows\VerifyPair.cs
         if ($LASTEXITCODE) { throw 'Resource verifier compilation failed' }
         [IO.File]::WriteAllText($iso, 'fixture', [Text.Encoding]::ASCII)
         $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $iso).Hash.ToLowerInvariant()
-        $line = "blasto-dual-v1 amd64 core $digest"
+        $line = "blasto-dual-v1 $cpu core $digest"
         [IO.File]::WriteAllText($record, $line + [char]10, [Text.Encoding]::ASCII)
         & $compiler @flags /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll '/resource:branding/blasto-mark-solid-512.png,blasto.mark' "/resource:$record,blasto.media" "/out:$exe" windows\*.cs
         if ($LASTEXITCODE) { throw 'Paired wizard compilation failed' }
@@ -107,7 +123,7 @@ try {
     $marker = [Guid]::NewGuid().ToString('N')
     $path = Join-Path ($data.DriveLetter.ToString() + ':\') ("blasto-" + $marker + '.txt')
     $null = New-Item -Path $path -ItemType File -Value $marker
-    & $test $current.Guid before
+    & $test $current.Guid before $cpu
     if ($LASTEXITCODE) { throw 'Full disk refusal test failed' }
 
     # Model the owner's separate Shrink Volume action in Windows. Never ship
@@ -119,7 +135,7 @@ try {
     Resize-Partition -InputObject $full -Size 57GB -Confirm:$false
     $smaller = Get-TestData 57GB
     if ($smaller.Guid -ne $created.Guid) { throw 'Identity changed on shrink' }
-    & $test $current.Guid reserve
+    & $test $current.Guid reserve $cpu
     if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
     $final = Get-TestData 57GB
     if ($final.Guid -ne $created.Guid -or $final.DriveLetter -ne $data.DriveLetter -or
@@ -130,7 +146,7 @@ try {
     $after = Get-TestDisk
     if ($after.Guid -ne $disk.Guid -or $after.NumberOfPartitions -ne 6) { throw 'Unexpected final layout' }
     Dismount-DiskImage -ImagePath $image | Out-Null
-    & python tests/windows/InspectVhdx.py $folder
+    & python tests/windows/InspectVhdx.py $folder $cpu
     if ($LASTEXITCODE) { throw 'The Linux layout reader rejected the Windows handoff' }
 }
 finally {

@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "operation": "os.build.windows-arm-dispatch.v1",
+  "revision": 1,
+  "purpose": "Select a separate native Windows 11 ARM64 wizard test only for an ARM64 simulation on a branch.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"dispatch-event"},
+    "ref": {"min":0,"max":3,"unit":"dispatch-ref"},
+    "cpu": {"min":0,"max":1,"unit":"dispatch-cpu"},
+    "mode": {"min":0,"max":8,"unit":"dispatch-mode"}
+  },
+  "output": {"min":0,"max":1,"unit":"windows-arm-job"},
+  "examples": [
+    {"id":"review","rule":"Test the ARM64 wizard on Windows 11 for a manual ARM64 simulation branch.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0},"expected":1},
+    {"id":"main","rule":"Include the native Windows test for an ARM64 simulation on main.","inputs":{"event":0,"ref":0,"cpu":1,"mode":0},"expected":1},
+    {"id":"main-amd64","rule":"Keep the normal Windows Server check for x86-64.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0},"expected":0},
+    {"id":"branch-amd64","rule":"Skip ARM64 storage checks on an x86-64 review branch.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0},"expected":0},
+    {"id":"tag","rule":"Do not add a Windows 11 test to a tag.","inputs":{"event":0,"ref":2,"cpu":1,"mode":0},"expected":0},
+    {"id":"merge-ref","rule":"Require a branch.","inputs":{"event":0,"ref":3,"cpu":1,"mode":0},"expected":0},
+    {"id":"upgrade","rule":"Skip a guest package upgrade.","inputs":{"event":0,"ref":0,"cpu":1,"mode":1},"expected":0},
+    {"id":"apps","rule":"Skip Common Apps tests.","inputs":{"event":0,"ref":0,"cpu":1,"mode":2},"expected":0},
+    {"id":"tcg","rule":"Keep emulated guest work separate.","inputs":{"event":0,"ref":0,"cpu":1,"mode":3},"expected":0},
+    {"id":"kvm","rule":"Skip accelerated guest work.","inputs":{"event":0,"ref":0,"cpu":1,"mode":4},"expected":0},
+    {"id":"pressure","rule":"Skip Core memory pressure tests.","inputs":{"event":0,"ref":0,"cpu":1,"mode":5},"expected":0},
+    {"id":"desktop","rule":"Skip accelerated Desktop tests.","inputs":{"event":0,"ref":0,"cpu":1,"mode":6},"expected":0},
+    {"id":"nested","rule":"Skip nested VM tests.","inputs":{"event":0,"ref":0,"cpu":1,"mode":7},"expected":0},
+    {"id":"devices","rule":"Do not start an extra job while checking KVM availability.","inputs":{"event":0,"ref":0,"cpu":1,"mode":8},"expected":0},
+    {"id":"invalid","rule":"Do not build after a refused device selection.","inputs":{"event":0,"ref":1,"cpu":1,"mode":8},"expected":0},
+    {"id":"push","rule":"A push must not create a Windows test disk.","inputs":{"event":1,"ref":0,"cpu":1,"mode":0},"expected":0},
+    {"id":"pull","rule":"A pull request must not automatically create a Windows test disk.","inputs":{"event":2,"ref":1,"cpu":1,"mode":0},"expected":0}
+  ]
+}

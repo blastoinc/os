@@ -133,12 +133,13 @@ class Detached:
             if kind != bytes(16):
                 print("GPT member", roles.get(kind, "other"), first, last, hex(flags), flush=True)
 
-    def inspect(self):
+    def inspect(self, arch):
         with patch.object(gpt.os, "pread", self.pread, create=True):
-            return gpt.inspect(self, self.size, "amd64")
+            return gpt.inspect(self, self.size, arch)
 
 
-def main(folder):
+def main(folder, arch):
+    need(arch in ("amd64", "arm64"), "Expected the native media architecture")
     file = folder / "fixture.vhdx"
     need(file.is_file() and file.resolve() == file and folder.name.startswith("blasto-"),
          "Expected only the detached file in the temporary test directory")
@@ -146,9 +147,12 @@ def main(folder):
         disk = Detached(stream)
         need(disk.size == 96 * GIB, "Wrong VHDX size")
         disk.describe()
-        layout = disk.inspect()
+        layout = disk.inspect(arch)
         need(layout.code == (folder / "handoff.txt").read_text(encoding="ascii").strip(),
              "Windows setup and the live installer computed different codes")
+        other = "amd64" if arch == "arm64" else "arm64"
+        need(disk.inspect(other).code != layout.code, "Windows code did not distinguish the media CPU")
+        print(f"Detached handoff matched {arch} and differed for {other}.")
         need(layout.one(gpt.DATA).size == 57 * GIB and layout.one(gpt.BOOT).start == 58 * GIB
              and layout.capacity == 32 * GIB and layout.one(gpt.RECOVERY).start == 92 * GIB,
              "Unexpected final Windows geometry")
@@ -161,4 +165,5 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).absolute())
+    need(len(sys.argv) == 3, "Expected the temporary test directory and CPU")
+    main(Path(sys.argv[1]).absolute(), sys.argv[2])

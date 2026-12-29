@@ -82,6 +82,20 @@ The HTML contains the standard filenames, byte counts, hashes, artwork and compa
 
 Web Crypto needs the entire file in memory. The tool accepts ZIPs and expanded kits up to 1 GiB each and checks one file at a time. If the browser lacks Web Crypto, runs short of memory or cannot open local HTML, use the terminal commands in [the transfer steps](#move-one-file-to-a-mac-or-windows-pc) and compare both files with your original record.
 
+## Test Mac and Windows ZIP handling
+
+To check the transfer path after changing the ZIP writer, open the [Test Blasto OS workflow](.github/workflows/ci.yml). Choose a reviewed branch, `amd64`, `simulate` and `verify` under `preview_hosts`. The default is `skip`. Use a review branch to avoid the guest tests that run on `main`.
+
+The [transfer test](tests/preview_transfer.py) uses the standard [Linux ZIP writer](release/portable.py) to package four small samples. Each contains 13 files, including a nonbootable marker in place of the ISO. No real installer or guest data crosses jobs.
+
+| Host | Files checked | Native tools |
+| --- | --- | --- |
+| Apple silicon macOS | ARM64 Core and Desktop | `ditto`, `shasum` |
+| Intel macOS | amd64 Core and Desktop | `ditto`, `shasum` |
+| x86-64 Windows Server | amd64 Core and Desktop | `Expand-Archive`, `Get-FileHash` |
+
+Each host checks the ZIP digest, extracts into a temporary path with spaces, compares the directory tree and contents, and checks the media digest. The host must detect a changed media file and a shortened ZIP. These checks test the file transfer tools only. Still verify the actual ZIP and ISO from your own build and record [VM installation and recovery](docs/VM-TRIALS.md) on the intended product.
+
 ## Make a private VM test folder
 
 Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.
@@ -129,7 +143,11 @@ out/download-amd64 hyper-v amd64 desktop
 python3 tests/exports.py
 ```
 
-The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. Its executable suffix identifies the computer running the tool. The argument selects the guest CPU. For example, the first command prints `blasto-desktop-arm64.iso` on an x86-64 build host.
+The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. The suffix identifies the host. The argument selects the guest CPU. On the reference x86-64 host, the Parallels example prints `blasto-desktop-arm64.iso`.
+
+On an ARM64 Linux host with [the native tools built](VM-HOST.md#arm64-on-github) and `qemu-utils` installed, run `out/download-arm64 parallels arm64 desktop` and `python3 tests/exports.py`. The exporter and disk boot test select `download-arm64` on this host even for x86-64 guests. If the native tool is missing, run `scripts/build-tools` on a configured build host.
+
+The conversion test checks ten temporary 16 MiB disks. For each edition, it checks QCOW2 on both guest CPUs and VMDK, VHDX and VDI for x86-64 guests. It compares sectors and checksums without starting a VM. Follow the [host test sheet](docs/VM-TRIALS.md) to check an actual installation.
 
 For a local amd64 Desktop disk, use the following examples. Replace the source path with the actual shut-down disk. A label supplied to the tool does not prove which software or CPU is inside the file. Check the guest inventory and architecture first.
 
@@ -142,6 +160,22 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 ```
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
+
+### Check a VHDX on Windows
+
+Use this step on a detached copy before trying Hyper-V. Keep the original private and shut the VM down. From the Linux builder, record both the SHA-256 and the **virtual bytes** printed by `scripts/export-vm`. The smaller file size on disk is a different number. Get these values directly from the trusted builder.
+
+Copy the exported file to an uncompressed local drive without links or junctions. Keep its original x86-64 Core or Desktop name. From the same reviewed source checkout on the Windows PC, open 64-bit Windows PowerShell. Supply the full path and the builder's values.
+
+```powershell
+$hash = Read-Host 'SHA-256 from the builder'
+$size = Read-Host 'Virtual bytes from the builder'
+.\scripts\check-vhdx.ps1 -Path 'C:\VMs\blasto-desktop-amd64.vhdx' -Sha256 $hash -VirtualBytes $size
+```
+
+The [script](scripts/check-vhdx.ps1) uses [Windows virtual disk information](https://learn.microsoft.com/windows/win32/api/virtdisk/nf-virtdisk-getvirtualdiskinformation) to check for a detached dynamic VHDX with 2 MiB blocks and 512-byte logical sectors. It requests read-only information without opening parent disks, attaching the file or changing a partition. Stop on a mismatch. Keep Windows security settings intact.
+
+A match checks the transfer and the reported disk geometry. It cannot establish the source of the file, the actual guest architecture or a successful Generation 2 boot. Record a real [Hyper-V trial](docs/VM-TRIALS.md) separately.
 
 ### Boot the converted disks in QEMU
 
@@ -182,7 +216,7 @@ python3 tests/export_boot.py amd64 --profile desktop --check-all-identities
 
 An amd64 trial covers QCOW2, VMDK, VHDX and VDI. Each gets two fresh overlays with two offline starts each. All eight copies must have distinct machine IDs, including across formats. The two boots of each copy must match. Each ARM64 trial still covers only QCOW2. The test runs the converted files under QEMU with VirtIO storage. It cannot qualify another product's actual import, boot firmware or storage controller.
 
-The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
+The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs or retains the consoles from the disk boots. If a Desktop copy reports a VirtIO GPU warning during shutdown, the test stops even if both IDs matched and QEMU exited successfully. Keep the result open and repeat the full trial after investigating.
 
 [All 16 disk boots](RESULTS.md#two-independent-copies-of-each-qcow2-disk) passed in QEMU. This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
 
@@ -207,6 +241,25 @@ For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller
 | `absent` | Neither kernel index lists this name. |
 
 An unreadable or inconsistent indexed file stops the command. The report includes the ISO digest, kernel version and installed package names starting with `firmware-`. Device tests are a separate step. An empty firmware package list does not establish which firmware files a device needs or whether they are available.
+
+### Check the drivers copied to disk
+
+The live ISO and the installed system start with different files. To check the copy of Debian’s `/boot/initrd.img` that the installer uses, install `zstd` on the build host and add `--installed` to the inventory command. For example, run this command for Desktop on Apple silicon.
+
+```sh
+python3 -I tests/kernel_inventory.py arm64 desktop --installed
+```
+
+Read `installed_boot.drivers` for the 18 selected names. Keep the ISO and initramfs digests with your test record.
+
+| Value | Meaning for startup from disk |
+| --- | --- |
+| `included` | The module and its listed dependencies match the installed files, CPU and kernel. |
+| `built-in` | Both indexes identify a driver compiled into the kernel. |
+| `omitted` | The installed kernel has the module, but the boot archive omits it. |
+| `absent` | Neither installation index lists the driver. |
+
+The check reads the current Debian 13 layout of a plain archive followed by a Zstandard archive. It stops on an inconsistent index, a changed driver or an unsupported archive layout. It never loads a module. The [four preview reports](RESULTS.md#storage-drivers-for-the-installed-system) cover the files available before the first update. Confirm the controller, actual driver binding and installed boot on the target machine.
 
 ## Storage controller tests
 

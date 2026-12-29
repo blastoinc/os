@@ -12,7 +12,8 @@ namespace Blasto.Setup
         sealed class VirtualDisk : IStorage
         {
             readonly Guid guid;
-            internal VirtualDisk(Guid id) { guid = id; }
+            readonly string targetCpu;
+            internal VirtualDisk(Guid id, string arch) { guid = id; targetCpu = arch; }
 
             ManagementObject SelectFile()
             {
@@ -35,7 +36,7 @@ namespace Blasto.Setup
 
             public Disk Read()
             {
-                using (var disk = SelectFile()) return Inspect(disk, "amd64", false);
+                using (var disk = SelectFile()) return Inspect(disk, targetCpu, false);
             }
 
             public void Create(Disk expected, Guid type, ulong start, ulong length)
@@ -46,9 +47,29 @@ namespace Blasto.Setup
 
         static void Main(string[] args)
         {
-            if (args.Length != 2 || (args[1] != "before" && args[1] != "reserve"))
-                throw new InvalidOperationException("Expected the test disk and stage.");
-            var provider = new VirtualDisk(Guid.Parse(args[0]));
+            ushort process;
+            string arch = NativeCpu(out process);
+            if (arch == null || process != 0 || !Environment.Is64BitProcess)
+                throw new InvalidOperationException("Expected a native 64-bit Windows test process.");
+            if (args.Length == 1 && args[0] == "architecture")
+            {
+                Console.WriteLine(arch);
+                return;
+            }
+            if (args.Length == 1 && args[0] == "guest")
+            {
+                if (!RecognizedGuest("Microsoft Corporation", "Virtual Machine") ||
+                    RecognizedGuest("Microsoft Corporation", "Surface Pro") ||
+                    RecognizedGuest(null, "Virtual Machine") ||
+                    RecognizedGuest("Example Computer", "Virtual Machine") ||
+                    RecognizedGuest("VMware, Inc.", "VMware20,1\n"))
+                    throw new InvalidOperationException("Unexpected Windows VM policy result.");
+                Console.WriteLine(ReadGuest() ? "recognized" : "unrecognized");
+                return;
+            }
+            if (args.Length != 3 || args[2] != arch || (args[1] != "before" && args[1] != "reserve"))
+                throw new InvalidOperationException("Expected the test disk, stage and native CPU.");
+            var provider = new VirtualDisk(Guid.Parse(args[0]), arch);
             provider.CheckLetter();
             Disk before = provider.Read();
             Reservation plan = before.Plan(32);

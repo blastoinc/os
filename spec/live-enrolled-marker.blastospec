@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.live.enrolled-marker.v1",
+  "revision": 1,
+  "purpose": "Give the signed Debian optical loader a verified search marker on the temporary USB image.",
+  "inputs": {
+    "scenario": {"min":0,"max":5,"unit":"enrolled-marker-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"enrolled-marker-result"},
+  "examples": [
+    {"id":"grub-search","rule":"Supply and verify the Debian GRUB media marker for a USB start.","inputs":{"scenario":0},"expected":1},
+    {"id":"optical-tree","rule":"Leave the optical-only tree and extraction unchanged.","inputs":{"scenario":1},"expected":1},
+    {"id":"changed-marker","rule":"Refuse a changed marker in the finished USB image.","inputs":{"scenario":2},"expected":0},
+    {"id":"missing-marker","rule":"Refuse a missing marker in the finished USB image.","inputs":{"scenario":3},"expected":0},
+    {"id":"install-dvd","rule":"Keep the installation DVD supplement separate from this live USB test.","inputs":{"scenario":4},"expected":0},
+    {"id":"usb-choice","rule":"Refuse a numeric choice instead of an explicit Boolean for USB media.","inputs":{"scenario":5},"expected":0}
+  ]
+}

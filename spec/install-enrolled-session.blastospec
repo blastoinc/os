@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "operation": "os.install.enrolled-session.v1",
+  "revision": 1,
+  "purpose": "Check the welcome window at first sign-in, second sign-in and after restoring an installed desktop under enrolled firmware.",
+  "inputs": {
+    "scenario": {"min":0,"max":11,"unit":"efi-session-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"efi-session-result"},
+  "examples": [
+    {"id":"desktop-automatic","rule":"Check the welcome window during the first Desktop sign-in.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop-restored","rule":"After rollback verify that Common Apps stays closed and then can reopen manually.","inputs":{"scenario":1},"expected":1},
+    {"id":"incomplete-restore","rule":"Reject a restored session missing the manual Common Apps check.","inputs":{"scenario":2},"expected":0},
+    {"id":"missing-welcome","rule":"Require both checks after restoring Desktop.","inputs":{"scenario":3},"expected":0},
+    {"id":"repeated-restore","rule":"Reject a third Common Apps confirmation after rollback.","inputs":{"scenario":4},"expected":0},
+    {"id":"repeated-unchanged","rule":"Expect a single check that the welcome window stayed closed at second sign-in.","inputs":{"scenario":5},"expected":0},
+    {"id":"repeated-installed","rule":"Reject repeated confirmation of the automatic welcome window.","inputs":{"scenario":6},"expected":0},
+    {"id":"unexpected-gui","rule":"Refuse Desktop welcome evidence on Core.","inputs":{"scenario":7},"expected":0},
+    {"id":"missing-panel","rule":"Check that the restored graphical session had a panel.","inputs":{"scenario":8},"expected":0},
+    {"id":"partial-welcome","rule":"A longer token cannot replace the second Common Apps confirmation.","inputs":{"scenario":9},"expected":0},
+    {"id":"duplicate-panel","rule":"Reject repeated panel evidence on the second start.","inputs":{"scenario":10},"expected":0},
+    {"id":"welcome-order","rule":"Require a running panel before the Common Apps confirmations.","inputs":{"scenario":11},"expected":0}
+  ]
+}
