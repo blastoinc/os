@@ -22,7 +22,7 @@ def catalog(case):
         regular.pop()
     if case == 4:
         entries.append(entries[0])
-    label = "BLASTO_LIVE" if case != 5 else "PRIVATE"
+    label = "BLASTO_LIVE_AB1234567890ABCDEF01" if case != 5 else "PRIVATE"
     boot = "El Torito boot img :   1  UEFI  y   none  0x0000  0x00  32768      8192\n"
     if case == 6:
         boot = boot.replace("UEFI", "BIOS")

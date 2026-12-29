@@ -182,6 +182,14 @@ The build requires locked accounts and an empty sudo group. It creates a new hom
 
 Inspect signed build inputs, additional files, package scripts and the release inventory separately. The ID scan checks the literal machine ID bytes. It cannot certify that every identifier or credential is absent. The original build VM, seed and logs remain private. Direct VM exports still require separate preparation.
 
+### Keep the live system on the selected image
+
+Attach one Blasto image at a time. We reproduced a mix-up on the private 0.6.4-1 previews. When QEMU selected a Core USB copy with a Desktop DVD also present, the Core loader ran but Linux mounted Desktop from the optical drive. It happened on both CPUs. Eject old media before starting or recovering a VM.
+
+New builds use an ISO volume ID derived from the checksums of the initial filesystem, compressed system and kernel. GRUB searches for that ID and passes it to [early Linux startup](live/init). Linux compares the 32-byte field in the primary ISO volume descriptor before selecting a mounted image. A missing or invalid ID stops startup. When several copies contain the same boot files the ID alone cannot distinguish them. It helps select a build and cannot verify the publisher. Keep checking the entire ISO against an independent digest.
+
+To repeat the check on a test host, build Core and Desktop for one CPU. Use an empty, offline UEFI VM without a system disk. Attach one ISO as removable, read-only USB storage and the other as a read-only DVD. Pick the USB device in firmware. Confirm the edition printed by GRUB, the source shown by `findmnt -nro SOURCE -M /run/live/media`, and the edition from `blasto-guest`. Repeat with the DVD first. Keep these tests separate from physical media qualification.
+
 ### Rebuild the ISO from a local guest
 
 Use a freshly provisioned, powered-off Core or Desktop VM. The [offline copy](live/clean.py) resets known build state. It cannot identify arbitrary files added by a user or a package. **Never use a personal disk. Keep generated images local.** Follow the [distribution checklist](LICENSING.md) before any release.

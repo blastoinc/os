@@ -102,12 +102,18 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=Fal
     require(len(kernels) == 1, "Expected one installed kernel for " + cpu)
     key = kernels[0]
     kernel = key[2].removeprefix("linux-image-")
-    loader, grub = None, {}
-    if uefi:
+    grub = {}
+
+    def rebuild(volume):
+        # Use the label of the verified ISO copy. The preview reader checks
+        # the same label against its kernel, initramfs and compressed root.
         identity = (label, "uefi", f"grub-efi-{cpu}-bin")
         with verified_archive(binaries, cache, identity) as (archive, package, sha):
-            loader, grub = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha)
-    with iso_review.opened(path, checksum, label, disk.values(), expected_loader=loader,
+            loader, report = boot_loader.rebuild(archive, cpu, label.split("-")[0], package, sha, volume)
+        grub.update(report)
+        return loader
+
+    with iso_review.opened(path, checksum, label, disk.values(), expected_loader=rebuild if uefi else None,
                            windows=windows) as (image, folder):
         linux = review.ordinary(folder / "vmlinuz", 96 * MIB).read_bytes()
         require(linux == preview.read(image, "/boot/vmlinuz-" + kernel), "Kernel differs from the live root")
@@ -129,6 +135,7 @@ def compare(label, path, checksum, binaries, cache, init, *, uefi, installer=Fal
     details = {"iso_sha256": checksum, "kernel": kernel, "initrd_sha256": initrd_hash,
                "load_sha256": inv.sha(order), "modules": len(early)}
     if uefi:
+        require(grub, "Missing boot loader comparison")
         details["uefi"] = grub
     if windows:
         stage["target"] = "windows"

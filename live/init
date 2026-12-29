@@ -16,11 +16,40 @@ mkdir -p /run/live/media /run/live/files /run/live/base /run/live/upper /run/liv
 while read -r module; do
     insmod "/modules/$module.ko" 2>/dev/null || echo "Optional module unavailable: $module"
 done </modules/load
+# GRUB passes the ID of the selected ISO. Reject missing, malformed and
+# repeated arguments. Keep word splitting local and never expand wildcards.
+boot_volume() (
+    set -f
+    value=
+    for arg in $1; do
+        case "$arg" in
+            blasto.volume=*)
+                [ -z "$value" ] || return 1
+                value=${arg#blasto.volume=}
+                [ "${#value}" = 32 ] || return 1
+                case "$value" in BLASTO_LIVE_*) ;; *) return 1 ;; esac
+                case "${value#BLASTO_LIVE_}" in *[!0-9A-F]*) return 1 ;; esac
+                ;;
+        esac
+    done
+    [ -n "$value" ] && printf '%s' "$value"
+)
+
+matches_volume() {
+    # Our xorriso images put the primary ISO 9660 volume descriptor at
+    # sector 16. Compare its 32-byte volume ID directly, including on USB
+    # copies with padding. The Debian static BusyBox does not ship blkid.
+    dd if="$1" bs=2048 skip=16 count=1 2>/dev/null |
+        dd bs=1 skip=40 count=32 2>/dev/null |
+        cmp -s "$2" -
+}
+
+boot_volume "$(cat /proc/cmdline)" >/run/live/volume || fail "Missing or invalid boot volume ID"
 find_medium() {
     for dev in /dev/sr* /dev/sd? /dev/vd? /dev/nvme*n?; do
         [ -b "$dev" ] || continue
         mount -t iso9660 -o ro "$dev" /run/live/media 2>/dev/null || continue
-        if [ -f /run/live/media/blasto/system.squashfs ]; then
+        if [ -f /run/live/media/blasto/system.squashfs ] && matches_volume "$dev" /run/live/volume; then
             echo "BLASTO_MEDIA $dev"
             return 0
         fi
@@ -31,7 +60,7 @@ find_medium() {
 tries=0
 until find_medium; do
     tries=$((tries+1))
-    [ "$tries" -le 30 ] || fail "No boot media detected"
+    [ "$tries" -le 30 ] || fail "Matching boot media not found. Connect only the selected image."
     sleep 1
 done
 losetup -r /dev/loop0 /run/live/media/blasto/system.squashfs || fail "media loop"

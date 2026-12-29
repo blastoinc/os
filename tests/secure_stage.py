@@ -16,8 +16,8 @@ PREFIX = "install/usr/lib/blasto-live/test-efi"
 EXTRA = "boot/debian-efi.cpio.gz"
 
 
-def configuration(arch, profile):
-    raw = boot_loader.config_bytes(arch, profile)
+def configuration(arch, profile, volume):
+    raw = boot_loader.config_bytes(arch, profile, volume)
     kernel = b"linux /blasto/vmlinuz "
     initrd = b"initrd /blasto/initrd\n"
     require(0 < raw.count(kernel) == raw.count(initrd), "Expected the standard live boot commands")

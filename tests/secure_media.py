@@ -94,6 +94,7 @@ def build(arch, profile, folder, expected, output, *, install=False, usb=False):
         # The same layout and initramfs checks as the standard preview kit reject Windows media.
         media = preview.payload(iso, arch, profile, work)
         inputs = hashes(media)
+        volume = preview.live_volume(inputs)
         cache = ROOT / "out/cache/secure-test"
         if install:
             import secure_stage
@@ -101,9 +102,9 @@ def build(arch, profile, folder, expected, output, *, install=False, usb=False):
             disk.mkdir()
             secure_stage.supplement(arch, profile, media / "initrd",
                                     loaders(cache, disk, arch, disk=True), tree / secure_stage.EXTRA)
-            cfg.write_bytes(secure_stage.configuration(arch, profile))
+            cfg.write_bytes(secure_stage.configuration(arch, profile, volume))
         else:
-            cfg.write_bytes(boot_loader.config_bytes(arch, profile))
+            cfg.write_bytes(boot_loader.config_bytes(arch, profile, volume))
         if usb:
             # Debian's signed optical GRUB searches for this file when the
             # firmware opens the FAT partition instead of the ISO filesystem.
@@ -113,7 +114,7 @@ def build(arch, profile, folder, expected, output, *, install=False, usb=False):
         boot = work / "efi.img"
         partition(boot, loaders(cache, work, arch))
         candidate = work / "candidate.iso"
-        capture("xorriso", "-as", "mkisofs", "-quiet", "-V", "BLASTO_LIVE", "-R", "-J", "-iso-level", "3",
+        capture("xorriso", "-as", "mkisofs", "-quiet", "-V", volume, "-R", "-J", "-iso-level", "3",
                 "-append_partition", "2", "0xef", boot, "-appended_part_as_gpt",
                 "-e", "--interval:appended_partition_2:all::", "-no-emul-boot", "-o", candidate.name, tree, cwd=work)
         extra = ("-extract", "/.disk/info", work / "info") if usb else ()

@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.release.uefi-rebuild.v1",
-  "revision": 1,
-  "purpose": "Use the matching Debian GRUB inputs and the standard optical boot configuration to reproduce the UEFI boot program before publishing the boot review.",
+  "revision": 2,
+  "purpose": "Use the verified volume ID and matching Debian GRUB inputs to reproduce the live UEFI program.",
   "inputs": {
     "scenario": {"min":0,"max":25,"unit":"uefi-rebuild-case"}
   },

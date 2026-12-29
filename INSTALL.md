@@ -315,7 +315,7 @@ These commands attach no host USB devices. They do not qualify physical flash dr
 
 ### Check early SCSI media discovery
 
-Run this with the standard Core ISO and its checksum file. The [test](tests/early_scsi.py) uses the same kernel and initramfs extracted from that ISO. It passes them directly to QEMU and presents the ISO as the only drive, a read-only SCSI CD. It runs each CPU with two controllers, LSI SAS1068 and 53C895A. Each test stops once the kernel finds `/dev/sr0` and starts the live RAM overlay.
+Run this with the standard Core ISO and its checksum file. The [test](tests/early_scsi.py) uses the same kernel and initramfs extracted from that ISO. It reads the selected volume ID from the primary ISO descriptor, passes it directly to Linux with the kernel and initial filesystem, and presents the ISO as the only drive, a read-only SCSI CD. A legacy image with a shared label requires its original test revision. It runs each CPU with two controllers, LSI SAS1068 and 53C895A. Each test stops once the kernel finds `/dev/sr0` and starts the live RAM overlay.
 
 ```sh
 python3 tests/early_scsi.py amd64

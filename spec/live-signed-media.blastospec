@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.signed-media.v1",
-  "revision": 1,
-  "purpose": "Check the pinned Debian EFI package pair, standard live files and isolated cache on the build host.",
+  "revision": 2,
+  "purpose": "Check the pinned Debian EFI packages and carry the correct live volume into the temporary support test.",
   "inputs": {
     "scenario": {"min":0,"max":32,"unit":"efi-media-case"}
   },

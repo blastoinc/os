@@ -12,7 +12,8 @@ import secure_stage as stage
 
 def config(arch, case):
     profile = "desktop" if case in (1, 7) else "core"
-    original = stage.boot_loader.config_bytes(arch, profile)
+    volume = "BLASTO_LIVE_AB1234567890ABCDEF01"
+    original = stage.boot_loader.config_bytes(arch, profile, volume)
     if case == 2:
         arch = "other"
     if case == 3:
@@ -23,9 +24,9 @@ def config(arch, case):
         original = {4: ramdisk, 5: command, 6: command * 2 + ramdisk,
                     7: command + ramdisk + command[:-1] + b" nomodeset\n" + ramdisk}[case]
         with patch.object(stage.boot_loader, "config_bytes", return_value=original):
-            actual = stage.configuration(arch, profile)
+            actual = stage.configuration(arch, profile, volume)
     else:
-        actual = stage.configuration(arch, profile)
+        actual = stage.configuration(arch, profile, volume)
     token = b"blasto.efi_test=1 "
     extra = b" /boot/debian-efi.cpio.gz"
     return (actual.count(token) == actual.count(extra) == original.count(b"linux /blasto/vmlinuz ") > 0

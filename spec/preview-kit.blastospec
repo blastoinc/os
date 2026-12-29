@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.release.preview.v1",
-  "revision": 6,
-  "purpose": "Check that a private VM transfer folder contains one reviewed standard build and its checksums.",
+  "revision": 7,
+  "purpose": "Require one matching ISO volume ID and verify the contents of the private VM transfer folder.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"preview-case"}
   },
