@@ -134,6 +134,8 @@ Of 535 source versions, one is the local Blasto tool package. We checked all **1
 
 The [enrolled firmware trial](../BUILD.md#secure-boot-results-on-temporary-copies) refused all four original DVDs. The eight successful starts used separate temporary DVDs with Debian’s signed shim and optical GRUB. **The original ZIPs and ISOs are still unsigned.** No test here authorizes public distribution.
 
+In a [separate installation trial](../BUILD.md#results-on-disposable-nvme-disks), we updated three installer files on temporary copies and added Debian’s signed shim and disk version of GRUB for the installed system. All 20 starts in QEMU confirmed Secure Boot, enrolled firmware and kernel integrity lockdown. Each guest installed offline, started twice without a DVD, recovered its Btrfs checkpoint and started again from disk. The original unsigned previews lack this test path.
+
 ## Earlier previews
 
 For separate trials on the 0.6.2-1 tools, see the [five idle readings per guest](../RESULTS.md#five-starts-on-each-vm-check-preview) and [forty starts of independent exported copies](../RESULTS.md#two-independent-copies-of-every-planned-format). Those results describe the previous media.

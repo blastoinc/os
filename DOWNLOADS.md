@@ -129,7 +129,11 @@ out/download-amd64 hyper-v amd64 desktop
 python3 tests/exports.py
 ```
 
-The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. Its executable suffix identifies the computer running the tool. The argument selects the guest CPU. For example, the first command prints `blasto-desktop-arm64.iso` on an x86-64 build host.
+The [Blasto selector](src/download.blasto) prints the planned local name or a reason for refusal. The suffix identifies the host. The argument selects the guest CPU. On the reference x86-64 host, the Parallels example prints `blasto-desktop-arm64.iso`.
+
+On an ARM64 Linux host with [the native tools built](VM-HOST.md#arm64-on-github) and `qemu-utils` installed, run `out/download-arm64 parallels arm64 desktop` and `python3 tests/exports.py`. The exporter and disk boot test select `download-arm64` on this host even for x86-64 guests. If the native tool is missing, run `scripts/build-tools` on a configured build host.
+
+The conversion test checks ten temporary 16 MiB disks. For each edition, it checks QCOW2 on both guest CPUs and VMDK, VHDX and VDI for x86-64 guests. It compares sectors and checksums without starting a VM. Follow the [host test sheet](docs/VM-TRIALS.md) to check an actual installation.
 
 For a local amd64 Desktop disk, use the following examples. Replace the source path with the actual shut-down disk. A label supplied to the tool does not prove which software or CPU is inside the file. Check the guest inventory and architecture first.
 
@@ -198,7 +202,7 @@ python3 tests/export_boot.py amd64 --profile desktop --check-all-identities
 
 An amd64 trial covers QCOW2, VMDK, VHDX and VDI. Each gets two fresh overlays with two offline starts each. All eight copies must have distinct machine IDs, including across formats. The two boots of each copy must match. Each ARM64 trial still covers only QCOW2. The test runs the converted files under QEMU with VirtIO storage. It cannot qualify another product's actual import, boot firmware or storage controller.
 
-The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
+The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs or retains the consoles from the disk boots. If a Desktop copy reports a VirtIO GPU warning during shutdown, the test stops even if both IDs matched and QEMU exited successfully. Keep the result open and repeat the full trial after investigating.
 
 [All 16 disk boots](RESULTS.md#two-independent-copies-of-each-qcow2-disk) passed in QEMU. This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
 

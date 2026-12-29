@@ -108,6 +108,8 @@ def route(doc, event, ref, cpu, mode):
     checkout, compiler, verify, *guest_steps = native["steps"]
     require("actions/checkout@" in checkout["uses"] and "cargo " in compiler["run"] and
             'tests/arm_host.py verify "$REFERENCE"' in verify["run"], "Unexpected native job setup")
+    require("qemu-utils" in compiler["run"].split() and
+            "python3 tests/exports.py" in verify["run"].splitlines(), "Missing native disk conversion test")
     require(all(enabled(s, context) for s in (checkout, compiler, verify)), "Skipped native setup")
     # Check every guest condition even when an outer job would hide it.
     actions = ("arm64 preflight", "qemu-system-arm", "scripts/iso arm64", "arm64 desktop",
@@ -146,6 +148,33 @@ def route(doc, event, ref, cpu, mode):
     choices = (core, pressure, desktop, nested)
     require(sum(choices) == 1, "Expected one KVM test")
     return 5 + choices.index(True)
+
+
+def windows_arm(event, ref, cpu, mode):
+    doc = workflow()
+    require(set(doc["on"]) == {"workflow_dispatch"}, "Expected a manual workflow")
+    if EVENTS[event] not in doc["on"]:
+        return 0
+    kind, name = REFS[ref]
+    context = {"github.event_name": EVENTS[event], "github.ref_type": kind, "github.ref": name,
+               "inputs.guest_cpu": CPUS[cpu], "inputs.package_check": MODES[mode]}
+    job = doc["jobs"]["windows-arm-setup"]
+    server = doc["jobs"]["windows-setup"]
+    require(job["runs-on"] == "windows-11-arm" and server["runs-on"] == "windows-2022" and
+            "needs" not in job and doc["permissions"] == {"contents": "read"} and "permissions" not in job,
+            "Unexpected Windows runners or permissions")
+    checkout, test = job["steps"]
+    require(checkout["uses"] == server["steps"][0]["uses"] and checkout["with"] == {
+        "persist-credentials": "false", "sparse-checkout-cone-mode": "false",
+        "sparse-checkout": "/windows/\n/tests/windows/\n/installer/windows_disk.py\n"
+                           "/recovery/checkpoints.py\n/branding/blasto-mark-solid-512.png\n"},
+        "Unexpected ARM64 setup test files")
+    require(test["shell"] == "powershell" and test["run"] == "tests/windows/test.ps1 -ExpectedCpu arm64" and
+            enabled(checkout, context) and enabled(test, context), "Unexpected Windows test command")
+    selected = enabled(job, context)
+    if selected:
+        require(enabled(server, context), "Keep the x86-64 comparison job")
+    return int(selected)
 
 
 def measure_hosts(event, ref, cpu):
