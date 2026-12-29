@@ -1,7 +1,14 @@
-name: Check Windows build prerequisites
+name: Windows build check
 
 on:
   workflow_dispatch:
+    inputs:
+      stage:
+        description: Probe runs the tools. Core builds and twice boots the standard x86-64 ISO in WSL on the same runner.
+        type: choice
+        required: true
+        default: probe
+        options: [probe, core]
 
 permissions:
   contents: read
@@ -10,16 +17,19 @@ jobs:
   probe:
     if: >-
       github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core')
     runs-on: windows-2025
-    timeout-minutes: 28
+    timeout-minutes: 210
+    env:
+      BLASTO_WINDOWS_CHECK: ${{ inputs.stage }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
-            /tests/hyperv_local.py
-            /tests/hyperv_local_probe.py
+            /*
+            !/docs/screenshots/*
+            /docs/screenshots/README.md
           sparse-checkout-cone-mode: false
-      - name: Check Debian tools on the same Windows runner
+      - name: Check prerequisites and run the selected test on the same Windows runner
         run: python -IB tests/hyperv_local.py

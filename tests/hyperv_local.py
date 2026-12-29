@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,8 @@ def context(env):
     require(all(env.get(k) == v for k, v in expected.items()) and
             re.fullmatch("[a-f0-9]{40}", env.get("GITHUB_SHA", "")),
             "Use the manual Windows build probe on main")
+    require(env.get("BLASTO_WINDOWS_CHECK") in ("probe", "core"), "Unknown Windows build check")
+    return env["BLASTO_WINDOWS_CHECK"]
 
 
 def match(data, pin):
@@ -106,6 +109,25 @@ def probe_diagnostics(stdout, stderr):
             print("Failed", line.decode("ascii"))
 
 
+def build_hint(stdout, stderr):
+    """Summarize a failed build with fixed labels. Never use hints as proof."""
+    progress = ((b"amd64 live started,", "live"), (b"amd64 offline passed in ", "export"),
+                (b"amd64 offline started,", "offline"), (b"amd64 provision started,", "provision"),
+                (b"Windows signing checks passed.", "inputs"), (b".blastospec | ", "checks"),
+                (b"blasto-hw-arm64.deb", "tools"), (b"compiler.tar.gz: OK", "toolchain"))
+    issues = ((b"no space left on device", "space"), (b"out of memory", "memory"),
+              (b"permission denied", "permission"), (b"not implemented", "unsupported"),
+              (b"not supported", "unsupported"), (b"certificate verify failed", "certificate"),
+              (b"could not resolve", "network"), (b"curl: (", "download"),
+              (b"no such file", "missing"), (b"not found", "missing"),
+              (b"timed out", "timeout"), (b"timeoutexpired", "timeout"),
+              (b"assertionerror", "assertion"))
+    sample = stderr[-16384:].lower()
+    stage = next((key for marker, key in progress if marker in stdout), "unknown")
+    symptom = next((key for marker, key in issues if marker in sample), "unknown")
+    return f"Build hint {stage} {symptom}"
+
+
 def wsl(args, source=None, timeout=180):
     command = Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe"
     result = subprocess.run([command, *args], input=source, capture_output=True, timeout=timeout,
@@ -115,11 +137,19 @@ def wsl(args, source=None, timeout=180):
         # Never relay terminal output or paths from a failed import to the workflow log.
         if args[-3:] == ["/usr/bin/python3", "-IB", "-"] and source == PROBE.read_bytes():
             probe_diagnostics(result.stdout, result.stderr)
+        elif args[:1] == ["--distribution"] and args[2:4] == ["--user", "builder"]:
+            print(build_hint(result.stdout, result.stderr))
         raise ValueError(f"WSL exited with status {result.returncode}")
     return result.stdout
 
 
-def trial(folder):
+def build_core(name, commit):
+    builder = runpy.run_path(str(Path(__file__).with_name("hyperv_local_builder.py")))
+    builder["build"](wsl, name, commit)
+
+
+def trial(folder, stage, commit):
+    require(stage in ("probe", "core"), "Select a supported stage")
     require(not registered(), "Start with an empty hosted WSL account")
     name = "BlastoProbe-" + uuid.uuid4().hex
     archive = folder / "debian.tar"
@@ -143,6 +173,9 @@ def trial(folder):
                      *env, "HOME=/home/probe", "USER=probe", "/usr/bin/python3", "-IB", "-"],
                     PROBE.read_bytes(), timeout=300)
         require(reply.splitlines() == REPLIES, "Incomplete Linux probe")
+        if stage == "core":
+            require(registered() == [(*owner, 2)], "Check the build account")
+            build_core(name, commit)
     finally:
         current = registered()
         if current:
@@ -154,7 +187,7 @@ def trial(folder):
 
 
 def main():
-    context(os.environ)
+    stage = context(os.environ)
     require(sys.platform == "win32" and len(sys.argv) == 1, "Use the Windows runner without arguments")
     # The Actions checkout volume can be ReFS. Use the runner's own local profile.
     root = Path(os.environ["LOCALAPPDATA"]).resolve(strict=True)
@@ -164,7 +197,7 @@ def main():
             not subprocess.check_output(["git", "status", "--porcelain"]), "Need a clean checkout")
     folder = Path(tempfile.mkdtemp(dir=root, prefix="blasto-probe-"))
     try:
-        trial(folder)
+        trial(folder, stage, sha)
     finally:
         # Never remove a folder while a distribution could still depend on it.
         if not registered():
