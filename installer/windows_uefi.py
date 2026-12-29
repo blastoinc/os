@@ -1,5 +1,6 @@
 """Validate the existing Windows UEFI path. Add one option after installation."""
 from dataclasses import dataclass
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -73,8 +74,7 @@ def option_path(directory, index):
 @dataclass(frozen=True)
 class Firmware:
     order: bytes
-    original: bytes
-    windows: int
+    choices: bytes
     next_id: int
 
     @property
@@ -82,31 +82,43 @@ class Firmware:
         return ATTR + struct.pack("<H", self.next_id) + self.order[len(ATTR):]
 
 
-def inspect(layout, directory=VARIABLES):
+def check_secure_boot(directory):
     secure = directory / ("SecureBoot" + NAMESPACE)
     if secure.exists():
         require(raw(secure)[4:] == b"\0", "Secure Boot is incompatible with this unsigned developer build.")
+
+
+def ordered_choices(layout, directory, order):
+    """Identify the Windows entry and retain a bounded record of every listed option."""
+    digest = hashlib.sha256()
+    matches = 0
+    for (index,) in struct.iter_unpack("<H", order[len(ATTR):]):
+        option = raw(option_path(directory, index))
+        require(wide(TITLE) not in option, "An existing Blasto boot choice needs review.")
+        if windows_entry(option, layout.one(EFI)):
+            matches += 1
+        digest.update(struct.pack("<HI", index, len(option)))
+        digest.update(option)
+    require(matches == 1, "Select a disk with a single active Windows Boot Manager entry in UEFI.")
+    return digest.digest()
+
+
+def inspect(layout, directory=VARIABLES):
+    check_secure_boot(directory)
     order = raw(directory / ("BootOrder" + NAMESPACE))
     require(order.startswith(ATTR) and 6 <= len(order) <= 516 and len(order) % 2 == 0,
             "Unsupported firmware boot order.")
-    indices = [v for (v,) in struct.iter_unpack("<H", order[4:])]
+    indices = [v for (v,) in struct.iter_unpack("<H", order[len(ATTR):])]
     require(len(set(indices)) == len(indices), "Duplicate firmware boot options.")
     used = set(indices)
     for f in directory.iterdir():
         m = re.fullmatch("Boot([0-9a-fA-F]{4})" + NAMESPACE, f.name)
         if m:
             used.add(int(m[1], 16))
-    matches = []
-    for index in indices:
-        option = raw(option_path(directory, index))
-        require(wide(TITLE) not in option, "An existing Blasto boot choice needs review.")
-        if windows_entry(option, layout.one(EFI)):
-            matches.append((index, option))
-    require(len(matches) == 1, "Select a disk with a single active Windows Boot Manager entry in UEFI.")
-    windows, original = matches[0]
+    choices = ordered_choices(layout, directory, order)
     next_id = next((i for i in range(0x0100, 0xffff) if i not in used), None)
     require(next_id is not None, "No free UEFI boot number.")
-    return Firmware(order, original, windows, next_id)
+    return Firmware(order, choices, next_id)
 
 
 def write_variable(path, data, new):
@@ -129,11 +141,17 @@ def register(layout, reviewed, directory=VARIABLES):
     option = entry(layout.one(BOOT), TITLE, BLASTO)
     write_variable(path, option, True)
     order = directory / ("BootOrder" + NAMESPACE)
-    win = option_path(directory, reviewed.windows)
-    require(raw(win) == reviewed.original and raw(order) == reviewed.order,
-            "The boot order changed. The new entry was left inactive.")
+
+    def verify(expected):
+        # The new option is separate from the original ordered set. Read it
+        # again even after its own successful write and initial readback.
+        check_secure_boot(directory)
+        require(ordered_choices(layout, directory, reviewed.order) == reviewed.choices and
+                raw(path) == option and raw(order) == expected, "Recheck the UEFI boot options.")
+
+    verify(reviewed.order)
     write_variable(order, reviewed.new_order, False)
-    require(raw(win) == reviewed.original and raw(path) == option, "Recheck the UEFI boot options.")
+    verify(reviewed.new_order)
 
 
 def menu(uuid, fat):
