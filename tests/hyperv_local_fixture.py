@@ -1,10 +1,11 @@
 """Exercise the one-job probe without importing a real distribution."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import gzip
 import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 from unittest.mock import patch
 
@@ -100,7 +101,9 @@ def lifecycle(n):
                     raise ValueError("Package failure")
             else:
                 calls.append("guest")
-                assert args[3] == "nobody" and args[-3:] == ["/usr/bin/python3", "-IB", "-"]
+                assert args[3] == "probe" and args[7:9] == ["-C", "/home/probe"]
+                assert args[-5:] == ["HOME=/home/probe", "USER=probe", "/usr/bin/python3", "-IB", "-"]
+                assert b"useradd --user-group --create-home --shell /bin/bash probe\n" in host.PACKAGES
                 assert source == host.PROBE.read_bytes()
                 if n == 28:
                     raise ValueError("Guest failed")
@@ -148,6 +151,109 @@ def socket_check(n):
 
     probe.monitor(Stream())
     assert commands == ["qmp_capabilities", "query-kvm", "query-status", "query-cpus-fast", "quit"]
+
+
+def tools(n):
+    ran = []
+
+    def arm(directory, errors):
+        ran.append("arm")
+        if n == 1:
+            errors.write(b"private-path: Permission denied")
+            raise subprocess.CalledProcessError(-11, "arm")
+        if n == 2:
+            raise FileNotFoundError(2, "private-path")
+        if n == 3:
+            raise subprocess.TimeoutExpired("private-path", 12)
+        if n == 4:
+            raise subprocess.CalledProcessError(1, "assemble")
+
+    def system(directory, errors):
+        ran.append("system")
+        if n == 4:
+            errors.write(b"private-path: Function not implemented")
+            raise OSError(38, "private-path")
+        if n == 5:
+            raise ValueError("private-path")
+        if n == 6:
+            raise TimeoutError("private-path")
+
+    out, err = io.StringIO(), io.StringIO()
+    with patch.object(probe, "arm", arm), patch.object(probe, "system", system), \
+            patch.object(probe.os, "geteuid", return_value=1000), \
+            redirect_stdout(out), redirect_stderr(err):
+        status = probe.main()
+    assert ran == ["arm", "system"] and status in (0, 1)
+    if n == 0:
+        assert out.getvalue().encode().splitlines() == host.REPLIES and not err.getvalue()
+    else:
+        failures = {
+            1: ["arm exit -11 denied"], 2: ["arm errno 2 other"], 3: ["arm timeout 0 other"],
+            4: ["assemble exit 1 other", "system errno 38 unsupported"],
+            5: ["system response 0 other"], 6: ["system timeout 0 other"]}
+        assert err.getvalue().splitlines() == ["probe " + item for item in failures[n]]
+        assert out.getvalue().encode().splitlines() == (
+            [] if n == 4 else host.REPLIES[1:] if n < 4 else host.REPLIES[:1])
+    require(status == 0, "Probe failed")
+
+
+def diagnostics(n):
+    good = b"probe arm exit -11 denied"
+    lines = [good, b"probe check exit 1 invalid", b"probe system errno 38 unsupported",
+             b"probe system timeout 0 other", b"probe arm exit 1 private-path",
+             b"probe arm exit 1234 denied", b"probe private-path exit 0 invalid",
+             b"probe arm error 0 other", good + b" ::warning::private",
+             b"::error::" + good, b"\xff" + good, good + b"\x1b", b"private-path\n" * 8 + good,
+             good, good]
+    args = ["--distribution", "test", "/usr/bin/python3", "-IB", "-"]
+    data = b"private-path" if n == 13 else host.PROBE.read_bytes()
+    if n == 14:
+        args = ["--import", "test"]
+    reply = subprocess.CompletedProcess(args, 1, b"private-path\r\n", lines[n])
+    stream = io.StringIO()
+    with patch.dict(host.os.environ, {"SystemRoot": "root", "LOCALAPPDATA": "profile"}), \
+            patch.object(host.subprocess, "run", return_value=reply), redirect_stdout(stream):
+        try:
+            host.wsl(args, data)
+        except ValueError as exc:
+            assert str(exc) == "WSL exited with status 1"
+        else:
+            raise AssertionError("Failed command was accepted")
+    result = stream.getvalue()
+    if result:
+        assert result.encode() == b"Failed " + lines[n] + b"\n"
+    require(bool(result), "Omit unrecognized diagnostics")
+
+
+def command(n):
+    with patch.object(probe.subprocess, "run", return_value=subprocess.CompletedProcess([], n, b"", b"")):
+        try:
+            probe.execute("arm", ["qemu-aarch64", "./test"], Path("/tmp"), io.BytesIO(), expected=42)
+        except subprocess.CalledProcessError as exc:
+            assert exc.returncode == n and exc.cmd == "arm"
+            raise ValueError("Unexpected guest exit") from None
+
+
+def probe_case(scenario):
+    try:
+        if scenario <= 6:
+            tools(scenario)
+        elif scenario <= 21:
+            diagnostics(scenario - 7)
+        elif scenario <= 24:
+            command((42, 0, -11)[scenario - 22])
+        elif scenario == 25:
+            with patch.object(probe.os, "geteuid", return_value=0), \
+                    patch.object(probe, "check", side_effect=AssertionError("Started as root")):
+                probe.main()
+        else:
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                host.probe_diagnostics(host.REPLIES[scenario - 26] + b"\nprivate-path", b"")
+            assert stream.getvalue().encode() == b"Completed " + host.REPLIES[scenario - 26] + b"\n"
+    except ValueError:
+        return 0
+    return 1
 
 
 def measure(scenario):

@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "operation": "os.build.hyperv-probe.v1",
+  "revision": 1,
+  "purpose": "Require both Linux emulator checks and limit Windows diagnostics to known stage names, short codes and fixed categories.",
+  "inputs": {
+    "scenario": {"min":0,"max":27,"unit":"user-probe-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"user-probe-result"},
+  "examples": [
+    {"id":"user-pair","rule":"Accept only both successes under a non-root account.","inputs":{"scenario":0},"expected":1},
+    {"id":"arm-crash","rule":"Still check the system emulator after an ARM process fails.","inputs":{"scenario":1},"expected":0},
+    {"id":"arm-path","rule":"Report only the errno for an absent executable.","inputs":{"scenario":2},"expected":0},
+    {"id":"arm-late","rule":"Reject an ARM timeout even if the PC check succeeds.","inputs":{"scenario":3},"expected":0},
+    {"id":"both-failed","rule":"Diagnose two independent failures without passing the probe.","inputs":{"scenario":4},"expected":0},
+    {"id":"system-reply","rule":"Reject an invalid monitor response after a successful ARM test.","inputs":{"scenario":5},"expected":0},
+    {"id":"system-late","rule":"Reject a monitor timeout.","inputs":{"scenario":6},"expected":0},
+    {"id":"known-status","rule":"Report a known stage and signal.","inputs":{"scenario":7},"expected":1},
+    {"id":"known-disk","rule":"Report a disk checker exit status.","inputs":{"scenario":8},"expected":1},
+    {"id":"known-errno","rule":"Report a known error number.","inputs":{"scenario":9},"expected":1},
+    {"id":"known-late","rule":"Report a system timeout.","inputs":{"scenario":10},"expected":1},
+    {"id":"private-category","rule":"Hide an unknown error label.","inputs":{"scenario":11},"expected":0},
+    {"id":"long-code","rule":"Hide more than three digits.","inputs":{"scenario":12},"expected":0},
+    {"id":"private-stage","rule":"Hide an unknown stage.","inputs":{"scenario":13},"expected":0},
+    {"id":"private-type","rule":"Hide an unknown failure type.","inputs":{"scenario":14},"expected":0},
+    {"id":"appended-output","rule":"Hide a workflow command after a report.","inputs":{"scenario":15},"expected":0},
+    {"id":"prefixed-output","rule":"Hide a workflow command before a report.","inputs":{"scenario":16},"expected":0},
+    {"id":"invalid-encoding","rule":"Ignore a non-ASCII diagnostic.","inputs":{"scenario":17},"expected":0},
+    {"id":"terminal-control","rule":"Hide control bytes.","inputs":{"scenario":18},"expected":0},
+    {"id":"report-limit","rule":"Ignore reports beyond the first eight lines.","inputs":{"scenario":19},"expected":0},
+    {"id":"different-script","rule":"Ignore reports from a different Python program.","inputs":{"scenario":20},"expected":0},
+    {"id":"different-command","rule":"Ignore reports from the WSL importer.","inputs":{"scenario":21},"expected":0},
+    {"id":"expected-return","rule":"Accept exit code 42 for the ARM test.","inputs":{"scenario":22},"expected":1},
+    {"id":"unexpected-success","rule":"Refuse exit code zero for the ARM test.","inputs":{"scenario":23},"expected":0},
+    {"id":"return-signal","rule":"Refuse a signal instead of a normal ARM exit.","inputs":{"scenario":24},"expected":0},
+    {"id":"root","rule":"Never start either check as root.","inputs":{"scenario":25},"expected":0},
+    {"id":"completed-arm","rule":"Recognize only the successful ARM reply.","inputs":{"scenario":26},"expected":1},
+    {"id":"completed-system","rule":"Recognize only the successful QEMU reply.","inputs":{"scenario":27},"expected":1}
+  ]
+}
