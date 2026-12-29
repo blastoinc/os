@@ -6,12 +6,12 @@ The [Windows setup](WINDOWS.md) planner tests also need `mono-mcs libmono-system
 
 ## Check the Windows build prerequisites
 
-The manual [Check Windows build prerequisites](.github/workflows/hyperv-local.yml) job asks whether a clean Windows Server 2022 runner can run two of the Linux tools needed to build Blasto OS. In Actions, choose that workflow on `main`. It has no inputs and uploads no files.
+The manual [Check Windows build prerequisites](.github/workflows/hyperv-local.yml) job asks whether a clean Windows Server 2025 runner can run two of the Linux tools needed to build Blasto OS. In Actions, choose that workflow on `main`. It has no inputs and uploads no files.
 
-The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 1 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
+The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 2 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
 
 1. Check the compressed size and SHA-256 of the [Debian 13.8 x86-64 layer](https://github.com/debuerreotype/docker-debian-artifacts/tree/487d9833dca11a746bb161bf9c7d7277a17c41b3/trixie/oci) and the size and SHA-256 of its unpacked tar archive. The OCI manifest and configuration supply the two digests.
-2. Import into a fresh local directory and install the test tools from Debian's signed repositories inside the temporary distribution. Create an unprivileged account and start the checks in its Linux home directory. Check the exit status of an ARM64 test program. Start QEMU in software emulation with UEFI firmware, a blank 64 MiB file and no network device. Check its monitor over an inherited socket and ask it to exit. Run the PC check even when the ARM64 test fails. Both must pass. For failed probe commands, the job can report the step, status or error number and a short category. It omits raw terminal output.
+2. Import into a fresh local directory. Confirm the name, location and WSL 2 registration before installing the test tools from Debian's signed repositories. Create an unprivileged account and start the checks in its Linux home directory. Check the exit status of an ARM64 test program. Start QEMU in software emulation with UEFI firmware, a blank 64 MiB file and no network device. Check its monitor over an inherited socket and ask it to exit. Run the PC check even when the ARM64 test fails. Both must pass. For failed probe commands, the job can report the step, status or error number and a short category. It omits raw terminal output.
 3. Check that the test removed its own WSL registration and directory. An unexpected distribution name or location stops the test.
 
 A pass checks these prerequisites only. The probe builds no OS image and starts no Hyper-V guest. Keep the [host tests](docs/VM-TRIALS.md) open until the actual images have been installed and recovered.

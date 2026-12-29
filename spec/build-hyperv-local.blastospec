@@ -1,14 +1,14 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
   "inputs": {
-    "scenario": {"min":0,"max":42,"unit":"local-build-case"}
+    "scenario": {"min":0,"max":48,"unit":"local-build-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-build-result"},
   "examples": [
-    {"id":"workflow","rule":"Check the single manual Windows job, read-only permissions, exact checkout and no upload step.","inputs":{"scenario":0},"expected":1},
+    {"id":"workflow","rule":"Check the single manual Windows Server 2025 job, read-only permissions, exact checkout and no upload step.","inputs":{"scenario":0},"expected":1},
     {"id":"hosted","rule":"Allow the probe on the hosted Windows x86-64 runner on main.","inputs":{"scenario":1},"expected":1},
     {"id":"fork","rule":"Refuse a fork.","inputs":{"scenario":2},"expected":0},
     {"id":"push","rule":"Refuse a push event.","inputs":{"scenario":3},"expected":0},
@@ -28,7 +28,7 @@
     {"id":"expanded-short","rule":"Reject expansion beyond the recorded size.","inputs":{"scenario":17},"expected":0},
     {"id":"expanded-long","rule":"Reject expansion below the recorded size.","inputs":{"scenario":18},"expected":0},
     {"id":"expanded-hash","rule":"Reject changed expanded bytes of equal length.","inputs":{"scenario":19},"expected":0},
-    {"id":"clean","rule":"Run the tools from a fresh non-root account in its home directory and remove only the new distribution.","inputs":{"scenario":20},"expected":1},
+    {"id":"clean","rule":"Use WSL 2 and run the tools from a fresh non-root account in its home directory and remove only the new distribution.","inputs":{"scenario":20},"expected":1},
     {"id":"in-use","rule":"Stop before fetching if another distribution is registered.","inputs":{"scenario":21},"expected":0},
     {"id":"fetch","rule":"Skip import on a download failure.","inputs":{"scenario":22},"expected":0},
     {"id":"refused","rule":"Skip removal if the import created nothing.","inputs":{"scenario":23},"expected":0},
@@ -50,6 +50,12 @@
     {"id":"one-cpu","rule":"Require both CPUs.","inputs":{"scenario":39},"expected":0},
     {"id":"event","rule":"Accept an event before the command response.","inputs":{"scenario":40},"expected":1},
     {"id":"events","rule":"Stop waiting after sixteen events.","inputs":{"scenario":41},"expected":0},
-    {"id":"quit","rule":"Require a reply to the quit command.","inputs":{"scenario":42},"expected":0}
+    {"id":"quit","rule":"Require a reply to the quit command.","inputs":{"scenario":42},"expected":0},
+    {"id":"wsl-one","rule":"Remove our own unexpected version 1 import before installing any packages.","inputs":{"scenario":43},"expected":0},
+    {"id":"no-version","rule":"Refuse and remove our own import if its WSL version cannot be confirmed.","inputs":{"scenario":44},"expected":0},
+    {"id":"version-two","rule":"Recognize a DWORD identifying WSL 2 and normalize the Windows path.","inputs":{"scenario":45},"expected":1},
+    {"id":"old-generation","rule":"Reject an older WSL registration.","inputs":{"scenario":46},"expected":0},
+    {"id":"wrong-type","rule":"Require the numeric registry type.","inputs":{"scenario":47},"expected":0},
+    {"id":"missing-value","rule":"Do not assume WSL 2 when the version field is missing.","inputs":{"scenario":48},"expected":0}
   ]
 }
