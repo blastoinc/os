@@ -358,7 +358,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.build.hyperv-probe.v1](build-hyperv-probe.blastospec) checks the two unprivileged Linux tools and the Windows diagnostic filter. The [fixture](../tests/hyperv_local_fixture.py) simulates a failure of either tool or both. A 1 means the checks passed or the diagnostic was accepted, depending on the case. A 0 means a failed check or an omitted diagnostic.
 
-[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 2 checks the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
+[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 3 checks the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 

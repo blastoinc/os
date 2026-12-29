@@ -22,7 +22,7 @@ def workflow():
             and doc["on"] == {"workflow_dispatch": ""} and list(doc["jobs"]) == ["probe"],
             "One manual read-only job")
     job = doc["jobs"]["probe"]
-    require(set(job) == {"if", "runs-on", "timeout-minutes", "steps"} and job["runs-on"] == "windows-2022"
+    require(set(job) == {"if", "runs-on", "timeout-minutes", "steps"} and job["runs-on"] == "windows-2025"
             and job["timeout-minutes"] == "28" and job["if"] == (
                 "github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' && "
                 "github.event_name == 'workflow_dispatch'"), "Hosted Windows on main")
@@ -65,7 +65,7 @@ def layer(n):
 def lifecycle(n):
     entries, calls = [], []
     if n == 21:
-        entries.append(("Existing", Path("other")))
+        entries.append(("Existing", Path("other"), 1))
 
     def download(target):
         calls.append("fetch")
@@ -76,12 +76,13 @@ def lifecycle(n):
         if args[0] == "--import":
             calls.append("import")
             name, location = args[1], Path(args[2])
-            assert name.startswith("BlastoProbe-") and args[4:] == ["--version", "1"]
+            assert name.startswith("BlastoProbe-") and args[4:] == ["--version", "2"]
             assert location == base / "temporary" and location.is_dir()
             assert Path(args[3]) == base / "debian.tar"
             if n == 23:
                 raise ValueError("Import refused")
-            entries.append(("Other" if n == 25 else name, Path("other") if n == 26 else location))
+            version = {43: 1, 44: None}.get(n, 2)
+            entries.append(("Other" if n == 25 else name, Path("other") if n == 26 else location, version))
             if n == 24:
                 raise ValueError("Incomplete import")
         elif args[0] == "--unregister":
@@ -92,6 +93,7 @@ def lifecycle(n):
             if n != 33:
                 entries.clear()
         else:
+            assert n not in (43, 44)
             assert args[:3] == ["--distribution", entries[0][0], "--user"]
             assert args[4:7] == ["--exec", "/usr/bin/env", "-i"]
             if args[3] == "root":
@@ -108,7 +110,7 @@ def lifecycle(n):
                 if n == 28:
                     raise ValueError("Guest failed")
                 if n == 34:
-                    entries[0] = ("Other", entries[0][1])
+                    entries[0] = ("Other", entries[0][1], 2)
                 lines = [b"ARM program passed.", b"QEMU monitor passed."]
                 return b"\r\n".join({29: lines[:1], 30: lines[::-1], 31: lines + [b"x"]}.get(n, lines))
         return b""
@@ -256,6 +258,33 @@ def probe_case(scenario):
     return 1
 
 
+def registration(n):
+    """Read a synthetic Windows registration using the actual parser."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    import sys
+
+    def value(key, field):
+        assert key == "guid"
+        if field == "DistributionName":
+            return "Probe", 1
+        if field == "BasePath":
+            return r"\\?\C:\Probe", 1
+        assert field == "Version"
+        if n == 48:
+            raise FileNotFoundError()
+        return (1 if n == 46 else 2), (1 if n == 47 else 4)
+
+    api = SimpleNamespace(HKEY_CURRENT_USER=object(), REG_DWORD=4,
+                          OpenKey=lambda parent, key: nullcontext(key),
+                          QueryInfoKey=lambda key: (1, 0, 0),
+                          EnumKey=lambda key, index: "guid", QueryValueEx=value)
+    with patch.dict(sys.modules, {"winreg": api}):
+        records = host.registered()
+    assert len(records) == 1 and records[0][:2] == ("Probe", Path(r"C:\Probe"))
+    require(records[0][2] == 2, "Only WSL 2")
+
+
 def measure(scenario):
     try:
         if scenario == 0:
@@ -264,8 +293,10 @@ def measure(scenario):
             selection(scenario)
         elif scenario <= 19:
             layer(scenario)
-        elif scenario <= 34:
+        elif scenario <= 34 or scenario in (43, 44):
             lifecycle(scenario)
+        elif 45 <= scenario <= 48:
+            registration(scenario)
         else:
             socket_check(scenario)
     except ValueError:

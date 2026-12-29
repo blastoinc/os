@@ -83,7 +83,14 @@ def registered():
             with winreg.OpenKey(parent, child) as item:
                 name = winreg.QueryValueEx(item, "DistributionName")[0]
                 path = winreg.QueryValueEx(item, "BasePath")[0]
-                entries.append((name, Path(path.removeprefix("\\\\?\\"))))
+                try:
+                    version, kind = winreg.QueryValueEx(item, "Version")
+                except FileNotFoundError:
+                    version = None
+                else:
+                    if kind != winreg.REG_DWORD:
+                        version = None
+                entries.append((name, Path(path.removeprefix("\\\\?\\")), version))
     return entries
 
 
@@ -121,11 +128,11 @@ def trial(folder):
     print("Checking the pinned Debian 13.8 root archive.", flush=True)
     download(archive)
     distro.mkdir()
-    owner = [(name, distro)]
+    owner = (name, distro)
     try:
-        print("Importing a new WSL 1 distribution.", flush=True)
-        wsl(["--import", name, str(distro), str(archive), "--version", "1"])
-        require(registered() == owner, "Unexpected WSL registration")
+        print("Importing a new WSL 2 distribution.", flush=True)
+        wsl(["--import", name, str(distro), str(archive), "--version", "2"])
+        require(registered() == [(*owner, 2)], "Expected our WSL 2 registration")
         linux = ["--exec", "/usr/bin/env", "-i"]
         env = ["PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"]
         print("Installing the probe tools inside Debian.", flush=True)
@@ -139,7 +146,8 @@ def trial(folder):
     finally:
         current = registered()
         if current:
-            require(current == owner, "Refusing to remove an unrecognized distribution")
+            require(len(current) == 1 and current[0][:2] == owner,
+                    "Refusing to remove an unrecognized distribution")
             wsl(["--unregister", name])
         require(not registered(), "WSL registration remains")
         print("No registered test distribution remains.", flush=True)
