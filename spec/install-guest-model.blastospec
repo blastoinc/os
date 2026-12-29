@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.install.guest-model.v1",
-  "revision": 1,
-  "purpose": "Explain unconfirmed virtual disk models without exposing identifiers or changing any installation permissions.",
+  "revision": 2,
+  "purpose": "Explain unconfirmed virtual disk models while keeping device identifiers private.",
   "inputs": {
     "scenario": {"min":0,"max":35,"unit":"guest-model-case"}
   },
@@ -13,9 +13,9 @@
     {"id":"different","rule":"Warn on an unmatched model without printing it.","inputs":{"scenario":2},"expected":16},
     {"id":"parallels-prefix","rule":"The Parallels rule requires the full label.","inputs":{"scenario":3},"expected":16},
     {"id":"parallels-lower","rule":"The model match is case sensitive.","inputs":{"scenario":4},"expected":16},
-    {"id":"vmware","rule":"Recognize a VMware model only with matching vendor information.","inputs":{"scenario":5},"expected":1},
+    {"id":"vmware","rule":"Recognize the VMware SCSI model with matching vendor information.","inputs":{"scenario":5},"expected":1},
     {"id":"vmware-wide","rule":"Do not display device text following the matched VMware prefix.","inputs":{"scenario":6},"expected":1},
-    {"id":"missing-vendor","rule":"A VMware NVMe device without a vendor is unconfirmed.","inputs":{"scenario":7},"expected":16},
+    {"id":"missing-vendor","rule":"A VMware NVMe label without a disk vendor or a verified PCI controller remains unconfirmed.","inputs":{"scenario":7},"expected":16},
     {"id":"different-vendor","rule":"Reject a VMware model with unrelated manufacturer.","inputs":{"scenario":8},"expected":16},
     {"id":"different-model","rule":"Reject a VMware vendor with another model.","inputs":{"scenario":9},"expected":16},
     {"id":"hyper-v","rule":"Recognize the paired Hyper-V labels.","inputs":{"scenario":10},"expected":1},

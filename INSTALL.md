@@ -21,6 +21,8 @@ Follow the four steps below. Set a new local owner password and skip optional pr
 
 For an ARM64 VM, try an NVMe disk first. The [current ARM64 test kernel](RESULTS.md#guest-storage-controllers) lacks the VMware PVSCSI driver.
 
+If you use VMware, start with a new, empty virtual disk. In the updated standard installer, Linux can omit the disk vendor for a direct NVMe namespace. In this case VM Check and the installer both require the exact model `VMware Virtual NVMe Disk` and a local VMware NVMe controller (`15ad:07f0`) with the NVMe driver bound. The installer also checks the model from `lsblk` and runs its usual safety checks. This path is still awaiting a [VMware host test](docs/VM-TRIALS.md). It does not apply to Windows dual boot or to the original 0.6.4-1 images.
+
 Virtual controller checks for Parallels, VMware, Hyper-V and VirtualBox are preliminary. A recognized model does not establish host compatibility. Record unrecognized models for testing with the platform owner.
 
 ### Power settings during sign-in
@@ -56,7 +58,7 @@ The table below applies to **standard media for a fresh installation**.
 | Multiple disks or removable storage | Shut down, detach extra disks and boot from the read-only virtual optical drive. |
 | 4,096-byte logical sectors | Use another blank VM disk with 512-byte logical sectors. A disk with 4,096-byte physical sectors may still have 512-byte logical sectors. |
 | Partitions found | Keep the disk intact. For a fresh installation use a new disk. See [recovery](#restore-a-checkpoint) for an existing Blasto system. |
-| Model unconfirmed | Check the virtual disk type. For example, an NVMe controller may omit the vendor field the VMware rule needs. Use `blasto-install --preview` for the final read-only check. If it refuses the disk, stop. Never change a disk label or attach a physical disk to pass setup. |
+| Model unconfirmed | Check the virtual disk type. For VMware NVMe with no disk vendor field, updated setup checks the exact model and the PCI controller. A missing or conflicting observation can still stop setup. Use `blasto-install --preview` for the final read-only check. If it refuses the disk, stop. Never change a disk label or attach a physical disk to pass setup. |
 | No partitions seen | Run `blasto-install --preview`. The installer independently checks the exact model, target identity, eligibility and confirmation. An unpartitioned disk can still contain data. In the [final-byte test](RESULTS.md#cancellations-and-disks-the-installer-refused), the full check stopped setup even though the preview found no partitions. |
 | Missing or unknown driver | Check the VM device type. A driver name alone does not establish working graphics, networking or firmware startup. |
 

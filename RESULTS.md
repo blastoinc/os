@@ -697,6 +697,12 @@ The earlier five-disk [controller test](DOWNLOADS.md#storage-controller-tests) b
 
 The initial ARM64 test stopped at the PVSCSI disk. The second check confirmed that PCI device `15ad:07c0` was present but unbound. Debian's arm64 kernel 6.12.122 lacked the `vmw_pvscsi` module and the guest could not read that label. Test NVMe first on Apple silicon. The QEMU results cover storage discovery only. The real VMware, Parallels, VirtualBox and Hyper-V tests remain open.
 
+### Where the NVMe vendor appears
+
+On December 29 we booted each original [0.6.4-1 Core ISO](docs/PREVIEW-064.md#check-the-files) offline in QEMU with one disposable NVMe disk. Both Linux guests reported the same model through `lsblk` and the kernel. Neither exposed a disk vendor. Both exposed a PCI controller with class `010802`, IDs `1b36:0010` and driver `nvme`. The host reported the disk as read-only and recorded zero writes and discards. Both guests reported `ro=0`, so we relied on the host counters to check for writes.
+
+The [VMware NVMe examples](spec/install-vmware-nvme.blastospec) use synthetic devices to exercise the separate VMware identity check. Debian's `pci.ids` database from June 9, 2025 lists VMware's controller as `15ad:07f0`. On a second boot of each ISO, we checked all seven links between the namespace, driver, PCI bus and controller. The updated identity check refused both QEMU devices, including with a VMware model supplied as a test input. Both probes again recorded zero writes and discards. Keep the [Fusion and Workstation runs](docs/VM-TRIALS.md) open until the actual guests complete setup and recovery.
+
 ### VM Check with a PVSCSI controller
 
 On December 28 we booted both original [0.6.4-1 Core ISOs](docs/PREVIEW-064.md#check-the-files) and repeated the test on temporary copies. Each guest had no network and one read-only 4 GiB virtual disk behind an emulated VMware PVSCSI controller. The temporary copies used the [updated reporter](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/installer/guest_report.py) and the program built from the [updated Blasto policy](https://github.com/blastoinc/os/blob/2913a47ea7f643e7b616cb36c3a9c31b89b46fdc/src/guest-check.blasto). We checked the kernel, root filesystem and every other startup file against the original.
