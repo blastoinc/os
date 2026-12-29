@@ -107,6 +107,7 @@ import preview_page_fixture
 import kernel_inventory_fixture
 import installed_drivers_fixture
 import portable_fixture
+import hyperv_exchange_fixture
 import hyperv_dvd_fixture
 import preview_host_fixture
 import preview_transfer_fixture
@@ -626,6 +627,9 @@ RUNNERS = {
         "cpu": span("transfer-cpu", 1), "mode": span("transfer-mode", 8),
         "selection": span("transfer-selection", 2),
     }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
+    "build-hyperv-exchange": ("os.build.hyperv-exchange.v1", {
+        "scenario": span("exchange-case", 48),
+    }, span("exchange-result", 1), lambda run, v: run("hyperv-exchange", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
         "mode": span("dvd-mode", 8), "transfer": span("dvd-transfer", 2), "action": span("dvd-action", 3),
@@ -1134,6 +1138,8 @@ def measure(path, target, *, launches=None):
             return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "hyperv-exchange":
+            return hyperv_exchange_fixture.measure(*args)
         if tool == "hyperv-dvd":
             return hyperv_dvd_fixture.measure(*args)
         if tool == "preview-host":

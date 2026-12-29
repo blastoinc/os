@@ -1,0 +1,92 @@
+name: Hyper-V test transfer
+
+on:
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: Exchange synthetic data only. This does not start a VM.
+        type: choice
+        required: true
+        default: sample
+        options: [sample]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  recipient:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'blastoinc/os' &&
+      github.ref == 'refs/heads/main' && inputs.trial == 'sample'
+    runs-on: windows-2022
+    timeout-minutes: 12
+    env:
+      BLASTO_HOSTED: ${{ runner.environment }}
+      BLASTO_TRIAL: ${{ inputs.trial }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /tests/hyperv_exchange.py
+          sparse-checkout-cone-mode: false
+      - name: Create a single-use recipient certificate
+        run: python -IB tests/hyperv_exchange.py key
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: hv-recipient-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/hv-exchange/recipient/recipient.pem
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+      - name: Wait for the Linux job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -IB tests/hyperv_exchange.py wait
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: hv-sealed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hv-exchange/sealed
+          digest-mismatch: error
+      - name: Open the sample and check every byte
+        run: python -IB tests/hyperv_exchange.py open
+      - name: Remove the temporary key
+        if: always()
+        run: python -IB tests/hyperv_exchange.py forget
+
+  sender:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'blastoinc/os' &&
+      github.ref == 'refs/heads/main' && inputs.trial == 'sample'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      BLASTO_HOSTED: ${{ runner.environment }}
+      BLASTO_TRIAL: ${{ inputs.trial }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /tests/hyperv_exchange.py
+          sparse-checkout-cone-mode: false
+      - name: Wait for the Windows certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -IB tests/hyperv_exchange.py wait
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: hv-recipient-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hv-exchange/recipient
+          digest-mismatch: error
+      - name: Prepare the synthetic data for this recipient
+        run: python3 -IB tests/hyperv_exchange.py seal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: hv-sealed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/hv-exchange/sealed/packet.cms
+            ${{ runner.temp }}/hv-exchange/sealed/checks.json
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
