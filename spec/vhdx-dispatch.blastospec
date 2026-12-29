@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "operation": "os.build.vhdx-dispatch.v1",
+  "revision": 1,
+  "purpose": "Limit Windows inspection of the patterned Linux export to manual x86-64 simulations on branches.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"dispatch-event"},
+    "ref": {"min":0,"max":3,"unit":"dispatch-ref"},
+    "cpu": {"min":0,"max":1,"unit":"dispatch-cpu"},
+    "mode": {"min":0,"max":8,"unit":"dispatch-mode"}
+  },
+  "output": {"min":0,"max":1,"unit":"vhdx-dispatch-result"},
+  "examples": [
+    {"id":"main","rule":"Send only the synthetic export from a manual x86-64 simulation on main.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0},"expected":1},
+    {"id":"branch","rule":"Exercise the provider on a reviewed x86-64 simulation branch.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0},"expected":1},
+    {"id":"tag","rule":"Do not exchange a disk on a tag.","inputs":{"event":0,"ref":2,"cpu":0,"mode":0},"expected":0},
+    {"id":"pr-ref","rule":"Exclude pull request merge refs.","inputs":{"event":0,"ref":3,"cpu":0,"mode":0},"expected":0},
+    {"id":"branch-arm","rule":"Leave native ARM64 checks alone.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0},"expected":0},
+    {"id":"main-arm","rule":"Do not request an ARM64 VHDX.","inputs":{"event":0,"ref":0,"cpu":1,"mode":0},"expected":0},
+    {"id":"upgrade","rule":"Do not extend the guest upgrade job.","inputs":{"event":0,"ref":0,"cpu":0,"mode":1},"expected":0},
+    {"id":"apps","rule":"Do not extend Common Apps tests.","inputs":{"event":0,"ref":0,"cpu":0,"mode":2},"expected":0},
+    {"id":"tcg","rule":"Do not extend emulated guest tests.","inputs":{"event":0,"ref":0,"cpu":0,"mode":3},"expected":0},
+    {"id":"kvm","rule":"Do not extend accelerated guest tests.","inputs":{"event":0,"ref":0,"cpu":0,"mode":4},"expected":0},
+    {"id":"pressure","rule":"Skip the pressure test selection.","inputs":{"event":0,"ref":0,"cpu":0,"mode":5},"expected":0},
+    {"id":"desktop","rule":"Skip the accelerated Desktop selection.","inputs":{"event":0,"ref":0,"cpu":0,"mode":6},"expected":0},
+    {"id":"nested","rule":"Leave the nested test separate.","inputs":{"event":0,"ref":0,"cpu":0,"mode":7},"expected":0},
+    {"id":"hosts","rule":"Never add a build to the ARM64 KVM device checks.","inputs":{"event":0,"ref":0,"cpu":1,"mode":8},"expected":0},
+    {"id":"wrong-device","rule":"Do not run after an invalid host probe selection.","inputs":{"event":0,"ref":0,"cpu":0,"mode":8},"expected":0},
+    {"id":"review-guest","rule":"Do not exchange data for a refused guest job.","inputs":{"event":0,"ref":1,"cpu":0,"mode":4},"expected":0},
+    {"id":"push","rule":"Do not run automatically on a push.","inputs":{"event":1,"ref":0,"cpu":0,"mode":0},"expected":0},
+    {"id":"pull","rule":"Do not run automatically on a pull request.","inputs":{"event":2,"ref":1,"cpu":0,"mode":0},"expected":0}
+  ]
+}

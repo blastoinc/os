@@ -161,6 +161,22 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
+### Check a VHDX on Windows
+
+Use this step on a detached copy before trying Hyper-V. Keep the original private and shut the VM down. From the Linux builder, record both the SHA-256 and the **virtual bytes** printed by `scripts/export-vm`. The smaller file size on disk is a different number. Get these values directly from the trusted builder.
+
+Copy the exported file to an uncompressed local drive without links or junctions. Keep its original x86-64 Core or Desktop name. From the same reviewed source checkout on the Windows PC, open 64-bit Windows PowerShell. Supply the full path and the builder's values.
+
+```powershell
+$hash = Read-Host 'SHA-256 from the builder'
+$size = Read-Host 'Virtual bytes from the builder'
+.\scripts\check-vhdx.ps1 -Path 'C:\VMs\blasto-desktop-amd64.vhdx' -Sha256 $hash -VirtualBytes $size
+```
+
+The [script](scripts/check-vhdx.ps1) uses [Windows virtual disk information](https://learn.microsoft.com/windows/win32/api/virtdisk/nf-virtdisk-getvirtualdiskinformation) to check for a detached dynamic VHDX with 2 MiB blocks and 512-byte logical sectors. It requests read-only information without opening parent disks, attaching the file or changing a partition. Stop on a mismatch. Keep Windows security settings intact.
+
+A match checks the transfer and the reported disk geometry. It cannot establish the source of the file, the actual guest architecture or a successful Generation 2 boot. Record a real [Hyper-V trial](docs/VM-TRIALS.md) separately.
+
 ### Boot the converted disks in QEMU
 
 On the [Linux build host](BUILD.md#host-prerequisites), build the native tools and the matching [standard ISOs](INSTALL.md). Leave each ISO and its checksum together. Desktop also needs the matching Core ISO. Run the [offline conversion trial](tests/export_boot.py) as a regular user. Reserve space under `out/` for a temporary installation, one conversion and its writes.
@@ -200,7 +216,7 @@ python3 tests/export_boot.py amd64 --profile desktop --check-all-identities
 
 An amd64 trial covers QCOW2, VMDK, VHDX and VDI. Each gets two fresh overlays with two offline starts each. All eight copies must have distinct machine IDs, including across formats. The two boots of each copy must match. Each ARM64 trial still covers only QCOW2. The test runs the converted files under QEMU with VirtIO storage. It cannot qualify another product's actual import, boot firmware or storage controller.
 
-The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs and does not retain the consoles from these four boots.
+The [guest check](tests/export_identity.py) requires a well-formed Linux machine ID and the D-Bus link to that file. The same VM must keep its ID and home test file across both boots. The second VM must have a different ID and start without the first VM’s file. The test compares temporary values in memory. It never prints the IDs or retains the consoles from the disk boots. If a Desktop copy reports a VirtIO GPU warning during shutdown, the test stops even if both IDs matched and QEMU exited successfully. Keep the result open and repeat the full trial after investigating.
 
 [All 16 disk boots](RESULTS.md#two-independent-copies-of-each-qcow2-disk) passed in QEMU. This checks one piece of [release preparation](LICENSING.md#before-distributing-an-image). A reusable disk still needs a separate review of accounts, first sign-in, host keys, random seeds, logs, filesystem identifiers and user data. Keep all test disks private.
 

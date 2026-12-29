@@ -10,7 +10,7 @@ on:
         default: skip
         options: [skip, verify]
       guest_cpu:
-        description: Use arm64 with simulate for a native tool check on a review branch. Guest tests require main.
+        description: Use arm64 with simulate on a review branch for native Linux tools and Windows 11 ARM64 setup checks. Guest tests require main.
         required: true
         type: choice
         options: [amd64, arm64]
@@ -74,6 +74,27 @@ jobs:
           uname -mr
           python3 -IS tests/live_kvm.py --hosted arm64 preflight
 
+  windows-arm-setup:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'arm64' && inputs.package_check == 'simulate'
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /windows/
+            /tests/windows/
+            /installer/windows_disk.py
+            /recovery/checkpoints.py
+            /branding/blasto-mark-solid-512.png
+          sparse-checkout-cone-mode: false
+      - name: Check ARM64 media pairing and the disposable VHDX on Windows 11
+        shell: powershell
+        run: tests/windows/test.ps1 -ExpectedCpu arm64
+
   windows-setup:
     if: inputs.package_check != 'kvm-hosts'
     runs-on: windows-2022
@@ -103,6 +124,24 @@ jobs:
       - name: Exercise Authenticode verification with a throwaway certificate
         shell: powershell
         run: tests/windows/authenticode.ps1
+  windows-vhdx:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate'
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Inspect the synthetic Linux export without attaching it
+        shell: powershell
+        env:
+          SAMPLE: ${{ needs.check.outputs.sample }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: tests/windows/export.ps1
+
   check:
     # Route invalid selections to the refusal step instead of silently skipping every job.
     if: inputs.package_check != 'kvm-hosts' || github.ref != 'refs/heads/main' || inputs.guest_cpu != 'arm64'
@@ -111,6 +150,8 @@ jobs:
       preview_arm64: ${{ steps.transfer.outputs.arm64 }}
       preview_amd64: ${{ steps.transfer.outputs.amd64 }}
       generated: ${{ steps.reference.outputs.generated }}
+      sample: ${{ steps.pattern.outputs.sample }}
+      sha: ${{ steps.pattern.outputs.sha }}
     steps:
       - name: Check the selected branch and CPU
         if: >-
@@ -173,6 +214,12 @@ jobs:
         run: |
           python3 tests/check-download-index.py
           python3 tests/check-channel.py
+      - name: Export a fresh patterned VHDX for the Windows provider
+        id: pattern
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+          inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate'
+        run: python3 tests/vhdx_fixture.py
       - name: Record reference Rust digest for the ARM64 host
         if: >-
           github.event_name == 'workflow_dispatch' && inputs.guest_cpu == 'arm64' &&

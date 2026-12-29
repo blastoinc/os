@@ -81,6 +81,18 @@ namespace Blasto.Setup
             }
         }
 
+        internal static string Architecture(ushort machine)
+        {
+            return machine == 0x8664 ? "amd64" : machine == 0xaa64 ? "arm64" : null;
+        }
+
+        static string NativeCpu(out ushort process)
+        {
+            ushort machine;
+            using (Process self = Process.GetCurrentProcess())
+                return IsWow64Process2(self.Handle, out process, out machine) ? Architecture(machine) : null;
+        }
+
         void CheckWindows()
         {
             var host = new Conditions();
@@ -88,10 +100,8 @@ namespace Blasto.Setup
                 new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             if (!host.Admin) host.Require(cpu);
             uint firmware;
-            ushort process, machine;
-            using (Process self = Process.GetCurrentProcess())
-                if (IsWow64Process2(self.Handle, out process, out machine))
-                    host.Native = machine == 0x8664 ? "amd64" : machine == 0xaa64 ? "arm64" : null;
+            ushort process;
+            host.Native = NativeCpu(out process);
             host.Uefi = GetFirmwareType(out firmware) && firmware == 2;
             host.SecureBootOff = Setting(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled", -1) == 0;
             host.FullShutdown = Setting(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", -1) == 0 &&
