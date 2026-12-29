@@ -122,7 +122,8 @@ def exchange(case):
 
     inputs = io.StringIO("".join(p + "\n" for p in phases))
     outputs = io.StringIO()
-    with patch.object(setup, "connect", connect), patch.object(setup.secrets, "token_hex",
+    with patch.object(setup.time, "sleep"), patch.object(setup, "connect", connect), \
+             patch.object(setup.secrets, "token_hex",
                                                                side_effect=lambda n: ("d" if n == 24 else "c") * (2*n)):
         try:
             setup.drive(GUEST, inputs, outputs)

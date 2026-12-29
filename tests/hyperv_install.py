@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hyperv_console import Console, LIVE, NAME, OPTICAL, PLATFORM, connect
@@ -45,49 +46,118 @@ PERSIST = {
 }
 
 
+# Only these labels may cross the failure reporting channel. Never copy guest
+# data or a process error message to the Actions log.
+STEPS = frozenset((
+    "connect", "login", "serial", "passphrase", "ready", "SILENT",
+    "PLATFORM", "DISK", "DRIVER", "OPTICAL", "LIVE", "PREVIEW", "BLANK",
+    "target", "instructions", "confirmation", "cancelled", "NOCHANGE",
+    "password", "repeat", "checkpoint", "finish", "OWNER", "sudo",
+    "privilege", "STATE", "checkpoints", "match", "restore", "challenge",
+    "rolled-back", "SYNC", "ack", "guest",
+))
+SIGNALS = {("BLASTO_STEP " + boot + " " + step).encode("ascii"): boot + " " + step
+           for boot in SEQUENCE for step in STEPS}
+
+
+def notify(status, boot, step):
+    require(boot in SEQUENCE and step in STEPS, "Unexpected progress label")
+    if status is not None:
+        print("BLASTO_STEP", boot, step, file=status, flush=True)
+
+
+def failure_hint(data):
+    for line in reversed(data.splitlines()):
+        if line in SIGNALS:
+            return "Last installation step " + SIGNALS[line]
+    return "No installation step received"
+
+
+class SerialPort:
+    """Leave framing to Console. Pace input to the virtual serial port."""
+
+    def __init__(self, session, boot, status):
+        self.session, self.boot, self.status = session, boot, status
+        self.stream = session.stream
+        self.last = None
+        self.received = False
+
+    def read(self, size):
+        step = self.session.phase
+        if step != self.last:
+            notify(self.status, self.boot, step if step in STEPS else "guest")
+            self.last = step
+        data = self.stream.read(size)
+        if data and not self.received:
+            notify(self.status, self.boot, "serial")
+            self.received = True
+        return data
+
+    def write(self, data):
+        # Leave time for the guest to drain the UART between short bursts.
+        count = self.stream.write(data[:8])
+        require(count is not None and 0 < count <= min(8, len(data)), "Short serial write")
+        time.sleep(0.004)
+        return count
+
+    def flush(self):
+        self.stream.flush()
+
+
 def offer(session):
+    session.phase = "target"
     session.send(b"blasto-install" + FAIL)
     session.expect(re.escape(TITLE) + rb"\r?\n")
+    session.phase = "instructions"
     session.expect(rb"Type the following phrase to begin\. Press Enter to cancel\.\r?\n")
+    session.phase = "confirmation"
     return session.expect(rb"^(INSTALL sda [a-f0-9]{8})\r?\n> ")[1]
 
 
 def install(session, password):
     session.check(b"PREVIEW", PREVIEW)
     session.check(b"BLANK", UNTOUCHED)
-    session.phase = "cancellation"
     first = offer(session)
     session.send(b"")
+    session.phase = "cancelled"
     session.expect(rb"Cancelled\. No changes made\.")
     session.check(b"NOCHANGE", UNTOUCHED)
-    session.phase = "install"
     require(offer(session) == first, "Target changed after cancellation.")
     session.send(first)
+    session.phase = "password"
     session.expect(rb"Local password for blasto \(blank cancels\): ")
     session.send(password)
+    session.phase = "repeat"
     session.expect(rb"Repeat the local password: ")
     session.send(password)
+    session.phase = "checkpoint"
     key = session.expect(rb"Installed on /dev/sda\. Read-only checkpoint (" + KEY + rb")\.")[1]
+    session.phase = "finish"
     session.expect(rb"eject the ISO and start the VM from its virtual disk\.")
     return key
 
 
 def recover(session, key):
     require(re.fullmatch(KEY, key), "Unexpected checkpoint.")
-    session.phase = "checkpoints"
     session.send(b"blasto-install --checkpoints" + FAIL)
+    session.phase = "checkpoints"
     disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
+    session.phase = "match"
     session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
     answer = b"RESTORE " + disk + b" " + key
-    session.phase = "restore"
     for response in (b"", answer):
+        session.phase = "restore"
         session.send(b"blasto-install --restore " + key + FAIL)
         session.expect(rb"Type the following phrase to restore\. Press Enter to cancel\.\r?\n")
+        session.phase = "challenge"
         session.expect(rb"^" + re.escape(answer) + rb"\r?\n> ")
         session.send(response)
         if not response:
+            session.phase = "cancelled"
             session.expect(rb"Cancelled\. No changes made\.")
+    session.phase = "rolled-back"
     session.expect(rb"previous root is retained as @failed-" + KEY)
+    session.phase = "finish"
     session.expect(rb"eject the ISO and verify the restored system\.")
 
 
@@ -98,6 +168,7 @@ def owner(session, password, phase):
                  b"sudo -n true && printf '\\nHV_%s_%s\\n' ADMIN " + session.nonce + FAIL)
     session.expect(rb"HV_AUTH ")
     session.send(password)
+    session.phase = "privilege"
     session.expect(rb"[\r\n]HV_ADMIN_" + session.nonce + rb"\r?\n")
     session.check(b"STATE", PERSIST[phase])
 
@@ -108,8 +179,10 @@ def trial(session, phase, password, key):
     if phase in PERSIST:
         session.expect(rb"blasto login: ")
         session.send(b"blasto")
+        session.phase = "passphrase"
         session.expect(rb"Password: ")
         session.send(password)
+    session.phase = "ready"
     session.ready()
     session.check(b"PLATFORM", PLATFORM)
     session.check(b"DISK", DISK)
@@ -127,17 +200,22 @@ def trial(session, phase, password, key):
     return key
 
 
-def drive(name, requests, results):
+def drive(name, requests, results, *, status=None):
     password = secrets.token_hex(24).encode()
     checkpoint = None
     for phase in SEQUENCE:
         require(requests.readline() == phase + "\n", "Unexpected session request.")
+        notify(status, phase, "connect")
         with connect(name) as stream:
             session = Console(stream, secrets.token_hex(16).encode())
+            session.stream = SerialPort(session, phase, status)
             try:
                 checkpoint = trial(session, phase, password, checkpoint)
             except (OSError, ValueError):
-                raise ValueError("Stopped during the " + session.phase + " check.") from None
+                raise ValueError("The guest did not complete the installation check.") from None
+            finally:
+                session.stream = stream
+        notify(status, phase, "ack")
         print("verified " + phase, file=results, flush=True)
 
 
@@ -148,7 +226,7 @@ if __name__ == "__main__":
                 re.fullmatch("blasto-local-[a-z0-9_]{8}", os.environ.get("BLASTO_LOCAL_FOLDER", "")) and
                 len(sys.argv) == 2 and NAME.fullmatch(sys.argv[1]),
                 "Use the manual Core installation job.")
-        drive(sys.argv[1], sys.stdin, sys.stdout)
+        drive(sys.argv[1], sys.stdin, sys.stdout, status=sys.stderr)
     except (OSError, ValueError) as exc:
         sys.exit("Core installation check failed. " +
                  (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

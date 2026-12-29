@@ -138,6 +138,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V live guest](live-hyperv-core.blastospec) | Start a diskless Core VM | Standard Linux media, host isolation, console and cleanup |
 | [Linux to Windows transfer](build-hyperv-exchange.blastospec) | Check an offline rehearsal | Recipient, run, attempt, file selection and cleanup |
 | [Windows emulator checks](build-hyperv-probe.blastospec) | Test the Linux tools independently | Non-root execution, both results, filtering of Windows diagnostics |
+| [Hyper-V installation diagnostics](live-hyperv-progress.blastospec) | Relay a serial command and identify an incomplete step | Burst size, short writes, private data and required acknowledgements |
 | [Hyper-V Core install](live-hyperv-install.blastospec) | Check setup and Btrfs recovery on a local guest | Isolated SCSI storage, serial replies, owner access and two VM removals |
 | [Windows Core live boot](build-hyperv-boot.blastospec) | Boot the new ISO on its own build host | Local copy, matching run, cleanup and intact media |
 | [Windows Core build](build-hyperv-image.blastospec) | Build and inspect Core in WSL | Source selection, build account, boot confirmation and media report |
@@ -360,6 +361,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.build.hyperv-exchange.v1](build-hyperv-exchange.blastospec) tests the [manual transfer](../docs/VM-TRIALS.md#rehearse-a-private-test-transfer) for both trial choices and exercises the default with synthetic data. The [fixture](../tests/hyperv_exchange_fixture.py) checks the workflow and both directions of the [helper](../tests/hyperv_exchange.py), including a local OpenSSL CMS round trip. Result 1 means the check succeeded or a single eligible artifact was available. Result 0 means wait or refuse. No hosted job or hypervisor starts during `scripts/check`.
 
 [os.build.hyperv-probe.v1](build-hyperv-probe.blastospec) checks the two unprivileged Linux tools and the Windows diagnostic filter. The [fixture](../tests/hyperv_local_fixture.py) simulates a failure of either tool or both. A 1 means the checks passed or the diagnostic was accepted, depending on the case. A 0 means a failed check or an omitted diagnostic.
+
+[os.live.hyperv-progress.v1](live-hyperv-progress.blastospec) checks [Hyper-V installation diagnostics](../docs/VM-TRIALS.md#if-the-installation-test-stops). Its [fixture](../tests/hyperv_progress_fixture.py) tests bounded writes, fixed progress labels and separation of diagnostics from the required results. A 1 accepts the scenario and a 0 rejects it. Use the manual Windows run to test real serial timing.
 
 [os.live.hyperv-install.v1](live-hyperv-install.blastospec) checks the [Windows Core installation test](../docs/VM-TRIALS.md#install-and-recover-core-on-hyper-v). Its [fixture](../tests/hyperv_install_fixture.py) measures the serial protocol, activation, storage checks and final replies with synthetic data. A 1 accepts the scenario and a 0 rejects it. Run the separate manual job to test actual Hyper-V installations.
 
