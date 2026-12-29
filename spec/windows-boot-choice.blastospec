@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "operation": "os.windows.boot-choice.v1",
+  "revision": 1,
+  "purpose": "Keep the reviewed UEFI order when the firmware or staged chooser changes before activation. Report later changes without corrective writes.",
+  "inputs": {
+    "scenario": {"min":0,"max":21,"unit":"boot-choice-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"boot-choice-result"},
+  "examples": [
+    {"id":"unchanged","rule":"Prepend the new chooser and keep the original firmware records.","inputs":{"scenario":0},"expected":1},
+    {"id":"new-choice-replaced","rule":"Leave BootOrder alone if the added chooser changes before activation.","inputs":{"scenario":1},"expected":2},
+    {"id":"new-choice-missing","rule":"Leave BootOrder alone if the new option disappears after its initial readback.","inputs":{"scenario":2},"expected":2},
+    {"id":"duplicate-after-stage","rule":"Refuse a second active Windows path introduced after the chooser is written.","inputs":{"scenario":3},"expected":2},
+    {"id":"other-changed","rule":"Do not switch to the new order after another listed boot option changes.","inputs":{"scenario":4},"expected":2},
+    {"id":"windows-after-stage","rule":"Preserve the order if the original Windows entry changes after staging.","inputs":{"scenario":5},"expected":2},
+    {"id":"secure-after-stage","rule":"Do not activate an unsigned choice if Secure Boot becomes active.","inputs":{"scenario":6},"expected":2},
+    {"id":"unrelated-before-stage","rule":"Reject a previously reviewed plan before writing the chooser if a listed diagnostic option changed.","inputs":{"scenario":7},"expected":0},
+    {"id":"other-confirmation","rule":"A change in a listed boot option requires a fresh installer confirmation.","inputs":{"scenario":8},"expected":3},
+    {"id":"slot-confirmation","rule":"Reserving the proposed free number requires fresh confirmation for its replacement.","inputs":{"scenario":9},"expected":3},
+    {"id":"inactive-unrelated","rule":"Ignore a change in an unordered option that does not change the chosen number.","inputs":{"scenario":10},"expected":1},
+    {"id":"after-activation","rule":"Report a change to a reviewed option after activation without attempting another firmware write.","inputs":{"scenario":11},"expected":4},
+    {"id":"order-after-activation","rule":"Report a later order change and do not replace it again.","inputs":{"scenario":12},"expected":4},
+    {"id":"candidate-after-activation","rule":"Report a changed chooser after activation and leave the firmware for inspection.","inputs":{"scenario":13},"expected":4},
+    {"id":"large-order","rule":"Preserve the order and exact bytes of 256 reviewed entries.","inputs":{"scenario":14},"expected":1},
+    {"id":"oversized-order","rule":"Stop before making a choice when the existing BootOrder contains more than 256 entries.","inputs":{"scenario":15},"expected":0},
+    {"id":"windows-after-activation","rule":"Report a change to the original Windows entry even when the order readback succeeds.","inputs":{"scenario":16},"expected":4},
+    {"id":"order-write-refused","rule":"Do not retry or overwrite firmware if the order update is refused.","inputs":{"scenario":17},"expected":2},
+    {"id":"empty-chooser","rule":"Do not activate a truncated chooser.","inputs":{"scenario":18},"expected":2},
+    {"id":"missing-previous-entry","rule":"Check that a previously listed entry still exists before changing the order.","inputs":{"scenario":19},"expected":2},
+    {"id":"secure-before-stage","rule":"Check Secure Boot before writing a chooser.","inputs":{"scenario":20},"expected":0},
+    {"id":"order-before-stage","rule":"A changed boot order requires a new review before any write.","inputs":{"scenario":21},"expected":0}
+  ]
+}

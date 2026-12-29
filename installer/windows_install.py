@@ -25,7 +25,7 @@ class Review:
     fat: str
 
     def phrase(self, disk):
-        evidence = self.layout.fingerprint + self.firmware.order + self.firmware.original + self.fat.encode()
+        evidence = self.layout.fingerprint + self.firmware.new_order + self.firmware.choices + self.fat.encode()
         tag = hashlib.sha256(evidence + disk.identity.encode()).hexdigest()[:8]
         return f"INSTALL {disk.name} {tag}"
 
