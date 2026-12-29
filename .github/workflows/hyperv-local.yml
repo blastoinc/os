@@ -1,0 +1,25 @@
+name: Check Windows build prerequisites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: >-
+      github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /tests/hyperv_local.py
+            /tests/hyperv_local_probe.py
+          sparse-checkout-cone-mode: false
+      - name: Check Debian tools on the same Windows runner
+        run: python -IB tests/hyperv_local.py

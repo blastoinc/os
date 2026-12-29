@@ -137,6 +137,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private VM test folder](preview-kit.blastospec) | Check a standard ISO and keep commercial bundles out | Media inspection, CPU selector and transfer folder writer |
 | [Hyper-V live guest](live-hyperv-core.blastospec) | Start a diskless Core VM | Standard Linux media, host isolation, console and cleanup |
 | [Linux to Windows transfer](build-hyperv-exchange.blastospec) | Check an offline rehearsal | Recipient, run, attempt, file selection and cleanup |
+| [Windows build probe](build-hyperv-local.blastospec) | Check Linux prerequisites on a single Windows runner | Debian archive, temporary distribution, user emulation and QEMU control |
 | [Generation 2 job](build-hyperv-dvd.blastospec) | Select the Windows DVD check explicitly | Job and input selection on main and review branches |
 | [Hyper-V DVD](live-hyperv-dvd.blastospec) | Check the test media and a fresh serial report | Debian inputs, layout and boot markers |
 | [VM host tools](vm-host-tools.blastospec) | Choose a guest CPU and check local prerequisites for VM trials | Simulated native calls and temporary file markers |
@@ -353,6 +354,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-core.v1](live-hyperv-core.blastospec) tests the [Core trial](../docs/VM-TRIALS.md#boot-core-on-a-hosted-hyper-v-guest). Its [fixture](../tests/hyperv_console_fixture.py) measures the input size and volume header, invalid media directories, failed builders, console frames and isolation checks. Result 1 means accept or continue. Result 0 means refuse. A synthetic transcript cannot establish a boot. Use both jobs for a live result.
 
 [os.build.hyperv-exchange.v1](build-hyperv-exchange.blastospec) tests the [manual transfer](../docs/VM-TRIALS.md#rehearse-a-private-test-transfer) for both trial choices and exercises the default with synthetic data. The [fixture](../tests/hyperv_exchange_fixture.py) checks the workflow and both directions of the [helper](../tests/hyperv_exchange.py), including a local OpenSSL CMS round trip. Result 1 means the check succeeded or a single eligible artifact was available. Result 0 means wait or refuse. No hosted job or hypervisor starts during `scripts/check`.
+
+[os.build.hyperv-local.v1](build-hyperv-local.blastospec) checks the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL registration and removal, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 
