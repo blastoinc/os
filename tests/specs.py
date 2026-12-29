@@ -106,6 +106,7 @@ import preview_page_fixture
 import kernel_inventory_fixture
 import installed_drivers_fixture
 import portable_fixture
+import preview_host_fixture
 import preview_transfer_fixture
 import secure_live_fixture
 import secure_stage_fixture
@@ -616,6 +617,9 @@ RUNNERS = {
         "cpu": span("transfer-cpu", 1), "mode": span("transfer-mode", 8),
         "selection": span("transfer-selection", 2),
     }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
+    "vm-host-tools": ("os.vm.host-tools.v1", {
+        "scenario": span("host-tools-case", 59),
+    }, span("host-tools-result", 16), lambda run, v: run("preview-host", v["scenario"])),
     "release-preview-transfer": ("os.release.preview-transfer.v1", {
         "scenario": span("transfer-case", 23),
     }, span("transfer-result", 1), lambda run, v: run("preview-transfer", v["scenario"])),
@@ -1104,6 +1108,8 @@ def measure(path, target, *, launches=None):
             return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "preview-host":
+            return preview_host_fixture.measure(*args)
         if tool == "preview-transfer":
             return preview_transfer_fixture.measure(target, *args)
         if tool == "portable":
