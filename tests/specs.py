@@ -47,6 +47,7 @@ import debian_efi_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
+import sudo_update_fixture
 import channel_fixture
 import stack_fixture
 import setup_fixture
@@ -428,6 +429,9 @@ RUNNERS = {
     "updates-channel": ("os.updates.channel.v1", {
         "scenario": span("channel-case", 23),
     }, span("channel-result", 1), lambda run, v: run("channel", v["scenario"])),
+    "upstream-sudo": ("os.upstream.sudo.v1", {
+        "scenario": span("sudo-case", 58),
+    }, span("sudo-result", 4), lambda run, v: run("sudo-update", v["scenario"])),
     "upstream-inputs": ("os.upstream.inputs.v1", {
         "scenario": span("input-case", 16),
     }, span("input-result", 1), lambda run, v: run("inputs", v["scenario"])),
@@ -985,6 +989,8 @@ def measure(path, target, *, launches=None):
             return exports.exercise(target, *args)
         if tool == "channel":
             return channel_fixture.measure(target, *args)
+        if tool == "sudo-update":
+            return sudo_update_fixture.measure(target, *args)
         if tool == "inputs":
             return upstream_fixture.inputs(target, *args)
         if tool == "debian-mirror":

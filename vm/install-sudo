@@ -1,0 +1,32 @@
+#!/bin/bash
+# Called by vm/provision inside the disposable guest, from the read-only seed.
+set -euo pipefail
+arch=$(dpkg --print-architecture)
+[[ $arch == amd64 || $arch == arm64 ]]
+version=$(cat version)
+[[ $version =~ ^[0-9][a-zA-Z0-9.+~-]*$ ]]
+[[ $(cat SHA256SUMS) =~ ^[a-f0-9]{64}'  sudo.deb'$ ]]
+sha256sum --strict --quiet -c SHA256SUMS
+[[ $(dpkg-deb -f sudo.deb Package) == sudo ]]
+[[ $(dpkg-deb -f sudo.deb Architecture) == "$arch" ]]
+[[ $(dpkg-deb -f sudo.deb Version) == "$version" ]]
+installed() {
+    dpkg-query -W -f='${Status} ${Architecture} ${Version}' sudo
+}
+current=$(installed)
+[[ $current == "install ok installed $arch "* ]]
+old=${current##* }
+[[ $old =~ ^[0-9][a-zA-Z0-9.+~-]*$ ]]
+if [[ $old != "$version" ]]; then
+    dpkg --compare-versions "$old" lt "$version" || {
+        echo "Refusing to downgrade sudo. Refresh the reviewed version." >&2
+        exit 1
+    }
+    # Only the staged local file is available. Keep the guest's ordinary
+    # Debian sources intact for updates after setup.
+    apt-get -q -o Dpkg::Use-Pty=0 -o Dir::Etc::sourcelist=/dev/null \
+        -o Dir::Etc::sourceparts=/run/no-sources --only-upgrade \
+        --no-install-recommends --no-remove -y install "$PWD/sudo.deb"
+fi
+[[ $(installed) == "install ok installed $arch $version" ]]
+echo "BLASTO_SUDO_OK $arch $version"

@@ -46,6 +46,20 @@ scripts/refresh-inputs --online --cloud 20261217-2695 --check
 4. Run `scripts/check`, `scripts/fetch` and `scripts/refresh-inputs --offline --check`. Use fresh output directories for the [Core, Desktop and kernel tests](BUILD.md), repeat the [Btrfs tests](RECOVERY.md) and compare package lists before and after the refresh. Retest media, installation, rollback and VM exports affected by the change.
 5. Include the input diff, package and size changes, test results and limitations in the PR. Obtain Codex review of the latest commit before merging. If validation fails, keep the previous reviewed revision and its cache. A pinned file on a rolling mirror can disappear, so retain an approved build cache or mirror for recovery.
 
+### Review sudo for a new offline image
+
+The December 17 Debian base includes `sudo` 1.9.16p2-3+deb13u5. The December 28, 2026 signed Trixie security index offers `1.9.16p2-3+deb13u9` for both CPUs. The [separate manifest](vm/security.sha256) pins the two update files. This step covers one package. Use [the ordinary update procedure](#updating-a-running-system) for installed machines.
+
+Run this check from the repository root on a connected build host. It prints the proposed hashes and filenames. It leaves the tracked manifest untouched.
+
+```sh
+python3 -I vm/sudo_update.py check
+```
+
+The [reader](vm/sudo_update.py) verifies the release signatures, dates, compressed indexes and expanded contents for Trixie main, updates and security. It compares package versions using Debian ordering. The highest version must match across CPUs. A lower version, conflicting digest, proof failure or incomplete rollout stops the check. Exit status 3 means a new version needs review. Compare both rows, the source and the notices. Update the two pins together through a PR, run `scripts/fetch` and test fresh installs on both CPUs before accepting them.
+
+The fetcher rechecks the digest and package metadata of a cached pair offline. If a package is missing, it checks the online proposal against both pins before downloading. A damaged cache stops the build. Keep it aside for investigation and repeat with a fresh cache. Retain verified packages for reproducing earlier development builds after a mirror change. A successful cache check says nothing about newer updates.
+
 ## Evidence
 
 On December 25, 2026, the offline reconstruction and online refresh both reproduced the ten architecture-specific index and package records plus InRelease. The cloud refresh matched both reviewed image digests. We built fresh setup media for both CPU targets and checked the selected files. These results establish the input selection and metadata checks for this revision. A future revision still needs its own boot and upgrade evidence.
