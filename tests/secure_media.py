@@ -1,4 +1,4 @@
-"""Build a temporary, diskless live test with Debian's signed shim and optical GRUB."""
+"""Build temporary QEMU media with Debian's signed EFI programs."""
 import hashlib
 import os
 from pathlib import Path
@@ -14,6 +14,7 @@ from inventory import capture, require
 
 TOKEN = {"amd64": "x64", "arm64": "aa64"}
 FILES = ("initrd", "system.squashfs", "vmlinuz")
+USB_INFO = b"Blasto OS USB test\n"
 
 
 def packages(arch, pins):
@@ -34,14 +35,15 @@ def packages(arch, pins):
     return selected
 
 
-def loaders(cache, work, arch):
+def loaders(cache, work, arch, *, disk=False):
     """Read each verified .deb once. Never run guest code or maintainer scripts on the host."""
     pins = packages(arch, (ROOT / "tests/secure-boot.sha256").read_text())
     tag = TOKEN[arch]
     platform = "x86_64" if arch == "amd64" else "arm64"
+    image = "grub" if disk else "gcd"
     records = {
         "shim-signed": (f"shim/shim{tag}.efi.signed", preview.EFI[arch][0]),
-        f"grub-efi-{arch}-signed": (f"grub/{platform}-efi-signed/gcd{tag}.efi.signed", f"grub{tag}.efi"),
+        f"grub-efi-{arch}-signed": (f"grub/{platform}-efi-signed/{image}{tag}.efi.signed", f"grub{tag}.efi"),
     }
     result = {}
     for package, (path, dest) in records.items():
@@ -75,8 +77,10 @@ def hashes(directory):
     return {name: preview.digest(directory / name) for name in FILES}
 
 
-def build(arch, profile, folder, expected, output):
+def build(arch, profile, folder, expected, output, *, install=False, usb=False):
     """Read standard media only. The caller owns the private working directory and final cleanup."""
+    require(type(usb) is bool and type(install) is bool and not (install and usb),
+            "Choose either the installer DVD or a live USB test")
     require(arch in TOKEN and profile in ("core", "desktop"), "Choose Core or Desktop")
     require(re.fullmatch("[0-9a-f]{64}", expected), "Supply the original ISO SHA-256")
     require(not output.exists() and not output.is_symlink(), "Refusing to overwrite media")
@@ -87,21 +91,40 @@ def build(arch, profile, folder, expected, output):
         tree = work / "tree"
         cfg = tree / "boot/grub/grub.cfg"
         cfg.parent.mkdir(parents=True)
-        cfg.write_bytes(boot_loader.config_bytes(arch, profile))
         # The same layout and initramfs checks as the standard preview kit reject Windows media.
         media = preview.payload(iso, arch, profile, work)
         inputs = hashes(media)
+        cache = ROOT / "out/cache/secure-test"
+        if install:
+            import secure_stage
+            disk = work / "disk"
+            disk.mkdir()
+            secure_stage.supplement(arch, profile, media / "initrd",
+                                    loaders(cache, disk, arch, disk=True), tree / secure_stage.EXTRA)
+            cfg.write_bytes(secure_stage.configuration(arch, profile))
+        else:
+            cfg.write_bytes(boot_loader.config_bytes(arch, profile))
+        if usb:
+            # Debian's signed optical GRUB searches for this file when the
+            # firmware opens the FAT partition instead of the ISO filesystem.
+            (tree / ".disk").mkdir()
+            (tree / ".disk/info").write_bytes(USB_INFO)
         media.rename(tree / "blasto")
         boot = work / "efi.img"
-        partition(boot, loaders(ROOT / "out/cache/secure-test", work, arch))
+        partition(boot, loaders(cache, work, arch))
         candidate = work / "candidate.iso"
         capture("xorriso", "-as", "mkisofs", "-quiet", "-V", "BLASTO_LIVE", "-R", "-J", "-iso-level", "3",
                 "-append_partition", "2", "0xef", boot, "-appended_part_as_gpt",
                 "-e", "--interval:appended_partition_2:all::", "-no-emul-boot", "-o", candidate.name, tree, cwd=work)
+        extra = ("-extract", "/.disk/info", work / "info") if usb else ()
         capture("xorriso", "-osirrox", "on", "-indev", "stdio:" + str(candidate),
-                "-extract", "/blasto", work / "check", "-extract", "/boot/grub/grub.cfg", work / "grub.cfg")
+                "-extract", "/blasto", work / "check", "-extract", "/boot/grub/grub.cfg", work / "grub.cfg", *extra)
+        if usb:
+            require((work / "info").read_bytes() == USB_INFO, "Incorrect GRUB media marker")
         require(hashes(work / "check") == inputs and (work / "grub.cfg").read_bytes() == cfg.read_bytes(),
                 "The temporary boot files differ from the intended inputs")
+        if install:
+            secure_stage.readback(candidate, tree, work / "extra.gz", arch)
         candidate.chmod(0o400)
         os.link(candidate, output)
         return preview.digest(output)
