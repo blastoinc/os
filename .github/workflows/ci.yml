@@ -3,6 +3,12 @@ name: Test Blasto OS
 on:
   workflow_dispatch:
     inputs:
+      preview_hosts:
+        description: Add small ZIP transfer checks on macOS and Windows with amd64 and simulate. Use a review branch to skip guest boots.
+        required: false
+        type: choice
+        default: skip
+        options: [skip, verify]
       guest_cpu:
         description: Use arm64 with simulate on a review branch for native Linux tools and Windows 11 ARM64 setup checks. Guest tests require main.
         required: true
@@ -19,6 +25,31 @@ permissions:
   contents: read
 
 jobs:
+  preview-hosts:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'verify'
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: macos-15, sample: preview_arm64, python: python3}
+          - {host: macos-15-intel, sample: preview_amd64, python: python3}
+          - {host: windows-2022, sample: preview_amd64, python: python}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /tests/preview_transfer.py
+          sparse-checkout-cone-mode: false
+      - name: Verify ZIP extraction and checksums on the native host
+        env:
+          TRANSFER: ${{ needs.check.outputs[matrix.sample] }}
+        run: ${{ matrix.python }} -IB tests/preview_transfer.py "${{ matrix.host }}"
+
   arm64-kvm-hosts:
     # A separate manual selection. Check each hosted runner even if another lacks KVM.
     if: >-
@@ -116,6 +147,8 @@ jobs:
     if: inputs.package_check != 'kvm-hosts' || github.ref != 'refs/heads/main' || inputs.guest_cpu != 'arm64'
     runs-on: ubuntu-24.04
     outputs:
+      preview_arm64: ${{ steps.transfer.outputs.arm64 }}
+      preview_amd64: ${{ steps.transfer.outputs.amd64 }}
       generated: ${{ steps.reference.outputs.generated }}
       sample: ${{ steps.pattern.outputs.sample }}
       sha: ${{ steps.pattern.outputs.sha }}
@@ -130,12 +163,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Package four small ZIP transfer samples
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+          inputs.guest_cpu == 'amd64' && inputs.package_check == 'simulate' && inputs.preview_hosts == 'verify'
+        id: transfer
+        run: python3 -IB tests/preview_transfer.py build
       - name: Install the Linux build tools
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross binutils dpkg-dev \
-            python3 python3-yaml curl xz-utils qemu-user qemu-utils debian-archive-keyring \
+            python3 python3-yaml curl xz-utils zstd qemu-user qemu-utils debian-archive-keyring \
             gnupg cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil
           curl -fsSL -o /tmp/sqv.deb \
             https://deb.debian.org/debian/pool/main/r/rust-sequoia-sqv/sqv_1.3.0-3+b2_amd64.deb

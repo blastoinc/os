@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "release"))
 import preview
 from audit import read
@@ -39,14 +40,14 @@ def kernel_version(packages, arch):
     return names[0]
 
 
-def index(builtins, dependencies):
+def index(builtins, dependencies, names=DRIVERS):
     result = {}
     for builtin, rows in ((True, builtins), (False, dependencies)):
         for row in rows.splitlines():
             path, sep, _ = row.partition(":")
             require(bool(sep) != builtin, "Unexpected kernel driver index")
             name = path.split("/")[-1].split(".ko", 1)[0].replace("-", "_")
-            if name not in DRIVERS:
+            if name not in names:
                 continue
             require(re.fullmatch(r"kernel/(?:[A-Za-z0-9_+.-]+/)*[A-Za-z0-9_+-]+\.ko(?:\.xz)?", path)
                     and not {".", ".."}.intersection(path.split("/")), "Unexpected driver path")
@@ -88,7 +89,7 @@ def classify(name, arch, kernel, entries, early, fetch, initial):
     return "module"
 
 
-def check(arch, profile):
+def check(arch, profile, *, installed=False):
     folder = ROOT / "out" / (arch if profile == "core" else f"desktop-{arch}")
     iso = folder / f"blasto-{profile}-{arch}.iso"
     sha = iso.with_suffix(".iso.sha256")
@@ -118,18 +119,25 @@ def check(arch, profile):
         early = live_modules(names, initial("modules/load").decode().splitlines())
         entries = index(fetch("modules.builtin").decode(), fetch("modules.dep").decode())
         drivers = {name: classify(name, arch, kernel, entries, early, fetch, initial) for name in sorted(DRIVERS)}
+        report = {"arch": arch, "profile": profile, "iso_sha256": digest, "kernel": kernel, "drivers": drivers,
+                  "firmware_packages": [p.name for p in packages if p.name.startswith("firmware-")],
+                  "device_tests": "untested"}
+        if installed:
+            import installed_drivers
+            report["installed_boot"] = installed_drivers.inspect(
+                arch, kernel, read(image, "/boot/initrd.img-" + kernel), fetch)
         require(preview.digest(iso) == digest, "The ISO changed during inspection")
-        return {"arch": arch, "profile": profile, "iso_sha256": digest, "kernel": kernel, "drivers": drivers,
-                "firmware_packages": [p.name for p in packages if p.name.startswith("firmware-")],
-                "device_tests": "untested"}
+        return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("profile", choices=("core", "desktop"))
+    parser.add_argument("--installed", action="store_true",
+                        help="Also check storage drivers in the Debian initramfs copied to disk")
     options = parser.parse_args()
     try:
-        print(json.dumps(check(options.arch, options.profile), sort_keys=True, indent=2))
+        print(json.dumps(check(options.arch, options.profile, installed=options.installed), sort_keys=True, indent=2))
     except (OSError, ValueError, EOFError, lzma.LZMAError, subprocess.SubprocessError) as exc:
         sys.exit(f"Cannot inspect the kernel files. {exc}")

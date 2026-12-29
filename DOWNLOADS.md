@@ -82,6 +82,20 @@ The HTML contains the standard filenames, byte counts, hashes, artwork and compa
 
 Web Crypto needs the entire file in memory. The tool accepts ZIPs and expanded kits up to 1 GiB each and checks one file at a time. If the browser lacks Web Crypto, runs short of memory or cannot open local HTML, use the terminal commands in [the transfer steps](#move-one-file-to-a-mac-or-windows-pc) and compare both files with your original record.
 
+## Test Mac and Windows ZIP handling
+
+To check the transfer path after changing the ZIP writer, open the [Test Blasto OS workflow](.github/workflows/ci.yml). Choose a reviewed branch, `amd64`, `simulate` and `verify` under `preview_hosts`. The default is `skip`. Use a review branch to avoid the guest tests that run on `main`.
+
+The [transfer test](tests/preview_transfer.py) uses the standard [Linux ZIP writer](release/portable.py) to package four small samples. Each contains 13 files, including a nonbootable marker in place of the ISO. No real installer or guest data crosses jobs.
+
+| Host | Files checked | Native tools |
+| --- | --- | --- |
+| Apple silicon macOS | ARM64 Core and Desktop | `ditto`, `shasum` |
+| Intel macOS | amd64 Core and Desktop | `ditto`, `shasum` |
+| x86-64 Windows Server | amd64 Core and Desktop | `Expand-Archive`, `Get-FileHash` |
+
+Each host checks the ZIP digest, extracts into a temporary path with spaces, compares the directory tree and contents, and checks the media digest. The host must detect a changed media file and a shortened ZIP. These checks test the file transfer tools only. Still verify the actual ZIP and ISO from your own build and record [VM installation and recovery](docs/VM-TRIALS.md) on the intended product.
+
 ## Make a private VM test folder
 
 Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.
@@ -227,6 +241,25 @@ For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller
 | `absent` | Neither kernel index lists this name. |
 
 An unreadable or inconsistent indexed file stops the command. The report includes the ISO digest, kernel version and installed package names starting with `firmware-`. Device tests are a separate step. An empty firmware package list does not establish which firmware files a device needs or whether they are available.
+
+### Check the drivers copied to disk
+
+The live ISO and the installed system start with different files. To check the copy of Debian’s `/boot/initrd.img` that the installer uses, install `zstd` on the build host and add `--installed` to the inventory command. For example, run this command for Desktop on Apple silicon.
+
+```sh
+python3 -I tests/kernel_inventory.py arm64 desktop --installed
+```
+
+Read `installed_boot.drivers` for the 18 selected names. Keep the ISO and initramfs digests with your test record.
+
+| Value | Meaning for startup from disk |
+| --- | --- |
+| `included` | The module and its listed dependencies match the installed files, CPU and kernel. |
+| `built-in` | Both indexes identify a driver compiled into the kernel. |
+| `omitted` | The installed kernel has the module, but the boot archive omits it. |
+| `absent` | Neither installation index lists the driver. |
+
+The check reads the current Debian 13 layout of a plain archive followed by a Zstandard archive. It stops on an inconsistent index, a changed driver or an unsupported archive layout. It never loads a module. The [four preview reports](RESULTS.md#storage-drivers-for-the-installed-system) cover the files available before the first update. Confirm the controller, actual driver binding and installed boot on the target machine.
 
 ## Storage controller tests
 
