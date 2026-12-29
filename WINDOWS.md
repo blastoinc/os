@@ -63,13 +63,15 @@ In the disposable VM, run `blasto-guest` first. On the dedicated dual-boot ISO, 
 
 - The Linux stage never writes a partition table. It uses bounded mappings for the new FAT32 boot partition and Btrfs system partition. The Windows EFI filesystem is opened read-only. Setup does not install a fallback loader in the Windows partition or change BCD.
 - Debian's cloud-image initramfs normally tries to grow a root partition. Dual boot installs `/etc/growroot-disabled` before the initial snapshot and verifies the marker before restoring a snapshot. Keep this file in place.
-- After the first read-only checkpoint and the new loader are durable, setup creates one firmware entry and places it before the existing boot order. It preserves the original Windows option. A firmware or power failure can still leave an incomplete change. Some firmware may not recognize a FAT volume with a custom partition type.
+- After the first read-only checkpoint and the new loader are durable, setup creates one firmware entry and places it before the existing boot order. The confirmation covers every option in the original boot order and the proposed new number. Before changing the order, setup checks the original entries and the new chooser again. It reads them back after changing the order. A firmware or power failure can still leave an incomplete change. Some firmware may not recognize a FAT volume with a custom partition type.
 
 **A new partition can contain old bytes.** Windows shrinking a volume does not guarantee zero-filled space. Blasto stops if a single nonzero byte remains in either reservation, including old filesystem data and partial installations. Do not erase the area or force a retry. Revert the test VM to a verified backup. This restriction can rule out an otherwise valid Windows shrink.
 
 ## If anything stops
 
 Close the wizard before confirming to cancel without writes. Once creation starts, keep the VM powered. A provider error or interruption can leave one or both reservations. The wizard does not automatically remove them or retry a partial layout. Keep them unchanged, refuse format prompts and restore the test VM backup if uncertain. A Blasto Btrfs checkpoint cannot restore the GPT, Windows files or firmware.
+
+If setup reports a firmware change, stop. The new entry can exist even when setup leaves the boot order alone. Firmware updates happen in separate writes. If the final check fails, inspect the boot order before restarting. Setup never tries to undo another writer’s changes.
 
 If the menu fails, use the VM's one-time boot picker to start the original **Windows Boot Manager**. For a damaged Blasto root with the boot partition still intact, start the dedicated ISO and run `blasto-install --checkpoints`, then `blasto-install --restore ID` using a verified ID. Review the UUID and ID before confirming. The previous root is retained and home files stay separate. This media refuses the whole-disk EFI repair command.
 
