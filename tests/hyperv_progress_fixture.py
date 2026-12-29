@@ -6,7 +6,6 @@ import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import hyperv_console as console
 import hyperv_exchange as exchange
 import hyperv_install as setup
 import hyperv_local_live as live
@@ -49,13 +48,12 @@ def relay(n):
         def flush(self):
             writes.append(b"")
 
-    session = console.Console(Stream(), TOKEN)
-    session.stream = setup.SerialPort(session, "install", status)
+    session = setup.InstallConsole(setup.SerialPort(Stream(), "install", status), TOKEN)
     with patch.object(setup.time, "sleep") as pause:
         try:
             session.send(line)
         finally:
-            assert not status.getvalue()
+            assert status.getvalue().splitlines() == ["BLASTO_STEP install login"]
             if n in (28, 29):
                 assert not writes
             if n in (24, 25, 26, 27):
@@ -68,28 +66,47 @@ def relay(n):
 def receive(n):
     data = b"" if n == 31 else PASS
     status = StringIO()
-    session = SimpleNamespace(phase="login", stream=SimpleNamespace(read=lambda size: data))
-    port = setup.SerialPort(session, "installed", status)
+    port = setup.SerialPort(SimpleNamespace(read=lambda size: data), "installed", status)
+    port.enter("login")
     for _ in range(2):
         assert port.read(128) == data
     if not data:
         assert status.getvalue().splitlines() == ["BLASTO_STEP installed login"]
         return 0
-    session.phase = "private" if n == 32 else "STATE"
+    port.enter("private" if n == 32 else "STATE")
     assert port.read(128) == data
     assert status.getvalue().splitlines() == ["BLASTO_STEP installed login", "BLASTO_STEP installed serial",
+                                              "BLASTO_STEP installed login",
                                               "BLASTO_STEP installed " + ("guest" if n == 32 else "STATE")]
     return 1
 
 
+# A whole boot can arrive in a single read of up to 4096 bytes. These
+# scenarios differ from the short-read fixtures in their delivery only.
+BUFFERED = {
+    44: (6, "install DISK"), 45: (13, "install confirmation"), 46: (18, "install checkpoint"),
+    47: (20, "install finish"), 48: (15, "install NOCHANGE"), 49: (23, "installed OWNER"),
+    50: (31, "restored STATE"), 51: (24, "recover match"), 52: (0, None),
+}
+
+
+class Buffered(Wire):
+    def read(self, count):
+        return self.data.read(count)
+
+
 def sessions(n):
     sequence = iter(PHASES)
+    case, failure = BUFFERED.get(n, (6, "install DISK") if n == 34 else (0, None))
+    if n == 35:
+        failure = "install connect"
+    wire = Buffered if n in BUFFERED else Wire
 
     def connect(name):
         assert name == GUEST
         if n == 35:
             raise ValueError("Disconnected")
-        return nullcontext(Wire(next(sequence), 6 if n == 34 else 0))
+        return nullcontext(wire(next(sequence), case))
 
     inputs = StringIO("".join(phase + "\n" for phase in PHASES))
     results, status = StringIO(), StringIO()
@@ -101,13 +118,43 @@ def sessions(n):
             raw = status.getvalue().encode()
             assert all(line in setup.SIGNALS for line in raw.splitlines())
             assert all(value not in raw for value in (TOKEN, PASS, DISK, POINT, b"INSTALL sda"))
-            if n in (34, 35):
-                assert not results.getvalue()
-                assert setup.failure_hint(raw) == "Last installation step install " + ("DISK" if n == 34 else "connect")
-    assert results.getvalue().splitlines() == ["verified " + step for step in PHASES]
+            if failure:
+                completed = PHASES[:PHASES.index(failure.split()[0])]
+                assert results.getvalue().splitlines() == ["verified " + step for step in completed]
+                assert setup.failure_hint(raw) == "Last installation step " + failure
+    assert not failure and results.getvalue().splitlines() == ["verified " + step for step in PHASES]
     for step in PHASES:
         group = [entry.split()[2] for entry in status.getvalue().splitlines() if entry.split()[1] == step]
         assert group[0] == "connect" and group[-1] == "ack" and group.count("serial") == 1
+        assert all(label in group for label in ("SILENT", "PLATFORM", "DISK", "DRIVER", "SYNC"))
+    if n == 52:
+        for step in ("target", "instructions", "confirmation", "checkpoint", "finish"):
+            assert "BLASTO_STEP install " + step in status.getvalue().splitlines()
+
+
+def early(n):
+    status = StringIO()
+
+    def reject(data):
+        assert setup.failure_hint(status.getvalue().encode()) == "Last installation step install DISK"
+        raise ValueError("Stopped on the first write")
+
+    port = setup.SerialPort(SimpleNamespace(write=reject), "install", status)
+    session = setup.InstallConsole(port, TOKEN)
+    if n == 53:
+        session.check(b"DISK", b"true")
+    if n == 54:
+        session.phase = "repeat"
+        session.buffer = b"Repeat the local password: "
+        session.expect(rb"Repeat the local password: ")
+        assert status.getvalue().splitlines() == ["BLASTO_STEP install repeat"]
+    if n == 55:
+        session.phase = "ready"
+        port.stream = SimpleNamespace(read=lambda size: b"HV_FAILURE")
+        try:
+            session.expect(b"BLASTO_CONSOLE_READY")
+        finally:
+            assert setup.failure_hint(status.getvalue().encode()) == "Last installation step install ready"
 
 
 def host(n):
@@ -148,10 +195,12 @@ def measure(scenario):
             relay(scenario)
         elif scenario <= 32:
             return receive(scenario)
-        elif scenario <= 35 or scenario == 41:
+        elif scenario <= 35 or scenario == 41 or scenario in BUFFERED:
             sessions(scenario)
         elif scenario <= 40:
             host(scenario)
+        elif 53 <= scenario <= 55:
+            early(scenario)
         else:
             stream = StringIO()
             try:

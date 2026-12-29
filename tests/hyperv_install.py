@@ -76,21 +76,26 @@ def failure_hint(data):
 class SerialPort:
     """Leave framing to Console. Pace input to the virtual serial port."""
 
-    def __init__(self, session, boot, status):
-        self.session, self.boot, self.status = session, boot, status
-        self.stream = session.stream
+    def __init__(self, stream, boot, status):
+        self.stream, self.boot, self.status = stream, boot, status
         self.last = None
         self.received = False
 
+    def enter(self, step):
+        label = step if step in STEPS else "guest"
+        if label != self.last:
+            notify(self.status, self.boot, label)
+            self.last = label
+
     def read(self, size):
-        step = self.session.phase
-        if step != self.last:
-            notify(self.status, self.boot, step if step in STEPS else "guest")
-            self.last = step
         data = self.stream.read(size)
         if data and not self.received:
             notify(self.status, self.boot, "serial")
             self.received = True
+            # The first bytes can contain a failure or only part of a prompt.
+            # Keep the active check visible even when there is no further I/O.
+            if self.last is not None:
+                notify(self.status, self.boot, self.last)
         return data
 
     def write(self, data):
@@ -102,6 +107,18 @@ class SerialPort:
 
     def flush(self):
         self.stream.flush()
+
+
+class InstallConsole(Console):
+    """Label each check before a write or a search of already buffered data."""
+
+    def send(self, line):
+        self.stream.enter(self.phase)
+        return super().send(line)
+
+    def expect(self, pattern):
+        self.stream.enter(self.phase)
+        return super().expect(pattern)
 
 
 def offer(session):
@@ -139,8 +156,8 @@ def install(session, password):
 
 def recover(session, key):
     require(re.fullmatch(KEY, key), "Unexpected checkpoint.")
-    session.send(b"blasto-install --checkpoints" + FAIL)
     session.phase = "checkpoints"
+    session.send(b"blasto-install --checkpoints" + FAIL)
     disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
     session.phase = "match"
     session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
@@ -207,14 +224,12 @@ def drive(name, requests, results, *, status=None):
         require(requests.readline() == phase + "\n", "Unexpected session request.")
         notify(status, phase, "connect")
         with connect(name) as stream:
-            session = Console(stream, secrets.token_hex(16).encode())
-            session.stream = SerialPort(session, phase, status)
+            port = SerialPort(stream, phase, status)
+            session = InstallConsole(port, secrets.token_hex(16).encode())
             try:
                 checkpoint = trial(session, phase, password, checkpoint)
             except (OSError, ValueError):
                 raise ValueError("The guest did not complete the installation check.") from None
-            finally:
-                session.stream = stream
         notify(status, phase, "ack")
         print("verified " + phase, file=results, flush=True)
 

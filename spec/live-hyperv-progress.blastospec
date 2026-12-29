@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Pace installation commands and report only a recognized last step when a hosted Hyper-V install fails.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"hyperv-progress-case"}
+    "scenario": {"min":0,"max":55,"unit":"hyperv-progress-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-progress-result"},
   "examples": [
@@ -51,6 +51,18 @@
     {"id":"empty-result","rule":"Report the absence of a diagnostic on a host failure.","inputs":{"scenario":40},"expected":1},
     {"id":"account","rule":"Never include a local password or checkpoint value in a diagnostic.","inputs":{"scenario":41},"expected":1},
     {"id":"bad-emit","rule":"Reject an unrecognized step before emitting it.","inputs":{"scenario":42},"expected":0},
-    {"id":"bad-phase","rule":"Reject a non-test phase before emitting it.","inputs":{"scenario":43},"expected":0}
+    {"id":"bad-phase","rule":"Reject a non-test phase before emitting it.","inputs":{"scenario":43},"expected":0},
+    {"id":"buffered-disk","rule":"Identify DISK when the initial read already contains the rejection.","inputs":{"scenario":44},"expected":0},
+    {"id":"buffered-confirmation","rule":"Identify an invalid installation confirmation in the first read.","inputs":{"scenario":45},"expected":0},
+    {"id":"buffered-checkpoint","rule":"Identify a missing checkpoint after the two password prompts.","inputs":{"scenario":46},"expected":0},
+    {"id":"buffered-finish","rule":"Identify a missing final instruction after the checkpoint.","inputs":{"scenario":47},"expected":0},
+    {"id":"buffered-cancel","rule":"Reject a failed disk check after cancelling even when it arrived with the prompts.","inputs":{"scenario":48},"expected":0},
+    {"id":"buffered-owner","rule":"Identify a failed owner check after a completed installation.","inputs":{"scenario":49},"expected":0},
+    {"id":"buffered-state","rule":"Keep the earlier confirmations while identifying a failed final state check.","inputs":{"scenario":50},"expected":0},
+    {"id":"buffered-match","rule":"Identify a recovery checkpoint mismatch in a combined reply.","inputs":{"scenario":51},"expected":0},
+    {"id":"buffered-all","rule":"Report every required check and confirm all five phases on full reads.","inputs":{"scenario":52},"expected":1},
+    {"id":"first-write","rule":"Report the new check before the first write can fail.","inputs":{"scenario":53},"expected":0},
+    {"id":"already-read","rule":"Label a prompt that is already in memory without reading or writing.","inputs":{"scenario":54},"expected":1},
+    {"id":"first-read","rule":"Keep the active check as the last label if the first bytes signal failure.","inputs":{"scenario":55},"expected":0}
   ]
 }

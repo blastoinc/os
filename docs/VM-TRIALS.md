@@ -101,7 +101,7 @@ The [serial test](../tests/hyperv_install.py) keeps a different temporary owner 
 
 The [first Windows Server 2025 attempt](https://github.com/blastoinc/os/actions/runs/52611482782/job/162802577969) built Core and verified its Windows copy. The log reported that the first temporary VM was removed. It contained no completed installation phase. The available messages could not distinguish a slow install from a missed console response.
 
-The worker now sends serial input in bursts of at most eight bytes with a short pause between writes. On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check requested or the last event observed. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
+The worker now sends serial input in bursts of at most eight bytes with a short pause between writes. On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check or event. The worker reports a check before writing to the serial port or looking for a response, even when the previous read already returned the response. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
 
 If no label arrived, verify the worker and its connection before repeating the test on fresh disks. Keep raw console output, the temporary password and disk details private. A label cannot replace a confirmation. Each guest must still complete all five boots and pass the disk and cleanup checks.
 
