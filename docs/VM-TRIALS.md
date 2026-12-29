@@ -40,6 +40,25 @@ On Macs the [checker](../tests/preview_host.py) looks for an application marker 
 
 Leave the table unchanged until you have tried an installation. Keep host paths, serial numbers and machine names out of shared reports.
 
+## Try a Generation 2 DVD on the Windows runner
+
+For a private preview on your own Windows PC, follow the [VM setup steps](#before-the-first-boot). The optional GitHub job below is a smaller test of the UEFI boot path and the driver for a Hyper-V virtual DVD. It never attaches a hard drive, changes a physical device or runs the Windows installer.
+
+In **Actions → Test Blasto OS → Run workflow**, choose **amd64**, **simulate** and **skip** for `preview_hosts`. Leave `hyperv_dvd` on **skip** for ordinary runs. The two other choices use a Windows Server 2022 runner after the usual Linux checks.
+
+| Selection | Expected result |
+| --- | --- |
+| **prepare** | On a reviewed branch or `main`, assemble and hash the DVD and check access to the local Hyper-V service. Stop before creating a VM. |
+| **boot** | On `main` only, start one temporary Generation 2 VM with 1 GiB of RAM, no network adapter and just the test DVD. Verify the driver, media and shutdown, then remove the VM. The normal `main` package simulation also runs separately on Linux. |
+
+The Linux job passes an empty ISO layout with the [guest check](../tests/hyperv-init) and no Debian package contents. The [assembler](../tests/hyperv_media.py) on Windows fetches three Debian packages, checks their sizes and SHA-256 values, then inserts the optical GRUB loader, the same amd64 kernel used for the 0.6.4 previews, selected kernel modules and BusyBox. No ISO or installer kit is uploaded.
+
+**The diagnostic is unsigned.** The [test script](../tests/windows/hyperv-dvd.ps1) switches off Secure Boot only in the new disposable guest and uses its first serial port. Keep host security settings intact. A missing service, unavailable virtualization, a failed download or a missing driver leaves the boot unverified.
+
+A successful boot must report x86-64 UEFI, find the DVD on the Hyper-V storage driver and read back this run’s value from the mounted read-only ISO. The guest must shut down by itself, and the ISO hash must stay unchanged. A result from a QEMU SATA DVD cannot count as a Hyper-V read.
+
+This small test ends in the initial filesystem. It omits the normal live root, installer and desktop. Keep the four Windows PC Hyper-V cells open until both full editions pass the [installation and recovery checks](#test-each-installation) in fresh VMs.
+
 ## Before the first boot
 
 - Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.
