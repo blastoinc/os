@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "operation": "os.install.guest-scsi.v1",
+  "revision": 1,
+  "purpose": "Identify a SCSI transport in terminal and window reports without exposing identifiers or giving the installer permission to write.",
+  "inputs": {
+    "scenario": {"min":0,"max":10,"unit":"guest-scsi-case"}
+  },
+  "output": {"min":0,"max":16,"unit":"guest-scsi-result"},
+  "examples": [
+    {"id":"parallel-scsi","rule":"Follow the SCSI disk to its 53C895A controller without relaxing the separate setup check.","inputs":{"scenario":0},"expected":1},
+    {"id":"sas","rule":"Identify the SAS1068 driver through the SCSI disk layer.","inputs":{"scenario":1},"expected":1},
+    {"id":"sas-vmware","rule":"Report the SAS driver but keep an unconfirmed VMware disk model unconfirmed.","inputs":{"scenario":2},"expected":16},
+    {"id":"scsi-read-only","rule":"Identifying the 53C895A must preserve the read-only warning.","inputs":{"scenario":3},"expected":10},
+    {"id":"sas-partitions","rule":"Warn about a partitioned disk attached to the SAS controller.","inputs":{"scenario":4},"expected":9},
+    {"id":"scsi-vmware","rule":"Keep the VMware model warning even when the SCSI controller is known.","inputs":{"scenario":5},"expected":16},
+    {"id":"sas-read-only","rule":"Keep an attached SAS disk read-only.","inputs":{"scenario":6},"expected":10},
+    {"id":"scsi-partitions","rule":"Keep the existing partition warning for the 53C895A.","inputs":{"scenario":7},"expected":9},
+    {"id":"scsi-removable","rule":"Report a removable SCSI disk even with a recognized driver.","inputs":{"scenario":8},"expected":11},
+    {"id":"sas-removable","rule":"Report a removable SAS disk even with a recognized driver.","inputs":{"scenario":9},"expected":11},
+    {"id":"unrecognized","rule":"Show unknown for an unrecognized controller behind the SCSI disk layer. Hide its identifier.","inputs":{"scenario":10},"expected":1}
+  ]
+}

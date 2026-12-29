@@ -208,7 +208,7 @@ The [guest check](tests/export_identity.py) requires a well-formed Linux machine
 
 ## Inspect a local kernel
 
-The [kernel inventory](tests/kernel_inventory.py) checks 50 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
+The [kernel inventory](tests/kernel_inventory.py) checks 52 Linux driver names on a standard ISO. It reads the kernel and files without booting the guest or loading a driver. Run it on the [Linux build host](BUILD.md) with the original checkout, matching native Common Apps binary, ISO and its checksum. Allow space for extraction in a private temporary directory.
 
 ```sh
 python3 -I tests/kernel_inventory.py amd64 core
@@ -216,6 +216,8 @@ python3 -I tests/kernel_inventory.py amd64 desktop
 python3 -I tests/kernel_inventory.py arm64 core
 python3 -I tests/kernel_inventory.py arm64 desktop
 ```
+
+The [early SCSI test](INSTALL.md#check-early-scsi-media-discovery) needs `sym53c8xx` and `mptsas` before the live system mounts. In an older ISO the inventory may show these two as `module`. They can drive an additional disk after startup but cannot help find the live disc at that stage.
 
 For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller on an ARM64 guest. The [measured files](RESULTS.md#kernel-driver-files) explain why NVMe is the better first test on that kernel.
 

@@ -10,7 +10,7 @@ POLICY = ("/usr/lib/blasto/guest-check",)
 ARCHES = {"amd64", "arm64"}
 MACHINES = {"microsoft", "parallels", "vmware", "qemu", "kvm", "oracle", "none"}
 STORAGE = {"nvme", "virtio_blk", "virtio_scsi", "ahci", "ata_piix", "vmw_pvscsi", "mptspi",
-           "mpt3sas", "hv_storvsc", "usb-storage", "uas"}
+           "mpt3sas", "sym53c8xx", "mptsas", "hv_storvsc", "usb-storage", "uas"}
 NETWORK = {"virtio_net", "vmxnet3", "hv_netvsc", "e1000", "e1000e", "r8169", "8139cp", "8139too", "pcnet32", "prl_eth"}
 DISPLAY = {"virtio_gpu", "vmwgfx", "hyperv_drm", "bochs-drm", "qxl", "simple-framebuffer", "vboxvideo"}
 

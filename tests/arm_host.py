@@ -28,6 +28,7 @@ POLICIES = {
     "install-guest-check": ("guest-check",),
     "install-guest-display": ("guest-check",),
     "install-guest-model": ("guest-check",),
+    "install-guest-scsi": ("guest-check",),
     "install-guest-window": ("guest-check",),
     "install-guest-windows": ("guest-check",),
     "install-physical-drivers": ("guest-check",),

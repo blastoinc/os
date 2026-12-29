@@ -323,6 +323,9 @@ RUNNERS = {
     "apps-public-signup": ("os.apps.public-signup.v1", {
         "scenario": span("public-signup-case", 33),
     }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
+    "install-guest-scsi": ("os.install.guest-scsi.v1", {
+        "scenario": span("guest-scsi-case", 10),
+    }, span("guest-scsi-result", 16), lambda run, v: run("guest-scsi", v["scenario"])),
     "install-guest-window": ("os.install.guest-window.v1", {
         "scenario": span("guest-window-case", 36),
     }, span("guest-window-heading", 11), lambda run, v: run("guest-window", v["scenario"])),
@@ -606,7 +609,7 @@ RUNNERS = {
         "scenario": span("preview-case", 63),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
-        "scenario": span("driver-case", 39),
+        "scenario": span("driver-case", 45),
     }, span("driver-state", 4), lambda run, v: run("kernel-drivers", v["scenario"])),
     "release-owner-files": ("os.release.owner-files.v1", {
         "scenario": span("owner-file-case", 20),
@@ -835,6 +838,9 @@ def measure(path, target, *, launches=None):
             return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
         if tool == "public-signup":
             return trial_service_fixture.measure(target, run, *args)
+        if tool == "guest-scsi":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_report_fixture.measure_scsi(target, policy, *args)
         if tool == "guest-window":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_window_fixture.measure(target, policy, *args)

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.vm.kernel-drivers.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Distinguish built-in, early boot, root and absent drivers on a verified local ISO.",
   "inputs": {
-    "scenario": {"min":0,"max":39,"unit":"driver-case"}
+    "scenario": {"min":0,"max":45,"unit":"driver-case"}
   },
   "output": {"min":0,"max":4,"unit":"driver-state"},
   "examples": [
@@ -47,6 +47,12 @@
     {"id":"kernel-list","rule":"Reject multiple installed kernel versions.","inputs":{"scenario":36},"expected":0},
     {"id":"metapackage","rule":"A metapackage alone does not identify the installed kernel.","inputs":{"scenario":37},"expected":0},
     {"id":"other-cpu","rule":"Check both kernel package and architecture suffix.","inputs":{"scenario":38},"expected":0},
-    {"id":"match","rule":"Select the versioned kernel alongside its metapackage.","inputs":{"scenario":39},"expected":3}
+    {"id":"match","rule":"Select the versioned kernel alongside its metapackage.","inputs":{"scenario":39},"expected":3},
+    {"id":"scsi-root","rule":"Report sym53c8xx installed only in the root filesystem.","inputs":{"scenario":40},"expected":3},
+    {"id":"sas-root","rule":"Report mptsas installed only in the root filesystem.","inputs":{"scenario":41},"expected":3},
+    {"id":"scsi-early","rule":"Match the early sym53c8xx copy against the root module.","inputs":{"scenario":42},"expected":4},
+    {"id":"sas-early","rule":"Match the early mptsas copy against the root module.","inputs":{"scenario":43},"expected":4},
+    {"id":"scsi-content","rule":"Refuse changed bytes in the early sym53c8xx copy.","inputs":{"scenario":44},"expected":0},
+    {"id":"sas-content","rule":"Refuse changed bytes in the early mptsas copy.","inputs":{"scenario":45},"expected":0}
   ]
 }
