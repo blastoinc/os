@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.windows.ntfs.v1",
+  "revision": 1,
+  "purpose": "Check the Windows NTFS boundary and keep the reviewed boot records bound to Linux setup.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"windows-ntfs-case"}
+  },
+  "output": {"min":0,"max":4,"unit":"windows-ntfs-result"},
+  "examples": [
+    {"id":"original","rule":"Read both boot sectors and retain the original Windows planner code.","inputs":{"scenario":0},"expected":1},
+    {"id":"gap","rule":"Use the last Windows sector even when a gap follows the partition.","inputs":{"scenario":1},"expected":2},
+    {"id":"shift","rule":"Use the checked partition endpoints after a 1 MiB shift.","inputs":{"scenario":2},"expected":2},
+    {"id":"old-start","rule":"Reject the stale length after moving the start forward.","inputs":{"scenario":3},"expected":0},
+    {"id":"single","rule":"Never use the same sector as both copies.","inputs":{"scenario":4},"expected":0},
+    {"id":"zero","rule":"A zero NTFS length cannot cover the Windows volume.","inputs":{"scenario":5},"expected":0},
+    {"id":"short","rule":"Reject a pair one sector shorter than the checked length.","inputs":{"scenario":6},"expected":0},
+    {"id":"long","rule":"Reject a length including the reserved backup sector.","inputs":{"scenario":7},"expected":0},
+    {"id":"before-shrink","rule":"Reject matching records still describing 34 GiB beyond the shrunken volume.","inputs":{"scenario":8},"expected":0},
+    {"id":"high-word","rule":"Read all eight bytes of the NTFS sector count.","inputs":{"scenario":9},"expected":0},
+    {"id":"maximum","rule":"Never seek using an untrusted NTFS length.","inputs":{"scenario":10},"expected":0},
+    {"id":"absent-backup","rule":"Refuse a missing backup sector.","inputs":{"scenario":11},"expected":0},
+    {"id":"absent-primary","rule":"Do not recover the primary from a valid backup automatically.","inputs":{"scenario":12},"expected":0},
+    {"id":"backup-count","rule":"Refuse a different length in the backup.","inputs":{"scenario":13},"expected":0},
+    {"id":"first-byte","rule":"Check even the first byte of the backup.","inputs":{"scenario":14},"expected":0},
+    {"id":"last-byte","rule":"Check the entire boot signature.","inputs":{"scenario":15},"expected":0},
+    {"id":"middle","rule":"Reject differing boot code despite matching length fields.","inputs":{"scenario":16},"expected":0},
+    {"id":"oem","rule":"Keep the NTFS marker check on both copies.","inputs":{"scenario":17},"expected":0},
+    {"id":"sector","rule":"Require 512-byte logical sectors even when the records match.","inputs":{"scenario":18},"expected":0},
+    {"id":"signature","rule":"Refuse two matching records with invalid boot signatures.","inputs":{"scenario":19},"expected":0},
+    {"id":"recheck","rule":"Repeating an unchanged inspection gives the same evidence.","inputs":{"scenario":20},"expected":1},
+    {"id":"serial","rule":"When both serial fields change require a fresh Linux phrase but retain the Windows code.","inputs":{"scenario":21},"expected":3},
+    {"id":"boot-code","rule":"Bind matching changes in boot code to the Linux confirmation.","inputs":{"scenario":22},"expected":3},
+    {"id":"changed-backup","rule":"A good first inspection cannot mask a changed backup on recheck.","inputs":{"scenario":23},"expected":0},
+    {"id":"during-setup","rule":"The installation guard stops if a pair changes after review.","inputs":{"scenario":24},"expected":4},
+    {"id":"changed-primary","rule":"Reject a change to only the first copy after the initial inspection.","inputs":{"scenario":25},"expected":0},
+    {"id":"next","rule":"Do not search outside the partition for a missing backup.","inputs":{"scenario":26},"expected":0},
+    {"id":"previous","rule":"Do not use an earlier sector as a substitute.","inputs":{"scenario":27},"expected":0},
+    {"id":"short-read","rule":"Reject a truncated read of the backup sector.","inputs":{"scenario":28},"expected":0},
+    {"id":"short-primary","rule":"Reject a truncated primary sector read.","inputs":{"scenario":29},"expected":0}
+  ]
+}

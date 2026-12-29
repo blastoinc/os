@@ -121,6 +121,7 @@ import nested_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import windows_ntfs_fixture
 import windows_power_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
@@ -656,6 +657,9 @@ RUNNERS = {
     "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
         "scenario": span("reserved-bytes-case", 40),
     }, span("reserved-bytes-result", 3), lambda run, v: reserved_bytes_fixture.measure(v["scenario"])),
+    "windows-ntfs": ("os.windows.ntfs.v1", {
+        "scenario": span("windows-ntfs-case", 29),
+    }, span("windows-ntfs-result", 4), lambda run, v: run("windows-ntfs", v["scenario"])),
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
@@ -1031,6 +1035,8 @@ def measure(path, target, *, launches=None):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":
             return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-ntfs":
+            return windows_ntfs_fixture.measure(target, *args)
         if tool == "windows-mbr":
             return windows_live_fixture.protective(target, *args)
         if tool == "windows-interruption":
