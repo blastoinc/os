@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-core.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check the standard Core ISO selection, isolated Hyper-V guest and console responses for manual live trials.",
   "inputs": {
-    "scenario": {"min":0,"max":46,"unit":"hyperv-core-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-core-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-core-result"},
   "examples": [
@@ -54,6 +54,23 @@
     {"id":"long","rule":"Reject a longer command.","inputs":{"scenario":43},"expected":0},
     {"id":"foreign","rule":"Reject a non-ASCII console command.","inputs":{"scenario":44},"expected":0},
     {"id":"token","rule":"Reject a malformed session identifier.","inputs":{"scenario":45},"expected":0},
-    {"id":"host","rule":"Check the isolated VM settings, shutdown and cleanup.","inputs":{"scenario":46},"expected":1}
+    {"id":"host","rule":"Check the isolated VM settings, shutdown and cleanup.","inputs":{"scenario":46},"expected":1},
+    {"id":"receiving","rule":"Allow a Core live test on the designated recipient.","inputs":{"scenario":47},"expected":1},
+    {"id":"recipient-folder","rule":"Refuse a local directory in the recipient.","inputs":{"scenario":48},"expected":0},
+    {"id":"recipient-choice","rule":"Refuse a local build choice in the recipient.","inputs":{"scenario":49},"expected":0},
+    {"id":"sample","rule":"Deny a guest for the one MiB transfer sample.","inputs":{"scenario":50},"expected":0},
+    {"id":"local","rule":"Allow the same Core probe on its Windows build runner.","inputs":{"scenario":51},"expected":1},
+    {"id":"crossed","rule":"Refuse the transfer mode in the local check.","inputs":{"scenario":52},"expected":0},
+    {"id":"peer","rule":"Refuse a sender claiming to be the local test.","inputs":{"scenario":53},"expected":0},
+    {"id":"tools-only","rule":"Refuse the default tools check.","inputs":{"scenario":54},"expected":0},
+    {"id":"build-only","rule":"Refuse a build without a guest request.","inputs":{"scenario":55},"expected":0},
+    {"id":"setup","rule":"Refuse a Windows installation mode.","inputs":{"scenario":56},"expected":0},
+    {"id":"no-folder","rule":"Require a local scratch directory name.","inputs":{"scenario":57},"expected":0},
+    {"id":"traversal","rule":"Reject path components in a local name.","inputs":{"scenario":58},"expected":0},
+    {"id":"run-id","rule":"Require a positive run ID.","inputs":{"scenario":59},"expected":0},
+    {"id":"attempt","rule":"Reject a negative attempt number.","inputs":{"scenario":60},"expected":0},
+    {"id":"commit","rule":"Require the full commit ID.","inputs":{"scenario":61},"expected":0},
+    {"id":"fork","rule":"Reject a different repository.","inputs":{"scenario":62},"expected":0},
+    {"id":"event","rule":"Reject a push event.","inputs":{"scenario":63},"expected":0}
   ]
 }

@@ -146,6 +146,27 @@ def host():
                "Expected a diskless and disconnected VM")
 
 
+def console_job(n):
+    env = {"GITHUB_REPOSITORY": "blastoinc/os", "GITHUB_EVENT_NAME": "workflow_dispatch",
+           "GITHUB_REF_TYPE": "branch", "GITHUB_REF": "refs/heads/main", "GITHUB_ACTIONS": "true",
+           "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_ARCH": "X64", "RUNNER_OS": "Windows",
+           "GITHUB_RUN_ID": "121", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "3" * 40}
+    if n < 4:
+        env.update(GITHUB_JOB="recipient", BLASTO_TRIAL="core-live")
+        env.update(({}, {"BLASTO_LOCAL_FOLDER": "blasto-local-test_456"},
+                    {"BLASTO_WINDOWS_CHECK": "core-live"}, {"BLASTO_TRIAL": "sample"})[n])
+    else:
+        env.update(GITHUB_JOB="probe", BLASTO_WINDOWS_CHECK="core-live",
+                   BLASTO_LOCAL_FOLDER="blasto-local-test_456")
+        env.update(({}, {"BLASTO_TRIAL": "core-live"}, {"GITHUB_JOB": "sender"},
+                    {"BLASTO_WINDOWS_CHECK": "probe"}, {"BLASTO_WINDOWS_CHECK": "core"},
+                    {"BLASTO_WINDOWS_CHECK": "windows-kit"}, {"BLASTO_LOCAL_FOLDER": ""},
+                    {"BLASTO_LOCAL_FOLDER": "../test_123"}, {"GITHUB_RUN_ID": "0"},
+                    {"GITHUB_RUN_ATTEMPT": "-1"}, {"GITHUB_SHA": "z" * 40},
+                    {"GITHUB_REPOSITORY": "fork/os"}, {"GITHUB_EVENT_NAME": "push"})[n - 4])
+    hv.allowed(env)
+
+
 def measure(scenario):
     try:
         if scenario < 4:
@@ -159,8 +180,10 @@ def measure(scenario):
             jobs(scenario)
         elif scenario < 46:
             dialogue(scenario)
-        else:
+        elif scenario == 46:
             host()
+        else:
+            console_job(scenario - 47)
     except ValueError:
         return 0
     return 1

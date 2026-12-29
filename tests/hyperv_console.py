@@ -102,10 +102,22 @@ def connect(name):
     raise ValueError("No serial connection.")
 
 
+def allowed(env):
+    if env.get("GITHUB_JOB") == "probe":
+        from hyperv_local_live import selection
+        selection(env)
+        require(re.fullmatch("blasto-local-[a-z0-9_]{8}", env.get("BLASTO_LOCAL_FOLDER", "")),
+                "Expected the local Core job.")
+    else:
+        trial = context(env, "Windows", "open")
+        require(trial["trial"] == MEDIA and env.get("GITHUB_JOB") == "recipient" and
+                "BLASTO_LOCAL_FOLDER" not in env and "BLASTO_WINDOWS_CHECK" not in env,
+                "Expected the receiving job.")
+
+
 def run(args):
-    trial = context(os.environ, "Windows", "open")
-    require(os.name == "nt" and trial["trial"] == MEDIA and os.environ.get("GITHUB_JOB") == "recipient"
-            and len(args) == 2 and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
+    allowed(os.environ)
+    require(os.name == "nt" and len(args) == 2 and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
             "Use the manual Windows job.")
     action, name = args
     if action == "worker":

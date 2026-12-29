@@ -49,14 +49,32 @@ function Test-CoreLive([string] $Root, [string] $Image) {
 if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or
     $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
     $env:GITHUB_REPOSITORY -cne 'blastoinc/os' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
-    $env:GITHUB_JOB -cne 'recipient' -or $env:BLASTO_TRIAL -cne 'core-live') {
+    $env:GITHUB_REF_TYPE -cne 'branch' -or $env:GITHUB_ACTIONS -cne 'true' -or
+    $env:GITHUB_RUN_ID -cnotmatch '\A[1-9][0-9]{0,18}\z' -or
+    $env:GITHUB_RUN_ATTEMPT -cnotmatch '\A[1-9][0-9]{0,18}\z' -or
+    $env:GITHUB_SHA -cnotmatch '\A[a-f0-9]{40}\z') {
     throw 'Select the manual Core test on main.'
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
-$stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
+if ($env:GITHUB_JOB -cne 'recipient') {
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cne 'core-live' -or
+        $null -ne $env:BLASTO_TRIAL -or
+        $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
+        throw 'Select a local Core boot on this runner.'
+    }
+    $stage = Join-Path $env:RUNNER_TEMP $env:BLASTO_LOCAL_FOLDER
+    $report = Join-Path $stage 'checks.json'
+} else {
+    if ($env:BLASTO_TRIAL -cne 'core-live' -or $null -ne $env:BLASTO_LOCAL_FOLDER -or
+        $null -ne $env:BLASTO_WINDOWS_CHECK) {
+        throw 'Select the manual Core trial.'
+    }
+    $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
+    $report = Join-Path $stage 'sealed/checks.json'
+}
 $iso = Join-Path $stage 'blasto-core-amd64.iso'
-$note = Get-Content -LiteralPath (Join-Path $stage 'sealed/checks.json') -Raw | ConvertFrom-Json
-if ($note.trial -cne $env:BLASTO_TRIAL -or $note.run -cne $env:GITHUB_RUN_ID -or
+$note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+if ($note.trial -cne 'core-live' -or $note.run -cne $env:GITHUB_RUN_ID -or
     $note.attempt -cne $env:GITHUB_RUN_ATTEMPT -or $note.commit -cne $env:GITHUB_SHA -or
     $note.sha256 -cnotmatch '\A[a-f0-9]{64}\z' -or
     (Get-Item -LiteralPath $iso).Length -ne $note.size -or

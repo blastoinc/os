@@ -69,6 +69,18 @@ The manual [Hyper-V test transfer](../.github/workflows/hyperv.yml) on `main` de
 
 Anyone with repository read access can download the two temporary Actions artifacts for one day. One contains a public certificate. The other contains an encrypted sample and public checksums. The Windows job creates a temporary private key outside both upload directories. Only that job opens the sample. This assumes both hosted runners, the reviewed workflow, pinned actions and GitHub artifact service are trusted. The certificate identifies this test recipient only. It cannot authenticate an OS publisher or approve redistribution.
 
+## Boot a new Core ISO on its Windows build host
+
+In **Actions → Windows build check**, choose `main` and **core-live** to run this optional test. The default **probe** checks the tools. **core** ends after the two [software-emulated boots](../BUILD.md#check-the-windows-build-prerequisites) inside WSL. Every choice uses a single runner and uploads no media.
+
+**This development ISO is unsigned.** Only the new Generation 2 guest has Secure Boot turned off. The test does not change host security settings or start the Windows installer.
+
+1. Build the standard x86-64 Core ISO as an unprivileged Linux user. Copy that file to a new local Windows directory. Match its size, volume label and SHA-256 to the inspected build. Remove the WSL distribution before starting the Hyper-V guest.
+2. Check the run, commit, attempt and ISO again. The [Hyper-V test](../tests/windows/hyperv-live.ps1) starts a new VM with 2.5 GiB of memory, two processors, a read-only DVD, no hard drive and no network adapter. Confirm UEFI, the Hyper-V storage driver and the live system from inside the guest.
+3. Require a normal shutdown, VM removal and an unchanged image. Remove the temporary Windows copy. A forced shutdown during cleanup cannot pass.
+
+A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate workflow below exchanges files between two runners.
+
 ## Boot Core on a hosted Hyper-V guest
 
 Run **Hyper-V test transfer** on `main` with **core-live** to test a fresh Linux Core ISO. The default **sample** never builds an image or starts a VM. The live trial uses the same two hosted jobs and private transfer as the sample. Allow up to 105 minutes per job. Rerun both jobs together if either fails.

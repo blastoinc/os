@@ -1,0 +1,161 @@
+"""Measure the one-runner handoff with sparse ISO headers and simulated Windows calls."""
+from contextlib import redirect_stdout
+from functools import cache
+from io import StringIO
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+import hyperv_local_live as live
+from hyperv_exchange import require
+
+
+ENV = {"GITHUB_REPOSITORY": "blastoinc/os", "GITHUB_EVENT_NAME": "workflow_dispatch",
+       "GITHUB_REF_TYPE": "branch", "GITHUB_REF": "refs/heads/main", "GITHUB_ACTIONS": "true",
+       "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_ARCH": "X64", "RUNNER_OS": "Windows",
+       "GITHUB_RUN_ID": "121", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "3" * 40,
+       "BLASTO_WINDOWS_CHECK": "core-live", "GITHUB_JOB": "probe"}
+NAME = "BlastoProbe-" + "c" * 32
+COUNT = 256 << 20
+
+
+def extract(n, base):
+    path = base / live.ISO
+    name = {1: NAME + "/other", 2: "Debian", 3: NAME[:-1]}.get(n, NAME)
+
+    def run(args, **kw):
+        assert args[1:] == ["--distribution", NAME, "--user", "builder", "--exec",
+                            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/amd64/blasto-core-amd64.iso"]
+        assert args[0] == base / "System32" / "wsl.exe" and kw["cwd"] == base
+        assert kw["timeout"] == 300 and "WSLENV" not in kw["env"]
+        assert kw["stdin"] == subprocess.DEVNULL and kw["stderr"] == subprocess.PIPE
+        kw["stdout"].write(b"\x00\n\xff")
+        return subprocess.CompletedProcess(args, int(n == 4))
+
+    env = dict(SystemRoot=str(base), LOCALAPPDATA=str(base), WSLENV="private")
+    with patch.dict(os.environ, env), patch.object(subprocess, "run", run):
+        if n == 5:
+            path.write_bytes(b"unchanged")
+        try:
+            live.copy(name, path)
+        except FileExistsError:
+            assert path.read_bytes() == b"unchanged"
+            raise ValueError("Preserved existing destination") from None
+        assert path.read_bytes() == b"\x00\n\xff"
+
+
+@cache
+def checksum_of_original():
+    with tempfile.TemporaryDirectory() as other:
+        original = Path(other) / live.ISO
+        with original.open("xb") as f:
+            f.seek(32768)
+            f.write(b"\x01CD001\x01" + bytes(33) + b"BLASTO_LIVE_" + b"F0" * 10)
+            f.truncate(COUNT)
+        return live.digest(original)
+
+
+def handoff(n, base):
+    calls = []
+    active = [("other", Path("private"), 2)] if n == 19 else []
+
+    def copy(name, path):
+        assert name == NAME and path == base / live.ISO
+        with path.open("xb") as f:
+            f.seek(16 * 2048)
+            f.write(b"\x01CD001\x01")
+            f.seek(16 * 2048 + 40)
+            f.write(b"BLASTO_LIVE".ljust(32) if n == 13 else b"BLASTO_LIVE_" + b"F0" * 10)
+            f.truncate(COUNT)
+        calls.append("copy")
+
+    def git(args, **kw):
+        assert args[0] == "git" and calls == ["copy"]
+        if args[1:] == ["rev-parse", "HEAD"]:
+            return ("4" * 40 if n == 20 else ENV["GITHUB_SHA"]) + "\n"
+        assert args[1:] == ["status", "--porcelain"]
+        return b"changed" if n == 21 else b""
+
+    def apply(folder):
+        assert folder == base and calls == ["copy"]
+        calls.append("boot")
+        if n == 22:
+            with boot.iso.open("r+b") as stream:
+                stream.write(b"!")
+        if n == 23:
+            boot.note.write_bytes(b"{}\n")
+        if n == 24:
+            raise ValueError("Guest failure")
+
+    boot = live.Boot(base, live.selection(ENV))
+    size = {7: COUNT - 1, 8: (640 << 20) + 1, 9: True, 10: COUNT + 1}.get(n, COUNT)
+    with patch.dict(os.environ, ENV, clear=True), patch.object(live, "copy", copy), \
+            patch.object(live, "power", apply), patch.object(live.host, "registered", return_value=active), \
+            patch.object(subprocess, "check_output", git):
+        if n == 14:
+            (base / "stale").touch()
+        if n == 25:
+            return boot.verify()
+        checksum = {11: "a" * 63, 12: "0" * 64}.get(n, checksum_of_original())
+        boot.save(NAME, size, checksum)
+        if n == 15:
+            boot.save(NAME, size, checksum)
+        if n == 16:
+            boot.note.write_bytes(b"{}\n")
+        if n == 17:
+            with boot.iso.open("r+b") as stream:
+                stream.write(b"!")
+        if n == 18:
+            os.environ["GITHUB_RUN_ATTEMPT"] = "2"
+        if n == 26:
+            os.link(boot.iso, base / "second")
+        if n == 27:
+            (base / "extra").touch()
+        try:
+            boot.start()
+        finally:
+            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24) else ["copy"])
+
+
+def powershell(n, base):
+    steps = list(live.RESULTS)
+    if 29 <= n <= 32:
+        steps.pop(n - 29)
+    if n == 33:
+        steps.reverse()
+    if n == 34:
+        steps.append(steps[0])
+    if n == 35:
+        steps[0] += b" ::error::private"
+    data = b"private\n" + b"\r\n".join(steps) + b"\r\n"
+
+    def run(args, **kw):
+        assert args[:5] == ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File"]
+        assert Path(args[-1]) == Path(__file__).parent / "windows" / "hyperv-live.ps1"
+        assert kw["capture_output"] and kw["stdin"] == subprocess.DEVNULL and kw["timeout"] == 900
+        assert kw["env"]["BLASTO_LOCAL_FOLDER"] == base.name
+        return subprocess.CompletedProcess(args, int(n == 36), data, b"private")
+
+    trace = StringIO()
+    with patch.object(subprocess, "run", run), redirect_stdout(trace):
+        try:
+            live.power(base)
+        finally:
+            assert "private" not in trace.getvalue()
+
+
+def measure(scenario):
+    try:
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
+            base = Path(folder).resolve()
+            if scenario < 6:
+                extract(scenario, base)
+            elif scenario < 28:
+                handoff(scenario, base)
+            else:
+                powershell(scenario, base)
+    except ValueError:
+        return 0
+    return 1

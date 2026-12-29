@@ -24,14 +24,14 @@ def workflow():
     stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
     require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
             stage["type"] == "choice" and stage["required"] == "true" and
-            stage["default"] == "probe" and stage["options"] == ["probe", "core"],
+            stage["default"] == "probe" and stage["options"] == ["probe", "core", "core-live"],
             "Probe is the default")
     job = doc["jobs"]["probe"]
     require(set(job) == {"if", "runs-on", "timeout-minutes", "steps", "env"} and job["runs-on"] == "windows-2025"
-            and job["timeout-minutes"] == "210" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
+            and job["timeout-minutes"] == "230" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
             and job["if"] == (
                 "github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' && "
-                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core')"), "Hosted Windows on main")
+                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live')"), "Hosted Windows on main")
     checkout, step = job["steps"]
     require(checkout == {
         "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -130,6 +130,15 @@ def lifecycle(n):
         calls.append("build")
         if n == 54:
             raise ValueError("Build failed")
+        return 390309888, "c" * 64
+
+    class Guest:
+        @staticmethod
+        def save(name, count, checksum):
+            assert name == entries[0][0] and (count, checksum) == (390309888, "c" * 64)
+            calls.append("save")
+            if n == 56:
+                raise ValueError("Copy failed")
 
     with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), \
             patch.object(host, "build_core", build), \
@@ -137,9 +146,13 @@ def lifecycle(n):
             patch.object(host, "download", download), patch.object(host, "wsl", wsl):
         base = Path(folder)
         try:
-            host.trial(base, "core" if n in (53, 54) else "probe", "8" * 40)
+            choice = "core" if n in (53, 54) else "probe"
+            if 55 <= n <= 57:
+                choice = "core-live"
+            guest = Guest() if n in (55, 56, 58) else None
+            host.trial(base, choice, "8" * 40, guest)
         finally:
-            if n == 21:
+            if n in (21, 57, 58):
                 assert not calls
             elif n in {22, 23, 25, 26, 34}:
                 assert "remove" not in calls
@@ -147,7 +160,8 @@ def lifecycle(n):
                 assert calls.count("remove") == 1
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
-        assert calls == ["fetch", "import", "apt", "guest"] + (["build"] if n == 53 else []) + ["remove"]
+        extra = {53: ["build"], 55: ["build", "save"]}.get(n, [])
+        assert calls == ["fetch", "import", "apt", "guest"] + extra + ["remove"]
 
 
 def socket_check(n):
@@ -310,7 +324,7 @@ def measure(scenario):
             selection(scenario)
         elif scenario <= 19:
             layer(scenario)
-        elif scenario <= 34 or scenario in (43, 44, 53, 54):
+        elif scenario <= 34 or scenario >= 55 or scenario in (43, 44, 53, 54):
             lifecycle(scenario)
         elif 45 <= scenario <= 48:
             registration(scenario)
