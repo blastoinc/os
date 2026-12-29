@@ -635,6 +635,9 @@ RUNNERS = {
     "build-hyperv-exchange": ("os.build.hyperv-exchange.v1", {
         "scenario": span("exchange-case", 48),
     }, span("exchange-result", 1), lambda run, v: run("hyperv-exchange", v["scenario"])),
+    "build-hyperv-probe": ("os.build.hyperv-probe.v1", {
+        "scenario": span("user-probe-case", 27),
+    }, span("user-probe-result", 1), lambda run, v: run("hyperv-probe", v["scenario"])),
     "build-hyperv-local": ("os.build.hyperv-local.v1", {
         "scenario": span("local-build-case", 42),
     }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
@@ -1150,6 +1153,8 @@ def measure(path, target, *, launches=None):
             return hyperv_console_fixture.measure(*args)
         if tool == "hyperv-exchange":
             return hyperv_exchange_fixture.measure(*args)
+        if tool == "hyperv-probe":
+            return hyperv_local_fixture.probe_case(*args)
         if tool == "hyperv-local":
             return hyperv_local_fixture.measure(*args)
         if tool == "hyperv-dvd":

@@ -26,6 +26,8 @@ test "$(cat /etc/debian_version)" = 13.8
 export DEBIAN_FRONTEND=noninteractive
 apt-get -q -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
 apt-get -qy --no-install-recommends install python3 binutils-aarch64-linux-gnu qemu-user qemu-utils qemu-system-x86 ovmf seabios
+test ! -e /home/probe
+useradd --user-group --create-home --shell /bin/bash probe
 """
 
 
@@ -85,6 +87,18 @@ def registered():
     return entries
 
 
+def probe_diagnostics(stdout, stderr):
+    """The probe can report fixed stage names, bounded numbers and categories."""
+    for line in REPLIES:
+        if line in stdout.splitlines():
+            print("Completed", line.decode("ascii"))
+    pattern = (rb"probe (assemble|link|arm|create|system|check) (exit|timeout|errno|response) "
+               rb"-?[0-9]{1,3} (denied|unsupported|invalid|missing|memory|signal|assertion|other)")
+    for line in stderr.splitlines()[:8]:
+        if re.fullmatch(pattern, line):
+            print("Failed", line.decode("ascii"))
+
+
 def wsl(args, source=None, timeout=180):
     command = Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe"
     result = subprocess.run([command, *args], input=source, capture_output=True, timeout=timeout,
@@ -92,8 +106,8 @@ def wsl(args, source=None, timeout=180):
                             env={k: v for k, v in os.environ.items() if k.upper() != "WSLENV"})
     if result.returncode:
         # Never relay terminal output or paths from a failed import to the workflow log.
-        if source and result.stdout.splitlines() == REPLIES[:1]:
-            print("ARM program passed before the QEMU monitor check failed.")
+        if args[-3:] == ["/usr/bin/python3", "-IB", "-"] and source == PROBE.read_bytes():
+            probe_diagnostics(result.stdout, result.stderr)
         raise ValueError(f"WSL exited with status {result.returncode}")
     return result.stdout
 
@@ -112,13 +126,15 @@ def trial(folder):
         print("Importing a new WSL 1 distribution.", flush=True)
         wsl(["--import", name, str(distro), str(archive), "--version", "1"])
         require(registered() == owner, "Unexpected WSL registration")
-        linux = ["--exec", "/usr/bin/env", "-i", "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"]
+        linux = ["--exec", "/usr/bin/env", "-i"]
+        env = ["PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"]
         print("Installing the probe tools inside Debian.", flush=True)
-        wsl(["--distribution", name, "--user", "root", *linux, "/bin/sh", "-s"],
+        wsl(["--distribution", name, "--user", "root", *linux, *env, "/bin/sh", "-s"],
             PACKAGES, timeout=720)
         print("Running both checks without Linux root privileges.", flush=True)
-        reply = wsl(["--distribution", name, "--user", "nobody", *linux, "/usr/bin/python3", "-IB", "-"],
-                    PROBE.read_bytes(), timeout=240)
+        reply = wsl(["--distribution", name, "--user", "probe", *linux, "-C", "/home/probe",
+                     *env, "HOME=/home/probe", "USER=probe", "/usr/bin/python3", "-IB", "-"],
+                    PROBE.read_bytes(), timeout=300)
         require(reply.splitlines() == REPLIES, "Incomplete Linux probe")
     finally:
         current = registered()

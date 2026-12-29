@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
   "inputs": {
     "scenario": {"min":0,"max":42,"unit":"local-build-case"}
@@ -28,7 +28,7 @@
     {"id":"expanded-short","rule":"Reject expansion beyond the recorded size.","inputs":{"scenario":17},"expected":0},
     {"id":"expanded-long","rule":"Reject expansion below the recorded size.","inputs":{"scenario":18},"expected":0},
     {"id":"expanded-hash","rule":"Reject changed expanded bytes of equal length.","inputs":{"scenario":19},"expected":0},
-    {"id":"clean","rule":"Run the tools without root privileges and remove only the new distribution.","inputs":{"scenario":20},"expected":1},
+    {"id":"clean","rule":"Run the tools from a fresh non-root account in its home directory and remove only the new distribution.","inputs":{"scenario":20},"expected":1},
     {"id":"in-use","rule":"Stop before fetching if another distribution is registered.","inputs":{"scenario":21},"expected":0},
     {"id":"fetch","rule":"Skip import on a download failure.","inputs":{"scenario":22},"expected":0},
     {"id":"refused","rule":"Skip removal if the import created nothing.","inputs":{"scenario":23},"expected":0},
