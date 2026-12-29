@@ -106,6 +106,7 @@ import secure_stage_fixture
 import secure_install_fixture
 import removable_fixture
 import usb_copy_fixture
+import secure_usb_fixture
 import install_usb_fixture
 import first_use_fixture
 import kvm_fixture
@@ -698,6 +699,12 @@ RUNNERS = {
     "live-secure-boot": ("os.live.secure-boot.v1", {
         "scenario": span("secure-live-case", 56),
     }, span("secure-live-result", 1), lambda run, v: run("secure-live", v["scenario"])),
+    "live-enrolled-marker": ("os.live.enrolled-marker.v1", {
+        "scenario": span("enrolled-marker-case", 5),
+    }, span("enrolled-marker-result", 1), lambda run, v: run("enrolled-marker", v["scenario"])),
+    "live-enrolled-usb": ("os.live.enrolled-usb.v1", {
+        "scenario": span("enrolled-usb-case", 63),
+    }, span("enrolled-usb-result", 1), lambda run, v: run("enrolled-usb", v["scenario"])),
     "live-usb-copy": ("os.live.usb-copy.v1", {
         "scenario": span("usb-copy-case", 34),
     }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
@@ -1020,6 +1027,10 @@ def measure(path, target, *, launches=None):
             return secure_live_fixture.inputs(target, *args)
         if tool == "secure-live":
             return secure_live_fixture.measure(target, *args)
+        if tool == "enrolled-marker":
+            return secure_usb_fixture.measure_layout(target, *args)
+        if tool == "enrolled-usb":
+            return secure_usb_fixture.measure(target, *args)
         if tool == "usb-proof":
             return usb_copy_fixture.proof(*args)
         if tool == "usb-copy":

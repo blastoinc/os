@@ -78,11 +78,18 @@ def verify(iso, fingerprint, stick, original):
     require(digest(iso) == fingerprint, "Original media changed")
 
 
+def devices(stick, directory):
+    require(stick == directory / "stick.raw" and stick.stat().st_size == CAPACITY, "Missing USB copy")
+    path = safe_path(stick)
+    return ["-device", "qemu-xhci,id=controller",
+            "-drive", f"if=none,id=stick,format=raw,readonly=off,file={path}",
+            "-device", "usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1"]
+
+
 def command(arch, profile, stick, work, qmp, share=SHARE):
     require(arch in ("amd64", "arm64") and profile in ("core", "desktop"), "Unknown guest")
     require(type(qmp) is int and qmp >= 3, "Pass the QMP socket")
-    require(stick == work / "stick.raw" and stick.stat().st_size == CAPACITY, "Missing USB copy")
-    path = safe_path(stick)
+    usb = devices(stick, work)
     if arch == "amd64":
         emulator, machine = "qemu-system-x86_64", "q35"
         code, template = "OVMF/OVMF_CODE_4M.fd", "OVMF/OVMF_VARS_4M.fd"
@@ -97,10 +104,7 @@ def command(arch, profile, stick, work, qmp, share=SHARE):
             "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none",
             "-chardev", f"socket,id=control,fd={qmp}", "-mon", "chardev=control,mode=control",
             "-drive", f"if=pflash,format=raw,readonly=on,file={safe_path((share / code).resolve())}",
-            "-drive", f"if=pflash,format=raw,file={safe_path(variables)}",
-            "-device", "qemu-xhci,id=controller",
-            "-drive", f"if=none,id=stick,format=raw,readonly=off,file={path}",
-            "-device", "usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1"]
+            "-drive", f"if=pflash,format=raw,file={safe_path(variables)}", *usb]
     if profile == "desktop":
         args.extend(["-device", "virtio-gpu-pci", "-device", "virtio-keyboard-pci",
                      "-device", "virtio-tablet-pci"])
