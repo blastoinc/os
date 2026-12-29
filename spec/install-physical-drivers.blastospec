@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.install.physical-drivers.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Identify selected active drivers in the live session while keeping physical disk installation disabled.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"physical-tree"}
+    "scenario": {"min":0,"max":55,"unit":"physical-tree"}
   },
-  "output": {"min":0,"max":19,"unit":"bound-drivers"},
+  "output": {"min":0,"max":24,"unit":"bound-drivers"},
   "examples": [
     {"id":"intel-classic","rule":"Read the bound Intel i915 graphics driver.","inputs":{"scenario":0},"expected":1},
     {"id":"intel-xe","rule":"Read the Xe display driver on a second adapter number.","inputs":{"scenario":1},"expected":2},
@@ -51,6 +51,18 @@
     {"id":"sticky-advice","rule":"Keep the physical restriction with no firmware directory and require UEFI.","inputs":{"scenario":40},"expected":5},
     {"id":"valid-vm-names","rule":"Keep preexisting driver labels for known hardware.","inputs":{"scenario":41},"expected":19},
     {"id":"virt-brand","rule":"Keep the VMware report unchanged for passthrough labels.","inputs":{"scenario":42},"expected":17},
-    {"id":"early-platform","rule":"Do not claim live-only hardware when a VM name is unrecognized.","inputs":{"scenario":43},"expected":17}
+    {"id":"early-platform","rule":"Do not claim live-only hardware when a VM name is unrecognized.","inputs":{"scenario":43},"expected":17},
+    {"id":"usb-relative","rule":"Resolve a direct USB radio binding through relative links.","inputs":{"scenario":44},"expected":20},
+    {"id":"mixed-pci-usb","rule":"Sort the MediaTek USB and Realtek PCI labels.","inputs":{"scenario":45},"expected":23},
+    {"id":"usb-with-unknown","rule":"Keep an unknown separate from a recognized USB radio.","inputs":{"scenario":46},"expected":24},
+    {"id":"identical-radios","rule":"List a repeated Qualcomm PCI binding once.","inputs":{"scenario":47},"expected":21},
+    {"id":"qemu-radio","rule":"Keep a USB radio in QEMU outside the physical list.","inputs":{"scenario":48},"expected":14},
+    {"id":"vmware-radio","rule":"Keep a PCI radio in VMware outside the physical list.","inputs":{"scenario":49},"expected":14},
+    {"id":"unrecognized-platform-radio","rule":"Withhold hardware labels for an unrecognized platform.","inputs":{"scenario":50},"expected":14},
+    {"id":"unavailable-platform-radio","rule":"Withhold hardware labels when VM detection fails.","inputs":{"scenario":51},"expected":14},
+    {"id":"windows-radio","rule":"Keep the Windows VM requirement alongside a bound physical radio.","inputs":{"scenario":52},"expected":22},
+    {"id":"radio-on-parent","rule":"Never attribute a parent PCI binding to a network interface.","inputs":{"scenario":53},"expected":14},
+    {"id":"radio-redirect","rule":"Ignore a USB driver link that resolves outside the bus.","inputs":{"scenario":54},"expected":14},
+    {"id":"radio-as-display","rule":"Keep a wireless PCI label out of the graphics row.","inputs":{"scenario":55},"expected":13}
   ]
 }

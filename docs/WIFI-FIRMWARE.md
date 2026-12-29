@@ -12,6 +12,28 @@ Use `blasto-hw` 0.6.0-1 or newer on Debian 13. The [Atheros USB requests](#ather
 
 **Core** has wired networking and diagnostics. The standard Core image omits NetworkManager, its menus and `wpasupplicant`. Looking up a firmware package alone cannot add the missing connection tools. Use Desktop for the [tested NetworkManager workflow](../RESULTS.md#simulated-wi-fi-after-installation-and-recovery). Physical radios remain unverified.
 
+## Read the live network line
+
+Choose **VM Check** on the live ISO. If it says **Live session only**, `Network` can show a [recognized driver](../evidence/drivers/wireless-bindings.csv) bound to an interface. For example, Linux may report `ath12k_pci` for the `ath12k` module or `rtw_8822be` for `rtw88_8822be`. Use the kernel's exact firmware request for the file lookup below. A driver label cannot establish that firmware loaded or a connection succeeded. `unknown` can also mean the driver is outside the list.
+
+The 0.6.4-1 previews lack eight of these labels. A fresh build from this revision also recognizes `ath9k_htc` and `mt7921u` on USB, plus `ath12k_pci`, `mt7925e`, `rtw_8822be`, `rtw89_8852ae`, `rtw89_8852be` and `rtw89_8852ce` on PCI. The report never selects a package or starts a connection.
+
+<details>
+<summary>How we checked the labels on December 29, 2026 UTC</summary>
+
+We matched 15 bus and driver pairs in Debian's signed `6.12.122-1` [kernel packages](../evidence/drivers/wireless-inputs.csv). The [amd64](../evidence/drivers/wireless-modules-amd64.csv) and [arm64](../evidence/drivers/wireless-modules-arm64.csv) module hashes, module names and kernel versions matched the recorded files. For each pair the module contained the name and at least one device alias for that bus. The counts describe alias patterns. They cannot tell us how many devices work.
+
+The CSV paths start at `drivers/net/wireless/` in Linux 6.12.122. Follow the `.name` field in the bus driver registration. Resolve `KBUILD_MODNAME` with `modinfo -F name` and Intel's `DRV_NAME` at `intel/iwlwifi/iwl-drv.h` line 12. Count distinct `modinfo -F alias` entries beginning with the bus name and a colon. We checked the following source files by SHA-256 and found no Debian patch references to these registration paths.
+
+| Source archive | SHA-256 |
+|---|---|
+| `linux_6.12.122.orig.tar.xz` | `3fea74c2b35232d805ab085dfae85cb606a99f42153ea42a2794fb29c60f8a4f` |
+| `linux_6.12.122-1.debian.tar.xz` | `ce9ec9253b83ac663b10b5ee82ffb8a79bf4545a829b7286ac5b19d33c0e676d` |
+
+The [binding tests](../spec/install-radio-bindings.blastospec) and [report tests](../spec/install-physical-drivers.blastospec) use simulated kernel device trees. Physical radio tests remain open.
+
+</details>
+
 ## First identify the file
 
 For the tested kernel versions, compare the [wireless firmware results](../RESULTS.md#wireless-firmware-names-in-two-debian-kernels) with your exact request. For a `link-refused` result, check the [Broadcom instructions](#broadcom-and-cypress-files). Checking a target separately cannot verify the original request. Avoid renaming firmware or substituting a similar board’s file.
