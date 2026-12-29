@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "operation": "os.build.hyperv-dvd.v1",
+  "revision": 1,
+  "purpose": "Decide whether to skip, prepare, boot or refuse the opt-in Windows Hyper-V diagnostic.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"dvd-event"},
+    "ref": {"min":0,"max":3,"unit":"dvd-ref"},
+    "cpu": {"min":0,"max":1,"unit":"dvd-cpu"},
+    "mode": {"min":0,"max":8,"unit":"dvd-mode"},
+    "transfer": {"min":0,"max":2,"unit":"dvd-transfer"},
+    "action": {"min":0,"max":3,"unit":"dvd-action"}
+  },
+  "output": {"min":0,"max":3,"unit":"dvd-route"},
+  "examples": [
+    {"id":"skip","rule":"Keep the diagnostic off by default.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":0,"action":0},"expected":0},
+    {"id":"unset","rule":"Leave the test off when the mode is absent.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":0,"action":3},"expected":0},
+    {"id":"prepare","rule":"Check the assembler and local service on a review branch.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0,"transfer":0,"action":1},"expected":1},
+    {"id":"main-prepare","rule":"Prepare without starting a VM on main.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":0,"action":1},"expected":1},
+    {"id":"main-boot","rule":"Start the guest only on main after explicit selection.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":0,"action":2},"expected":2},
+    {"id":"branch","rule":"Refuse boot on a review branch.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0,"transfer":0,"action":2},"expected":3},
+    {"id":"tag","rule":"Reject a tag.","inputs":{"event":0,"ref":2,"cpu":0,"mode":0,"transfer":0,"action":2},"expected":3},
+    {"id":"ref","rule":"Reject an unresolved pull request ref.","inputs":{"event":0,"ref":3,"cpu":0,"mode":0,"transfer":0,"action":1},"expected":3},
+    {"id":"push","rule":"Never start a guest on push.","inputs":{"event":1,"ref":0,"cpu":0,"mode":0,"transfer":0,"action":2},"expected":0},
+    {"id":"pr","rule":"Never build the layout on a pull request event.","inputs":{"event":2,"ref":1,"cpu":0,"mode":0,"transfer":0,"action":1},"expected":0},
+    {"id":"both","rule":"Keep the Mac transfer jobs separate.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":1,"action":2},"expected":3},
+    {"id":"unknown","rule":"Require an explicit skip for other host tests.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"transfer":2,"action":1},"expected":3},
+    {"id":"arm","rule":"Do not prepare x86 media for ARM64.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0,"transfer":0,"action":1},"expected":3},
+    {"id":"arm-main","rule":"Do not boot x86 media on the ARM64 route.","inputs":{"event":0,"ref":0,"cpu":1,"mode":0,"transfer":0,"action":2},"expected":3},
+    {"id":"device","rule":"Keep the ARM host preflight isolated.","inputs":{"event":0,"ref":0,"cpu":1,"mode":8,"transfer":0,"action":2},"expected":0},
+    {"id":"upgrade","rule":"Refuse the upgrade selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":1,"transfer":0,"action":2},"expected":3},
+    {"id":"apps","rule":"Refuse the app selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":2,"transfer":0,"action":2},"expected":3},
+    {"id":"tcg","rule":"Refuse the emulated ARM selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":3,"transfer":0,"action":2},"expected":3},
+    {"id":"kvm","rule":"Refuse the KVM selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":4,"transfer":0,"action":2},"expected":3},
+    {"id":"pressure","rule":"Refuse the memory pressure selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":5,"transfer":0,"action":2},"expected":3},
+    {"id":"desktop","rule":"Refuse the accelerated desktop selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":6,"transfer":0,"action":2},"expected":3},
+    {"id":"nested","rule":"Refuse the nested selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":7,"transfer":0,"action":2},"expected":3},
+    {"id":"device-amd","rule":"Refuse the device-only selection for an amd64 DVD test.","inputs":{"event":0,"ref":0,"cpu":0,"mode":8,"transfer":0,"action":2},"expected":3}
+  ]
+}
