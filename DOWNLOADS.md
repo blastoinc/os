@@ -242,6 +242,25 @@ For example, look up `vmw_pvscsi` and `nvme` before choosing the disk controller
 
 An unreadable or inconsistent indexed file stops the command. The report includes the ISO digest, kernel version and installed package names starting with `firmware-`. Device tests are a separate step. An empty firmware package list does not establish which firmware files a device needs or whether they are available.
 
+### Check the drivers copied to disk
+
+The live ISO and the installed system start with different files. To check the copy of Debian’s `/boot/initrd.img` that the installer uses, install `zstd` on the build host and add `--installed` to the inventory command. For example, run this command for Desktop on Apple silicon.
+
+```sh
+python3 -I tests/kernel_inventory.py arm64 desktop --installed
+```
+
+Read `installed_boot.drivers` for the 18 selected names. Keep the ISO and initramfs digests with your test record.
+
+| Value | Meaning for startup from disk |
+| --- | --- |
+| `included` | The module and its listed dependencies match the installed files, CPU and kernel. |
+| `built-in` | Both indexes identify a driver compiled into the kernel. |
+| `omitted` | The installed kernel has the module, but the boot archive omits it. |
+| `absent` | Neither installation index lists the driver. |
+
+The check reads the current Debian 13 layout of a plain archive followed by a Zstandard archive. It stops on an inconsistent index, a changed driver or an unsupported archive layout. It never loads a module. The [four preview reports](RESULTS.md#storage-drivers-for-the-installed-system) cover the files available before the first update. Confirm the controller, actual driver binding and installed boot on the target machine.
+
 ## Storage controller tests
 
 After building the two [Core ISOs](BUILD.md#live-iso), run the following checks as an ordinary user on the Linux build machine. The fixture creator uses `mkfs.ext4` on new regular files. The host checks require `blkid` from util-linux.
