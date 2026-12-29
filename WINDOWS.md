@@ -56,11 +56,13 @@ The [space warning](evidence/windows/shrink.png), [reservation review](evidence/
 
 Use one fixed GPT test disk. The supported layout needs an EFI system partition and Microsoft Reserved partition before C: and allows up to two recovery partitions. Extra data partitions, multiple Windows installations, 4K logical sectors and legacy BIOS need separate qualification.
 
+The live installer compares the NTFS length with the Windows partition and checks the backup boot sector at the end of that partition. If the two records disagree or the size is wrong, stop. Start Windows through its original firmware entry and check the resize and your backup. Never edit the boot sectors or force a smaller partition to pass this test.
+
 In the disposable VM, run `blasto-guest` first. On the dedicated dual-boot ISO, `[windows]` means the VM check saw partitions and suggests comparing the preview with the Windows wizard. It cannot tell which partitions belong to Windows or whether the reservation is valid. If the disk appears empty, stop and check which virtual disk is attached. Never create another disk or delete partitions to pass this check.
 
 1. In Desktop, open **Install alongside Windows**. In Core, run `blasto-install --preview` to inspect the plan and `blasto-install` to start. No network is required for base installation. Check the disk, start, size and partition names against the reservation. A Linux name such as `/dev/vda5` is an example.
 2. Skip the optional apps for offline setup. Set a password for the local administrator. Automatic login is unavailable in this mode.
-3. Enter the displayed `INSTALL` phrase, a space, then the four groups from the Windows wizard. Cancel before submitting to leave the disk and firmware unchanged. The installer checks both copies of GPT, the Windows EFI path, the boot order, the processor and the code again. It reads every byte of both new partitions before formatting either. This can take several minutes. [Progress](RESULTS.md#progress-before-the-first-disk-write) is shown separately for the Blasto boot and system partitions. A completed scan still leaves formatting, installation and startup checks to run.
+3. Enter the displayed `INSTALL` phrase, a space, then the four groups from the Windows wizard. Cancel before submitting to leave the disk and firmware unchanged. The installer checks both GPT copies, both NTFS boot sectors, the Windows EFI path, the boot order, the processor and the code again. It reads every byte of both new partitions before formatting either. This can take several minutes. [Progress](RESULTS.md#progress-before-the-first-disk-write) is shown separately for the Blasto boot and system partitions. A completed scan still leaves formatting, installation and startup checks to run.
 4. Wait for a [checkpoint ID and successful boot registration](evidence/windows/dual-complete.png). Eject the ISO and restart. The menu starts **Windows Boot Manager** after ten seconds. Choose **Blasto OS** to sign in with the new password. The original Windows firmware option remains available.
 
 ![Unsigned warning and partition review in the amd64 QEMU Desktop guest](evidence/windows/dual-review.png)
@@ -112,6 +114,8 @@ scripts/cache-boot --windows-test
 scripts/iso amd64 core --windows
 tests/windows-vm amd64 core
 tests/windows-vm amd64 core --interrupt
+tests/windows-vm amd64 core --ntfs-error stale
+tests/windows-vm amd64 core --ntfs-error missing
 
 # For the graphical interruption test, build the matching Desktop guest first.
 scripts/iso amd64 desktop --windows
@@ -119,6 +123,8 @@ tests/windows-vm amd64 desktop --interrupt
 ```
 
 The ISO is written under `out/dual-core-amd64/`. The test generates its own sparse 256 GiB disk, NTFS volume, recovery marker, firmware variables and a Windows-path **stand-in** from Debian’s GNU EFI package. No real Windows software is present. The test starts without networking, checks the write map after each boot and discards the VM. The test program stays on the synthetic disk and never enters the ISO.
+
+Each `--ntfs-error` run starts from a fresh test disk. `stale` makes both NTFS records describe a volume 34 GiB too large. `missing` clears the backup. Both the preview and the terminal installer must stop for the correct reason. The test checks guest write counters, the empty overlay, the backing image digest and the original Windows firmware entry. It does not interrupt a real Windows resize.
 
 ### Interrupt setup on a virtual disk
 
@@ -137,6 +143,8 @@ Before claiming Windows support, record an actual Windows installation, both boo
 ## Handoff format
 
 The protective MBR must have one inactive type `0xEE` entry starting at sector 1. Windows can write `0xFFFFFFFF` in the sector count even on small disks. The live installer accepts this value or the exact count after sector zero. It rejects other counts and extra entries. Both GPT copies must still agree and pass their checksums. Only the GPT records and measured device size define the partition boundaries.
+
+The supported NTFS layout has 512-byte logical sectors and reserves its final sector for a copy of the first. The live installer checks the complete 64-bit sector count at offset 40 against the GPT length minus one sector. It reads the backup at the GPT boundary and requires identical bytes. The Linux confirmation covers the verified records, so a matching pair that changes also invalidates the preview. This check does not replace a Windows filesystem health check.
 
 The type GUIDs are `d8225ec9-1512-4826-9104-05a9376faf34` for Blasto boot files and `622e59a7-8331-4eea-97a4-c3cdb76e9bf5` for the system. Both must be new, adjacent and aligned to 1 MiB. The code covers the disk and **every** partition, sorted by byte offset. Windows and Linux exchange no file on C:.
 

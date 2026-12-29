@@ -49,8 +49,13 @@ def table(fd, guid, capacity, parts, *, windows_span=False):
 def boot_record(fd, parts):
     ntfs = bytearray(SECTOR)
     ntfs[3:13] = b"NTFS    \x00\x02"
+    start, size = parts[2][2:]
+    ntfs[13] = 8
+    struct.pack_into("<Q", ntfs, 40, size // SECTOR - 1)
     ntfs[510:] = b"\x55\xaa"
-    os.pwrite(fd, ntfs, parts[2][2])
+    for offset in (start, start + size - SECTOR):
+        if os.pwrite(fd, ntfs, offset) != SECTOR:
+            raise OSError("Incomplete test boot record")
 
 
 def command(*args):
@@ -148,7 +153,26 @@ def preserve_partial(folder):
     return frozen
 
 
-def build(arch, folder, share):
+def corrupt_ntfs(fd, start, size, fault):
+    """Simulate an incomplete resize inside a fresh, sparse planner fixture."""
+    end = start + size - SECTOR
+    first = os.pread(fd, SECTOR, start)
+    if (fault not in ("stale", "missing") or start < 0 or size < 2 * SECTOR
+            or len(first) != SECTOR or first[3:11] != b"NTFS    "
+            or first != os.pread(fd, SECTOR, end)
+            or struct.unpack_from("<Q", first, 40)[0] != size // SECTOR - 1):
+        raise ValueError("Expected two intact NTFS records in the test fixture")
+    if fault == "stale":
+        data = struct.pack("<Q", (size + 34 * GIB) // SECTOR - 1)
+        writes = [(start + 40, data), (end + 40, data)]
+    else:
+        writes = [(end, bytes(SECTOR))]
+    for offset, data in writes:
+        if os.pwrite(fd, data, offset) != len(data):
+            raise OSError("Incomplete NTFS test fault")
+
+
+def build(arch, folder, share, *, ntfs_error=None):
     from windows_fixture import build as planner
     guid, capacity, parts, code = fields(arch, planner(), folder)
     with TemporaryDirectory(dir=folder) as temp:
@@ -162,11 +186,13 @@ def build(arch, folder, share):
         command("mkntfs", "-F", "-Q", "-s", "512", "-p", str(start // SECTOR), "-S", "63", "-H", "255",
                 "-L", "TEST_WINDOWS", ntfs)
         base = work / "disk.raw"
-        with base.open("xb") as stream:
+        with base.open("x+b") as stream:
             stream.truncate(capacity)
             table(stream.fileno(), guid, capacity, parts, windows_span=True)
             copy(efi, stream.fileno(), parts[0][2])
             copy(ntfs, stream.fileno(), start)
+            if ntfs_error:
+                corrupt_ntfs(stream.fileno(), start, size, ntfs_error)
             os.pwrite(stream.fileno(), b"RECOVERY_CANARY", parts[3][2])
         command("qemu-img", "convert", "-f", "raw", "-O", "qcow2", base, folder / "base.qcow2")
     firmware(arch, folder, parts[0], share)

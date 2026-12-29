@@ -1,5 +1,5 @@
 """Read and cross-check both GPT copies before trusting the Windows reservation."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import os
 import struct
@@ -129,7 +129,19 @@ def inspect(fd, size, arch):
             and boot.start % MIB == 0 and boot.size == 128 * MIB and boot.end == root.start
             and layout.capacity in (16 * GIB, 32 * GIB, 64 * GIB, 128 * GIB),
             "Unexpected Windows or Blasto partition geometry.")
+    # A consistent GPT does not prove that Windows shrank the filesystem.
+    # Locate both records using only the previously checked partition bounds.
+    require(data.size >= 2 * SECTOR, "No room for both Windows boot records.")
     ntfs = read(fd, data.start, SECTOR)
     require(ntfs[3:11] == b"NTFS    " and ntfs[510:] == b"\x55\xaa" and ntfs[11:13] == b"\x00\x02",
             "No unencrypted 512-byte NTFS Windows partition. Stop here.")
-    return layout
+    # The supported NTFS layout reserves the last logical sector for the
+    # backup. Never use a length taken from NTFS to address the device.
+    sectors, = struct.unpack_from("<Q", ntfs, 40)
+    require(sectors == data.size // SECTOR - 1,
+            "The NTFS length disagrees with the Windows partition. Stop and check Windows.")
+    require(read(fd, data.end - SECTOR, SECTOR) == ntfs,
+            "The Windows backup boot sector is missing or different. Stop and check Windows.")
+    # A matching pair can also change between preview and commit. Bind the
+    # verified bytes to Linux confirmation without changing the Windows code.
+    return replace(layout, fingerprint=hashlib.sha256(layout.fingerprint + ntfs).digest())

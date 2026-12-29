@@ -31,7 +31,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("profile", choices=("core", "desktop"))
-    parser.add_argument("--interrupt", action="store_true", help="Test an occupied reservation, a power cut during copy and retry")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--interrupt", action="store_true",
+                      help="Test an occupied reservation, a power cut during copy and retry")
+    mode.add_argument("--ntfs-error", choices=("stale", "missing"),
+                      help="Reject an oversized NTFS length or a missing backup on a fresh test disk")
     parser.add_argument("--timeout", type=int, default=3600, help="Seconds per guest boot")
     args = parser.parse_args()
     if os.geteuid() == 0 or args.timeout <= 0:
@@ -45,13 +49,18 @@ def main():
         folder = Path(tmp).resolve()
         if "," in str(folder):
             parser.error("Use a temporary path without commas.")
-        code, low, high = windows_image.build(arch, folder, VM["SHARE"])
+        fault = {"ntfs_error": args.ntfs_error} if args.ntfs_error else {}
+        code, low, high = windows_image.build(arch, folder, VM["SHARE"], **fault)
         entry = edk2.Edk2VarStore(str(folder / "vars.fd")).get_varlist()["Boot0021"].data
         secret = secrets.token_hex(16).encode("ascii")
         key = None
         phases = ("setup", "windows", "installed", "recover", "restored", "windows")
         protected = {}
-        if args.interrupt:
+        if args.ntfs_error:
+            phases = (args.ntfs_error,)
+            base = folder / "base.qcow2"
+            protected[base] = windows_power.digest(base)
+        elif args.interrupt:
             phases = windows_power.PHASES
             base = folder / "base.qcow2"
             protected[base] = windows_power.digest(base)
@@ -60,19 +69,22 @@ def main():
             if phase == "interrupt":
                 (folder / "clean.qcow2").replace(folder / "test.qcow2")
             key = exercise(arch, profile, folder, phase, secret, code, key, args.timeout)
-            audit(folder, low, high, pristine=args.interrupt and phase != "interrupt")
+            pristine = bool(args.ntfs_error) or (args.interrupt and phase != "interrupt")
+            audit(folder, low, high, pristine=pristine)
             if phase == "interrupt":
                 partial = windows_image.preserve_partial(folder)
                 protected[partial] = windows_power.digest(partial)
             for path, original in protected.items():
                 if windows_power.digest(path) != original:
                     raise AssertionError("A protected backing disk changed")
-            if boot_order(folder, registered=not args.interrupt) != entry:
+            if boot_order(folder, registered=not (args.interrupt or args.ntfs_error)) != entry:
                 raise AssertionError("Original Windows boot entry was modified.")
             print("Passed", phase, flush=True)
         if image(arch, profile) != digest:
             raise ValueError("Media changed during the test.")
     label = "Safety and interruption" if args.interrupt else "Synthetic dual-boot and Btrfs recovery"
+    if args.ntfs_error:
+        label = "NTFS refusal and unchanged test disk"
     print(label, "passed. Real Windows is untested.")
 
 

@@ -58,6 +58,18 @@ def unchanged(console):
     console.wait(b"BLASTO_TARGET_CLEAN")
 
 
+def ntfs_refusal(console, phase):
+    reason = (b"The NTFS length disagrees with the Windows partition" if phase == "stale"
+              else b"The Windows backup boot sector is missing or different")
+    for args in (b" --preview", b""):
+        console.send(b"blasto-install" + args + b" </dev/null; test $? = 1 && "
+                     b"printf 'BLASTO_%s_STOPPED\\n' NTFS" + FAIL)
+        console.wait(reason)
+        console.wait(b"BLASTO_NTFS_STOPPED")
+        unchanged(console)
+    print("Rejected NTFS", phase, "in preview and setup with zero writes", flush=True)
+
+
 def check_consent(console, password, code):
     console.send(b'report=$(blasto-guest) && grep -qF "[windows] Run blasto-install --preview" <<<"$report" && '
                  b'grep -qF "Windows reservation and host compatibility remain unverified." <<<"$report" && '
@@ -133,10 +145,10 @@ def show_desktop(console, parent, folder, phase, password):
 
 def exercise(arch, profile, folder, phase, password, code, key=None, timeout=3600):
     if (arch not in ("arm64", "amd64") or profile not in ("core", "desktop") or
-            phase not in windows_power.PHASES + ("setup", "recover", "windows", "installed", "restored")):
+            phase not in windows_power.PHASES + ("stale", "missing", "setup", "recover", "windows", "installed", "restored")):
         raise ValueError("Choose a defined phase of the synthetic Windows test")
     parent, channel = socket.socketpair()
-    live = phase in ("setup", "recover", "occupied", "interrupt", "retry")
+    live = phase in ("stale", "missing", "setup", "recover", "occupied", "interrupt", "retry")
     print(arch, phase, flush=True)
     with parent, channel, BytesIO() as private:
         if live:
@@ -174,6 +186,11 @@ def exercise(arch, profile, folder, phase, password, code, key=None, timeout=360
                         console.wait(windows_power.COPY)
                         with VM["monitor"](parent) as execute:
                             windows_power.cut(execute)
+                elif phase in ("stale", "missing"):
+                    ntfs_refusal(console, phase)
+                    if desktop:
+                        VM["desktop_ready"](console, FAIL)
+                        VM["poweroff"](parent, None, proc.stdin)
                 elif phase in ("occupied", "retry"):
                     submit(console, password, code, refuse=True)
                     console.wait(rb"Dual boot refused \(preserve-existing\)")
