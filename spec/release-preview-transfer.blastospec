@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.release.preview-transfer.v1",
+  "revision": 1,
+  "purpose": "Measure transfer integrity for synthetic ZIPs and the link between host CPU and media. Native host extraction is a separate manual check.",
+  "inputs": {
+    "scenario": {"min":0,"max":23,"unit":"transfer-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"transfer-result"},
+  "examples": [
+    {"id":"core","rule":"Verify the console ZIP and detect changed copies after extraction.","inputs":{"scenario":0},"expected":1},
+    {"id":"desktop","rule":"Verify the graphical ZIP and detect changed copies after extraction.","inputs":{"scenario":1},"expected":1},
+    {"id":"cpu","rule":"Refuse a package made for the other CPU.","inputs":{"scenario":2},"expected":0},
+    {"id":"edition","rule":"Reject a different edition with an otherwise valid checksum.","inputs":{"scenario":3},"expected":0},
+    {"id":"zip-checksum","rule":"Refuse the wrong original digest.","inputs":{"scenario":4},"expected":0},
+    {"id":"truncated","rule":"Reject a transfer that lost bytes.","inputs":{"scenario":5},"expected":0},
+    {"id":"unexpected-field","rule":"Reject an unexpected transfer field.","inputs":{"scenario":6},"expected":0},
+    {"id":"missing-guide","rule":"Reject an incomplete archive even when its digest matches.","inputs":{"scenario":7},"expected":0},
+    {"id":"media-changed","rule":"Reject changed media of the same length in the archive.","inputs":{"scenario":8},"expected":0},
+    {"id":"changed-list","rule":"Reject a different checksum list.","inputs":{"scenario":9},"expected":0},
+    {"id":"extra","rule":"Refuse neighboring files.","inputs":{"scenario":10},"expected":0},
+    {"id":"changed-copy","rule":"Detect different media after extraction.","inputs":{"scenario":11},"expected":0},
+    {"id":"missing-summary","rule":"Detect a missing package inventory file after extraction.","inputs":{"scenario":12},"expected":0},
+    {"id":"added-folder","rule":"Detect a new folder after extraction.","inputs":{"scenario":13},"expected":0},
+    {"id":"linked-notice","rule":"Refuse an extracted symbolic link.","inputs":{"scenario":14},"expected":0},
+    {"id":"missed-change","rule":"Fail if the host reports a match for changed data.","inputs":{"scenario":15},"expected":0},
+    {"id":"silicon","rule":"Select ARM64 on an ARM64 Mac.","inputs":{"scenario":16},"expected":1},
+    {"id":"intel","rule":"Select amd64 on an Intel Mac.","inputs":{"scenario":17},"expected":1},
+    {"id":"windows","rule":"Select amd64 on x86-64 Windows.","inputs":{"scenario":18},"expected":1},
+    {"id":"arm-windows","rule":"Refuse an ARM Windows machine for the x86-64 test.","inputs":{"scenario":19},"expected":0},
+    {"id":"translated","rule":"Reject an emulated Intel process on Apple silicon.","inputs":{"scenario":20},"expected":0},
+    {"id":"wrong-mac","rule":"Reject an Intel Mac for the ARM64 test.","inputs":{"scenario":21},"expected":0},
+    {"id":"windows-modules","rule":"Start both Windows tools without the caller's module search path and preserve the parent environment.","inputs":{"scenario":22},"expected":1},
+    {"id":"host-digest","rule":"Reject malformed output from a host checksum command even during a test of changed data.","inputs":{"scenario":23},"expected":0}
+  ]
+}

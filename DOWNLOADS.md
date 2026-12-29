@@ -82,6 +82,20 @@ The HTML contains the standard filenames, byte counts, hashes, artwork and compa
 
 Web Crypto needs the entire file in memory. The tool accepts ZIPs and expanded kits up to 1 GiB each and checks one file at a time. If the browser lacks Web Crypto, runs short of memory or cannot open local HTML, use the terminal commands in [the transfer steps](#move-one-file-to-a-mac-or-windows-pc) and compare both files with your original record.
 
+## Test Mac and Windows ZIP handling
+
+To check the transfer path after changing the ZIP writer, open the [Test Blasto OS workflow](.github/workflows/ci.yml). Choose a reviewed branch, `amd64`, `simulate` and `verify` under `preview_hosts`. The default is `skip`. Use a review branch to avoid the guest tests that run on `main`.
+
+The [transfer test](tests/preview_transfer.py) uses the standard [Linux ZIP writer](release/portable.py) to package four small samples. Each contains 13 files, including a nonbootable marker in place of the ISO. No real installer or guest data crosses jobs.
+
+| Host | Files checked | Native tools |
+| --- | --- | --- |
+| Apple silicon macOS | ARM64 Core and Desktop | `ditto`, `shasum` |
+| Intel macOS | amd64 Core and Desktop | `ditto`, `shasum` |
+| x86-64 Windows Server | amd64 Core and Desktop | `Expand-Archive`, `Get-FileHash` |
+
+Each host checks the ZIP digest, extracts into a temporary path with spaces, compares the directory tree and contents, and checks the media digest. The host must detect a changed media file and a shortened ZIP. These checks test the file transfer tools only. Still verify the actual ZIP and ISO from your own build and record [VM installation and recovery](docs/VM-TRIALS.md) on the intended product.
+
 ## Make a private VM test folder
 
 Use a [Linux build host](BUILD.md#host-prerequisites), a fresh standard build and a private transfer method. Pick one guest CPU. This example prepares an Apple silicon Desktop test. Use `amd64` for Intel Macs and x86-64 Windows PCs or `core` for a console guest.

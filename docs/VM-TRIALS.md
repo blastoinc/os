@@ -28,6 +28,8 @@ On the Linux build host you can [rehearse cancellation, two sign-ins and rollbac
 - Keep host security settings intact. If the VM requires signed media, record a blocker for this unsigned test. Do not change host firmware, alter disk identifiers or attach a real drive.
 - Install from the ISO. Leave optional vendor integration tools out of the first run. Try them separately and record the version and any changes.
 
+A [native ZIP transfer check](../DOWNLOADS.md#test-mac-and-windows-zip-handling) uses small samples only. Keep the table above for installations using the full, independently verified preview.
+
 ## Test each installation
 
 1. **Live session.** Verify the expected CPU and UEFI boot. Run `blasto-guest` and `blasto-install --preview`. Compare the guest’s controller, model, disk size and layout with the VM settings. [Stop on an unrecognized target or any mismatch](../INSTALL.md#inspect-a-vm-before-setup).

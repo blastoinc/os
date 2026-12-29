@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "operation": "os.build.preview-hosts.v1",
+  "revision": 1,
+  "purpose": "Count the native host checks selected by the test workflow. Only an explicit transfer request can select them.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"transfer-event"},
+    "ref": {"min":0,"max":3,"unit":"transfer-ref"},
+    "cpu": {"min":0,"max":1,"unit":"transfer-cpu"},
+    "mode": {"min":0,"max":8,"unit":"transfer-mode"},
+    "selection": {"min":0,"max":2,"unit":"transfer-selection"}
+  },
+  "output": {"min":0,"max":3,"unit":"transfer-hosts"},
+  "examples": [
+    {"id":"main","rule":"Select the three transfer jobs when manually requested on main.","inputs":{"event":0,"ref":0,"cpu":0,"mode":0,"selection":1},"expected":3},
+    {"id":"review","rule":"Exercise transfers on an explicitly selected review branch.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0,"selection":1},"expected":3},
+    {"id":"default","rule":"Keep transfers off by default.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0,"selection":0},"expected":0},
+    {"id":"omitted","rule":"Keep transfers off with a missing input.","inputs":{"event":0,"ref":1,"cpu":0,"mode":0,"selection":2},"expected":0},
+    {"id":"tag","rule":"Ignore tag runs.","inputs":{"event":0,"ref":2,"cpu":0,"mode":0,"selection":1},"expected":0},
+    {"id":"pull-ref","rule":"Ignore a pull request ref.","inputs":{"event":0,"ref":3,"cpu":0,"mode":0,"selection":1},"expected":0},
+    {"id":"push","rule":"Do not run transfers on a push.","inputs":{"event":1,"ref":1,"cpu":0,"mode":0,"selection":1},"expected":0},
+    {"id":"pr","rule":"Do not run transfers on a pull request.","inputs":{"event":2,"ref":1,"cpu":0,"mode":0,"selection":1},"expected":0},
+    {"id":"native","rule":"Keep the native ARM64 workflow separate.","inputs":{"event":0,"ref":1,"cpu":1,"mode":0,"selection":1},"expected":0},
+    {"id":"upgrade","rule":"Do not add transfer work to upgrade.","inputs":{"event":0,"ref":0,"cpu":0,"mode":1,"selection":1},"expected":0},
+    {"id":"apps","rule":"Do not add transfer work to apps.","inputs":{"event":0,"ref":0,"cpu":0,"mode":2,"selection":1},"expected":0},
+    {"id":"tcg","rule":"Do not add transfer work to tcg.","inputs":{"event":0,"ref":0,"cpu":0,"mode":3,"selection":1},"expected":0},
+    {"id":"kvm","rule":"Do not add transfer work to kvm.","inputs":{"event":0,"ref":0,"cpu":0,"mode":4,"selection":1},"expected":0},
+    {"id":"pressure-kvm","rule":"Do not add transfer work to pressure-kvm.","inputs":{"event":0,"ref":0,"cpu":0,"mode":5,"selection":1},"expected":0},
+    {"id":"desktop-kvm","rule":"Do not add transfer work to desktop-kvm.","inputs":{"event":0,"ref":0,"cpu":0,"mode":6,"selection":1},"expected":0},
+    {"id":"nested-kvm","rule":"Do not add transfer work to nested-kvm.","inputs":{"event":0,"ref":0,"cpu":0,"mode":7,"selection":1},"expected":0},
+    {"id":"kvm-hosts","rule":"Do not add transfer work to kvm-hosts.","inputs":{"event":0,"ref":0,"cpu":0,"mode":8,"selection":1},"expected":0},
+    {"id":"devices","rule":"Keep the ARM64 device checks independent.","inputs":{"event":0,"ref":0,"cpu":1,"mode":8,"selection":1},"expected":0}
+  ]
+}
