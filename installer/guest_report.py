@@ -19,9 +19,10 @@ DISPLAY = {"virtio_gpu", "vmwgfx", "hyperv_drm", "bochs-drm", "qxl", "simple-fra
 LIVE_DRIVERS = {
     "drm": {"pci": {"amdgpu", "i915", "nouveau", "xe"}},
     "net": {
-        "pci": {"ath10k_pci", "ath11k_pci", "brcmfmac", "igb", "igc", "iwlwifi", "mt7921e"},
+        "pci": {"ath10k_pci", "ath11k_pci", "ath12k_pci", "brcmfmac", "igb", "igc", "iwlwifi",
+                "mt7921e", "mt7925e", "rtw_8822be", "rtw89_8852ae", "rtw89_8852be", "rtw89_8852ce"},
         "sdio": {"brcmfmac"},
-        "usb": {"brcmfmac", "r8152"},
+        "usb": {"ath9k_htc", "brcmfmac", "mt7921u", "r8152"},
     },
 }
 

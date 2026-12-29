@@ -338,9 +338,12 @@ RUNNERS = {
     "install-pvscsi": ("os.install.pvscsi.v1", {
         "scenario": span("guest-pvscsi-case", 41),
     }, span("guest-pvscsi-result", 12), lambda run, v: run("guest-pvscsi", v["scenario"])),
+    "install-radio-bindings": ("os.install.radio-bindings.v1", {
+        "radio": span("radio-tree", 14), "variant": span("binding-variant", 2),
+    }, span("radio-label", 13), lambda run, v: run("radio-bindings", v["radio"], v["variant"])),
     "install-physical-drivers": ("os.install.physical-drivers.v1", {
-        "scenario": span("physical-tree", 43),
-    }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
+        "scenario": span("physical-tree", 55),
+    }, span("bound-drivers", 24), lambda run, v: run("physical-drivers", v["scenario"])),
     "install-guest-display": ("os.install.guest-display.v1", {
         "scenario": span("display-tree", 23),
     }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
@@ -888,6 +891,9 @@ def measure(path, target, *, launches=None):
         if tool == "guest-pvscsi":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_pvscsi_fixture.measure(target, policy, *args)
+        if tool == "radio-bindings":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_physical_fixture.measure(target, policy, None, radio=args)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)
