@@ -74,6 +74,7 @@ import desktop_session_fixture
 import ethernet_fixture
 import branding
 import exports
+import vhdx_fixture
 import export_boot_fixture
 import export_identity_fixture
 import media_fixture
@@ -723,6 +724,14 @@ RUNNERS = {
     "release-signing": ("os.release.signing.v1", {
         "scenario": span("signing-case", 27),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
+    "windows-vhdx": ("os.vm.windows-vhdx.v1", {
+        "scenario": span("windows-vhdx-case", 29),
+    }, span("windows-vhdx-result", 1), lambda run, v: run("windows-vhdx", v["scenario"])),
+    "vhdx-dispatch": ("os.build.vhdx-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
+    }, span("vhdx-dispatch-result", 1), lambda run, v: run(
+        "vhdx-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
@@ -1058,6 +1067,10 @@ def measure(path, target, *, launches=None):
             return download_fixture.measure(target, run, *args)
         if tool == "linux-signing":
             return signing_fixture.measure(target, *args)
+        if tool == "windows-vhdx":
+            return vhdx_fixture.measure(*args)
+        if tool == "vhdx-dispatch":
+            return vhdx_fixture.route(*args)
         if tool == "windows-signing":
             return windows_signing_fixture.measure(target, *args)
         if tool == "rust-notices":

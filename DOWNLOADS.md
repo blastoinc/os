@@ -147,6 +147,22 @@ scripts/export-vm out/desktop-amd64/desktop.qcow2 amd64 desktop qcow2
 
 The exporter checks virtual sizes and compares every guest-visible sector with `qemu-img compare`. Local checksums identify those files only. On December 25, 2026 the conversion tests passed on patterned disks and on offline Debian kernel-test guests with 8 GiB virtual disks. The amd64 source matched all four formats and the arm64 source matched QCOW2. Source digests remained unchanged. The BlastoSpec tests also exercise the VM launcher lock and inject a changed sector before comparison to verify that a mismatch blocks publication. These guests contain per-VM state and must stay private.
 
+### Check a VHDX on Windows
+
+Use this step on a detached copy before trying Hyper-V. Keep the original private and shut the VM down. From the Linux builder, record both the SHA-256 and the **virtual bytes** printed by `scripts/export-vm`. The smaller file size on disk is a different number. Get these values directly from the trusted builder.
+
+Copy the exported file to an uncompressed local drive without links or junctions. Keep its original x86-64 Core or Desktop name. From the same reviewed source checkout on the Windows PC, open 64-bit Windows PowerShell. Supply the full path and the builder's values.
+
+```powershell
+$hash = Read-Host 'SHA-256 from the builder'
+$size = Read-Host 'Virtual bytes from the builder'
+.\scripts\check-vhdx.ps1 -Path 'C:\VMs\blasto-desktop-amd64.vhdx' -Sha256 $hash -VirtualBytes $size
+```
+
+The [script](scripts/check-vhdx.ps1) uses [Windows virtual disk information](https://learn.microsoft.com/windows/win32/api/virtdisk/nf-virtdisk-getvirtualdiskinformation) to check for a detached dynamic VHDX with 2 MiB blocks and 512-byte logical sectors. It requests read-only information without opening parent disks, attaching the file or changing a partition. Stop on a mismatch. Keep Windows security settings intact.
+
+A match checks the transfer and the reported disk geometry. It cannot establish the source of the file, the actual guest architecture or a successful Generation 2 boot. Record a real [Hyper-V trial](docs/VM-TRIALS.md) separately.
+
 ### Boot the converted disks in QEMU
 
 On the [Linux build host](BUILD.md#host-prerequisites), build the native tools and the matching [standard ISOs](INSTALL.md). Leave each ISO and its checksum together. Desktop also needs the matching Core ISO. Run the [offline conversion trial](tests/export_boot.py) as a regular user. Reserve space under `out/` for a temporary installation, one conversion and its writes.
