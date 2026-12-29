@@ -9,6 +9,7 @@ import tempfile
 from bootmenu import HOOKS, publish
 from checkpoints import (HOME_INPUT, HOME_MOUNT, HOME_UNIT, KERNEL, Store, SUBVOLUMES, UUID,
                          boot_files, crypttab, require, run)
+import debian_efi
 from efi_file import publish as publish_loader
 import owner
 import home_setup
@@ -145,7 +146,7 @@ def build_loader(output, uuid, arch, *, windows_fat=None):
     require(output.stat().st_size > 0, "Missing EFI fallback loader")
 
 
-def finish(view, top, work, efi, uuid, kernel, arch, progress, *, windows_fat=None):
+def finish(view, top, work, efi, uuid, kernel, arch, progress, *, windows_fat=None, pair=None):
     """Keep the fallback path absent until the initial checkpoint is durable."""
     require(KERNEL.fullmatch(kernel) and UUID.fullmatch(uuid) and arch in EFI, "Unexpected boot parameters")
     view.check()
@@ -153,8 +154,13 @@ def finish(view, top, work, efi, uuid, kernel, arch, progress, *, windows_fat=No
     root = top / "@root"
     publish(root, uuid, arch, "setup", kernel, kernel)
     # Build in the live system. The new FAT partition stays unmounted.
-    source = work / EFI[arch][1]
-    build_loader(source, uuid, arch, windows_fat=windows_fat)
+    if pair is None:
+        source = work / EFI[arch][1]
+        build_loader(source, uuid, arch, windows_fat=windows_fat)
+        sources = [source]
+    else:
+        require(windows_fat is None, "The EFI test requires a blank target.")
+        sources = pair.stage(work, uuid, arch)
     view.check()
     progress("Creating the first read-only checkpoint")
     store = Store(top)
@@ -173,8 +179,9 @@ def finish(view, top, work, efi, uuid, kernel, arch, progress, *, windows_fat=No
     with mounted(efi, work / "efi", "nodev,nosuid,noexec,umask=0077") as esp:
         destination = esp / ("EFI/BOOT" if windows_fat is None else "EFI/Blasto")
         destination.mkdir(parents=True)
-        view.check()
-        publish_loader(source, destination / (source.name if windows_fat is None else "chooser.efi"))
+        for source in sources:
+            view.check()
+            publish_loader(source, destination / (source.name if windows_fat is None else "chooser.efi"))
         run("sync", "-f", esp)
     view.check()
     return key
@@ -198,6 +205,7 @@ def preflight():
 
 def install(confirmation, progress, actions, trial, account, docker=False, secure=None, *, development=False):
     kernel, arch = preflight()
+    pair = debian_efi.prepare(arch)
     disk = detect()
     require(confirmation == disk.confirmation, "The disk selection changed.")
     with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress,
@@ -208,7 +216,7 @@ def install(confirmation, progress, actions, trial, account, docker=False, secur
             home_setup.preflight()
         progress("Checking every block of the virtual disk")
         with verified_disk(disk, confirmation, progress) as view:
-            return initialize(view, kernel, arch, progress, plan, account, secure)
+            return initialize(view, kernel, arch, progress, plan, account, secure, pair=pair)
 
 
 def partition_table(secure):
@@ -220,7 +228,7 @@ def partition_table(secure):
     return header + "type=L, name=BLASTO-SYSTEM\n"
 
 
-def initialize(view, kernel, arch, progress, plan, account, secure=None):
+def initialize(view, kernel, arch, progress, plan, account, secure=None, *, pair=None):
     progress("Creating the EFI partition and Btrfs filesystem")
     table = partition_table(secure)
     view.check()
@@ -233,11 +241,12 @@ def initialize(view, kernel, arch, progress, plan, account, secure=None):
     for part in (efi, system):
         require(part.is_block_device() and run("lsblk", "-ndo", "PKNAME", part) == view.path.name,
                 "Missing or unexpected virtual partition")
-    return populate(view, efi, system, kernel, arch, progress, plan, account, secure=secure)
+    return populate(view, efi, system, kernel, arch, progress, plan, account, secure=secure, pair=pair)
 
 
-def populate(view, efi, system, kernel, arch, progress, plan, account, *, windows=None, secure=None):
+def populate(view, efi, system, kernel, arch, progress, plan, account, *, windows=None, secure=None, pair=None):
     """Populate a verified target. Only fresh disks can have a separate encrypted home."""
+    require(windows is None or pair is None, "Never mix a Windows installation and the EFI test.")
     require(windows is None or secure is None, "Encrypted home requires a blank virtual disk.")
     view.check()
     run("mkfs.fat", "-F", "32", "-n", "BLASTO_EFI", efi)
@@ -281,4 +290,4 @@ def populate(view, efi, system, kernel, arch, progress, plan, account, *, window
                 run("install", "-D", "-m", "755" if os.access(PAYLOAD / name, os.X_OK) else "644",
                     PAYLOAD / name, top / "@root" / name)
             return finish(view, top, Path(work), efi, uuid, kernel, arch, progress,
-                          windows_fat=windows.fat if windows else None)
+                          windows_fat=windows.fat if windows else None, pair=pair)

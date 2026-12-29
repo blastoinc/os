@@ -8,7 +8,7 @@ root=${2:?destination missing}
 [[ $root == out/live.*/early && -d $root && ! -L $root && $(realpath "$root") == "$PWD"/out/live.*/early ]]
 [[ ${3:?profile} == core || $3 == desktop ]]
 mkdir -p "$root"/install/{usr/lib/blasto-live,usr/lib/blasto,usr/bin,etc/sudoers.d}
-install -m644 installer/{guest_report,owner,binding,target,install,client,rollback,products,delivery,engine_setup,home_setup,home_choice,efi,efi_file}.py apps/{stack,product_feed,stack_gate}.py recovery/{checkpoints,bootmenu}.py "$root/install/usr/lib/blasto-live/"
+install -m644 installer/{guest_report,owner,binding,target,install,client,rollback,products,delivery,engine_setup,home_setup,home_choice,efi,efi_file,debian_efi}.py apps/{stack,product_feed,stack_gate}.py recovery/{checkpoints,bootmenu}.py "$root/install/usr/lib/blasto-live/"
 install -m755 installer/action "$root/install/usr/lib/blasto-live/"
 mode=${4:-blank}
 [[ $mode == blank || $mode == windows ]]

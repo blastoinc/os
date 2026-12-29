@@ -86,7 +86,7 @@ def native(cpu, case):
     return RESULT.index(FW["decision"](cpu, mode, count, pkg, "brcm-pair"))
 
 
-def make_archive(root, package, pkg, name, dest, case):
+def make_archive(root, package, pkg, name, dest, case, link_text):
     # Build the data tar directly so that duplicates and ordering survive packaging.
     (root / "debian-binary").write_bytes(b"2.0\n")
     with tarfile.open(root / "control.tar", "w") as controls:
@@ -98,7 +98,7 @@ def make_archive(root, package, pkg, name, dest, case):
     wanted, other = BASE + name, BASE + dest
     text = {"slash": "/" + other, "wrong-relative": dest, "case": "../" + dest.upper(),
             "dot": ".././" + dest, "extra": "../../" + dest,
-            "local-bad-link": "other.bin"}.get(case, "../" + dest)
+            "local-bad-link": "other.bin"}.get(case, link_text if link_text is not None else "../" + dest)
     with tarfile.open(root / "data.tar", "w") as files:
         def put(path, content=b"sample", *, symlink=None, hardlink=None):
             info = tarfile.TarInfo("./" + path)
@@ -139,13 +139,13 @@ def make_archive(root, package, pkg, name, dest, case):
                    check=True, cwd=root)
 
 
-def exercise(root, cpu, case, name, dest):
-    pkg = PKG if case == "other-package" else BRCM
+def exercise(root, cpu, case, name, dest, *, link_text=None, source=BRCM):
+    pkg = PKG if case in ("other-package", "board-package") else source
     pool = POOL.replace(PKG, pkg)
     if case == "wrong-target":
         dest = "cypress/cyfmac4356-sdio.bin"
     package = root / Path(pool).name
-    make_archive(root, package, pkg, name, dest, case)
+    make_archive(root, package, pkg, name, dest, case, link_text)
     data = record(package.stat().st_size, FW["checksum"](package)).replace(PKG, pkg)
     index = root / "Packages.xz"
     index.write_bytes(lzma.compress(data.encode()))
@@ -205,7 +205,8 @@ def exercise(root, cpu, case, name, dest):
             assert result[1:3] == (pkg, "1")
             return RESULT.index(result[0])
         except ValueError:
-            assert calls == ([] if direct else expected[:2] if case == "source-dup" else expected)
+            short = case in ("source-dup", "board-package")
+            assert calls == ([] if direct else expected[:2] if short else expected)
             assert offline == (direct or case in ("bad-local", "bad-contents", "other-cpu", "symlink"))
             assert folder.exists() == (offline and not direct)
             return RESULT.index("refuse")

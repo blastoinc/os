@@ -21,12 +21,34 @@ For each product, time a first run of both editions. Track hands-on minutes sepa
 
 On the Linux build host you can [rehearse cancellation, two sign-ins and rollback in QEMU](../INSTALL.md#check-cancellation-and-two-sign-ins) before testing the same ISO on a Mac or PC. Keep those results separate from this table.
 
+## Check the host before moving the ISO
+
+From a reviewed source checkout with Python 3.10 or later, run the command for the product you want to try. Use a regular account. The checker does not launch the app, change any settings, list VMs or start a guest.
+
+| Host | Product | Command |
+| --- | --- | --- |
+| Mac | Parallels Desktop | `python3 -IB tests/preview_host.py parallels` |
+| Mac | VMware Fusion | `python3 -IB tests/preview_host.py fusion` |
+| Windows | VMware Workstation | `python -IB tests/preview_host.py workstation` |
+| Windows | Hyper-V | `python -IB tests/preview_host.py hyper-v` |
+
+Use `media=arm64` for Apple silicon and `media=amd64` for Intel Macs and x86-64 Windows. `media=none` means stop and check the host. The Mac check accounts for Rosetta. The Windows check asks for the native system CPU. Windows on ARM remains outside this test matrix.
+
+Read `next` and the line below it. Exit 0 means continue with the manual checks below, 1 means investigate a prerequisite and 2 means check the command. For example, a Mac app in a custom folder can produce `next=app` even when installed. Confirm the path, version and license yourself.
+
+On Macs the [checker](../tests/preview_host.py) looks for an application marker under `/Applications` and checks `kern.hv_support`. On Windows it looks for Workstation under the usual Program Files folders on the system drive and asks Windows about virtualization. A running hypervisor can make that feature test inconclusive. For Hyper-V it checks the local management service and reads the local host with the system PowerShell module. If access is restricted, consult the administrator. Keep security settings intact.
+
+Leave the table unchanged until you have tried an installation. Keep host paths, serial numbers and machine names out of shared reports.
+
 ## Before the first boot
 
 - Use [private VM media](../DOWNLOADS.md#make-a-private-vm-test-folder) for an unsigned test. Check the ZIP and ISO against the original builder’s SHA-256 values. Keep the original ISO for offline recovery.
 - Use a **new disposable VM** with UEFI, two virtual CPUs, 4 GiB RAM and a blank 24 GiB virtual disk with 512-byte logical sectors. Start offline with shared folders and physical disk passthrough off. For ARM64 try NVMe first. The current ARM64 kernel lacks VMware PVSCSI.
+- In a VMware guest with NVMe, compare VM Check and `blasto-install --preview` from the same live boot. Record the outcome of each and whether the kernel attached the NVMe driver. If the model is unconfirmed or either check refuses the disk, stop. Keep serial numbers, machine names and raw device reports out of the record.
 - Keep host security settings intact. If the VM requires signed media, record a blocker for this unsigned test. Do not change host firmware, alter disk identifiers or attach a real drive.
 - Install from the ISO. Leave optional vendor integration tools out of the first run. Try them separately and record the version and any changes.
+
+A [native ZIP transfer check](../DOWNLOADS.md#test-mac-and-windows-zip-handling) uses small samples only. Keep the table above for installations using the full, independently verified preview.
 
 ## Test each installation
 

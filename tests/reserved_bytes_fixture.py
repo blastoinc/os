@@ -6,9 +6,11 @@ import runpy
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
-Detached = runpy.run_path(str(Path(__file__).with_name("windows") / "InspectVhdx.py"))["Detached"]
-MIB = 1 << 20
+adapter = runpy.run_path(str(Path(__file__).with_name("windows") / "InspectVhdx.py"))
+Detached, gpt = adapter["Detached"], adapter["gpt"]
+MIB, GIB = 1 << 20, 1 << 30
 BOUNDARY = 4 << 30  # The first BAT sector bitmap slot with 512-byte sectors.
 
 
@@ -25,7 +27,72 @@ def image(sparse):
         return path.read_bytes()
 
 
+@lru_cache(maxsize=3)
+def boundary_image(shift, block):
+    """Write two boot sectors and one sector just outside the reservation."""
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "shrink.vhdx"
+        boot = Path(folder) / "sector"
+        sector = bytearray(512)
+        sector[3:13] = b"NTFS    \x00\x02"
+        sector[510:] = b"\x55\xaa"
+        boot.write_bytes(sector)
+        subprocess.run(["qemu-img", "create", "-q", "-f", "vhdx", "-o",
+                        f"block_size={block},block_state_zero=on", path, "96G"], check=True)
+        subprocess.run(["qemu-io", "-f", "vhdx",
+                        "-c", f"write -q -s sector {GIB + shift} 512",
+                        "-c", f"write -q -s sector {58 * GIB + shift - 512} 512",
+                        "-c", f"write -q -P 85 {90 * GIB + shift} 512", path], cwd=folder, check=True)
+        return path.read_bytes()
+
+
+def boundary(case):
+    shift = 0 if case in (23, 32) else MIB
+    block = MIB if case == 40 else 2 * MIB
+    file = BytesIO(boundary_image(shift, block))
+    disk = Detached(file)
+    start = 58 * GIB + shift
+    end = start + 32 * GIB
+    placement = "aligned" if case in (23, 31) else "unknown" if case == 39 else "shared"
+    layout = gpt.Layout(UUID(int=1), disk.size, (
+        gpt.Part(3, gpt.DATA, UUID(int=3), GIB + shift + (512 if case == 34 else 0),
+                 57 * GIB - (512 if case == 33 else 0)),
+        gpt.Part(5, gpt.BOOT, UUID(int=5), start + (512 if case == 36 else 0), 128 * MIB),
+        gpt.Part(6, gpt.ROOT, UUID(int=6), start + 128 * MIB + (512 if case == 37 else 0),
+                 32 * GIB - 128 * MIB - (512 if case == 38 else 0)),
+        gpt.Part(4, gpt.RECOVERY, UUID(int=4), 92 * GIB + shift + (512 if case == 35 else 0), GIB),
+    ), "amd64", bytes(32))
+    # Edit only an in-memory copy, using the expected BAT stride of a
+    # standalone image with 512-byte sectors, including bitmap slots.
+    damage = {24: start, 25: start + MIB - 1, 26: end - MIB, 27: end - 1,
+              28: start - 1, 29: start - 512 + 48, 30: start - 512}
+    if case in damage:
+        offset = damage[case]
+        entry = disk.bat + 8 * (offset // block + offset // (4 * GIB))
+        file.seek(entry)
+        value, = struct.unpack("<Q", file.read(8))
+        assert value & (MIB - 1) == 6
+        if case == 30:
+            file.seek(entry)
+            file.write(struct.pack("<Q", 2))
+        else:
+            file.seek((value & -MIB) + offset % block)
+            file.write(b"\x01")
+    before = file.getvalue()
+    try:
+        results = disk.reservations(layout, placement)
+    except ValueError:
+        return 0
+    finally:
+        assert file.getvalue() == before
+    assert results["boot"] == {0: 0, 2: 128 * MIB - shift, 6: shift}
+    assert results["system"] == {0: 0, 2: 32 * GIB - 128 * MIB - shift, 6: shift}
+    return 3 if results["boot"][6] else 2
+
+
 def measure(case):
+    if case >= 22:
+        return boundary(case)
     file = BytesIO(image(case == 0))
     disk = Detached(file)
     entry = disk.bat + 8 * (BOUNDARY // MIB + 1)

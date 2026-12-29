@@ -56,11 +56,26 @@ namespace Blasto.Setup
                 Console.WriteLine(arch);
                 return;
             }
-            if (args.Length != 3 || args[2] != arch || (args[1] != "before" && args[1] != "reserve"))
-                throw new InvalidOperationException("Expected the test disk, stage and native CPU.");
+            if (args.Length == 1 && args[0] == "guest")
+            {
+                if (!RecognizedGuest("Microsoft Corporation", "Virtual Machine") ||
+                    RecognizedGuest("Microsoft Corporation", "Surface Pro") ||
+                    RecognizedGuest(null, "Virtual Machine") ||
+                    RecognizedGuest("Example Computer", "Virtual Machine") ||
+                    RecognizedGuest("VMware, Inc.", "VMware20,1\n"))
+                    throw new InvalidOperationException("Unexpected Windows VM policy result.");
+                Console.WriteLine(ReadGuest() ? "recognized" : "unrecognized");
+                return;
+            }
+            if (args.Length != 4 || args[2] != arch || (args[1] != "before" && args[1] != "reserve") ||
+                (args[3] != "aligned" && args[3] != "shared"))
+                throw new InvalidOperationException("Expected the test disk, stage, native CPU and placement.");
             var provider = new VirtualDisk(Guid.Parse(args[0]), arch);
             provider.CheckLetter();
             Disk before = provider.Read();
+            ulong offset = args[3] == "shared" ? Disk.MiB : 0UL;
+            if (before.Find(Partition.Data).Start != Disk.GiB + offset)
+                throw new InvalidOperationException("Wrong NTFS offset.");
             Reservation plan = before.Plan(32);
             if (args[1] == "before")
             {
@@ -79,12 +94,12 @@ namespace Blasto.Setup
                 Console.WriteLine("Setup refused the full VHDX and kept its original layout.");
                 return;
             }
-            if (!plan.Fits || plan.Start != 58 * Disk.GiB || before.Find(Partition.Data).Size != 57 * Disk.GiB)
+            if (!plan.Fits || plan.Start != 58 * Disk.GiB + offset || before.Find(Partition.Data).Size != 57 * Disk.GiB)
                 throw new InvalidOperationException("Wrong VHDX space.");
             Disk after = plan.Commit(provider, true, plan.Phrase);
             if (!after.Ready || after.Code != provider.Read().Code || after.Parts.Length != 6)
                 throw new InvalidOperationException("VHD readback failed.");
-            using (var file = new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "handoff.txt"),
+            using (var file = new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "handoff-" + args[3] + ".txt"),
                                               FileMode.CreateNew, FileAccess.Write))
             using (var writer = new StreamWriter(file, System.Text.Encoding.ASCII))
                 writer.WriteLine(after.Code);

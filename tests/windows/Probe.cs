@@ -93,7 +93,49 @@ namespace Blasto.Setup
         {
             try
             {
-                if (scenario >= 51)
+                if (scenario >= 60)
+                {
+                    string[,] guests = {
+                        { "Microsoft Corporation", "Virtual Machine" },
+                        { "VMware, Inc.", "VMware Virtual Platform" },
+                        { "VMware, Inc.", "VMware20,1" },
+                        { "  VMware, Inc.   ", "VMware7,1 " },
+                        { "Parallels International GmbH", "Parallels Virtual Platform" },
+                        { "Parallels International GmbH", "Parallels ARM Virtual Machine" },
+                        { "Parallels Software International Inc.", "Parallels Virtual Platform" },
+                        { "Oracle Corporation", "VirtualBox" },
+                        { "innotek GmbH", "VirtualBox" },
+                        { "QEMU", "Standard PC (Q35 + ICH9, 2009)" },
+                        { "QEMU", "Standard PC (i440FX + PIIX, 1996)" },
+                        { "QEMU", "QEMU Virtual Machine" },
+                        { "QEMU", "KVM Virtual Machine" },
+                        { "Example Computer", "Notebook" },
+                        { "Microsoft Corporation", "Surface Pro" },
+                        { "Example Computer", "Virtual Machine" },
+                        { "VMware, Inc.", "Virtual Machine" },
+                        { null, "VirtualBox" },
+                        { "QEMU", null },
+                        { "  ", "Virtual Machine" },
+                        { "VMware, Inc.", "" },
+                        { "Virtual", "Virtual Machine" },
+                        { "QEMU", "Standard PC" },
+                        { "Parallels International GmbH", "Parallels Virtual Platform PC" },
+                        { "Microsoft Corporation Plus", "Virtual Machine" },
+                        { "VMware, Inc.", "VMware20" },
+                        { "VMware, Inc.", "VMware20,1\n" },
+                        { "VMware, Inc.", "VMware9999,1" },
+                        { "VMware, Inc.", "VMware２0,1" },
+                        { "Oracle Corporation", "VirtualBox\u0000other" },
+                    };
+                    int row = scenario - 60;
+                    new WindowsStorage.Conditions {
+                        VirtualGuest = WindowsStorage.RecognizedGuest(guests[row, 0], guests[row, 1]),
+                        Native = cpu, CleanNTFS = true, Admin = true, SupportedWindows = true,
+                        FullShutdown = true, SecureBootOff = true, Uefi = true, Decrypted = true
+                    }.Require(cpu);
+                    return 6;
+                }
+                if (scenario >= 51 && scenario <= 56)
                 {
                     ushort[] machines = { 0x8664, 0xaa64, 0x014c, 0x01c4, 0, 0xffff };
                     int index = scenario - 51;
@@ -101,19 +143,20 @@ namespace Blasto.Setup
                     Refused.Check(WindowsStorage.Architecture(machines[index]) == cpu, "wrong machine");
                     return 6;
                 }
-                if (scenario >= 48)
+                if (scenario >= 48 && scenario <= 50)
                 {
                     object status = scenario == 48 ? new ushort[] { 0xd010 } :
                         scenario == 49 ? new ushort[] { 0xd010, 0xd011 } : null;
                     Refused.Check(WindowsStorage.Online(status), "offline");
                     return 6;
                 }
-                if (scenario >= 38 && scenario <= 45)
+                if ((scenario >= 38 && scenario <= 45) || scenario == 59)
                 {
                     new WindowsStorage.Conditions {
                         Decrypted = scenario != 38, FullShutdown = scenario != 39, Uefi = scenario != 40,
                         SecureBootOff = scenario != 41, Native = scenario == 42 ? (cpu == "amd64" ? "arm64" : "amd64") : cpu,
-                        CleanNTFS = scenario != 43, Admin = scenario != 44, SupportedWindows = true
+                        CleanNTFS = scenario != 43, Admin = scenario != 44, SupportedWindows = true,
+                        VirtualGuest = scenario != 59
                     }.Require(cpu);
                     return 6;
                 }

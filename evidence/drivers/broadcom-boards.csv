@@ -1,0 +1,10 @@
+request,archive_type,bytes,link_text
+brcm/brcmfmac43241b4-sdio.Intel Corp.-VALLEYVIEW C0 PLATFORM.txt,regular,2699,
+brcm/brcmfmac43340-sdio.ASUSTeK COMPUTER INC.-TF103CE.txt,regular,1801,
+brcm/brcmfmac43362-sdio.ASUSTeK COMPUTER INC.-ME176C.txt,regular,1143,
+brcm/brcmfmac43430a0-sdio.ONDA-V80 PLUS.txt,regular,989,
+brcm/brcmfmac43455-sdio.MINIX-NEO Z83-4.txt,regular,2510,
+brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt,symlink,0,"brcmfmac43455-sdio.raspberrypi,4-model-b.txt"
+brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi Compute Module 4.txt,symlink,0,"brcmfmac43455-sdio.raspberrypi,4-model-b.txt"
+brcm/brcmfmac4356-pcie.Intel Corporation-CHERRYVIEW D1 PLATFORM.txt,regular,3095,
+brcm/brcmfmac4356-pcie.Xiaomi Inc-Mipad2.txt,regular,3099,

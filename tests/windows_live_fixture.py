@@ -110,7 +110,7 @@ def inspect(arch, case):
     return layout, code
 
 
-def firmware(layout, case, folder):
+def variables(layout, case, folder):
     esp = layout.one(gpt.EFI)
     # Build a Windows-shaped entry independently of the production publisher.
     path = r"\EFI\Microsoft\Boot\bootmgfw.efi"
@@ -140,6 +140,117 @@ def firmware(layout, case, folder):
         efi.option_path(folder, 256).write_bytes(b"existing choice")
     if case == 32:
         other.write_bytes(efi.entry(layout.one(gpt.BOOT), efi.TITLE, efi.BLASTO))
+    return order, old, other, entry
+
+
+def boot_choice(arch, case):
+    layout, _ = inspect(arch, 0)
+    with TemporaryDirectory() as folder:
+        return publication(layout, case, Path(folder))
+
+
+def publication(layout, case, folder):
+    """Observe the actual registration writes on temporary EFI variables."""
+    order, old, other, entry = variables(layout, 20, folder)
+    if case in (14, 15):
+        # Put the original two entries last so the whole order must be read.
+        extra = list(range(0x200, 0x200 + (254 if case == 14 else 255)))
+        for index in extra:
+            efi.option_path(folder, index).write_bytes(efi.ATTR + struct.pack("<H", index))
+        order.write_bytes(efi.ATTR + struct.pack(f"<{len(extra)}H", *extra) + order.read_bytes()[4:])
+    inactive = efi.option_path(folder, 40)
+    if case == 10:
+        inactive.write_bytes(efi.ATTR + b"inactive")
+    data = order.read_bytes()
+    candidate = efi.option_path(folder, 256)
+    try:
+        plan = efi.inspect(layout, folder)
+    except Refused:
+        assert case == 15 and not candidate.exists() and order.read_bytes() == data
+        return 0
+    replacement = efi.ATTR + b"changed"
+    if case in (8, 9):
+        disk = SimpleNamespace(name="vda", identity="fixture")
+
+        def phrase():
+            fresh = efi.inspect(layout, folder)
+            return setup.Review(layout, fresh, "ABCD-1234").phrase(disk)
+
+        first = phrase()
+        assert first == phrase()
+        (other if case == 8 else candidate).write_bytes(replacement)
+        return 3 if phrase() != first and order.read_bytes() == data else 0
+
+    expected = efi.ATTR + struct.pack("<H", 256) + data[4:]
+    alternate = efi.ATTR + struct.pack("<H", 2)
+    secure = folder / ("SecureBoot" + efi.NAMESPACE)
+    if case == 7:
+        other.write_bytes(replacement)
+    if case == 10:
+        inactive.write_bytes(replacement)
+    if case == 20:
+        secure.write_bytes(b"\x06\0\0\0\x01")
+    if case == 21:
+        order.write_bytes(alternate)
+
+    writes = []
+    write = efi.write_variable
+
+    def observe(path, body, new):
+        writes.append(path)
+        if case == 17 and not new:
+            raise Refused("Order update refused")
+        write(path, body, new)
+        if new:
+            if case == 1:
+                candidate.write_bytes(replacement)
+            if case == 2:
+                candidate.unlink()
+            if case == 3:
+                other.write_bytes(entry)
+            if case == 4:
+                other.write_bytes(replacement)
+            if case == 5:
+                old.write_bytes(replacement)
+            if case == 6:
+                secure.write_bytes(b"\x06\0\0\0\x01")
+            if case == 18:
+                candidate.write_bytes(b"")
+            if case == 19:
+                other.unlink()
+        elif case == 11:
+            other.write_bytes(replacement)
+        elif case == 12:
+            order.write_bytes(alternate)
+        elif case == 13:
+            candidate.write_bytes(replacement)
+        elif case == 16:
+            old.write_bytes(replacement)
+
+    before = {p: p.read_bytes() for p in folder.iterdir()}
+    with patch.object(efi, "write_variable", observe):
+        try:
+            efi.register(layout, plan, folder)
+        except (Refused, FileNotFoundError):
+            assert old.read_bytes() == (replacement if case in (5, 16) else entry)
+            if not writes:
+                assert not candidate.exists() and order.read_bytes() == before[order]
+                return 0
+            if case in (11, 12, 13, 16):
+                assert writes == [candidate, order]
+                assert order.read_bytes() == (alternate if case == 12 else expected)
+                return 4
+            assert writes == ([candidate, order] if case == 17 else [candidate])
+            assert order.read_bytes() == data
+            return 2
+    assert writes == [candidate, order] and order.read_bytes() == expected
+    assert all(p.read_bytes() == body for p, body in before.items() if p != order)
+    assert candidate.read_bytes() == efi.entry(layout.one(gpt.BOOT), efi.TITLE, efi.BLASTO)
+    return 1
+
+
+def firmware(layout, case, folder):
+    order, old, other, entry = variables(layout, case, folder)
     plan = efi.inspect(layout, folder)
     if case == 33:
         order.write_bytes(efi.ATTR + b"\x02\x00")
@@ -292,6 +403,94 @@ def detached(arch):
             reader = reserved_bytes_fixture.Detached(stream)
             other = "amd64" if arch == "arm64" else "arm64"
             return tuple(6 if reader.inspect(cpu).code == code else 0 for cpu in (arch, other))
+
+
+def windows_host(arch, case):
+    """Measure the wizard conditions or stop live discovery before opening a disk."""
+    if case < 30:
+        outcome = windows_fixture.measure(arch, 60 + case)
+        if outcome not in (0, 6):
+            raise AssertionError("The Windows host probe reached an unexpected step")
+        return int(outcome == 6)
+
+    import install_usb_fixture
+    import target
+
+    name, status, source = (
+        ("qemu", 0, "cd"),
+        ("kvm", 0, "cd"),
+        ("microsoft", 0, "cd"),
+        ("vmware", 0, "cd"),
+        ("parallels", 0, "cd"),
+        ("oracle", 0, "cd"),
+        ("none", 1, "cd"),
+        ("none", 0, "cd"),
+        ("", 0, "cd"),
+        ("kvm", 1, "cd"),
+        ("qemu", 2, "cd"),
+        ("unrecognized", 0, "cd"),
+        ("docker", 0, "cd"),
+        ("qemu\nvmware", 0, "cd"),
+        ("microsoft ", 0, "cd"),
+        ("microsoft", 0, "rw"),
+        ("qemu", 0, "disk"),
+        ("vmware", 0, "usb"),
+        ("parallels", 0, "other"),
+        ("oracle", 0, "suffix"),
+        ("kvm", 0, "two"),
+        ("qemu", 0, "absent"),
+    )[case - 30]
+    cd = "iso9660 /dev/sr0 ro,nosuid 11:0"
+    mount = {
+        "cd": cd, "rw": "iso9660 /dev/sr0 rw 11:0",
+        "disk": "iso9660 /dev/vda ro 252:0", "usb": "iso9660 /dev/sda ro 8:0",
+        "other": "ext4 /dev/sr0 ro 11:0", "suffix": "iso9660 /dev/sr0p1 ro 11:0",
+        "two": cd + "\n" + cd, "absent": "",
+    }[source]
+
+    class Enumerated(Exception):
+        pass
+
+    def paths(path):
+        if path == "/sys/firmware/efi":
+            return SimpleNamespace(is_dir=lambda: True)
+        if path == "/sys/block":
+            return SimpleNamespace(iterdir=enumerate_disks)
+        raise AssertionError("Unexpected host access")
+
+    def enumerate_disks():
+        raise Enumerated
+
+    def find(*args):
+        assert args[:2] == ("findmnt", "-nro") and args[3] == "-M"
+        if args[2] == "FSTYPE" and args[4] == "/":
+            return "overlay"
+        if args[2] == "FSTYPE,OPTIONS":
+            return {"media": "iso9660 ro", "base": "ext4 ro"}[args[4].name]
+        assert args[4] == target.LIVE / "media"
+        assert args[2] == "FSTYPE,SOURCE,OPTIONS,MAJ:MIN"
+        return mount
+
+    def detect(args, **kwargs):
+        assert args == ["systemd-detect-virt", "--vm"]
+        return SimpleNamespace(returncode=status, stdout=name + "\n")
+
+    with TemporaryDirectory() as folder:
+        sysfs = Path(folder)
+        install_usb_fixture.select(sysfs, 22)
+        boot_device = target.boot_device
+        assert boot_device("iso9660 /dev/sda ro 8:0", sysfs) == ("usb", "sda")
+        with (patch.object(target, "os", SimpleNamespace(geteuid=lambda: 0)),
+              patch.object(target, "Path", paths), patch.object(target, "run", find),
+              patch.object(target, "subprocess", SimpleNamespace(run=detect)),
+              patch.object(target, "boot_device", lambda value: boot_device(value, sysfs))):
+            try:
+                target.detect(windows=True)
+            except Enumerated:
+                return 2
+            except Refused:
+                return 0
+    raise AssertionError("Windows host fixture cannot return a real disk")
 
 
 def measure(arch, case):

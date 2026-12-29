@@ -46,6 +46,9 @@
     {"id":"development-empty","rule":"There is no unsigned exception without a selection.","inputs":{"step":4,"count":0,"core":1,"login":2,"consent":4},"expected":1},
     {"id":"development-size","rule":"The six product limit also applies to development builds.","inputs":{"step":4,"count":7,"core":1,"login":2,"consent":4},"expected":8},
     {"id":"development-services","rule":"Development approval cannot set up services.","inputs":{"step":1,"count":2,"core":1,"login":2,"consent":4},"expected":5},
-    {"id":"development-download-clients","rule":"Unsigned selection cannot skip service setup.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":4},"expected":5}
+    {"id":"development-download-clients","rule":"Unsigned selection cannot skip service setup.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":4},"expected":5},
+    {"id":"pending-core","rule":"A missing Core result cannot complete a Core-only request.","inputs":{"step":2,"count":1,"core":1,"login":2,"consent":0},"expected":5},
+    {"id":"pending-one","rule":"A browser signup alone keeps the selected app pending.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":0},"expected":5},
+    {"id":"pending-all","rule":"Defer every selected client while the Core result is missing.","inputs":{"step":2,"count":6,"core":1,"login":2,"consent":0},"expected":5}
   ]
 }

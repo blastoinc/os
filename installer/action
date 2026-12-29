@@ -17,6 +17,7 @@ if __name__ == "__main__":
 from checkpoints import Refused, require, run
 from products import choices
 import delivery
+import debian_efi
 from install import install
 from target import detect
 import rollback
@@ -71,6 +72,7 @@ def dispatch(request, disk, *, windows=False):
     require(request["action"] in ("preview", "install") or not (apps or trial),
             "Product choices apply only to installation.")
     op = request["action"]
+    debian_efi.check_action(op, windows)
     if windows:
         require(not encrypted, "Encrypted home requires a blank virtual disk.")
         from windows_install import preview, install as install_pair, recovery, restore

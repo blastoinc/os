@@ -16,10 +16,13 @@ import comparison_fixture
 import live_cpu_fixture
 import firmware_fixture
 import cypress_fixture
+import brcm_board_fixture
+import firmware_aliases_fixture
 import guest_display_fixture
 import guest_physical_fixture
 import guest_pvscsi_fixture
 import guest_report_fixture
+import guest_vmware_fixture
 import guest_window_fixture
 import guest_windows_fixture
 import guest_audit_fixture
@@ -40,6 +43,7 @@ import common_guest_fixture
 import mirror_fixture
 import efi_fixture
 import activation_fixture
+import debian_efi_fixture
 import owner_fixture
 import kernel_fixture
 import upstream_fixture
@@ -74,6 +78,7 @@ import desktop_session_fixture
 import ethernet_fixture
 import branding
 import exports
+import vhdx_fixture
 import export_boot_fixture
 import export_identity_fixture
 import media_fixture
@@ -100,10 +105,16 @@ import preview_fixture
 import preview_network_fixture
 import preview_page_fixture
 import kernel_inventory_fixture
+import installed_drivers_fixture
 import portable_fixture
+import preview_host_fixture
+import preview_transfer_fixture
 import secure_live_fixture
+import secure_stage_fixture
+import secure_install_fixture
 import removable_fixture
 import usb_copy_fixture
+import secure_usb_fixture
 import install_usb_fixture
 import first_use_fixture
 import kvm_fixture
@@ -113,6 +124,7 @@ import nested_kvm_fixture
 import windows_fixture
 import windows_kit_fixture
 import windows_live_fixture
+import windows_ntfs_fixture
 import windows_power_fixture
 import reserved_bytes_fixture
 import desktop_devices_fixture
@@ -292,9 +304,21 @@ def download(run, values):
 MIB = span("mib", 4294967295)
 KIB = span("kib", 4294967295)
 RUNNERS = {
+    "install-secure-boot": ("os.install.secure-boot.v1", {
+        "scenario": span("efi-install-case", 63),
+    }, span("efi-install-result", 1), lambda run, v: run("efi-install", v["scenario"])),
+    "install-enrolled-session": ("os.install.enrolled-session.v1", {
+        "scenario": span("efi-session-case", 11),
+    }, span("efi-session-result", 1), lambda run, v: run("efi-session", v["scenario"])),
+    "install-enrolled-media": ("os.install.enrolled-media.v1", {
+        "scenario": span("efi-archive-case", 42),
+    }, span("efi-archive-result", 1), lambda run, v: run("efi-archive", v["scenario"])),
+    "install-debian-efi": ("os.install.debian-efi.v1", {
+        "scenario": span("debian-efi-case", 58),
+    }, span("debian-efi-result", 1), lambda run, v: run("debian-efi", v["scenario"])),
     "install-activation": ("os.install.activation.v1", {
-        "scenario": span("activation-case", 23),
-    }, span("activation-result", 3), lambda run, v: run("activation", v["scenario"])),
+        "scenario": span("activation-case", 40),
+    }, span("activation-result", 5), lambda run, v: run("activation", v["scenario"])),
     "efi-recovery": ("os.recovery.efi.v1", {
         "scenario": span("efi-case", 31),
     }, span("efi-result", 12), lambda run, v: run("efi-recovery", v["scenario"])),
@@ -316,12 +340,18 @@ RUNNERS = {
     "install-pvscsi": ("os.install.pvscsi.v1", {
         "scenario": span("guest-pvscsi-case", 41),
     }, span("guest-pvscsi-result", 12), lambda run, v: run("guest-pvscsi", v["scenario"])),
+    "install-radio-bindings": ("os.install.radio-bindings.v1", {
+        "radio": span("radio-tree", 14), "variant": span("binding-variant", 2),
+    }, span("radio-label", 13), lambda run, v: run("radio-bindings", v["radio"], v["variant"])),
     "install-physical-drivers": ("os.install.physical-drivers.v1", {
-        "scenario": span("physical-tree", 43),
-    }, span("bound-drivers", 19), lambda run, v: run("physical-drivers", v["scenario"])),
+        "scenario": span("physical-tree", 55),
+    }, span("bound-drivers", 24), lambda run, v: run("physical-drivers", v["scenario"])),
     "install-guest-display": ("os.install.guest-display.v1", {
         "scenario": span("display-tree", 23),
     }, span("display-observation", 3), lambda run, v: run("guest-display", v["scenario"])),
+    "install-vmware-nvme": ("os.install.vmware-nvme.v1", {
+        "scenario": span("vmware-nvme-case", 55),
+    }, span("vmware-nvme-result", 9), lambda run, v: run("guest-vmware", v["scenario"])),
     "install-guest-model": ("os.install.guest-model.v1", {
         "scenario": span("guest-model-case", 35),
     }, span("guest-model-result", 16), lambda run, v: run("guest-model", v["scenario"])),
@@ -342,6 +372,9 @@ RUNNERS = {
     "apps-services": ("os.apps.services.v1", {
         "scenario": span("services-case", 51),
     }, span("services-result", 12), lambda run, v: run("services", v["scenario"])),
+    "apps-saved-result": ("os.apps.saved-result.v1", {
+        "scenario": span("saved-result-case", 19),
+    }, span("services-result", 22), lambda run, v: run("services", 52 + v["scenario"])),
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
@@ -381,6 +414,9 @@ RUNNERS = {
     "recovery-restore": ("os.recovery.restore.v1", {
         "scenario": span("recovery-case", 10),
     }, span("recovery-outcome", 6), lambda run, v: run("restore", v["scenario"])),
+    "vm-export-shutdown": ("os.vm.export-shutdown.v1", {
+        "scenario": span("export-shutdown-case", 9),
+    }, span("export-shutdown-result", 1), lambda run, v: run("export-shutdown", v["scenario"])),
     "vm-export-identity": ("os.vm.export-identity.v1", {
         "scenario": span("export-identity-case", 63),
     }, span("export-identity-result", 1), lambda run, v: run("export-identity", v["scenario"])),
@@ -505,6 +541,12 @@ RUNNERS = {
     "hardware-ath9k": ("os.hardware.ath9k.v1", {
         "scenario": span("ath9k-case", 24),
     }, span("firmware-action", 5), lambda run, v: run("firmware", 57 + v["scenario"])),
+    "hardware-aliases": ("os.hardware.aliases.v1", {
+        "scenario": span("firmware-alias-case", 63),
+    }, span("firmware-action", 5), lambda run, v: run("firmware-alias", v["scenario"])),
+    "hardware-brcm-board": ("os.hardware.brcm-board.v1", {
+        "scenario": span("brcm-board-case", 47),
+    }, span("firmware-action", 5), lambda run, v: run("brcm-board", v["scenario"])),
     "hardware-cypress": ("os.hardware.cypress.v1", {
         "scenario": span("cypress-case", 63),
     }, span("firmware-action", 5), lambda run, v: run("cypress", v["scenario"])),
@@ -577,6 +619,17 @@ RUNNERS = {
         "service": span("daemon-state", 2), "compose": span("availability", 1),
         "buildx": span("availability", 1),
     }, span("docker-report", 7), engine),
+    "preview-hosts": ("os.build.preview-hosts.v1", {
+        "event": span("transfer-event", 2), "ref": span("transfer-ref", 3),
+        "cpu": span("transfer-cpu", 1), "mode": span("transfer-mode", 8),
+        "selection": span("transfer-selection", 2),
+    }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
+    "vm-host-tools": ("os.vm.host-tools.v1", {
+        "scenario": span("host-tools-case", 59),
+    }, span("host-tools-result", 16), lambda run, v: run("preview-host", v["scenario"])),
+    "release-preview-transfer": ("os.release.preview-transfer.v1", {
+        "scenario": span("transfer-case", 23),
+    }, span("transfer-result", 1), lambda run, v: run("preview-transfer", v["scenario"])),
     "release-portable": ("os.release.portable.v1", {
         "scenario": span("portable-case", 40),
     }, span("portable-result", 4), lambda run, v: run("portable", v["scenario"])),
@@ -589,6 +642,9 @@ RUNNERS = {
     "preview-kit": ("os.release.preview.v1", {
         "scenario": span("preview-case", 63),
     }, span("preview-state", 2), lambda run, v: run("preview-kit", v["scenario"])),
+    "kernel-installed-drivers": ("os.vm.installed-drivers.v1", {
+        "scenario": span("installed-driver-case", 47),
+    }, span("installed-driver-state", 4), lambda run, v: run("installed-drivers", v["scenario"])),
     "kernel-drivers": ("os.vm.kernel-drivers.v1", {
         "scenario": span("driver-case", 39),
     }, span("driver-state", 4), lambda run, v: run("kernel-drivers", v["scenario"])),
@@ -614,14 +670,20 @@ RUNNERS = {
         "scenario": span("windows-kit-case", 38),
     }, span("windows-kit-result", 4), lambda run, v: run("windows-kit", v["scenario"])),
     "windows-reserved-bytes": ("os.windows.reserved-bytes.v1", {
-        "scenario": span("reserved-bytes-case", 21),
+        "scenario": span("reserved-bytes-case", 40),
     }, span("reserved-bytes-result", 3), lambda run, v: reserved_bytes_fixture.measure(v["scenario"])),
+    "windows-ntfs": ("os.windows.ntfs.v1", {
+        "scenario": span("windows-ntfs-case", 29),
+    }, span("windows-ntfs-result", 4), lambda run, v: run("windows-ntfs", v["scenario"])),
     "windows-mbr": ("os.windows.mbr.v1", {
         "scenario": span("windows-mbr-case", 14),
     }, span("windows-mbr-result", 1), lambda run, v: run("windows-mbr", v["scenario"])),
     "windows-interruption": ("os.windows.interruption.v1", {
         "scenario": span("windows-power-case", 63),
     }, span("windows-power-result", 1), lambda run, v: run("windows-interruption", v["scenario"])),
+    "windows-boot-choice": ("os.windows.boot-choice.v1", {
+        "scenario": span("boot-choice-case", 21),
+    }, span("boot-choice-result", 4), lambda run, v: run("windows-boot-choice", v["scenario"])),
     "windows-live": ("os.windows.live.v1", {
         "scenario": span("windows-live-case", 63),
     }, span("windows-live-result", 9), lambda run, v: run("windows-live", v["scenario"])),
@@ -629,8 +691,11 @@ RUNNERS = {
         "platform": span("layout", 1), "profile": span("profile", 2), "capacity": span("reservation-mib", 262144),
         "state": span("partition-state", 4), "reply": span("confirmation", 3),
     }, span("decision", 9), windows_action),
+    "windows-vm-host": ("os.windows.vm-host.v1", {
+        "scenario": span("windows-host-case", 51),
+    }, span("windows-host-result", 2), lambda run, v: run("windows-vm-host", v["scenario"])),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 58),
+        "scenario": span("windows-setup-case", 59),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
@@ -687,6 +752,12 @@ RUNNERS = {
     "live-secure-boot": ("os.live.secure-boot.v1", {
         "scenario": span("secure-live-case", 56),
     }, span("secure-live-result", 1), lambda run, v: run("secure-live", v["scenario"])),
+    "live-enrolled-marker": ("os.live.enrolled-marker.v1", {
+        "scenario": span("enrolled-marker-case", 5),
+    }, span("enrolled-marker-result", 1), lambda run, v: run("enrolled-marker", v["scenario"])),
+    "live-enrolled-usb": ("os.live.enrolled-usb.v1", {
+        "scenario": span("enrolled-usb-case", 63),
+    }, span("enrolled-usb-result", 1), lambda run, v: run("enrolled-usb", v["scenario"])),
     "live-usb-copy": ("os.live.usb-copy.v1", {
         "scenario": span("usb-copy-case", 34),
     }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
@@ -702,6 +773,14 @@ RUNNERS = {
     "release-signing": ("os.release.signing.v1", {
         "scenario": span("signing-case", 27),
     }, span("signing-result", 1), lambda run, v: run("linux-signing", v["scenario"])),
+    "windows-vhdx": ("os.vm.windows-vhdx.v1", {
+        "scenario": span("windows-vhdx-case", 29),
+    }, span("windows-vhdx-result", 1), lambda run, v: run("windows-vhdx", v["scenario"])),
+    "vhdx-dispatch": ("os.build.vhdx-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
+    }, span("vhdx-dispatch-result", 1), lambda run, v: run(
+        "vhdx-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
     "windows-signing": ("os.release.windows-signing.v1", {
         "scenario": span("windows-signing-case", 8),
     }, span("signing-result", 1), lambda run, v: run("windows-signing", v["scenario"])),
@@ -789,6 +868,12 @@ def measure(path, target, *, launches=None):
             return desktop_poweroff_fixture.measure(*args)
         if tool == "desktop-frame":
             return desktop_frame_fixture.measure(*args)
+        if tool == "firmware-alias":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return firmware_aliases_fixture.measure(target, policy, *args)
+        if tool == "brcm-board":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return brcm_board_fixture.measure(target, policy, *args)
         if tool == "cypress":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return cypress_fixture.measure(target, policy, *args)
@@ -814,12 +899,18 @@ def measure(path, target, *, launches=None):
         if tool == "guest-pvscsi":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_pvscsi_fixture.measure(target, policy, *args)
+        if tool == "radio-bindings":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_physical_fixture.measure(target, policy, None, radio=args)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)
         if tool == "guest-display":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_display_fixture.measure(target, policy, *args)
+        if tool == "guest-vmware":
+            policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
+            return guest_vmware_fixture.measure(target, policy, *args)
         if tool == "guest-model":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_report_fixture.measure_model(target, policy, *args)
@@ -848,6 +939,14 @@ def measure(path, target, *, launches=None):
             return browser_fixture.measure(target, run, *args)
         if tool == "setup":
             return setup_fixture.exercise(target, *args)
+        if tool == "efi-install":
+            return secure_install_fixture.measure(target, *args)
+        if tool == "efi-session":
+            return secure_install_fixture.session_evidence(target, *args)
+        if tool == "efi-archive":
+            return secure_stage_fixture.measure(target, *args)
+        if tool == "debian-efi":
+            return debian_efi_fixture.measure(target, *args)
         if tool == "activation":
             return activation_fixture.measure(target, run, *args)
         if tool == "efi-recovery":
@@ -880,6 +979,8 @@ def measure(path, target, *, launches=None):
             return installer_fixture.guard(target, *args, prefix=TARGETS[target])
         if tool == "restore":
             return recovery_fixture.restore(target, *args)
+        if tool == "export-shutdown":
+            return export_identity_fixture.shutdown(target, *args)
         if tool == "export-identity":
             return export_identity_fixture.measure(target, *args)
         if tool == "export-boot":
@@ -957,12 +1058,18 @@ def measure(path, target, *, launches=None):
             return desktop_devices_fixture.measure(target, *args)
         if tool == "windows-kit":
             return windows_kit_fixture.measure(target, *args)
+        if tool == "windows-ntfs":
+            return windows_ntfs_fixture.measure(target, *args)
         if tool == "windows-mbr":
             return windows_live_fixture.protective(target, *args)
         if tool == "windows-interruption":
             return windows_power_fixture.measure(target, *args)
+        if tool == "windows-boot-choice":
+            return windows_live_fixture.boot_choice(target, *args)
         if tool == "windows-live":
             return windows_live_fixture.measure(target, *args)
+        if tool == "windows-vm-host":
+            return windows_live_fixture.windows_host(target, *args)
         if tool == "windows-setup":
             if args[0] in (57, 58):
                 return windows_live_fixture.detached(target)[args[0] - 57]
@@ -1003,14 +1110,24 @@ def measure(path, target, *, launches=None):
             return secure_live_fixture.inputs(target, *args)
         if tool == "secure-live":
             return secure_live_fixture.measure(target, *args)
+        if tool == "enrolled-marker":
+            return secure_usb_fixture.measure_layout(target, *args)
+        if tool == "enrolled-usb":
+            return secure_usb_fixture.measure(target, *args)
         if tool == "usb-proof":
             return usb_copy_fixture.proof(*args)
         if tool == "usb-copy":
             return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
+        if tool == "preview-host":
+            return preview_host_fixture.measure(*args)
+        if tool == "preview-transfer":
+            return preview_transfer_fixture.measure(target, *args)
         if tool == "portable":
             return portable_fixture.exercise(target, run, *args)
+        if tool == "installed-drivers":
+            return installed_drivers_fixture.measure(target, *args)
         if tool == "kernel-drivers":
             return kernel_inventory_fixture.measure(target, *args)
         if tool == "owner-files":
@@ -1025,6 +1142,10 @@ def measure(path, target, *, launches=None):
             return download_fixture.measure(target, run, *args)
         if tool == "linux-signing":
             return signing_fixture.measure(target, *args)
+        if tool == "windows-vhdx":
+            return vhdx_fixture.measure(*args)
+        if tool == "vhdx-dispatch":
+            return vhdx_fixture.route(*args)
         if tool == "windows-signing":
             return windows_signing_fixture.measure(target, *args)
         if tool == "rust-notices":

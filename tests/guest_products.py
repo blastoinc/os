@@ -111,6 +111,21 @@ class Fixture:
             console.wait(b"BLASTO_CLIENTS_OK")
             self.check(self.initial)
             print("Separate consent and upstream cancellation verified", flush=True)
+            # A browser handoff can exit successfully without completing Core.
+            console.send(b"! " + command + finish)
+            console.wait(b"SET UP SERVICES to start Stack Installer > ")
+            console.send(b"SET UP SERVICES")
+            console.wait(b"BLASTO_TEST_STACK_PROMPT")
+            console.send(b"signup-only")
+            console.wait(b"BLASTO_TEST_HANDOFF")
+            console.wait(b"Core setup pending")
+            console.wait(b"No clients downloaded")
+            console.wait(b"BLASTO_CLIENTS_OK")
+            console.send(b"test ! -e /home/.blasto-service-completed && " + clients +
+                         b" && printf 'BLASTO_%s_OK\\n' PENDING" + failure)
+            console.wait(b"BLASTO_PENDING_OK")
+            self.check(self.initial)
+            print("Browser handoff left Core pending without a receipt or client request", flush=True)
             # Simulate a service success followed by one missing client.
             file = self.root / "downloads" / (self.catalog.entries[self.selected[0]].digest + ".deb")
             hidden = self.root / "hidden"
@@ -146,6 +161,30 @@ class Fixture:
         console.wait(b"Blasto setup finished.")
         console.wait(b"BLASTO_CLIENTS_OK")
         self.check(expected)
+        if phase == "installed":
+            # Reproduce a saved result with no OS receipt on this disposable guest only.
+            receipt = b"/home/.blasto-service-completed"
+            backup = b"/home/.blasto-test-completed"
+            console.send(b'test -d "$HOME/.blasto-test-result" && test -f ' + receipt + b" && test ! -e " + backup +
+                         b" && sudo -n mv -n " + receipt + b" " + backup + b" && test ! -e " + receipt +
+                         b" && printf 'BLASTO_%s_OK\\n' INTERRUPTED" + failure)
+            console.wait(b"BLASTO_INTERRUPTED_OK")
+            for response in (b"", b"USE SAVED SETUP"):
+                console.send(command + finish)
+                console.wait(b"SET UP SERVICES to start Stack Installer > ")
+                console.send(b"SET UP SERVICES")
+                console.wait(b"USE SAVED SETUP to continue with the selections above > ")
+                console.send(response)
+                console.wait(b"Blasto setup finished." if response else b"Cancelled. No services or desktop apps started.")
+                console.wait(b"BLASTO_CLIENTS_OK")
+                self.check(expected)
+                check = b"sudo -n cmp -s " + receipt + b" " + backup if response else b"test ! -e " + receipt
+                console.send(check + b" && printf 'BLASTO_%s_OK\\n' SAVED" + failure)
+                console.wait(b"BLASTO_SAVED_OK")
+            print("Saved setup required consent and recovered without a second installation", flush=True)
+        require(b"BLASTO_FIXTURE_PRIVATE" not in console.log.getvalue() and
+                b"BLASTO_FIXTURE_DIAGNOSTIC" not in console.log.getvalue(),
+                "Stack Installer result output reached the console")
         print(phase, "verified service consent, selected HTTPS downloads and a retry with no requests", flush=True)
 
 

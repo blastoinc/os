@@ -62,7 +62,60 @@ def candidates(disks, mount, sysfs=Path("/sys")):
     return disks
 
 
-def supported(machine, name, model, vendor, serial):
+VMWARE_NVME_MODEL = "VMware Virtual NVMe Disk"
+
+
+def vmware_nvme(disk, devices, model):
+    """Identify one direct PCIe namespace when Linux has no disk vendor field."""
+    name = re.fullmatch(r"(nvme[0-9]+)n[1-9][0-9]*", disk.name)
+    if not name or model != VMWARE_NVME_MODEL:
+        return False
+    sysfs = devices.parent
+
+    def points_to(link, expected):
+        return link.is_symlink() and link.resolve(strict=True) == expected
+
+    def attribute(path, expected):
+        if path.is_symlink() or not path.is_file():
+            return False
+        with path.open("rb") as source:
+            data = source.read(257)
+        return len(data) <= 256 and data.removesuffix(b"\n").strip(b" ") == expected
+
+    try:
+        if disk.parent != sysfs / "block" or not disk.is_symlink():
+            return False
+        namespace = disk.resolve(strict=True)
+        controller = namespace.parent
+        pci = controller.parent.parent
+        if (not pci.is_relative_to(devices) or namespace.name != disk.name or
+                controller.name != name[1] or controller.parent.name != "nvme" or
+                not re.fullmatch(r"[a-f0-9]{4}:[a-f0-9]{2}:[01][a-f0-9]\.[0-7]", pci.name)):
+            return False
+        bus = sysfs / "bus/pci"
+        if not (points_to(namespace / "device", controller) and points_to(controller / "device", pci) and
+                points_to(controller / "subsystem", sysfs / "class/nvme") and
+                points_to(sysfs / "class/nvme" / controller.name, controller) and
+                points_to(pci / "subsystem", bus) and points_to(bus / "devices" / pci.name, pci) and
+                points_to(pci / "driver", bus / "drivers/nvme")):
+            return False
+        # A missing attribute is the only reason to consult PCI identity.
+        # A conflicting, unreadable or dangling vendor entry must not qualify.
+        try:
+            (controller / "vendor").lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            return False
+        return (attribute(controller / "model", VMWARE_NVME_MODEL.encode("ascii")) and
+                attribute(controller / "transport", b"pcie") and
+                attribute(pci / "class", b"0x010802") and
+                attribute(pci / "vendor", b"0x15ad") and attribute(pci / "device", b"0x07f0"))
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def supported(machine, name, model, vendor, serial, *, sysfs=Path("/sys")):
     # Use the explicitly tagged test disk in QEMU. Unknown models fail closed.
     if machine in ("qemu", "kvm"):
         if name.startswith("vd"):
@@ -72,6 +125,8 @@ def supported(machine, name, model, vendor, serial):
         driver = storage_driver(Path("/sys/block") / name)
         cpu = run("dpkg", "--print-architecture")
         return run(STORAGE, machine, cpu, name, model, vendor, serial, driver) == "fixture"
+    if machine == "vmware" and not vendor and DISK.fullmatch(name):
+        return vmware_nvme(sysfs / "block" / name, sysfs / "devices", model)
     return platform_model(machine, model, vendor)
 
 
@@ -127,18 +182,16 @@ def detect(*, windows=False):
                 "Expected read-only Blasto installation media.")
     if windows:
         observed = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True, text=True)
-        machine = observed.stdout.strip()
-        require((observed.returncode == 0 and machine in
-                 ("qemu", "kvm", "vmware", "microsoft", "oracle", "parallels")) or
-                (observed.returncode == 1 and machine == "none"), "Unsupported Windows host.")
+        machine = observed.stdout.removesuffix("\n")
+        require(observed.returncode == 0 and machine in
+                ("qemu", "kvm", "vmware", "microsoft", "oracle", "parallels"),
+                "Dual boot requires a recognized disposable Windows VM. Keep physical disks detached.")
+        mount = run("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", LIVE / "media")
+        require(boot_device(mount)[0] == "optical", "Attach the Windows kit ISO as a read-only virtual CD.")
     else:
         machine = run("systemd-detect-virt", "--vm")
     disks = [path for path in Path("/sys/block").iterdir() if DISK.fullmatch(path.name)]
-    if windows:
-        medium = run("findmnt", "-nro", "SOURCE", "-M", LIVE / "media")
-        disks = [d for d in disks if not (medium == f"/dev/{d.name}" and
-                                        (d / "removable").read_text().strip() == "1")]
-    else:
+    if not windows:
         mount = run("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", LIVE / "media")
         disks = candidates(disks, mount)
     require(len(disks) == 1, "Attach exactly one target disk.")
@@ -146,10 +199,7 @@ def detect(*, windows=False):
     name = root.name
     path = Path("/dev") / name
     model, vendor, serial = [run("lsblk", "-ndo", field, path) for field in ("MODEL", "VENDOR", "SERIAL")]
-    if windows:
-        if machine == "none":
-            require(storage_driver(root) in ("nvme", "ahci"), "Unsupported Windows storage controller.")
-    else:
+    if not windows:
         require(supported(machine, name, model, vendor, serial), "Unrecognized virtual disk. No writes allowed.")
     dev = (root / "dev").read_text().strip()
     seq = (root / "diskseq").read_text().strip()

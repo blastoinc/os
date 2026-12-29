@@ -146,6 +146,21 @@ if dpkg --compare-versions "$tools" ge 0.6.3-1; then
     if diagnostic=$(blasto-firmware "$arch" brcm/brcmfmac4356-pcie.bin --verify /dev/null 2>&1); then exit 1; fi
     grep -Fq 'Use a local directory' <<<"$diagnostic"
 fi
+if dpkg --compare-versions "$tools" ge 0.6.5-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 board-request)" = local
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros board-request)" = refuse
+    board='brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt'
+    if diagnostic=$(blasto-firmware "$arch" "$board" --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use a local directory' <<<"$diagnostic"
+    if diagnostic=$(blasto-firmware "$arch" "$board " --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use one relative firmware name' <<<"$diagnostic"
+fi
+if dpkg --compare-versions "$tools" ge 0.6.6-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros ath11k-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 ath11k-pair)" = refuse
+    if diagnostic=$(blasto-firmware "$arch" 'ath11k/WCN6855/*/amss.bin' --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use one relative firmware name' <<<"$diagnostic"
+fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
 if dpkg --compare-versions "$tools" ge 0.6.1-1; then

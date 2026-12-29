@@ -1,8 +1,10 @@
 """Use temporary machine IDs, local files and simulated boot replies only."""
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
+import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
 from unittest.mock import Mock, patch
@@ -225,6 +227,56 @@ def across_formats(root, case):
     assert all(v.decode() not in output.getvalue() for v in replies)
     assert challenge not in output.getvalue()
     return 1
+
+
+def shutdown(arch, case):
+    with tempfile.TemporaryDirectory() as tmp:
+        return copy_reply(arch, Path(tmp).resolve(), case)
+
+
+def copy_reply(arch, root, case):
+    """Pass buffered and new bytes through the real copy test and serial reader."""
+    from desktop_poweroff_fixture import REASON, STOP, WARNING
+
+    vm = runpy.run_path(str(Path(__file__).with_name("install-vm.py")))
+    profile = "core" if case in (0, 5) else "desktop"
+    before, after = {
+        0: (b"", STOP),
+        1: (b"", STOP),
+        2: (STOP + WARNING, b""),
+        3: (STOP + WARNING[:27], WARNING[27:]),
+        4: (b"", STOP + WARNING),
+        5: (b"", STOP + WARNING),
+        6: (b"", STOP + b"WARNING: CPU: 0 unrelated\n"),
+        7: (WARNING, STOP),
+        8: (b"", STOP),
+        9: (STOP[:22], STOP[22:] + WARNING),
+    }[case]
+    reply = b"3" * 64
+    read, write = os.pipe()
+    with os.fdopen(read, "rb") as source, os.fdopen(write, "wb", buffering=0) as serial:
+        proc = Mock(stdin=BytesIO(), stdout=source)
+        proc.poll.return_value = proc.wait.return_value = 1 if case == 8 else 0
+        vm["launch"] = Mock(return_value=proc)
+        serial.write(b"BLASTO_CONSOLE_READY\nBLASTO_PRIVATE_READY\nBLASTO_DISK_READY\n")
+        if profile == "desktop":
+            serial.write(b"BLASTO_PANEL_OK\n")
+        serial.write(b"BLASTO_COPY_OK " + reply + b"\r\n" + before)
+
+        def poweroff(parent, password, keyboard):
+            assert keyboard is (proc.stdin if profile == "desktop" else None)
+            serial.write(after)
+            serial.close()
+
+        vm["poweroff"] = poweroff
+        try:
+            observed = identity.boot(vm, arch, profile, root, 5, b"test")
+        except RuntimeError as error:
+            if str(error) == (REASON if case != 8 else "Copy did not shut down cleanly"):
+                return 0
+            raise
+        assert observed == reply and proc.stdin.closed and source.closed
+        return 1
 
 
 def measure(arch, case):
