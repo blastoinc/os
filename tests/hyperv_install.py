@@ -135,6 +135,15 @@ class InstallConsole(Console):
         # A response identifies the check. Wait for Bash to accept new input.
         self.shell(label.decode("ascii"))
 
+    def recovery_sync(self):
+        # The confirmed restore already asked the same shell to sync. Stop
+        # on an early prompt or stale reply. Never submit a second restore.
+        self.stream.enter("SYNC")
+        self.phase = "SYNC"
+        result = self.expect(rb"(?:^|[\r\n])HV_SYNC_([^\r\n]*)\r?\n|" + PROMPT)
+        require(result[1] == self.nonce, "Missing recovery sync response.")
+        self.shell("SYNC")
+
     def ready(self):
         # The profile prints the banner before Bash finishes login startup.
         # Wait for this account's initial prompt before typing into the UART.
@@ -198,7 +207,12 @@ def recover(session, key):
     answer = b"RESTORE " + disk + b" " + key
     for response in (b"", answer):
         session.phase = "restore"
-        session.send(b"blasto-install --restore " + key + FAIL)
+        command = b"blasto-install --restore " + key
+        if response:
+            # Queue the flush before entering the installer. No serial
+            # command is needed between rollback and the sync response.
+            command += b" && sync && printf '\\nHV_%s_%s\\n' SYNC " + session.nonce
+        session.send(command + FAIL)
         session.expect(rb"Type the following phrase to restore\. Press Enter to cancel\.\r?\n")
         session.phase = "challenge"
         session.expect(rb"^" + re.escape(answer) + rb"\r?\n> ")
@@ -211,7 +225,7 @@ def recover(session, key):
     session.expect(rb"previous root is retained as @failed-" + KEY)
     session.phase = "finish"
     session.expect(rb"eject the ISO and verify the restored system\.")
-    session.shell("finish")
+    session.recovery_sync()
 
 
 def owner(session, password, phase):
@@ -250,7 +264,8 @@ def trial(session, phase, password, key):
             key = install(session, password)
         else:
             recover(session, key)
-    session.check(b"SYNC", b"sync")
+    if phase != "recover":
+        session.check(b"SYNC", b"sync")
     return key
 
 

@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-serial.v1",
-  "revision": 1,
-  "purpose": "Check each part of the Hyper-V DVD probe and require a fresh shell prompt before sending another command.",
+  "revision": 2,
+  "purpose": "Verify the DVD and shell handoffs and require a confirmed flush before completing an offline recovery.",
   "inputs": {
-    "scenario": {"min":0,"max":50,"unit":"hyperv-serial-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-serial-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-serial-result"},
   "examples": [
@@ -57,7 +57,20 @@
     {"id":"installed","rule":"Require the prompt after installation before syncing.","inputs":{"scenario":46},"expected":0},
     {"id":"checkpoint","rule":"Wait for the shell after listing checkpoints.","inputs":{"scenario":47},"expected":0},
     {"id":"restore","rule":"Require a prompt between cancelling recovery and offering it again.","inputs":{"scenario":48},"expected":0},
-    {"id":"rollback","rule":"Wait for the shell after rollback and before syncing.","inputs":{"scenario":49},"expected":0},
-    {"id":"privilege","rule":"Require the prompt after privilege confirmation before changing guest state.","inputs":{"scenario":50},"expected":0}
+    {"id":"rollback","rule":"Reject failure after the recovery sync reply but before the final shell prompt.","inputs":{"scenario":49},"expected":0},
+    {"id":"privilege","rule":"Require the prompt after privilege confirmation before changing guest state.","inputs":{"scenario":50},"expected":0},
+    {"id":"inline","rule":"Confirm once, flush after success and wait for the shell without another write.","inputs":{"scenario":51},"expected":1},
+    {"id":"fragmented","rule":"Accept the recovery reply and prompt one byte at a time.","inputs":{"scenario":52},"expected":1},
+    {"id":"plain","rule":"Accept a line feed after the matching recovery sync token.","inputs":{"scenario":53},"expected":1},
+    {"id":"paste","rule":"Accept bracketed paste mode before the final recovery prompt.","inputs":{"scenario":54},"expected":1},
+    {"id":"previous","rule":"Reject a different token even if the expected token follows.","inputs":{"scenario":55},"expected":0},
+    {"id":"early","rule":"Stop at a prompt that precedes the recovery sync response.","inputs":{"scenario":56},"expected":0},
+    {"id":"short","rule":"Reject a short sync token.","inputs":{"scenario":57},"expected":0},
+    {"id":"absent","rule":"A shell prompt alone cannot confirm a flush.","inputs":{"scenario":58},"expected":0},
+    {"id":"failed","rule":"Reject an explicit sync failure even if a reply follows.","inputs":{"scenario":59},"expected":0},
+    {"id":"truncated","rule":"Require a full line ending after the reply.","inputs":{"scenario":60},"expected":0},
+    {"id":"trailing","rule":"Reject extra text on the sync line.","inputs":{"scenario":61},"expected":0},
+    {"id":"no-shell","rule":"Require the prompt after a confirmed flush.","inputs":{"scenario":62},"expected":0},
+    {"id":"root-shell","rule":"Do not accept a root shell as a return to the live account.","inputs":{"scenario":63},"expected":0}
   ]
 }

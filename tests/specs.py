@@ -635,7 +635,7 @@ RUNNERS = {
         "selection": span("transfer-selection", 2),
     }, span("transfer-hosts", 3), lambda run, v: preview_transfer_fixture.route(**v)),
     "live-hyperv-serial": ("os.live.hyperv-serial.v1", {
-        "scenario": span("hyperv-serial-case", 50),
+        "scenario": span("hyperv-serial-case", 63),
     }, span("hyperv-serial-result", 1), lambda run, v: run("hyperv-serial", v["scenario"])),
     "live-hyperv-progress": ("os.live.hyperv-progress.v1", {
         "scenario": span("hyperv-progress-case", 63),
