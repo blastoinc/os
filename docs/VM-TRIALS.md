@@ -90,6 +90,10 @@ Choose **core-link** in **Windows build check** on `main`. The hosted Windows ru
 - Check UEFI, the live optical source, package state, the `hv_netvsc` driver, carrier, distinct IPv6 link-local addresses and the absence of a default route in each guest.
 - In each direction, send 32 KiB of temporary test data over TCP and compare the entire reply. Require normal shutdown and remove both guests and the temporary switch. Verify the unchanged ISO before deleting the local copy.
 
+After removing both VMs, the runner waits until neither VM is registered and no network adapter uses the switch. It checks the original switch ID, generated name and private type again before requesting removal. The test fails if it still finds the switch by ID or name. Each wait allows 20 checks half a second apart. The runner never detaches an unexpected adapter.
+
+Run `pwsh -NoProfile -File tests/windows/hyperv-switch-test.ps1` to simulate delays, identity changes and removal errors without Hyper-V.
+
 The test keeps addresses and console logs out of the report. A pass covers the link between the two guests. The [host checks](#test-each-installation) still need DHCP, DNS, HTTPS and Debian updates.
 
 ## Test the graphical installer on Hyper-V
