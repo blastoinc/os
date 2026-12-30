@@ -1,4 +1,4 @@
-"""Test a new standard Core ISO on its build host. No media leaves the runner."""
+"""Test a new standard Linux ISO on its build host. No media leaves the runner."""
 from contextlib import contextmanager
 import json
 import os
@@ -10,7 +10,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hyperv_local as host
-from hyperv_exchange import check_iso, check_size, digest, incoming, ISO, MEDIA, require
+from hyperv_exchange import check_iso, digest, incoming, ISO, MEDIA, require, volume_size
 
 
 SCRIPT = Path(__file__).resolve().parent / "windows" / "hyperv-live.ps1"
@@ -22,6 +22,15 @@ RESULTS = [
 ]
 
 
+DESKTOP = "desktop-live"
+DESKTOP_ISO = "blasto-desktop-amd64.iso"
+DESKTOP_RESULTS = [
+    b"Verified diskless Desktop, UEFI, Hyper-V DVD and graphics, LXQt and the VM Check window.",
+    RESULTS[1],
+    b"Removed the temporary Desktop VM.",
+    b"Verified the unchanged Desktop ISO.",
+]
+
 INSTALL = "core-install"
 PHASES = ("install", "installed", "unchanged", "recover", "restored")
 STAGE = re.compile(rb"Verified Core (install|installed|unchanged|recover|restored) and guest shutdown in ([1-9][0-9]{0,5}) ms\.")
@@ -31,8 +40,8 @@ CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for 
 
 def replies(lines, trial):
     """Use only fixed status messages and bounded phase timings."""
-    require(trial in (MEDIA, INSTALL), "Unknown local Hyper-V check")
-    expected = list(RESULTS) if trial == MEDIA else []
+    require(trial in (MEDIA, INSTALL, DESKTOP), "Unknown local Hyper-V check")
+    expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS}.get(trial, [])
     if trial == INSTALL:
         for removed in CLEAN:
             expected.extend([*PHASES, DISK, *RESULTS[2:], removed])
@@ -41,7 +50,7 @@ def replies(lines, trial):
         match = STAGE.fullmatch(line)
         if match:
             steps.append(match[1].decode("ascii"))
-        elif line in RESULTS or line == DISK or line in CLEAN:
+        elif line in RESULTS or line in DESKTOP_RESULTS or line == DISK or line in CLEAN:
             steps.append(line)
         else:
             continue
@@ -51,8 +60,8 @@ def replies(lines, trial):
 
 def selection(env):
     trial = host.context(env)
-    require(trial in (MEDIA, INSTALL) and "BLASTO_TRIAL" not in env,
-            "Use the local Core boot check")
+    require(trial in (MEDIA, INSTALL, DESKTOP) and "BLASTO_TRIAL" not in env,
+            "Use a local Linux guest check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
     return {"trial": trial, "commit": env["GITHUB_SHA"], "run": env["GITHUB_RUN_ID"],
@@ -61,9 +70,11 @@ def selection(env):
 
 def copy(name, output):
     require(re.fullmatch("BlastoProbe-[0-9a-f]{32}", name), "Expected a temporary distribution")
+    require(output.name in (ISO, DESKTOP_ISO), "Unknown standard image")
+    source = ("amd64/" + ISO if output.name == ISO else "desktop-amd64/" + DESKTOP_ISO)
     command = Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe"
     args = [command, "--distribution", name, "--user", "builder", "--exec",
-            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/amd64/" + ISO]
+            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/" + source]
     with output.open("xb") as stream:
         result = subprocess.run(args, cwd=Path(os.environ["LOCALAPPDATA"]),
                                 stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE,
@@ -87,23 +98,24 @@ class Boot:
     def __init__(self, directory, run):
         self.directory = directory
         self.run = run
-        self.iso = directory / ISO
+        self.profile = "desktop" if run["trial"] == DESKTOP else "core"
+        self.iso = directory / (DESKTOP_ISO if self.profile == "desktop" else ISO)
         self.note = directory / "checks.json"
         self.receipt = None
 
     def verify(self):
         require(self.receipt is not None, "Missing local build result")
-        incoming(self.directory, [ISO, self.note.name])
+        incoming(self.directory, [self.iso.name, self.note.name])
         require(self.note.stat().st_size <= 512 and self.note.read_bytes() == self.receipt,
                 "The local run report changed")
         report = json.loads(self.receipt)
-        check_iso(self.iso)
+        check_iso(self.iso, self.profile)
         require(report["size"] == self.iso.stat().st_size and report["sha256"] == digest(self.iso),
                 "The local ISO changed")
 
     def save(self, name, count, checksum):
         require(self.receipt is None, "Use a new directory")
-        check_size(count, MEDIA)
+        volume_size(count, self.profile)
         require(re.fullmatch("[a-f0-9]{64}", checksum), "Expected a SHA-256 digest")
         incoming(self.directory, [])
         copy(name, self.iso)
@@ -112,7 +124,7 @@ class Boot:
             require(stream.write(data) == len(data), "Incomplete local report")
         self.receipt = data
         self.verify()
-        print("Matched the Windows copy to the checked Core build.", flush=True)
+        print(f"Matched the Windows copy to the checked {self.profile.title()} build.", flush=True)
 
     def start(self):
         require(self.run == selection(os.environ) and not host.registered(),

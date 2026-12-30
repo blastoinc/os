@@ -1,4 +1,4 @@
-"""Build standard Core under WSL on the same temporary Windows runner."""
+"""Build standard Core or Desktop under WSL on the same temporary Windows runner."""
 from hashlib import sha256
 from io import BytesIO
 from pathlib import PurePosixPath
@@ -45,15 +45,21 @@ cd "$HOME/source"
 test ! -e out
 scripts/build-iso amd64 core
 """
+BUILD_DESKTOP = b"""set -eu
+cd "$HOME/source"
+test ! -e out
+scripts/build-iso amd64 desktop
+"""
 CHECK = b"""from pathlib import Path
 import sys
 root = Path.home() / "source"
 sys.path.insert(0, str(root / "tests"))
 import hyperv_exchange as verify
-image = verify.build_input(root)
+image = verify.build_input(root, sys.argv[1])
 print(image.stat().st_size, verify.digest(image))
 """
 BOOTS = b"Passed both live boots. Local development image: out/amd64/blasto-core-amd64.iso"
+BOOT_DESKTOP = b"Passed both live boots. Local development image: out/desktop-amd64/blasto-desktop-amd64.iso"
 
 
 def validate(data, commit):
@@ -90,16 +96,24 @@ def collect(commit):
     return data
 
 
-def receipt(output, report):
-    if not output.splitlines() or output.splitlines()[-1] != BOOTS:
-        raise ValueError("Missing confirmation of both Core live boots")
-    reply = re.fullmatch(rb"([1-9][0-9]{8}) ([0-9a-f]{64})\r?\n", report)
-    if not reply or not 256 * 1024**2 <= int(reply[1]) <= 640 * 1024**2:
-        raise ValueError("Expected a standard Core ISO report")
+def receipt(output, report, profile="core"):
+    if profile not in ("core", "desktop"):
+        raise ValueError("Expected standard Linux media")
+    message = BOOT_DESKTOP if profile == "desktop" else BOOTS
+    if not output.splitlines() or output.splitlines()[-1] != message:
+        raise ValueError("Missing confirmation of both live boots")
+    reply = re.fullmatch(rb"([1-9][0-9]{8,9}) ([0-9a-f]{64})\r?\n", report)
+    start, end = (640 * 1024**2 + 1, 1024 * 1024**2) if profile == "desktop" else (256 * 1024**2, 640 * 1024**2)
+    if not reply or not start <= int(reply[1]) <= end:
+        raise ValueError("Unexpected standard ISO report")
     return int(reply[1]), reply[2].decode("ascii")
 
 
-def build(wsl, name, commit):
+def build(wsl, name, commit, profile="core"):
+    if profile not in ("core", "desktop"):
+        raise ValueError("Select a standard build")
+    edition = profile.title()
+    recipe = BUILD_DESKTOP if profile == "desktop" else BUILD
     data = collect(commit)
     args = ["--distribution", name, "--user"]
     root = [*args, "root", "--exec", "/usr/bin/env", "-i",
@@ -113,10 +127,10 @@ def build(wsl, name, commit):
     wsl([*user, "/usr/bin/python3", "-IB", "-c", EXTRACT, sha256(data).hexdigest()], data)
     print("Preparing Blasto 0.8.0 and Rust 1.90.0.", flush=True)
     wsl([*user, "/bin/sh", "-s"], COMPILERS, timeout=900)
-    print("Checking both targets, building Core and testing two offline boots.", flush=True)
-    log = wsl([*user, "/bin/sh", "-s"], BUILD, timeout=7500)
-    print("Inspecting the Core volume and installer.", flush=True)
-    report = wsl([*user, "/usr/bin/python3", "-IB", "-"], CHECK, timeout=300)
-    size, digest = receipt(log, report)
-    print(f"Built and booted Core twice in WSL. {size} bytes, SHA-256 {digest}", flush=True)
+    print(f"Checking both targets, building {edition} and testing two offline boots.", flush=True)
+    log = wsl([*user, "/bin/sh", "-s"], recipe, timeout=9600)
+    print(f"Inspecting the {edition} volume and installer.", flush=True)
+    report = wsl([*user, "/usr/bin/python3", "-IB", "-", profile], CHECK, timeout=300)
+    size, digest = receipt(log, report, profile)
+    print(f"Built and booted {edition} twice in WSL. {size} bytes, SHA-256 {digest}", flush=True)
     return size, digest

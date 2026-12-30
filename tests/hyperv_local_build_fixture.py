@@ -11,6 +11,7 @@ import hyperv_local_builder as builder
 
 REF = "9" * 40
 BOOT = b"Passed both live boots. Local development image: out/amd64/blasto-core-amd64.iso"
+DESKTOP = b"Passed both live boots. Local development image: out/desktop-amd64/blasto-desktop-amd64.iso"
 HASH = b"4" * 64
 REPORT = b"390309888 " + HASH + b"\n"
 
@@ -57,7 +58,21 @@ def result(n):
     builder.receipt(log, report)
 
 
+def desktop(n):
+    if n == 61:
+        builder.build(None, "", "", "windows-kit")
+        return
+    counts = {54: 640 << 20, 55: (640 << 20) + 1, 56: 1024 << 20, 57: (1024 << 20) + 1}
+    profile = {58: "core", 59: "windows-kit"}.get(n, "desktop")
+    log = BOOT if n == 53 else DESKTOP
+    report = str(counts.get(n, 795664384)).encode() + b" " + HASH + b"\n"
+    builder.receipt(log, report, profile)
+
+
 def build(n):
+    profile = "desktop" if n == 60 else "core"
+    count = 795664384 if n == 60 else 390309888
+    report = str(count).encode() + b" " + HASH + b"\n"
     data = archive()
     calls = []
 
@@ -75,22 +90,24 @@ def build(n):
         elif step == 2:
             assert source == builder.COMPILERS and b" | sha256sum -c -" in source
         elif step == 3:
-            assert source == builder.BUILD and source.splitlines()[-1] == b"scripts/build-iso amd64 core"
+            assert source == (builder.BUILD_DESKTOP if n == 60 else builder.BUILD)
+            assert source.splitlines()[-1] == b"scripts/build-iso amd64 " + profile.encode()
             assert b"--windows" not in source and b"PRODUCT" not in source
         else:
-            assert step == 4 and source == builder.CHECK and b"verify.build_input(root)" in source
+            assert step == 4 and source == builder.CHECK and b"verify.build_input(root, sys.argv[1])" in source
+            assert arguments[-1] == profile
         if n == 35 + step:
             raise ValueError("Simulated WSL failure")
-        return {3: BOOT + b"\n", 4: REPORT}.get(step, b"")
+        return {3: (DESKTOP if n == 60 else BOOT) + b"\n", 4: report}.get(step, b"")
 
     with patch.object(builder.subprocess, "check_output", return_value=data) as git, redirect_stdout(StringIO()):
         try:
-            size, digest = builder.build(run, "BlastoProbe-example", REF)
+            size, digest = builder.build(run, "BlastoProbe-example", REF, profile)
         finally:
             assert git.call_count == 1
             assert git.call_args.args[0][-5:] == ["--format=tar", REF, "--", ".", ":(exclude)docs/screenshots/**"]
-            assert len(calls) == (5 if n == 34 else n - 34)
-    assert size == 390309888 and digest == HASH.decode()
+            assert len(calls) == (5 if n in (34, 60) else n - 34)
+    assert size == count and digest == HASH.decode()
 
 
 def failure(n):
@@ -128,10 +145,12 @@ def measure(scenario):
             sources(scenario)
         elif scenario < 34:
             result(scenario)
-        elif scenario < 40:
+        elif scenario < 40 or scenario == 60:
             build(scenario)
-        else:
+        elif scenario < 52:
             failure(scenario - 40)
+        else:
+            desktop(scenario)
     except ValueError:
         return 0
     return 1

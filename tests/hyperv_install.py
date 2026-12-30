@@ -7,7 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hyperv_console import Console, LIVE, NAME, OPTICAL, PLATFORM, connect
+from hyperv_console import Console, LIVE, NAME, OPTICAL, PLATFORM, PROMPT, PacedPort, connect
 from hyperv_exchange import require
 from hyperv_local_live import selection
 
@@ -50,7 +50,6 @@ PERSIST = {
 # data or a process error message to the Actions log.
 CHECKS = frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC"))
-PROMPT = rb"(?:^|[\r\n])(?:\x1b\[\?2004h)?blasto@[a-zA-Z0-9_.-]{1,64}:~\$ "
 STEPS = CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
@@ -75,11 +74,12 @@ def failure_hint(data):
     return "No installation step received"
 
 
-class SerialPort:
+class SerialPort(PacedPort):
     """Leave framing to Console. Pace input to the virtual serial port."""
 
     def __init__(self, stream, boot, status):
-        self.stream, self.boot, self.status = stream, boot, status
+        super().__init__(stream)
+        self.boot, self.status = boot, status
         self.last = None
         self.received = False
 
@@ -100,16 +100,6 @@ class SerialPort:
                 notify(self.status, self.boot, self.last)
         return data
 
-    def write(self, data):
-        # Let the guest drain even a single-byte receive register.
-        count = self.stream.write(data[:1])
-        require(len(data) > 0 and count == 1, "Short serial write")
-        time.sleep(0.010)
-        return count
-
-    def flush(self):
-        self.stream.flush()
-
 
 class InstallConsole(Console):
     """Label each check before a write or a search of already buffered data."""
@@ -126,15 +116,6 @@ class InstallConsole(Console):
         self.stream.enter(self.phase)
         return super().expect(pattern)
 
-    def shell(self, step):
-        self.phase = step + "-prompt"
-        self.expect(PROMPT)
-
-    def check(self, label, command):
-        super().check(label, command)
-        # A response identifies the check. Wait for Bash to accept new input.
-        self.shell(label.decode("ascii"))
-
     def recovery_sync(self):
         # The confirmed restore already asked the same shell to sync. Stop
         # on an early prompt or stale reply. Never submit a second restore.
@@ -143,14 +124,6 @@ class InstallConsole(Console):
         result = self.expect(rb"(?:^|[\r\n])HV_SYNC_([^\r\n]*)\r?\n|" + PROMPT)
         require(result[1] == self.nonce, "Missing recovery sync response.")
         self.shell("SYNC")
-
-    def ready(self):
-        # The profile prints the banner before Bash finishes login startup.
-        # Wait for this account's initial prompt before typing into the UART.
-        self.expect(rb"(?:^|[\r\n])BLASTO_CONSOLE_READY\r?\n")
-        self.phase = "prompt"
-        self.expect(PROMPT)
-        self.check(b"SILENT", b"stty -echo && export TERM=dumb")
 
 
 def optical(session):

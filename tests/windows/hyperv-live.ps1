@@ -2,11 +2,12 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-function Test-CoreVM([string] $Root, [string] $Image) {
+function Test-LinuxVM([string] $Root, [string] $Image) {
     $name = 'blasto-core-' + [guid]::NewGuid().ToString('N')
     $created = $null
     try {
-        $created = New-VM -Name $name -Generation 2 -NoVHD -Path $Root -MemoryStartupBytes 2560MB
+        $ram = if ($edition -ceq 'Desktop') { 4GB } else { 2560MB }
+        $created = New-VM -Name $name -Generation 2 -NoVHD -Path $Root -MemoryStartupBytes $ram
         if (!$created.Id -or $created.Name -cne $name -or $created.Generation -ne 2 -or
             $created.State -ne 'Off') { throw 'Expected a new Generation 2 guest.' }
         Set-VM -VM $created -AutomaticCheckpointsEnabled $false -AutomaticStartAction Nothing -AutomaticStopAction TurnOff
@@ -45,7 +46,7 @@ function Test-CoreVM([string] $Root, [string] $Image) {
             if ($target.Name -cne $name) { throw 'Unexpected guest identity.' }
             if ($target.State -ne 'Off') { Stop-VM -VM $target -Force -TurnOff -Confirm:$false }
             Remove-VM -VM $target -Force -Confirm:$false
-            Write-Output 'Removed the temporary Core VM.'
+            Write-Output "Removed the temporary $edition VM."
         }
     }
 }
@@ -57,14 +58,14 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
     $env:GITHUB_RUN_ID -cnotmatch '\A[1-9][0-9]{0,18}\z' -or
     $env:GITHUB_RUN_ATTEMPT -cnotmatch '\A[1-9][0-9]{0,18}\z' -or
     $env:GITHUB_SHA -cnotmatch '\A[a-f0-9]{40}\z') {
-    throw 'Select the manual Core test on main.'
+    throw 'Select the manual Linux test on main.'
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
-        throw 'Select a local Core boot on this runner.'
+        throw 'Select a local Linux boot on this runner.'
     }
     $choice = $env:BLASTO_WINDOWS_CHECK
     $stage = Join-Path $env:RUNNER_TEMP $env:BLASTO_LOCAL_FOLDER
@@ -78,14 +79,15 @@ if ($env:GITHUB_JOB -cne 'recipient') {
     $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
     $report = Join-Path $stage 'sealed/checks.json'
 }
-$iso = Join-Path $stage 'blasto-core-amd64.iso'
+$edition = if ($choice -ceq 'desktop-live') { 'Desktop' } else { 'Core' }
+$iso = Join-Path $stage ("blasto-" + $edition.ToLowerInvariant() + "-amd64.iso")
 $note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
     $note.attempt -cne $env:GITHUB_RUN_ATTEMPT -or $note.commit -cne $env:GITHUB_SHA -or
     $note.sha256 -cnotmatch '\A[a-f0-9]{64}\z' -or
     (Get-Item -LiteralPath $iso).Length -ne $note.size -or
     (Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
-    throw 'The Core image does not match the selected run.'
+    throw 'The Linux image does not match the selected run.'
 }
 $null = Get-VMHost -ErrorAction Stop
 if ($choice -ceq 'core-install') {
@@ -96,11 +98,11 @@ foreach ($pass in 1..$count) {
     $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $folder
     try {
-        Test-CoreVM $folder $iso
+        Test-LinuxVM $folder $iso
         if ((Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
-            throw 'The Core image changed.'
+            throw 'The Linux image changed.'
         }
-        Write-Output 'Verified the unchanged Core ISO.'
+        Write-Output "Verified the unchanged $edition ISO."
     } finally {
         Remove-Item -LiteralPath $folder -Recurse -Force
     }

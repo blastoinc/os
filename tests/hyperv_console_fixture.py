@@ -86,7 +86,7 @@ class Serial:
             lines[2], lines[3] = lines[3], lines[2]
         elif case == 36:
             lines[-1] = b"prefix" + lines[-1]
-        self.inbox = io.BytesIO(b"boot\r\n" + b"\r\nshell$ \r\n".join(lines) + b"\r\n")
+        self.inbox = io.BytesIO(b"boot\r\n" + b"\r\nblasto@blasto:~$ \r\n".join([*lines, b""]))
 
     def read(self, n):
         return self.inbox.read(min(n, 7))
@@ -127,7 +127,7 @@ def dialogue(case):
 def host():
     console = Path(__file__).with_name("hyperv_console.py")
     result = subprocess.run([sys.executable, "-IB", console], capture_output=True, timeout=15)
-    ex.require(result.returncode == 1 and result.stderr.strip() == b"Core console check failed. ValueError",
+    ex.require(result.returncode == 1 and result.stderr.strip() == b"Linux console check failed. ValueError",
                "Require the isolated Windows entry point to import and reject an incomplete command")
     path = Path(__file__).parent / "windows/hyperv-live.ps1"
     script = path.read_text()
@@ -141,7 +141,7 @@ def host():
                    "Stop-VM -VM $created -Confirm:$false", "finally {", "Get-VM -Id $created.Id",
                    "Remove-VM -VM $target", "RUNNER_ENVIRONMENT -cne 'github-hosted'",
                    "GITHUB_JOB -cne 'recipient'", "BLASTO_TRIAL -cne 'core-live'",
-                   "Get-FileHash -LiteralPath $iso", "Test-CoreVM $folder $iso", "Get-FileHash -LiteralPath $iso"):
+                   "Get-FileHash -LiteralPath $iso", "Test-LinuxVM $folder $iso", "Get-FileHash -LiteralPath $iso"):
         offset = script.index(marker, offset) + len(marker)
     ex.require(not any(k in script for k in ("New-VHD", "Mount-", "Add-VMHardDiskDrive", "Add-VMNetworkAdapter")),
                "Expected a diskless and disconnected VM")

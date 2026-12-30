@@ -22,12 +22,16 @@ COUNT = 256 << 20
 
 
 def extract(n, base):
-    path = base / live.ISO
+    source = "amd64/blasto-core-amd64.iso"
+    if n == 38:
+        source = "desktop-amd64/blasto-desktop-amd64.iso"
+    path = base / ("windows-kit.zip" if n == 39 else source.split("/")[-1])
     name = {1: NAME + "/other", 2: "Debian", 3: NAME[:-1]}.get(n, NAME)
 
     def run(args, **kw):
+        assert n != 39
         assert args[1:] == ["--distribution", NAME, "--user", "builder", "--exec",
-                            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/amd64/blasto-core-amd64.iso"]
+                            "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/" + source]
         assert args[0] == base / "System32" / "wsl.exe" and kw["cwd"] == base
         assert kw["timeout"] == 300 and "WSLENV" not in kw["env"]
         assert kw["stdin"] == subprocess.DEVNULL and kw["stderr"] == subprocess.PIPE
@@ -47,29 +51,33 @@ def extract(n, base):
 
 
 @cache
-def checksum_of_original():
+def checksum_of_original(count):
     with tempfile.TemporaryDirectory() as other:
         original = Path(other) / live.ISO
         with original.open("xb") as f:
             f.seek(32768)
             f.write(b"\x01CD001\x01" + bytes(33) + b"BLASTO_LIVE_" + b"F0" * 10)
-            f.truncate(COUNT)
+            f.truncate(count)
         return live.digest(original)
 
 
 def handoff(n, base):
     env = dict(ENV, BLASTO_WINDOWS_CHECK="core-install") if n == 37 else ENV
+    if n in (40, 41, 42):
+        env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-live")
+    desktop = env["BLASTO_WINDOWS_CHECK"] == "desktop-live"
+    count = (640 << 20) + 2048 if desktop else COUNT
     calls = []
     active = [("other", Path("private"), 2)] if n == 19 else []
 
     def copy(name, path):
-        assert name == NAME and path == base / live.ISO
+        assert name == NAME and path == base / (live.DESKTOP_ISO if desktop else live.ISO)
         with path.open("xb") as f:
             f.seek(16 * 2048)
             f.write(b"\x01CD001\x01")
             f.seek(16 * 2048 + 40)
             f.write(b"BLASTO_LIVE".ljust(32) if n == 13 else b"BLASTO_LIVE_" + b"F0" * 10)
-            f.truncate(COUNT)
+            f.truncate(count)
         calls.append("copy")
 
     def git(args, **kw):
@@ -91,7 +99,7 @@ def handoff(n, base):
             raise ValueError("Guest failure")
 
     boot = live.Boot(base, live.selection(env))
-    size = {7: COUNT - 1, 8: (640 << 20) + 1, 9: True, 10: COUNT + 1}.get(n, COUNT)
+    size = {7: COUNT - 1, 8: (640 << 20) + 1, 9: True, 10: COUNT + 1, 41: COUNT}.get(n, count)
     with patch.dict(os.environ, env, clear=True), patch.object(live, "copy", copy), \
             patch.object(live, "power", apply), patch.object(live.host, "registered", return_value=active), \
             patch.object(subprocess, "check_output", git):
@@ -99,7 +107,7 @@ def handoff(n, base):
             (base / "stale").touch()
         if n == 25:
             return boot.verify()
-        checksum = {11: "a" * 63, 12: "0" * 64}.get(n, checksum_of_original())
+        checksum = {11: "a" * 63, 12: "0" * 64}.get(n, checksum_of_original(count))
         boot.save(NAME, size, checksum)
         if n == 15:
             boot.save(NAME, size, checksum)
@@ -110,6 +118,8 @@ def handoff(n, base):
                 stream.write(b"!")
         if n == 18:
             os.environ["GITHUB_RUN_ATTEMPT"] = "2"
+        if n == 42:
+            os.environ["BLASTO_WINDOWS_CHECK"] = "core-live"
         if n == 26:
             os.link(boot.iso, base / "second")
         if n == 27:
@@ -117,11 +127,13 @@ def handoff(n, base):
         try:
             boot.start()
         finally:
-            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37) else ["copy"])
+            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37, 40) else ["copy"])
 
 
 def powershell(n, base):
-    steps = list(live.RESULTS)
+    steps = list(live.DESKTOP_RESULTS if n in (43, 45, 46) else live.RESULTS)
+    if n == 46:
+        steps[2] = live.RESULTS[2]
     if 29 <= n <= 32:
         steps.pop(n - 29)
     if n == 33:
@@ -142,7 +154,7 @@ def powershell(n, base):
     trace = StringIO()
     with patch.object(subprocess, "run", run), redirect_stdout(trace):
         try:
-            live.power(base, "core-live")
+            live.power(base, "desktop-live" if n in (43, 44, 46) else "core-live")
         finally:
             assert "private" not in trace.getvalue()
 
@@ -151,9 +163,9 @@ def measure(scenario):
     try:
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             base = Path(folder).resolve()
-            if scenario < 6:
+            if scenario < 6 or scenario in (38, 39):
                 extract(scenario, base)
-            elif scenario < 28 or scenario == 37:
+            elif scenario < 28 or scenario in (37, 40, 41, 42):
                 handoff(scenario, base)
             else:
                 powershell(scenario, base)
