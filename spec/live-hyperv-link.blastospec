@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-link.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify a private two-VM link on new diskless Hyper-V Core guests without host networking.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-link-case"}
@@ -61,7 +61,7 @@
     {"id":"out-of-order","rule":"Reject cleanup before shutdown.","inputs":{"scenario":50},"expected":0},
     {"id":"duplicate-line","rule":"Refuse a repeated network result.","inputs":{"scenario":51},"expected":0},
     {"id":"mixed-guest","rule":"Reject a Desktop result.","inputs":{"scenario":52},"expected":0},
-    {"id":"host","rule":"Check the private switch and cleanup boundaries.","inputs":{"scenario":53},"expected":1},
+    {"id":"host","rule":"Wait for both guests and all adapters to clear, then remove only the matching private switch and confirm its absence.","inputs":{"scenario":53},"expected":1},
     {"id":"stage","rule":"Keep the selected build on one host.","inputs":{"scenario":54},"expected":1},
     {"id":"console","rule":"The single-guest console must refuse this job.","inputs":{"scenario":55},"expected":0},
     {"id":"peer-verb","rule":"No free-form commands for the guest.","inputs":{"scenario":56},"expected":0},

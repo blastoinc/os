@@ -78,12 +78,48 @@ function Test-PrivatePair([string] $Root, [string] $Image) {
         }
         if ($failed) { throw 'Failed to remove both new guests.' }
         if ($null -ne $link) {
-            $wire = Get-VMSwitch -Id $link.Id
-            if ($wire.Id -ne $link.Id -or $wire.Name -cne $tag -or $wire.SwitchType -ne 'Private') {
-                throw 'Switch identity changed.'
-            }
-            $wire | Remove-VMSwitch -Confirm:$false
+            Remove-PrivatePairSwitch $link $tag $known
         }
     }
     Write-Output 'Removed both private guests and their temporary virtual switch.'
+}
+
+function Remove-PrivatePairSwitch($Link, [string] $Tag, $Known) {
+    if (!$Link.Id -or [guid]$Link.Id -eq [guid]::Empty -or $Tag -cnotmatch '\Ablasto-pair-[0-9a-f]{32}\z' -or
+        $Link.Name -cne $Tag) { throw 'Missing private switch identity.' }
+
+    # Hyper-V can keep reporting network ports briefly after Remove-VM.
+    # Wait for registration to clear. Never detach another VM or host NIC.
+    if ($Known.Count) {
+        for ($i = 0; $i -lt 20; $i++) {
+            $remaining = @(Get-VM -ErrorAction Stop | Where-Object {
+                $_.Id -in $Known.Id -or $_.Name -in $Known.Name
+            })
+            if (!$remaining.Count) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($remaining.Count) { throw 'A temporary guest is still registered.' }
+    }
+    Write-Output 'Confirmed the private VMs were removed.'
+    for ($i = 0; $i -lt 20; $i++) {
+        $ports = @(Get-VMNetworkAdapter -All -ErrorAction Stop | Where-Object { $_.SwitchId -eq $Link.Id })
+        if (!$ports.Count) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($ports.Count) { throw 'Private switch still has an adapter.' }
+
+    $wire = Get-VMSwitch -Id $Link.Id -ErrorAction Stop
+    if ($wire.Id -ne $Link.Id -or $wire.Name -cne $Tag -or $wire.SwitchType -ne 'Private') {
+        throw 'Switch identity changed.'
+    }
+    Write-Output 'Verified the private switch has no attached adapters.'
+    # Suppress the extra interactive question only for our now unused switch.
+    Remove-VMSwitch -VMSwitch $wire -Force -Confirm:$false -ErrorAction Stop
+    Write-Output 'Requested removal of the private switch.'
+    for ($i = 0; $i -lt 20; $i++) {
+        $left = @(Get-VMSwitch -ErrorAction Stop | Where-Object { $_.Id -eq $Link.Id -or $_.Name -eq $Tag })
+        if (!$left.Count) { return }
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Private switch is still registered.'
 }

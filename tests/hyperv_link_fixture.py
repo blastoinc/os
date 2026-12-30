@@ -114,6 +114,11 @@ def results(n):
         lines.insert(2, lines[1])
     if n == 52:
         lines[1] = live.DESKTOP_RESULTS[0]
+    if n == 43:
+        # Intermediate PowerShell progress must not replace the final cleanup receipt.
+        lines[3:3] = [b"Confirmed the private VMs were removed.",
+                      b"Verified the private switch has no attached adapters.",
+                      b"Requested removal of the private switch."]
     stream = StringIO()
     with redirect_stdout(stream):
         try:
@@ -134,10 +139,20 @@ def isolated():
                "-Generation 2 -NoVHD -Path $Root -SwitchName $tag", "Set-VMFirmware", "Set-VMComPort",
                "Confirm-PrivatePeer $entry $link $Image 'Off'", "Start-VM -VM $target",
                "python -IB $worker probe $known[0].Name $known[1].Name", "Stop-VM -VM $target -Confirm:$false",
-               "finally {", "Remove-VM -VM $target", "$wire.Id -ne $link.Id", "$wire | Remove-VMSwitch"]
+               "finally {", "Remove-VM -VM $target", "Remove-PrivatePairSwitch $link $tag $known",
+               "function Remove-PrivatePairSwitch", "[guid]::Empty", "$Link.Name -cne $Tag",
+               "Get-VM -ErrorAction Stop", "$_.Id -in $Known.Id -or $_.Name -in $Known.Name",
+               "if ($remaining.Count) { throw", "Get-VMNetworkAdapter -All -ErrorAction Stop",
+               "$_.SwitchId -eq $Link.Id", "if ($ports.Count) { throw", "Get-VMSwitch -Id $Link.Id",
+               "$wire.Id -ne $Link.Id", "$wire.Name -cne $Tag", "$wire.SwitchType -ne 'Private'",
+               "Remove-VMSwitch -VMSwitch $wire -Force -Confirm:$false -ErrorAction Stop",
+               "Get-VMSwitch -ErrorAction Stop", "$_.Id -eq $Link.Id -or $_.Name -eq $Tag",
+               "if (!$left.Count) { return }", "throw 'Private switch is still registered.'"]
     offset = 0
     for marker in markers:
         offset = script.index(marker, offset) + len(marker)
+    assert script.count("Remove-VMSwitch") == 1 and script.count("Start-Sleep -Milliseconds 500") == 3
+    assert script.count("for ($i = 0; $i -lt 20; $i++)") == 3
     assert script.count("New-VMSwitch") == 1 and script.count("New-VM ") == 1
     assert not any(text in script.lower() for text in ("-managementos", "netadaptername", "new-netnat",
                                                        "new-netipaddress", "add-vmharddiskdrive", "new-vhd"))
