@@ -839,7 +839,8 @@ def main():
                         help="Use read-only virtual USB media. Add --desktop-recovery to reuse a Desktop ISO.")
     parser.add_argument("--storage", choices=storage.CONTROLLERS,
                         help="Install and recover on one emulated storage controller")
-    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi", "adapters"),
+    parser.add_argument("--network-test", choices=("isolated", "internet", "mirror", "virtual-wifi",
+                                                   "wifi-lease", "adapters"),
                         default="offline", help="Test DHCP, five isolated NICs, a Debian mirror, HTTPS or virtual Wi-Fi")
     parser.add_argument("--test-common-apps", action="store_true",
                         help="Select htop on Core or Calculator on Desktop, verify a checkpoint and restore")

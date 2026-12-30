@@ -1,5 +1,8 @@
 """Run inside a fresh offline Desktop test VM. No host or physical radio."""
+from contextlib import contextmanager, nullcontext
+import json
 import os
+import sys
 from pathlib import Path
 import re
 import secrets
@@ -112,7 +115,7 @@ def verify_peer(active, ssid, address, props):
     require(props.get("RsnFlags", 0) & 0x108 == 0x108, "Missing WPA2 test capabilities")
 
 
-def active_peer(station):
+def wireless_properties(station, *, lease=False):
     from gi.repository import Gio, GLib
 
     bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
@@ -125,13 +128,154 @@ def active_peer(station):
     device = call("/org/freedesktop/NetworkManager", nm, "GetDeviceByIpIface",
                   GLib.Variant("(s)", (station,)))
     interface = "org.freedesktop.DBus.Properties"
+    if lease:
+        config = call(device, interface, "Get", GLib.Variant("(ss)", (nm + ".Device", "Dhcp4Config")))
+        require(config != "/", "Missing NetworkManager DHCP configuration")
+        return call(config, interface, "Get", GLib.Variant("(ss)", (nm + ".DHCP4Config", "Options")))
     peer = call(device, interface, "Get",
                 GLib.Variant("(ss)", (nm + ".Device.Wireless", "ActiveAccessPoint")))
     require(peer != "/", "No active access point")
     return call(peer, interface, "GetAll", GLib.Variant("(s)", (nm + ".AccessPoint",)))
 
 
-def exercise():
+# This file lives under /run only for the two simulated connections.
+SERVER_RULE = """[Match]
+Name={ap}
+
+[Link]
+ActivationPolicy=manual
+RequiredForOnline=no
+
+[Network]
+Address=192.0.2.1/30
+LinkLocalAddressing=no
+DHCPServer=yes
+IPv6AcceptRA=no
+ConfigureWithoutCarrier=yes
+KeepConfiguration=yes
+
+[DHCPServer]
+PoolOffset=2
+PoolSize=1
+EmitDNS=no
+EmitRouter=no
+EmitNTP=no
+DefaultLeaseTimeSec=600
+MaxLeaseTimeSec=600
+"""
+
+# Pass fixed Python code as an argument to the guest interpreter. Check
+# both devices again in the privileged process. Never replace a rule.
+WRITE_RULE = """
+import os
+from pathlib import Path
+import re
+import sys
+
+action, ap, client = sys.argv[1:]
+if os.getuid() != 0 or action not in ("add", "delete") or client == ap:
+    sys.exit(1)
+for device in (ap, client):
+    if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]{0,14}", device):
+        sys.exit(1)
+    module = Path("/sys/class/net", device, "phy80211/device/driver/module")
+    if module.resolve(strict=True) != Path("/sys/module/mac80211_hwsim"):
+        sys.exit(1)
+folder = Path("/run/systemd/network")
+if folder.resolve() != folder:
+    sys.exit(1)
+folder.mkdir(parents=True, mode=0o755, exist_ok=True)
+if folder.stat().st_uid != 0 or folder.stat().st_mode & 0o022:
+    sys.exit(1)
+rule = folder / "00-blasto-wifi-lease.network"
+text = RULE.format(ap=ap)
+if action == "add":
+    with rule.open("x") as stream:
+        stream.write(text)
+else:
+    if rule.resolve() != rule or not rule.is_file() or rule.stat().st_uid != 0 or rule.read_text() != text:
+        sys.exit(1)
+    rule.unlink()
+"""
+
+
+def rule(names, action):
+    switches(names)
+    script = "RULE = " + repr(SERVER_RULE) + "\n" + WRITE_RULE
+    command("sudo", "-n", "/usr/bin/python3", "-IB", "-c", script, action, *names)
+
+
+@contextmanager
+def lease_server(names):
+    # No Ethernet adapter, no other Wi-Fi device and no Internet route.
+    # Start the server only after NetworkManager has created the local AP.
+    unit = "systemd-networkd.service"
+    query = ("systemctl", "show", "-p", "ActiveState", "--value")
+    socket = "systemd-networkd.socket"
+    state = [command(*query, item) for item in (unit, socket)]
+    require(state in (["active", "active"], ["inactive", "inactive"], ["inactive", "active"]),
+            "Unexpected initial state of the test DHCP service")
+    rule(names, "add")
+    try:
+        if state[0] == "inactive":
+            command("sudo", "-n", "systemctl", "start", unit)
+        command("sudo", "-n", "networkctl", "reload")
+        command("sudo", "-n", "networkctl", "reconfigure", names[0])
+        for _ in range(25):
+            status = command("networkctl", "status", names[0], "--no-pager")
+            if "00-blasto-wifi-lease.network" in status and "192.0.2.1" in status:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Test server did not start")
+        print("BLASTO_WIFI_SERVER", flush=True)
+        yield
+    finally:
+        rule(names, "delete")
+        if state[0] == "active":
+            command("sudo", "-n", "networkctl", "reload")
+        else:
+            stop = (unit, socket) if state[1] == "inactive" else (unit,)
+            command("sudo", "-n", "systemctl", "stop", *stop)
+        require([command(*query, item) for item in (unit, socket)] == state,
+                "Could not restore the initial service state")
+    print("BLASTO_WIFI_RULE_REMOVED", flush=True)
+
+
+def address_options(dynamic, suffix):
+    if dynamic and suffix == "2":
+        return ("ipv4.method", "auto", "ipv4.may-fail", "no", "ipv4.dhcp-timeout", "35")
+    return ("ipv4.method", "manual", "ipv4.addresses", "192.0.2." + suffix + "/30")
+
+
+def verify_lease(station, options, devices):
+    # NetworkManager reports DHCP options over D-Bus. Also require a single
+    # finite-lived address in the kernel, not just an active Wi-Fi profile.
+    require(isinstance(options, dict) and options.get("dhcp_server_identifier") == "192.0.2.1" and
+            options.get("dhcp_lease_time") == "600", "Expected a lease from the simulated access point")
+    require(isinstance(devices, list) and len(devices) == 1 and isinstance(devices[0], dict) and
+            devices[0].get("ifname") == station, "Expected the simulated client")
+    rows = devices[0].get("addr_info")
+    require(isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict),
+            "Expected one IPv4 address")
+    row = rows[0]
+    remaining = row.get("valid_life_time")
+    require(row.get("family") == "inet" and row.get("scope") == "global" and
+            row.get("local") == "192.0.2.2" and row.get("prefixlen") == 30 and
+            row.get("dynamic") is True and type(remaining) is int and 1 <= remaining <= 600,
+            "Unexpected address or lifetime on the simulated client")
+
+
+def check_disconnected(station):
+    for _ in range(20):
+        if (command("nmcli", "-g", "GENERAL.STATE", "device", "show", station).startswith("30 ") and
+                not command("ip", "-o", "-4", "address", "show", "dev", station)):
+            return
+        time.sleep(1)
+    raise RuntimeError("Disconnect did not remove the simulated lease address")
+
+
+def exercise(dynamic=False):
     check_guest(command("id", "-un"), command("systemd-detect-virt", "--vm"),
                 command("findmnt", "-nro", "FSTYPE,FSROOT", "-M", "/"),
                 command("lsblk", "-dno", "SERIAL", "/dev/vda"), {p.name for p in NET.iterdir()},
@@ -161,18 +305,27 @@ def exercise():
         manage("add", "save", "no", "type", "wifi", "ifname", dev, "con-name", ssid + suffix, "ssid", ssid,
                "autoconnect", "no", "wifi.mode", mode, "wifi.band", "bg", "wifi.channel", "1",
                "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.psk", key,
-               "ipv4.method", "manual", "ipv4.addresses", "192.0.2." + suffix + "/30",
+               *address_options(dynamic, suffix),
                "ipv4.never-default", "yes", "ipv6.method", "disabled")
     manage("up", "id", ssid + "1")
     print("BLASTO_WIFI_AP", flush=True)
-    for marker in ("CONNECTED", "RECONNECTED"):
-        manage("up", "id", ssid + "2")
-        active = command("nmcli", "-g", "GENERAL.STATE", "device", "show", station).startswith("100 ")
-        verify_peer(active, ssid, (NET / ap / "address").read_text().strip(), active_peer(station))
-        require(not command("ip", "-4", "route", "show", "default") and
-                not command("ip", "-6", "route", "show", "default"), "Unexpected default route")
-        print("BLASTO_WIFI_" + marker, flush=True)
-        manage("down", "id", ssid + "2")
+    with (lease_server(names) if dynamic else nullcontext()):
+        for marker in ("CONNECTED", "RECONNECTED"):
+            manage("up", "id", ssid + "2")
+            active = command("nmcli", "-g", "GENERAL.STATE", "device", "show", station).startswith("100 ")
+            verify_peer(active, ssid, (NET / ap / "address").read_text().strip(), wireless_properties(station))
+            require(not command("ip", "-4", "route", "show", "default") and
+                    not command("ip", "-6", "route", "show", "default"), "Unexpected default route")
+            if dynamic:
+                switches(names)
+                verify_lease(station, wireless_properties(station, lease=True),
+                             json.loads(command("ip", "-j", "-4", "address", "show", "dev", station)))
+                print("BLASTO_WIFI_LEASE", flush=True)
+            print("BLASTO_WIFI_" + marker, flush=True)
+            manage("down", "id", ssid + "2")
+            if dynamic:
+                check_disconnected(station)
+                print("BLASTO_WIFI_RELEASED", flush=True)
     manage("down", "id", ssid + "1")
     manage("delete", "id", ssid + "2", "id", ssid + "1")
     command("sudo", "-n", "modprobe", "-r", "mac80211_hwsim")
@@ -182,4 +335,5 @@ def exercise():
 
 
 if __name__ == "__main__":
-    exercise()
+    require(sys.argv[1:] in ([], ["--lease"]), "Unexpected test option")
+    exercise(dynamic=bool(sys.argv[1:]))

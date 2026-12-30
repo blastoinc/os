@@ -417,7 +417,22 @@ python3 tests/install-vm.py arm64 --profile desktop --network-test virtual-wifi 
 
 QEMU attaches no network adapter. In the [test guest](tests/virtual_wifi.py), the temporary owner loads Debian’s `mac80211_hwsim` module through sudo. Before each power change, the test checks for exactly two simulated radios and their two Wi-Fi switches. It turns Wi-Fi off, then on. Each time it waits for NetworkManager, the kernel switches and `blasto-hw` to agree. NetworkManager starts a simulated WPA2 access point on one virtual radio and connects the other as a client. The test checks the active peer, disconnects and reconnects, then removes both temporary profiles and the simulator. The test uses static addresses and checks for the absence of a default route. A second run after rollback starts with no radios again.
 
-This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
+This tests the software path inside one disposable VM. It cannot establish physical radio support, firmware availability, DHCP or internet access.
+
+### Check DHCP on the simulated radios
+
+From the same build directory, use a separate fresh Desktop VM for this test. Keep the corresponding Core ISO available for recovery.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --network-test wifi-lease --recover
+python3 tests/install-vm.py arm64 --profile desktop --network-test wifi-lease --recover
+```
+
+The [test guest](tests/virtual_wifi.py) starts offline. NetworkManager runs the same simulated WPA2 access point. A temporary systemd-networkd rule in `/run` serves one IPv4 address on that radio only. The client uses NetworkManager’s automatic IPv4 configuration. Neither this test nor the original fixed-address test attaches a host network adapter.
+
+On each connection the test reads the lease options from NetworkManager and the active address from Linux. It requires the correct server, a 600-second offer and a finite lifetime for `192.0.2.2/30`. It checks for a different or missing access point, unexpected addresses and default routes. After each disconnect, the station must lose the address. The guest removes the temporary rule and both connection profiles and unloads the simulated radios.
+
+A clean run exercises two connections before recovery and two after it. This measures simulated DHCP and reconnect behavior. It does not wait for expiration or test a physical radio, firmware, DNS or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
 
 ### Run the internet test on GitHub
 
