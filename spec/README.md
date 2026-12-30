@@ -142,6 +142,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V installation diagnostics](live-hyperv-progress.blastospec) | Relay a serial command and identify an incomplete step | Byte pacing, short writes, private data and required acknowledgements |
 | [Hyper-V Core disk flush](live-hyperv-flush.blastospec) | Confirm disk writes before the first shutdown | Installer reports, reply boundaries and prompts |
 | [Hyper-V live prompts](live-hyperv-prompt.blastospec) | First and subsequent shell prompts on the serial port | Core and Desktop replies, pacing and wrong accounts |
+| [Private link live checks](live-hyperv-link-checks.blastospec) | Check each Core session | Target kind, installer, report, profile, package and status checks |
 | [Private link serial transfer](live-hyperv-link-transfer.blastospec) | Send one program per guest | Source integrity, ordered replies and private diagnostics |
 | [Private Hyper-V link](live-hyperv-link.blastospec) | Test two diskless Core guests | Private switch, driver, guest addresses and data in both directions |
 | [Hyper-V Desktop disk](live-hyperv-setup-disk.blastospec) | Check the new disk twice | Partition layout, serial integrity, write and discard counters |
@@ -395,6 +396,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-input-copy.v1](live-hyperv-input-copy.blastospec) checks readback of small program segments and limits replacement to the current slot. Exercise paced writes, stage-specific failure reports, lost bytes, repeated damage, replies from another attempt and Bash reassembly before running the [Hyper-V Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v).
 
 [os.live.hyperv-input-window.v1](live-hyperv-input-window.blastospec) checks the VM Check program, digest and command replies before the [diskless Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Exercise the transfer in Bash and interrupt individual replies. Run the separate Windows check on the reviewed build.
+
+[os.live.hyperv-link-checks.v1](live-hyperv-link-checks.blastospec) tests the [private link worker](../tests/hyperv_link.py). Each group of ten cases covers one of six live checks. Output 1 requires all six replies and prompts in order. Output 0 stops the test. The fixture compares the sent commands with the original Core checks. It uses a simulated console without a disk or network.
 
 [os.live.hyperv-link-transfer.v1](live-hyperv-link-transfer.blastospec) checks the [serial link test](../tests/hyperv_link.py). Cases 0–15 exercise the verified program in Bash with a recorder in place of the interpreter. Cases 16–31 cover each acknowledgement, stale replies and transfer limits. Cases 32–52 check diagnostic privacy and the separate host success requirement. Cases 53–55 check serial pacing.
 

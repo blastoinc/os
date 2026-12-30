@@ -91,6 +91,8 @@ Choose **core-link** in **Windows build check** on `main`. The hosted Windows ru
 - Check UEFI, the live optical source, package state, the `hv_netvsc` driver, carrier, distinct IPv6 link-local addresses and the absence of a default route in each guest.
 - In each direction, send 32 KiB of temporary test data over TCP and compare the entire reply. Require normal shutdown and remove both guests and the temporary switch. Verify the unchanged ISO before deleting the local copy.
 
+The two guests check their Core sessions separately before receiving the transfer program. `KIND` checks the blank target policy. `INSTALLER` and `REPORT` check the two CLI tools. `CORE` checks that the graphical installer is absent. `AUDIT` requires a successful, empty Debian package audit. `LIVE` checks the live storage status. A `-reply` or `-prompt` suffix shows which response the worker was waiting for.
+
 On failure, look for `Last private link steps` to see where each console stopped. A `-reply` or `-prompt` suffix means the runner was waiting for that response. The `listen-data` and `dial-data` stages wait for transfer completion. After both exchanges, `Last private link step` identifies the last confirmed shutdown or cleanup step. These labels omit addresses, temporary identities and console text. No label substitutes for either exchange, normal shutdown, removal or ISO verification.
 
 After removing both VMs, the runner waits until neither VM is registered and no network adapter uses the switch. It checks the original switch ID, generated name and private type again before requesting removal. The test fails if it still finds the switch by ID or name. Each wait allows 20 checks half a second apart. The runner never detaches an unexpected adapter.

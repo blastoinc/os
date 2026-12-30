@@ -84,6 +84,11 @@ def serial(n):
         b.insert(0, "Kernel panic")
     copy = [label.decode() for label, _ in link.blocks(link.program())] + ["UNPACK", "DIGEST"]
     for wire, replies in ((left, a), (right, b)):
+        probe = b"HV_LIVE_" + TOKEN
+        before = b"".join(b"HV_" + k + b"_" + TOKEN + b"\r\nblasto@blasto:~$ \r\n"
+                          for k in (b"KIND", b"INSTALLER", b"REPORT", b"CORE", b"AUDIT"))
+        assert wire.inbox.getvalue().count(probe) == 1
+        wire.inbox = BytesIO(wire.inbox.getvalue().replace(probe, before + probe))
         replies = [f"HV_{label}_{tag}" for label in copy] + replies
         replies = [r if r.startswith("HV_LISTEN_") else r + "\r\nblasto@lab:~$ " for r in replies]
         wire.inbox = BytesIO(wire.inbox.getvalue() + ("\r\n".join(replies) + "\r\n").encode())

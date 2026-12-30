@@ -114,6 +114,7 @@ import hyperv_progress_fixture
 import hyperv_flush_fixture
 import hyperv_prompt_fixture
 import hyperv_input_copy_fixture
+import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
 import hyperv_link_fixture
 import hyperv_setup_fixture
@@ -666,6 +667,9 @@ RUNNERS = {
     "live-hyperv-input-window": ("os.live.hyperv-input-window.v1", {
         "scenario": span("hyperv-input-window-case", 42),
     }, span("hyperv-input-window-result", 1), lambda run, v: run("hyperv-input-window", v["scenario"])),
+    "live-hyperv-link-checks": ("os.live.hyperv-link-checks.v1", {
+        "scenario": span("hyperv-link-checks-case", 59),
+    }, span("hyperv-link-checks-result", 1), lambda run, v: run("hyperv-link-checks", v["scenario"])),
     "live-hyperv-link-transfer": ("os.live.hyperv-link-transfer.v1", {
         "scenario": span("hyperv-link-transfer-case", 55),
     }, span("hyperv-link-transfer-result", 1), lambda run, v: run("hyperv-link-transfer", v["scenario"])),
@@ -1236,6 +1240,8 @@ def measure(path, target, *, launches=None):
             return hyperv_input_copy_fixture.measure(*args)
         if tool == "hyperv-input-window":
             return hyperv_input_fixture.window_measure(*args)
+        if tool == "hyperv-link-checks":
+            return hyperv_link_checks_fixture.measure(*args)
         if tool == "hyperv-link-transfer":
             return hyperv_link_transfer_fixture.measure(*args)
         if tool == "hyperv-link":
