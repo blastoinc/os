@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "operation": "os.live.hyperv-flush.v1",
+  "revision": 1,
+  "purpose": "Require Core setup and a confirmed disk flush without another command after the password repeat.",
+  "inputs": {
+    "scenario": {"min":0,"max":22,"unit":"hyperv-flush-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"hyperv-flush-result"},
+  "examples": [
+    {"id":"install","rule":"Check the installer response, disk flush and shell prompt with no further input.","inputs":{"scenario":0},"expected":1},
+    {"id":"byte","rule":"Read one byte at a time after cancelling the first attempt.","inputs":{"scenario":1},"expected":1},
+    {"id":"lf","rule":"Accept a line feed before the final prompt.","inputs":{"scenario":2},"expected":1},
+    {"id":"brackets","rule":"Accept a bracketed shell after a complete flush.","inputs":{"scenario":3},"expected":1},
+    {"id":"failure","rule":"Stop on a failed command even if a later flush message appears.","inputs":{"scenario":4},"expected":0},
+    {"id":"early","rule":"Reject a shell prompt before the required response.","inputs":{"scenario":5},"expected":0},
+    {"id":"stale","rule":"Reject a previous response even if the expected reply follows.","inputs":{"scenario":6},"expected":0},
+    {"id":"empty","rule":"Require a per-boot value.","inputs":{"scenario":7},"expected":0},
+    {"id":"extra","rule":"Refuse text after the expected value.","inputs":{"scenario":8},"expected":0},
+    {"id":"short","rule":"Refuse a truncated value.","inputs":{"scenario":9},"expected":0},
+    {"id":"incomplete","rule":"Require a complete line.","inputs":{"scenario":10},"expected":0},
+    {"id":"no-prompt","rule":"Wait for the live shell after the disk flush.","inputs":{"scenario":11},"expected":0},
+    {"id":"root","rule":"Reject the root prompt.","inputs":{"scenario":12},"expected":0},
+    {"id":"user","rule":"Reject a different username.","inputs":{"scenario":13},"expected":0},
+    {"id":"error","rule":"Reject a failure between the flush and the final prompt.","inputs":{"scenario":14},"expected":0},
+    {"id":"prefix","rule":"Reject a response in the middle of a line.","inputs":{"scenario":15},"expected":0},
+    {"id":"echo","rule":"Reject the echoed command.","inputs":{"scenario":16},"expected":0},
+    {"id":"no-key","rule":"Still require the checkpoint.","inputs":{"scenario":17},"expected":0},
+    {"id":"wrong-key","rule":"Reject an invalid checkpoint even with a valid sync reply.","inputs":{"scenario":18},"expected":0},
+    {"id":"no-message","rule":"Require the final shutdown instructions.","inputs":{"scenario":19},"expected":0},
+    {"id":"changed","rule":"Do not confirm if the second target changes.","inputs":{"scenario":20},"expected":0},
+    {"id":"cancel","rule":"Do not start again until cancellation is confirmed.","inputs":{"scenario":21},"expected":0},
+    {"id":"bulk","rule":"Read the shutdown message and final response together.","inputs":{"scenario":22},"expected":1}
+  ]
+}

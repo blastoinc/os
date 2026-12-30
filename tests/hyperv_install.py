@@ -116,13 +116,17 @@ class InstallConsole(Console):
         self.stream.enter(self.phase)
         return super().expect(pattern)
 
-    def recovery_sync(self):
-        # The confirmed restore already asked the same shell to sync. Stop
-        # on an early prompt or stale reply. Never submit a second restore.
+    def with_sync(self, command):
+        # Only queue this for the second, confirmed operation. No new input
+        # should be necessary after the installer releases the terminal.
+        return command + b" && sync && printf '\\nHV_%s_%s\\n' SYNC " + self.nonce
+
+    def finish_sync(self):
+        # An early shell prompt or a stale response cannot confirm a flush.
         self.stream.enter("SYNC")
         self.phase = "SYNC"
         result = self.expect(rb"(?:^|[\r\n])HV_SYNC_([^\r\n]*)\r?\n|" + PROMPT)
-        require(result[1] == self.nonce, "Missing recovery sync response.")
+        require(result[1] == self.nonce, "Missing disk sync response.")
         self.shell("SYNC")
 
 
@@ -134,9 +138,10 @@ def optical(session):
     session.check(b"OPTICAL", backing)
 
 
-def offer(session):
+def offer(session, *, confirmed=False):
     session.phase = "target"
-    session.send(b"blasto-install" + FAIL)
+    command = b"blasto-install"
+    session.send((session.with_sync(command) if confirmed else command) + FAIL)
     session.expect(re.escape(TITLE) + rb"\r?\n")
     session.phase = "instructions"
     session.expect(rb"Type the following phrase to begin\. Press Enter to cancel\.\r?\n")
@@ -153,7 +158,7 @@ def install(session, password):
     session.expect(rb"Cancelled\. No changes made\.")
     session.shell("cancelled")
     session.check(b"NOCHANGE", UNTOUCHED)
-    require(offer(session) == first, "Target changed after cancellation.")
+    require(offer(session, confirmed=True) == first, "Target changed after cancellation.")
     session.send(first)
     session.phase = "password"
     session.expect(rb"Local password for blasto \(blank cancels\): ")
@@ -165,7 +170,7 @@ def install(session, password):
     key = session.expect(rb"Installed on /dev/sda\. Read-only checkpoint (" + KEY + rb")\.")[1]
     session.phase = "finish"
     session.expect(rb"eject the ISO and start the VM from its virtual disk\.")
-    session.shell("finish")
+    session.finish_sync()
     return key
 
 
@@ -181,11 +186,7 @@ def recover(session, key):
     for response in (b"", answer):
         session.phase = "restore"
         command = b"blasto-install --restore " + key
-        if response:
-            # Queue the flush before entering the installer. No serial
-            # command is needed between rollback and the sync response.
-            command += b" && sync && printf '\\nHV_%s_%s\\n' SYNC " + session.nonce
-        session.send(command + FAIL)
+        session.send((session.with_sync(command) if response else command) + FAIL)
         session.expect(rb"Type the following phrase to restore\. Press Enter to cancel\.\r?\n")
         session.phase = "challenge"
         session.expect(rb"^" + re.escape(answer) + rb"\r?\n> ")
@@ -198,7 +199,7 @@ def recover(session, key):
     session.expect(rb"previous root is retained as @failed-" + KEY)
     session.phase = "finish"
     session.expect(rb"eject the ISO and verify the restored system\.")
-    session.recovery_sync()
+    session.finish_sync()
 
 
 def owner(session, password, phase):
@@ -237,7 +238,7 @@ def trial(session, phase, password, key):
             key = install(session, password)
         else:
             recover(session, key)
-    if phase != "recover":
+    if phase in PERSIST:
         session.check(b"SYNC", b"sync")
     return key
 

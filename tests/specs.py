@@ -111,6 +111,7 @@ import hyperv_console_fixture
 import hyperv_exchange_fixture
 import hyperv_serial_fixture
 import hyperv_progress_fixture
+import hyperv_flush_fixture
 import hyperv_prompt_fixture
 import hyperv_desktop_fixture
 import hyperv_install_fixture
@@ -642,6 +643,9 @@ RUNNERS = {
     "live-hyperv-progress": ("os.live.hyperv-progress.v1", {
         "scenario": span("hyperv-progress-case", 63),
     }, span("hyperv-progress-result", 1), lambda run, v: run("hyperv-progress", v["scenario"])),
+    "live-hyperv-flush": ("os.live.hyperv-flush.v1", {
+        "scenario": span("hyperv-flush-case", 22),
+    }, span("hyperv-flush-result", 1), lambda run, v: run("hyperv-flush", v["scenario"])),
     "live-hyperv-prompt": ("os.live.hyperv-prompt.v1", {
         "scenario": span("hyperv-prompt-case", 57),
     }, span("hyperv-prompt-result", 1), lambda run, v: run("hyperv-prompt", v["scenario"])),
@@ -1181,6 +1185,8 @@ def measure(path, target, *, launches=None):
             return hyperv_serial_fixture.measure(*args)
         if tool == "hyperv-progress":
             return hyperv_progress_fixture.measure(*args)
+        if tool == "hyperv-flush":
+            return hyperv_flush_fixture.measure(*args)
         if tool == "hyperv-prompt":
             return hyperv_prompt_fixture.measure(*args)
         if tool == "hyperv-desktop":
