@@ -108,7 +108,7 @@ def host():
                    "Test-CoreInstall $created $Root $Image", "return", "Add-VMDvdDrive -VM $created",
                    "Get-VMHardDiskDrive -VM $created", "Get-VMNetworkAdapter -VM $created",
                    "python -IB $console probe $name", "Stop-VM -VM $created", "Remove-VM -VM $target",
-                   "$choice -ceq 'desktop-live') { 'Desktop' }", '"blasto-" + $edition.ToLowerInvariant()',
+                   "$choice -cin @('desktop-live', 'desktop-input')) { 'Desktop' }", '"blasto-" + $edition.ToLowerInvariant()',
                    "Get-FileHash -LiteralPath $iso", "Test-LinuxVM $folder $iso", "Get-FileHash -LiteralPath $iso"):
         offset = script.index(marker, offset) + len(marker)
 

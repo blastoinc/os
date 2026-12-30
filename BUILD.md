@@ -15,6 +15,7 @@ The manual [Windows build check](.github/workflows/hyperv-local.yml) job asks wh
 | **core-live** | Repeat **core** and [boot the same DVD on Hyper-V](docs/VM-TRIALS.md#boot-a-new-core-iso-on-its-windows-build-host). |
 | **core-install** | [Install and recover Core on two new Hyper-V guests](docs/VM-TRIALS.md#install-and-recover-core-on-hyper-v). |
 | **desktop-live** | Build and boot the Desktop ISO, then [check a diskless LXQt session](docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). |
+| **desktop-input** | Repeat **desktop-live** with the virtual mouse and keyboard. |
 
 The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 2 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
 

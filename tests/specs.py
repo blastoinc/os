@@ -113,6 +113,7 @@ import hyperv_serial_fixture
 import hyperv_progress_fixture
 import hyperv_flush_fixture
 import hyperv_prompt_fixture
+import hyperv_input_fixture
 import hyperv_desktop_fixture
 import hyperv_install_fixture
 import hyperv_local_live_fixture
@@ -649,6 +650,9 @@ RUNNERS = {
     "live-hyperv-prompt": ("os.live.hyperv-prompt.v1", {
         "scenario": span("hyperv-prompt-case", 57),
     }, span("hyperv-prompt-result", 1), lambda run, v: run("hyperv-prompt", v["scenario"])),
+    "live-hyperv-input": ("os.live.hyperv-input.v1", {
+        "scenario": span("hyperv-input-case", 39),
+    }, span("hyperv-input-result", 1), lambda run, v: run("hyperv-input", v["scenario"])),
     "live-hyperv-desktop": ("os.live.hyperv-desktop.v1", {
         "scenario": span("hyperv-desktop-case", 40),
     }, span("hyperv-desktop-result", 1), lambda run, v: run("hyperv-desktop", v["scenario"])),
@@ -665,7 +669,7 @@ RUNNERS = {
         "scenario": span("user-probe-case", 27),
     }, span("user-probe-result", 1), lambda run, v: run("hyperv-probe", v["scenario"])),
     "build-hyperv-boot": ("os.build.hyperv-boot.v1", {
-        "scenario": span("local-boot-case", 46),
+        "scenario": span("local-boot-case", 51),
     }, span("local-boot-result", 1), lambda run, v: run("hyperv-boot", v["scenario"])),
     "build-hyperv-artwork": ("os.build.hyperv-artwork.v1", {
         "scenario": span("artwork-case", 5),
@@ -674,7 +678,7 @@ RUNNERS = {
         "scenario": span("local-image-case", 62),
     }, span("local-image-result", 1), lambda run, v: run("hyperv-image", v["scenario"])),
     "build-hyperv-local": ("os.build.hyperv-local.v1", {
-        "scenario": span("local-build-case", 61),
+        "scenario": span("local-build-case", 62),
     }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
@@ -1192,6 +1196,8 @@ def measure(path, target, *, launches=None):
             return hyperv_flush_fixture.measure(*args)
         if tool == "hyperv-prompt":
             return hyperv_prompt_fixture.measure(*args)
+        if tool == "hyperv-input":
+            return hyperv_input_fixture.measure(*args)
         if tool == "hyperv-desktop":
             return hyperv_desktop_fixture.measure(*args)
         if tool == "hyperv-install":

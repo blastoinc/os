@@ -87,7 +87,9 @@ Choose **desktop-live** in **Windows build check** on `main`. The runner builds 
 
 Look for the Desktop result. The guest must report Hyper-V, UEFI, the live optical source, a clean package state, an active X display, LXQt, Openbox and the Hyper-V graphics driver. The test opens **Blasto VM Check**, verifies the missing-disk warning, refreshes the report, compares both readings to fresh terminal output and closes the window. The guest must shut down normally. Check the VM removal, unchanged ISO and cleanup messages too.
 
-The test uses the serial port and programs inside the guest. The diskless tests wait for the live account’s shell prompt at login and after each reply. They send one byte at a time to let the guest drain the serial port. Check the VM connection window, host keyboard and pointer separately and record the results in the host sheet. This trial does not run the installer.
+Choose **desktop-input** to repeat these checks and test the virtual mouse and keyboard. Only this choice sends input. It opens a test entry inside the guest. Hyper-V moves the synthetic mouse, clicks the entry, types the fixed test word and presses Return. The guest has to confirm the click and each character in order. The Windows helper uses the ID of this VM to select its [mouse](https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-syntheticmouse) and [keyboard](https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-keyboard). It does not use the host clipboard or send keys to a host window.
+
+The test runs without a VM connection window. Check that window, a physical keyboard and pointer, and Desktop installation separately on a Windows PC. Record those results in the host sheet.
 
 ## Install and recover Core on Hyper-V
 

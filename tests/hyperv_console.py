@@ -141,7 +141,7 @@ def allowed(env):
     if env.get("GITHUB_JOB") == "probe":
         from hyperv_local_live import selection
         choice = selection(env)["trial"]
-        require(choice in (MEDIA, "desktop-live"), "Expected a local diskless trial.")
+        require(choice in (MEDIA, "desktop-live", "desktop-input"), "Expected a local diskless trial.")
         require(re.fullmatch("blasto-local-[a-z0-9_]{8}", env.get("BLASTO_LOCAL_FOLDER", "")),
                 "Expected the local Linux job.")
         return choice
@@ -154,22 +154,32 @@ def allowed(env):
 
 
 def run(args):
-    desktop = allowed(os.environ) == "desktop-live"
-    require(os.name == "nt" and len(args) == 2 and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
+    choice = allowed(os.environ)
+    desktop = choice in ("desktop-live", "desktop-input")
+    test_input = choice == "desktop-input"
+    require(os.name == "nt" and len(args) == (3 if test_input else 2)
+            and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
             "Use the manual Windows job.")
-    action, name = args
+    action, name, *identity = args
+    if test_input:
+        import hyperv_input
+        hyperv_input.identifier(identity[0])
     if action == "worker":
         with connect(name) as stream:
             session = Console(PacedPort(stream), secrets.token_hex(16).encode())
             try:
                 probe(session, desktop)
-            except (OSError, ValueError):
+                if test_input:
+                    hyperv_input.check(session, name, identity[0])
+            except (OSError, ValueError, subprocess.SubprocessError):
                 sys.exit("Stopped during the " + session.phase + " check.")
     else:
-        subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "worker", name],
+        subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "worker", name, *identity],
                        stdin=subprocess.DEVNULL, timeout=540 if desktop else 300, check=True)
         if desktop:
             print("Verified diskless Desktop, UEFI, Hyper-V DVD and graphics, LXQt and the VM Check window.")
+            if test_input:
+                print("The guest received a virtual mouse click, six keystrokes and Return.")
         else:
             print("Verified the live Core console, UEFI, Hyper-V optical driver and diskless guest.")
 

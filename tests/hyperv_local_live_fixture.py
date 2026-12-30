@@ -65,7 +65,9 @@ def handoff(n, base):
     env = dict(ENV, BLASTO_WINDOWS_CHECK="core-install") if n == 37 else ENV
     if n in (40, 41, 42):
         env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-live")
-    desktop = env["BLASTO_WINDOWS_CHECK"] == "desktop-live"
+    if n == 47:
+        env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-input")
+    desktop = env["BLASTO_WINDOWS_CHECK"] in ("desktop-live", "desktop-input")
     count = (640 << 20) + 2048 if desktop else COUNT
     calls = []
     active = [("other", Path("private"), 2)] if n == 19 else []
@@ -127,11 +129,15 @@ def handoff(n, base):
         try:
             boot.start()
         finally:
-            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37, 40) else ["copy"])
+            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37, 40, 47) else ["copy"])
 
 
 def powershell(n, base):
     steps = list(live.DESKTOP_RESULTS if n in (43, 45, 46) else live.RESULTS)
+    if n in (48, 49, 50, 51):
+        steps = list(live.DESKTOP_RESULTS)
+        if n != 49:
+            steps.insert(2 if n == 51 else 1, b"The guest received a virtual mouse click, six keystrokes and Return.")
     if n == 46:
         steps[2] = live.RESULTS[2]
     if 29 <= n <= 32:
@@ -154,7 +160,8 @@ def powershell(n, base):
     trace = StringIO()
     with patch.object(subprocess, "run", run), redirect_stdout(trace):
         try:
-            live.power(base, "desktop-live" if n in (43, 44, 46) else "core-live")
+            choice = "desktop-live" if n in (43, 44, 46, 50) else "core-live"
+            live.power(base, "desktop-input" if n in (48, 49, 51) else choice)
         finally:
             assert "private" not in trace.getvalue()
 
@@ -165,7 +172,7 @@ def measure(scenario):
             base = Path(folder).resolve()
             if scenario < 6 or scenario in (38, 39):
                 extract(scenario, base)
-            elif scenario < 28 or scenario in (37, 40, 41, 42):
+            elif scenario < 28 or scenario in (37, 40, 41, 42, 47):
                 handoff(scenario, base)
             else:
                 powershell(scenario, base)

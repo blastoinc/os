@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Check a same-runner x86-64 Core or Desktop ISO copy, boot preconditions, shutdown and post-boot integrity.",
   "inputs": {
-    "scenario": {"min":0,"max":46,"unit":"local-boot-case"}
+    "scenario": {"min":0,"max":51,"unit":"local-boot-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-boot-result"},
   "examples": [
@@ -54,6 +54,11 @@
     {"id":"desktop-result","rule":"Check all four Desktop confirmations.","inputs":{"scenario":43},"expected":1},
     {"id":"desktop-wrong","rule":"Reject a Core summary for a Desktop run.","inputs":{"scenario":44},"expected":0},
     {"id":"core-wrong","rule":"Reject a Desktop summary for a Core run.","inputs":{"scenario":45},"expected":0},
-    {"id":"desktop-mixed","rule":"Reject a mixed shutdown report.","inputs":{"scenario":46},"expected":0}
+    {"id":"desktop-mixed","rule":"Reject a mixed shutdown report.","inputs":{"scenario":46},"expected":0},
+    {"id":"input-image","rule":"Keep the input request bound to the new Desktop image.","inputs":{"scenario":47},"expected":1},
+    {"id":"input-receipt","rule":"Confirm input before shutdown.","inputs":{"scenario":48},"expected":1},
+    {"id":"missing-input","rule":"Refuse a missing keyboard and pointer result.","inputs":{"scenario":49},"expected":0},
+    {"id":"unrequested-input","rule":"Refuse an unexpected keyboard and pointer result.","inputs":{"scenario":50},"expected":0},
+    {"id":"late-input","rule":"Refuse a keyboard and pointer result after shutdown.","inputs":{"scenario":51},"expected":0}
   ]
 }

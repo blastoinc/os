@@ -22,7 +22,7 @@ def workflow():
             and list(doc["on"]) == ["workflow_dispatch"] and list(doc["jobs"]) == ["probe"],
             "One manual read-only job")
     choices = ["probe", "core", "core-live", "core-install",
-               "desktop-live"]
+               "desktop-live", "desktop-input"]
     guard = " || ".join(f"inputs.stage == '{name}'" for name in choices)
     stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
     require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
@@ -128,7 +128,7 @@ def lifecycle(n):
         return b""
 
     def build(name, commit, profile):
-        assert profile == ("desktop" if n == 61 else "core")
+        assert profile == ("desktop" if n in (61, 62) else "core")
         assert entries == [(name, base / "temporary", 2)] and commit == "8" * 40
         assert calls == ["fetch", "import", "apt", "guest"]
         calls.append("build")
@@ -157,8 +157,10 @@ def lifecycle(n):
                 choice = "core-install"
             if n == 61:
                 choice = "desktop-live"
-            count = 795664384 if n == 61 else 390309888
-            guest = Guest() if n in (55, 56, 58, 59, 61) else None
+            if n == 62:
+                choice = "desktop-input"
+            count = 795664384 if n in (61, 62) else 390309888
+            guest = Guest() if n in (55, 56, 58, 59, 61, 62) else None
             host.trial(base, choice, "8" * 40, guest)
         finally:
             if n in (21, 57, 58, 60):
@@ -169,7 +171,8 @@ def lifecycle(n):
                 assert calls.count("remove") == 1
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
-        extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"], 61: ["build", "save"]}.get(n, [])
+        extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"], 61: ["build", "save"],
+                 62: ["build", "save"]}.get(n, [])
         assert calls == ["fetch", "import", "apt", "guest"] + extra + ["remove"]
 
 
