@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-input.v1",
-  "revision": 3,
-  "purpose": "Check decoding and the digest of the test program, clicked entry, keyboard events and fixed failure hints in a diskless Hyper-V guest.",
+  "revision": 4,
+  "purpose": "Check the serial readback, decoding and digest of the test program, clicked entry, keyboard events and fixed failure hints in a diskless Hyper-V guest.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-input-case"}
   },

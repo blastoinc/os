@@ -24,6 +24,7 @@ VM_STAGES = {label: (label.decode("ascii"), label.decode("ascii") + "-read", lab
 PROGRESS = ("connect", "login", "settle", "mute-send", "mute-read", "mute-prompt",
             "term-send", "term-read", "term-prompt", "SILENT", "silent-read", "silent-prompt",
             "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "SESSION", "REPORT",
+            *(label.decode("ascii") + "-copy" for label in VM_PARTS + BLOCKS), "slot-retry",
             *(step for stages in VM_STAGES.values() for step in stages), "WINDOW", "vm-read", "vm-prompt",
             *(part.decode("ascii") for part in BLOCKS), "SOURCE", "window", "pointer", "click",
             "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")
@@ -65,7 +66,48 @@ class InputConsole(Console):
         enter(steps[2])
         require(self.expect(result)[1] is None, "Missing serial prompt.")
 
+    def copy_block(self, label, command):
+        # A successful assignment says nothing about lost UART bytes. Read
+        # each small, replaceable slot back before appending the entire block.
+        require(label in VM_PARTS + BLOCKS, "Unknown program block.")
+        prefix = b"blasto_gtk=" if label in (VM_PARTS[0], BLOCKS[0]) else b"blasto_gtk+="
+        data = command[len(prefix):]
+        bound = 384 if label in VM_PARTS else 640
+        require(command.startswith(prefix) and 0 < len(data) <= bound and
+                re.fullmatch(rb"[A-Za-z0-9+/]+={0,2}", data), "Unexpected program block.")
+        self.phase = label.decode("ascii") + "-copy"
+        notice(self.status, self.phase)
+        slots = []
+        for index, offset in enumerate(range(0, len(data), 128)):
+            name = b"blasto_p%d" % index
+            piece = data[offset:offset + 128]
+            self._copy_slot(label, index, name, piece)
+            slots.append(b"$" + name)
+        return prefix + b"".join(slots)
+
+    def _copy_slot(self, label, index, name, piece):
+        # A retry may only overwrite this slot. Never retry a command,
+        # append, digest or GUI event, and never reuse text from the guest.
+        for attempt in range(3):
+            tag = b"%s%d%d" % (label, index, attempt)
+            expected = b"HV_" + tag + b"_" + self.nonce + b":"
+            self.send(name + b"=" + piece + b"; printf '\\nHV_%s_%s:%s\\n' " +
+                      tag + b" " + self.nonce + b' "$' + name + b'"')
+            result = rb"(?:^|[\r\n])(HV_[^\r\n]*)\r?\n|" + PROMPT
+            line = self.expect(result)[1]
+            require(line is not None and line.startswith(expected), "Missing slot reply.")
+            value = line[len(expected):]
+            require(re.fullmatch(rb"[A-Za-z0-9+/=]{0,128}", value), "Invalid slot reply.")
+            require(self.expect(result)[1] is None, "Missing slot prompt.")
+            if value == piece:
+                return
+            if attempt < 2:
+                notice(self.status, "slot-retry")
+        raise ValueError("Could not confirm program bytes.")
+
     def check(self, label, command):
+        if label in VM_PARTS + BLOCKS:
+            command = self.copy_block(label, command)
         if label == b"WINDOW":
             # Run the same VM Check test as the standalone Desktop probe.
             # Avoid pasting a long quoted Python command on a single line.

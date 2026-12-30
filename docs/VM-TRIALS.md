@@ -99,6 +99,10 @@ The [third input run](https://github.com/blastoinc/os/actions/runs/52710098449/j
 
 For the input run, the worker now sends the same VM Check program in four parts (`VMA` through `VMD`). It verifies the decoded program against the local SHA-256 digest (`VMSOURCE`) before launching it (`WINDOW`). A `-read` marker means the command was written and a `-prompt` marker means its reply arrived. The worker must see the next prompt before continuing. `vm-read` and `vm-prompt` cover the window test itself. The separate **desktop-live** run still sends its original command.
 
+The [next run](https://github.com/blastoinc/os/actions/runs/52730397372/job/163198192907) confirmed all four assignments. It stopped at `VMSOURCE-read` without confirming the digest. That result does not isolate a cause. An assignment can succeed even if its contents changed on the way to the guest.
+
+Before each assignment the input worker now reads back up to 128 Base64 characters at a time. A `-copy` marker identifies the current block. Only a well-formed reply for the current session, block, slot and attempt followed by the shell prompt can confirm a write. If the characters differ, `slot-retry` means the worker will replace the same slot from the local copy, at most twice. Missing or malformed replies stop the test. No append, digest check, window command or input event is retried. Both complete programs still need the independent digest check. Failure hints exclude the session token, source, serial replies and window contents.
+
 The input worker now sends the reviewed GTK test in small pieces. It checks each reply and compares the SHA-256 of the complete program before opening the entry. No input goes to a window until it reports a valid target. On failure, look for `Last virtual input step`. This identifies the latest attempted step, which may still be waiting for a reply. Only the final guest and cleanup messages can confirm a pass.
 
 The test runs without a VM connection window. Check that window, a physical keyboard and pointer, and Desktop installation separately on a Windows PC. Record those results in the host sheet.
