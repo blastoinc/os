@@ -114,7 +114,8 @@ def address(text):
 
 PARTS = tuple(b"PAIR" + bytes([ch]) for ch in b"ABCDEFGH")
 CHUNK = 320
-CHECKS = ("SILENT", "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "UNPACK", "DIGEST", "FINAL",
+CHECKS = ("SILENT", "PLATFORM", "OPTICAL", "DISKLESS", "KIND", "INSTALLER", "REPORT", "CORE",
+          "AUDIT", "LIVE", "UNPACK", "DIGEST", "FINAL",
           *(label.decode("ascii") for label in PARTS))
 PHASES = {"connect", "login", "prompt", "address-prompt", "complete-prompt", "finished"}
 for step in (*CHECKS, "address", "listen", "dial"):
@@ -218,10 +219,24 @@ def execute(console, mode, nonce, local="", peer=""):
                  b" <<<\"$pair_code\" || printf '\\nHV_%s\\n' FAILURE")
 
 
+def live_checks(console):
+    """Run the Core live checks separately while both UARTs are busy."""
+    kind, install, guest, desktop, audit, clean, sample = LIVE.split(b" && ")
+    # Keep the dpkg exit and empty-output tests in one command. Use a
+    # different reply for each check, and require a fresh prompt after it.
+    console.check(b"KIND", kind)
+    console.check(b"INSTALLER", install)
+    console.check(b"REPORT", guest)
+    console.check(b"CORE", desktop)
+    console.check(b"AUDIT", audit + b" && " + clean)
+    console.check(b"LIVE", sample)
+
+
 def prepare(console):
     console.ready()
-    for label, test in ((b"PLATFORM", PLATFORM), (b"OPTICAL", OPTICAL), (b"DISKLESS", DISKLESS), (b"LIVE", LIVE)):
+    for label, test in ((b"PLATFORM", PLATFORM), (b"OPTICAL", OPTICAL), (b"DISKLESS", DISKLESS)):
         console.check(label, test)
+    live_checks(console)
     stage(console)
     execute(console, "address", console.nonce)
     text = console.expect(rb"(?:^|[\r\n])HV_ADDRESS_" + console.nonce + rb" ([a-f0-9:]{3,39})\r?\n")[1]
