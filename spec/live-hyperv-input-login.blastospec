@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-input-login.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Confirm each short serial setup command before testing the diskless Hyper-V desktop.",
   "inputs": {
-    "scenario": {"min":0,"max":34,"unit":"hyperv-input-login-case"}
+    "scenario": {"min":0,"max":37,"unit":"hyperv-input-login-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-input-login-result"},
   "examples": [
@@ -42,6 +42,9 @@
     {"id":"separate","rule":"Keep the regular diskless probe unchanged.","inputs":{"scenario":31},"expected":1},
     {"id":"disconnect","rule":"Do not send a second line after a lost first reply.","inputs":{"scenario":32},"expected":0},
     {"id":"bad-end","rule":"A failure before the final shell prompt blocks input.","inputs":{"scenario":33},"expected":0},
-    {"id":"syntax","rule":"Exercise the three fixed login commands in a shell syntax check.","inputs":{"scenario":34},"expected":1}
+    {"id":"syntax","rule":"Exercise the three fixed login commands in a shell syntax check.","inputs":{"scenario":34},"expected":1},
+    {"id":"mute-duplicate","rule":"Reject a repeated mute reply before the next prompt.","inputs":{"scenario":35},"expected":0},
+    {"id":"term-duplicate","rule":"Reject a repeated term reply before the next prompt.","inputs":{"scenario":36},"expected":0},
+    {"id":"silent-duplicate","rule":"Reject a repeated silent reply before the next prompt.","inputs":{"scenario":37},"expected":0}
   ]
 }

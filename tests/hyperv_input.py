@@ -10,17 +10,22 @@ import uuid
 
 from desktop_devices_guest import input_check, typed_prefix
 from hyperv_console import Console, PROMPT
+from hyperv_desktop import GUI, WINDOW
 from hyperv_exchange import require
 
 CLICK = "click"
 TYPE = "type"
 
 
+VM_PARTS = (b"VMA", b"VMB", b"VMC", b"VMD")
 BLOCKS = (b"PARTA", b"PARTB", b"PARTC", b"PARTD", b"PARTE", b"PARTF", b"PARTG", b"PARTH")
+VM_STAGES = {label: (label.decode("ascii"), label.decode("ascii") + "-read", label.decode("ascii") + "-prompt")
+             for label in (*VM_PARTS, b"VMSOURCE")}
 PROGRESS = ("connect", "login", "settle", "mute-send", "mute-read", "mute-prompt",
             "term-send", "term-read", "term-prompt", "SILENT", "silent-read", "silent-prompt",
             "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "SESSION", "REPORT",
-            "WINDOW", *(part.decode("ascii") for part in BLOCKS), "SOURCE", "window", "pointer", "click",
+            *(step for stages in VM_STAGES.values() for step in stages), "WINDOW", "vm-read", "vm-prompt",
+            *(part.decode("ascii") for part in BLOCKS), "SOURCE", "window", "pointer", "click",
             "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")
 STEPS = {("BLASTO_INPUT_STEP " + s).encode("ascii"): s for s in PROGRESS}
 
@@ -45,7 +50,7 @@ class InputConsole(Console):
         self.status = status
         notice(status, "login")
 
-    def setup_line(self, steps, line, expected):
+    def confirm_line(self, steps, line, expected):
         def enter(step):
             self.phase = step
             notice(self.status, step)
@@ -54,12 +59,25 @@ class InputConsole(Console):
         self.send(line)
         enter(steps[1])
         # A bare prompt or a previous acknowledgement cannot confirm this line.
-        reply = self.expect(rb"(?:^|[\r\n])(HV_[^\r\n]{0,80})\r?\n|" + PROMPT)
-        require(reply[1] == expected, "Missing serial setup response.")
+        result = rb"(?:^|[\r\n])(HV_[^\r\n]{0,80})\r?\n|" + PROMPT
+        reply = self.expect(result)
+        require(reply[1] == expected, "Missing serial response.")
         enter(steps[2])
-        self.expect(PROMPT)
+        require(self.expect(result)[1] is None, "Missing serial prompt.")
 
     def check(self, label, command):
+        if label == b"WINDOW":
+            # Run the same VM Check test as the standalone Desktop probe.
+            # Avoid pasting a long quoted Python command on a single line.
+            require(command == GUI, "Review the VM Check command.")
+            payload = transfer(self, WINDOW.encode("ascii"), VM_PARTS, 384, b"VMSOURCE")
+            command = payload + b" | timeout 120 python3 -I -"
+        if label in VM_STAGES or label == b"WINDOW":
+            stages = VM_STAGES.get(label, ("WINDOW", "vm-read", "vm-prompt"))
+            line = (b"if " + command + b"; then printf '\\nHV_%s_%s\\n' " + label + b" " +
+                    self.nonce + b"; else printf '\\nHV_%s\\n' FAILURE; fi")
+            self.confirm_line(stages, line, b"HV_" + label + b"_" + self.nonce)
+            return
         if label != b"SILENT":
             notice(self.status, label.decode("ascii"))
             return super().check(label, command)
@@ -70,11 +88,11 @@ class InputConsole(Console):
         self.phase = "settle"
         notice(self.status, self.phase)
         time.sleep(5)
-        self.setup_line(("mute-send", "mute-read", "mute-prompt"),
+        self.confirm_line(("mute-send", "mute-read", "mute-prompt"),
                         b"stty -echo && printf '\\nHV_%s\\n' MUTED", b"HV_MUTED")
-        self.setup_line(("term-send", "term-read", "term-prompt"),
+        self.confirm_line(("term-send", "term-read", "term-prompt"),
                         b"export TERM=dumb && printf '\\nHV_%s\\n' PLAIN", b"HV_PLAIN")
-        self.setup_line(("SILENT", "silent-read", "silent-prompt"),
+        self.confirm_line(("SILENT", "silent-read", "silent-prompt"),
                         b"printf '\\nHV_SILENT_%s\\n' " + self.nonce, b"HV_SILENT_" + self.nonce)
 
 
@@ -83,18 +101,22 @@ def program():
     return source.encode("ascii")
 
 
-def window(console):
+def transfer(console, source, parts, size, final):
     # Confirm short single-line writes before sending more to the virtual UART.
     # Transport only the checked-in test. Never accept a guest-supplied program.
-    source = program()
     data = base64.b64encode(source)
-    require(0 < len(data) <= len(BLOCKS) * 640, "Check the input test size.")
-    for offset in range(0, len(data), 640):
+    require(0 < len(data) <= len(parts) * size, "Check the program size.")
+    for offset in range(0, len(data), size):
         assign = b"blasto_gtk+=" if offset else b"blasto_gtk="
-        console.check(BLOCKS[offset // 640], assign + data[offset:offset + 640])
+        console.check(parts[offset // size], assign + data[offset:offset + size])
     payload = b'printf "%s" "$blasto_gtk" | base64 -d'
     digest = hashlib.sha256(source).hexdigest().encode("ascii")
-    console.check(b"SOURCE", b'got=$(' + payload + b' | sha256sum) && test "$got" = "' + digest + b'  -"')
+    console.check(final, b'got=$(set -o pipefail; ' + payload + b' | sha256sum) && test "$got" = "' + digest + b'  -"')
+    return payload
+
+
+def window(console):
+    payload = transfer(console, program(), BLOCKS, 640, b"SOURCE")
     notice(getattr(console, "status", None), "window")
     console.send(payload + b" | timeout 100 python3 -Iu - || printf '\\nHV_%s\\n' FAILURE")
 
