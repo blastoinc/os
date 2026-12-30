@@ -20,7 +20,7 @@ TESTS = Path(__file__).resolve().parent
 VM = RUN["VM"]
 
 
-def manual(root, arch, case):
+def manual(root, arch, case, *, pages=False):
     scripts, tests = root / "scripts", root / "tests"
     scripts.mkdir()
     tests.mkdir()
@@ -43,7 +43,7 @@ if [[ $CASE == 3 ]]; then echo changed >"$file"; fi
 from pathlib import Path
 print(Path(sys.argv[0]).name, *sys.argv[1:])
 case = int(os.environ["CASE"])
-if sys.argv[-1] in ("pressure", "--kvm"):
+if sys.argv[-1] in ("pressure", "--kvm", "pages", "--page-sizes"):
     if case == 5:
         next(Path("out").rglob("*.iso")).write_bytes(b"changed")
     sys.exit(int(case == 4))
@@ -56,10 +56,12 @@ sys.exit(int(case == 1))
     env = dict(os.environ, GITHUB_EVENT_NAME="push" if case == 6 else "workflow_dispatch",
                GITHUB_REF="refs/heads/other" if case == 7 else "refs/heads/main", CASE=str(case),
                BLASTO_KVM_RUNNER="github-hosted" if case != 9 else "")
-    result = subprocess.run([entry, arch, "pressure-kvm"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+    result = subprocess.run([entry, arch, "pages-kvm" if pages else "pressure-kvm"], cwd=root, env=env, stdin=subprocess.DEVNULL,
                             capture_output=True, timeout=10, text=True)
     preflight = f"live_kvm.py --hosted {arch} preflight" if case != 9 else f"live_kvm.py {arch}"
-    start = f"live_kvm.py --hosted {arch} pressure" if case != 9 else f"measure-core-pressure.py {arch} --kvm"
+    phase = "pages" if pages else "pressure"
+    start = (f"live_kvm.py --hosted {arch} {phase}" if case != 9 else
+             f"measure-core-pressure.py {arch} --kvm" + (" --page-sizes" if pages else ""))
     ok = f"blasto-core-{arch}.iso: OK"
     lines = result.stdout.splitlines()
     clean = [line for line in lines if not line.endswith(": FAILED")]
@@ -247,6 +249,14 @@ def trial(root, arch, run, case):
     assert len(rows) == 11 and public == (rows if kvm else [])
     assert all(row.endswith(digest) for row in rows[1:]) and NEW.decode() not in output.getvalue()
     return 1
+
+
+def pages_kvm(arch, case):
+    if case < 10:
+        with TemporaryDirectory() as tmp:
+            return manual(Path(tmp).resolve(), arch, case, pages=True)
+    checks = (16, 17, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15)
+    return kvm_fixture.hosted(arch, checks[case - 10], pages=True)
 
 
 def exercise(arch, run, case):

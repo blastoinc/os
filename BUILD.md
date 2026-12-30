@@ -586,6 +586,14 @@ The monitor must confirm active KVM in 31 separate QEMU processes. These cover o
 
 For an optional hosted run, choose **Actions → Test Blasto OS → Run workflow**, select `main`, select the guest CPU and choose `pressure-kvm`. The build host downloads inputs. Every guest runs offline. A complete run prints the table header and ten checked rows with the prefix `KVM_CSV ` in the public log. No guest disk, console transcript or owner password is uploaded. An unavailable device stops the job before media preparation. Keep ARM64 marked unverified until a host exposes the device and the test passes.
 
+#### Compare page sizes with hardware acceleration
+
+In **Actions → Test Blasto OS → Run workflow** on `main`, choose the guest CPU and **pages-kvm**. Leave both host checks on **skip**. The default remains **simulate**. The existing **pressure-kvm** selection keeps the ten-trial comparison of two settings.
+
+Use **pages-kvm** for one run each with Debian's default, the 64 KiB and 512 KiB combination and the disabled setting. These changes last for one boot. Each run uses a fresh overlay, the same workload, an interrupted package upgrade and Btrfs recovery. The build uses the network. Measurements, installation and recovery are offline.
+
+Check the ISO digest before and after the trial. Look for the KVM confirmation from the monitor for each measured guest and the three complete `KVM_PAGES_CSV` data rows. A missing device or failed recovery leaves that CPU unverified. The initial software boots only check the media. Treat the results as VM measurements. A single sample cannot establish normal performance on physical machines.
+
 #### Collect a Debian reference
 
 Use an isolated Debian 13 installation with Debian's original packages, ext4 root, an EFI partition and an unprivileged test account named `blasto`. Select standard system utilities for the console baseline. For the graphical baseline also select the LXQt desktop with its default Xfwm4 window manager. Record any extra tasks the installer selected. Check the package mirror for errors before accepting a setup. Run `dpkg --audit` in the guest. For the QEMU desktop reference, also verify that `task-lxqt-desktop`, `qemu-guest-agent` and `spice-vdagent` all have status `install ok installed` with `dpkg-query -s`. Repeat incomplete installations before collecting results. Use temporary credentials and discard the test disk afterwards.
