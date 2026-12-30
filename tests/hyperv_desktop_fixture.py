@@ -84,7 +84,7 @@ def console(case):
         records[-2], records[-1] = records[-1], records[-2]
     elif case == 39:
         records[-1] = b"printf 'HV_%s_%s' WINDOW " + TOKEN
-    wire.inbox = io.BytesIO(b"BLASTO_CONSOLE_READY\r\n" + b"\r\n".join(records) + b"\r\n")
+    wire.inbox = io.BytesIO(b"\r\nblasto@blasto:~$ \r\n".join([b"BLASTO_CONSOLE_READY", *records, b""]))
     hv.probe(hv.Console(wire, TOKEN), desktop=True)
     checks = wire.sent.splitlines()
     markers = (b"stty -echo", b"microsoft", b"hv_storvsc", b"lsblk", b"dpkg --audit",

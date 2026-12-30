@@ -86,7 +86,7 @@ class Serial:
             lines[2], lines[3] = lines[3], lines[2]
         elif case == 36:
             lines[-1] = b"prefix" + lines[-1]
-        self.inbox = io.BytesIO(b"boot\r\n" + b"\r\nshell$ \r\n".join(lines) + b"\r\n")
+        self.inbox = io.BytesIO(b"boot\r\n" + b"\r\nblasto@blasto:~$ \r\n".join([*lines, b""]))
 
     def read(self, n):
         return self.inbox.read(min(n, 7))

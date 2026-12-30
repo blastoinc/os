@@ -10,6 +10,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hyperv_exchange import context, MEDIA, require
 
+PROMPT = rb"(?:^|[\r\n])(?:\x1b\[\?2004h)?blasto@[a-zA-Z0-9_.-]{1,64}:~\$ "
 MAX_LOG = 2 * 1024**2
 NAME = re.compile(r"blasto-core-[0-9a-f]{32}")
 TOKEN = re.compile(rb"[0-9a-f]{32}")
@@ -29,6 +30,26 @@ LIVE = (b'test "$(cat /usr/lib/blasto-live/target-kind)" = blank && test -x /usr
         b'test -x /usr/bin/blasto-guest && test ! -e /usr/bin/blasto-installer && '
         b'audit=$(dpkg --audit) && test -z "$audit" && '
         b'blasto-status | grep -Fxq "Current sample | live session, installed disk use unavailable"')
+
+
+class PacedPort:
+    """Pace one virtual UART byte at a time. Keep the underlying pipe unbuffered."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def read(self, size):
+        return self.stream.read(size)
+
+    def write(self, data):
+        # Let the guest drain even a single-byte receive register.
+        count = self.stream.write(data[:1])
+        require(len(data) > 0 and count == 1, "Short serial write")
+        time.sleep(0.010)
+        return count
+
+    def flush(self):
+        self.stream.flush()
 
 
 class Console:
@@ -75,9 +96,19 @@ class Console:
         self.send(b"if " + command + b"; then printf '\\nHV_%s_%s\\n' " + label + b" " + self.nonce +
                   b"; else printf '\\nHV_%s\\n' FAILURE; fi")
         self.expect(rb"(?:^|[\r\n])HV_" + label + b"_" + self.nonce + rb"\r?\n")
+        # The reply identifies this step. The next prompt permits input.
+        self.shell(label.decode("ascii"))
+
+    def shell(self, step):
+        self.phase = step + "-prompt"
+        self.expect(PROMPT)
 
     def ready(self):
+        # The profile prints the banner before Bash finishes login startup.
+        # Wait for this account's initial prompt before typing into the UART.
         self.expect(rb"(?:^|[\r\n])BLASTO_CONSOLE_READY\r?\n")
+        self.phase = "prompt"
+        self.expect(PROMPT)
         self.check(b"SILENT", b"stty -echo && export TERM=dumb")
 
 
@@ -129,7 +160,7 @@ def run(args):
     action, name = args
     if action == "worker":
         with connect(name) as stream:
-            session = Console(stream, secrets.token_hex(16).encode())
+            session = Console(PacedPort(stream), secrets.token_hex(16).encode())
             try:
                 probe(session, desktop)
             except (OSError, ValueError):

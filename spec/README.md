@@ -140,6 +140,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows emulator checks](build-hyperv-probe.blastospec) | Test the Linux tools independently | Non-root execution, both results, filtering of Windows diagnostics |
 | [Hyper-V serial commands](live-hyperv-serial.blastospec) | Wait for Bash between installation commands | Byte delivery, DVD checks, recovery sync and prompts |
 | [Hyper-V installation diagnostics](live-hyperv-progress.blastospec) | Relay a serial command and identify an incomplete step | Byte pacing, short writes, private data and required acknowledgements |
+| [Hyper-V live prompts](live-hyperv-prompt.blastospec) | First and subsequent shell prompts on the serial port | Core and Desktop replies, pacing and wrong accounts |
 | [Hyper-V Desktop](live-hyperv-desktop.blastospec) | Check a diskless graphical guest | Selected DVD, LXQt, graphics and VM Check |
 | [Hyper-V Core install](live-hyperv-install.blastospec) | Check setup and Btrfs recovery on a local guest | Isolated SCSI storage, serial replies, owner access and two VM removals |
 | [Windows live boot](build-hyperv-boot.blastospec) | Boot the new ISO on its own build host | Local copy, matching run, cleanup and intact media |
@@ -367,6 +368,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-serial.v1](live-hyperv-serial.blastospec) checks the [serial console between installation commands](../docs/VM-TRIALS.md#if-the-installation-test-stops). Its [fixture](../tests/hyperv_serial_fixture.py) simulates a one-byte receiver, interrupted commands, invalid replies and missing shell prompts. Revision 2 also checks that only a confirmed recovery runs `sync` with the restore and requires the matching response before the shell prompt. A 1 accepts the exchange and a 0 stops the trial. Actual Hyper-V verification requires the manual Windows job.
 
 [os.live.hyperv-progress.v1](live-hyperv-progress.blastospec) checks [Hyper-V installation diagnostics](../docs/VM-TRIALS.md#if-the-installation-test-stops). Its [fixture](../tests/hyperv_progress_fixture.py) tests shell startup, bounded writes, fixed progress labels and separation of diagnostics from the required results. A 1 accepts the scenario and a 0 rejects it. Use the manual Windows run to test real serial timing.
+
+[os.live.hyperv-prompt.v1](live-hyperv-prompt.blastospec) checks that the diskless tests wait for the live shell before sending each command. The [fixture](../tests/hyperv_prompt_fixture.py) delivers replies in different pieces, checks the byte count and delay for each write and withholds or changes the prompt at each step. Result 1 completes the conversation. Result 0 stops on an unexpected response or write count. The [installation tests](live-hyperv-serial.blastospec) exercise the same transport with additional progress reporting.
 
 [os.live.hyperv-desktop.v1](live-hyperv-desktop.blastospec) checks the [diskless Desktop trial](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). The [fixture](../tests/hyperv_desktop_fixture.py) checks trial selection, size limits, paths, the workflow and short console reads. It uses a sparse sample and simulates the payload inspector. Result 1 accepts the selection, input or sequence. Result 0 refuses it. Run the hosted test separately for an actual guest and window.
 
