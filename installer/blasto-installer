@@ -176,7 +176,6 @@ class Installer(Gtk.Window):
     def start_preview(self):
         self.development = False
         self.apps = {}
-        self.trial = False
         self.docker = False
         self.encrypted = False
         self.checking = None
@@ -227,7 +226,7 @@ class Installer(Gtk.Window):
         any_package = any(p["version"] for p in plan["products"].values())
         message = ("Apps require internet and Core. Review services separately after reboot."
                    if any_package else "Downloads are unavailable. Add links or skip this step.")
-        policy = "Links never start a trial. The service sets eligibility and trial length."
+        policy = "Every Blasto product is free. A link opens a product page and installs nothing."
         unsigned = plan["warning"].startswith(UNSIGNED)
         intro = message if unsigned else (plan["warning"] or message)
         self.page("STEP 2 OF 4", "Optional Blasto products", intro + "\n" + policy)
@@ -243,10 +242,8 @@ class Installer(Gtk.Window):
             field.append("skip", "Skip")
             if product["version"]:
                 field.append("install", "Set up Core" if name == "core" else "Install app")
-                if product["trial"]:
-                    field.append("install-link", "Install app + trial signup link")
                 field.set_tooltip_text(f'{product["label"]} {product["version"]}')
-            field.append("link", "Trial signup link" if product["trial"] else "Product page link")
+            field.append("link", "Product page link")
             field.set_active_id(self.apps.get(name, "skip"))
             grid.attach(field, 1, row, 1, 1)
             controls[name] = field
@@ -257,7 +254,7 @@ class Installer(Gtk.Window):
             manual = [core.get_active_id()]
 
             def changed(*_):
-                needed = any(field.get_active_id() in ("install", "install-link")
+                needed = any(field.get_active_id() == "install"
                              for name, field in controls.items() if name != "core")
                 if needed and core.get_sensitive():
                     manual[0] = core.get_active_id()
@@ -275,17 +272,12 @@ class Installer(Gtk.Window):
                     field.connect("changed", changed)
             changed()
         self.body.pack_start(grid, False, False, 0)
-        signup = Gtk.CheckButton.new_with_label("Add a general trial signup link to the app menu")
-        signup.get_child().set_line_wrap(True)
-        signup.set_active(self.trial)
-        self.body.pack_start(signup, False, False, 0)
 
         def remember():
             self.apps = {name: field.get_active_id() for name, field in controls.items()
                          if field.get_active_id() not in ("skip", "required")}
             if core and core.get_active_id() == "required" and manual[0] != "skip":
                 self.apps["core"] = manual[0]
-            self.trial = signup.get_active()
 
         def go(page):
             remember()
@@ -293,7 +285,6 @@ class Installer(Gtk.Window):
 
         def skip():
             self.apps = {}
-            self.trial = False
             self.check_products(plan)
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -310,7 +301,7 @@ class Installer(Gtk.Window):
         self.show_all()
 
     def check_products(self, plan):
-        if not self.apps and not self.trial and not self.docker and not self.encrypted:
+        if not self.apps and not self.docker and not self.encrypted:
             self.login(plan)
             return
         self.checking = plan
@@ -432,15 +423,12 @@ class Installer(Gtk.Window):
         if "windows" in plan or (plan.get("downloads") or {}).get("development"):
             self.body.pack_start(text(UNSIGNED, "danger-small"), False, False, 0)
         summary = []
-        for key, label in (("install", "Install "), ("install-link", "Install and add trial links for "),
-                           ("link", "Add links for ")):
+        for key, label in (("install", "Install "), ("link", "Add links for ")):
             names = [plan["products"][n]["label"] for n, action in self.apps.items() if action == key]
             if names:
                 summary.append(label + ", ".join(names))
         if plan.get("downloads"):
             summary.append(download_review(plan))
-        if self.trial:
-            summary.append("Add the general Blasto trial signup link")
         if self.docker:
             summary.append("Install Docker Engine, Compose and Buildx. Start Docker at boot.")
         if not summary:
@@ -543,7 +531,7 @@ class Installer(Gtk.Window):
                 if unlock is not None:
                     extra["unlock"] = unlock
                 result = request(op, phrase, lambda line: GLib.idle_add(self.update_activity, *progress_details(line)),
-                                 apps=self.apps, trial=self.trial, account=account, docker=self.docker,
+                                 apps=self.apps, account=account, docker=self.docker,
                                  development=op == "install" and self.development, **extra)
                 GLib.idle_add(complete, result)
             except BeforeWrite as error:

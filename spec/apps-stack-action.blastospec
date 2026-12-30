@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.apps.stack-action.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Separate selection, verified downloads, interactive service consent and client installation.",
   "inputs": {
     "step": {"min":0,"max":4,"unit":"stack-step"},
@@ -34,7 +34,7 @@
     {"id":"all-completed","rule":"Allow the full selection of clients after service success.","inputs":{"step":2,"count":6,"core":1,"login":2,"consent":2},"expected":7},
     {"id":"no-owner","rule":"Only the signed-in owner may resume.","inputs":{"step":2,"count":2,"core":1,"login":1,"consent":2},"expected":3},
     {"id":"no-core","rule":"A completion marker cannot replace the verified Core dependency.","inputs":{"step":2,"count":2,"core":0,"login":2,"consent":2},"expected":1},
-    {"id":"trial","rule":"The OS cannot authorize a service trial.","inputs":{"step":3,"count":1,"core":1,"login":2,"consent":0},"expected":9},
+    {"id":"signup","rule":"The OS has no signup step.","inputs":{"step":3,"count":1,"core":1,"login":2,"consent":0},"expected":9},
     {"id":"development","rule":"Allow only explicit development consent for an unsigned package.","inputs":{"step":4,"count":1,"core":1,"login":2,"consent":4},"expected":10},
     {"id":"development-clients","rule":"A developer can approve Core with all five clients selected.","inputs":{"step":4,"count":6,"core":1,"login":2,"consent":4},"expected":10},
     {"id":"development-decline","rule":"No response leaves unsigned packages pending.","inputs":{"step":4,"count":2,"core":1,"login":2,"consent":0},"expected":5},
@@ -48,7 +48,7 @@
     {"id":"development-services","rule":"Development approval cannot set up services.","inputs":{"step":1,"count":2,"core":1,"login":2,"consent":4},"expected":5},
     {"id":"development-download-clients","rule":"Unsigned selection cannot skip service setup.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":4},"expected":5},
     {"id":"pending-core","rule":"A missing Core result cannot complete a Core-only request.","inputs":{"step":2,"count":1,"core":1,"login":2,"consent":0},"expected":5},
-    {"id":"pending-one","rule":"A browser signup alone keeps the selected app pending.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":0},"expected":5},
+    {"id":"pending-one","rule":"Opening a browser alone keeps the selected app pending.","inputs":{"step":2,"count":2,"core":1,"login":2,"consent":0},"expected":5},
     {"id":"pending-all","rule":"Defer every selected client while the Core result is missing.","inputs":{"step":2,"count":6,"core":1,"login":2,"consent":0},"expected":5}
   ]
 }

@@ -79,10 +79,12 @@ def check(page, rows):
     assert "Unsigned development build." in html and "@@" not in html
     assert "default-src 'none'" in html and "connect-src 'none'" in html
     assert len(re.findall(r"data:image/svg\+xml;base64,", html)) == 2
-    assert not re.search(r"https?:|<form\b|\bon\w+=", html, re.I)
     script, = re.findall("<script>(.*?)</script>", html, re.S)
     csp, = re.findall("script-src 'sha256-([^']+)'", html)
     assert base64.b64encode(hashlib.sha256(script.encode()).digest()).decode("ascii") == csp
+    # The verified script hash is random text and can itself look like an event handler, such as "On...=".
+    assert html.count(csp) == 1
+    assert not re.search(r"https?:|<form\b|\bon\w+=", html.replace(csp, ""), re.I)
     before, after = (ROOT / "release/preview-page.js").read_text().split("/* INPUT */[]")
     assert script.startswith(before) and script.endswith(after)
     records = json.loads(script[len(before):-len(after)])

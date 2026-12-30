@@ -43,7 +43,7 @@ development_calls = []
 phrase = "INSTALL vda c8454570"
 
 
-def request(action, confirmation, progress, apps, trial, account=None, docker=False, encrypted=False, unlock=None,
+def request(action, confirmation, progress, apps, account=None, docker=False, encrypted=False, unlock=None,
             development=False):
     protected_calls.append(encrypted)
     assert unlock == (secret if encrypted and action == "install" else None)
@@ -54,14 +54,14 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
         assert account is None
     if action == "install":
         assert account == {"mode": "owner", "password": sample}
-    calls.append((action, confirmation, apps.copy(), trial))
+    calls.append((action, confirmation, apps.copy()))
     if action == "preview" and apps and len(calls) == 2 and not complete_catalog:
         raise RuntimeError("Missing dependency in test media")
     if action == "preview":
         catalogue = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
                      "command-center": "Command Center", "core": "Core"}
         available = set(catalogue) if complete_catalog else {"vibe", "pulse", "node", "core"}
-        installing = [key for key, choice in apps.items() if choice.startswith("install")]
+        installing = [key for key, choice in apps.items() if choice == "install"]
         downloads = {"services": SERVICES, "bytes": 209715200,
                      "clients": [key for key in installing if key != "core"]} if installing else None
         if downloads and unsigned:
@@ -70,7 +70,7 @@ def request(action, confirmation, progress, apps, trial, account=None, docker=Fa
                              "start": 51200}} if alongside else {}
         return {**pair, "warning": UNSIGNED if unsigned else "", "downloads": downloads, "home_system_mib": 8192 if protected else None,
                 "docker": "26" if engine else None, "products": {
-            key: {"label": name, "trial": key in ("vibe", "bots", "pulse"),
+            key: {"label": name,
                   "version": "1" if key in available else None} for key, name in catalogue.items()},
                 "model": "VirtIO", "disk": "vda", "profile": "desktop",
                 "size": (128 if alongside else 12 if protected else 8) * 1073741824, "confirmation": phrase}
@@ -180,10 +180,10 @@ wait(window, "Continue")
 picture(window, "setup-dark")
 settings.set_property("gtk-application-prefer-dark-theme", False)
 wait(window, "Continue")
-assert calls == [("preview", "", {}, False)]
+assert calls == [("preview", "", {})]
 first.clicked()
 skip = wait(window, "Skip all")
-notice, = [w for w in widgets(window) if isinstance(w, Gtk.Label) and "Links never start a trial." in w.get_text()]
+notice, = [w for w in widgets(window) if isinstance(w, Gtk.Label) and "Every Blasto product is free." in w.get_text()]
 within(notice, window.area.get_child())
 picture(window, "setup-products")
 
@@ -192,18 +192,17 @@ def menus():
 
 fields = menus()
 assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.values())
-signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
-tab_through(window, [*fields.values(), signup, skip, button(window, "Back"), button(window, "Continue")])
-assert all(f.get_active_id() == "skip" for f in fields.values()) and not signup.get_active()
+assert not any(isinstance(w, Gtk.CheckButton) for w in widgets(window))
+tab_through(window, [*fields.values(), skip, button(window, "Back"), button(window, "Continue")])
+assert all(f.get_active_id() == "skip" for f in fields.values())
 assert not fields["Command Center"].set_active_id("install")
-assert not fields["Command Center"].set_active_id("install-link")
-assert not fields["Bots"].set_active_id("install-link")
+assert not any(field.set_active_id("install-link") for field in fields.values())
 assert fields["Node"].set_active_id("install")
 assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
 assert fields["Node"].set_active_id("skip")
 assert fields["Core"].get_sensitive() and fields["Core"].get_active_id() == "skip"
 assert fields["Core"].set_active_id("link")
-assert fields["Pulse"].set_active_id("install-link")
+assert fields["Pulse"].set_active_id("install")
 assert fields["Core"].get_active_id() == "required" and "link" in fields["Core"].get_active_text()
 assert fields["Pulse"].set_active_id("skip")
 assert fields["Core"].get_active_id() == "link"
@@ -211,7 +210,6 @@ assert fields["Core"].set_active_id("install")
 assert fields["Node"].set_active_id("install")
 assert fields["Node"].set_active_id("skip")
 assert fields["Core"].get_active_id() == "install" and fields["Core"].get_sensitive()
-assert not fields["Node"].set_active_id("install-link")
 assert fields["Vibe"].set_active_id("install")
 skip.clicked()
 review = wait(window, "Review setup")
@@ -229,31 +227,27 @@ preview.set_active(True)
 assert all(not w.get_text() and not w.get_sensitive() for w in fields)
 review.clicked()
 wait(window, "Install Blasto OS")
-assert window.apps == {} and not window.trial
+assert window.apps == {}
 wait(window, "Back").clicked()
 wait(window, "Review setup")
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 fields = menus()
-assert fields["Vibe"].set_active_id("install-link")
+assert fields["Vibe"].set_active_id("install")
 assert fields["Bots"].set_active_id("link")
 assert fields["Command Center"].set_active_id("link")
-signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
-assert not signup.get_active()
-signup.set_active(True)
 wait(window, "Continue")
 assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
 picture(window, "setup-chosen")
 wait(window, "Continue").clicked()
 wait(window, "Edit choices").clicked()
 wait(window, "Skip all")
-assert not window.busy and menus()["Vibe"].get_active_id() == "install-link"
+assert not window.busy and menus()["Vibe"].get_active_id() == "install"
 wait(window, "Continue").clicked()
 wait(window, "Back").clicked()
 wait(window, "Skip all")
-assert menus()["Vibe"].get_active_id() == "install-link"
+assert menus()["Vibe"].get_active_id() == "install"
 assert menus()["Bots"].get_active_id() == "link"
-assert window.trial
 wait(window, "Continue").clicked()
 review = wait(window, "Review setup")
 assert not next(w for w in widgets(window) if isinstance(w, Gtk.CheckButton)).get_sensitive()
@@ -268,7 +262,7 @@ review.clicked()
 assert all(not field.get_text() for field in fields)
 confirm = wait(window, "Install Blasto OS")
 assert all(sample not in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
-assert any("Install and add trial links for Vibe" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
+assert any("Install Vibe" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 assert any("Blasto Core required." in w.get_text() and SERVICES in w.get_text()
            and "asks separately" in w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label))
 picture(window, "setup-confirm")
@@ -311,10 +305,10 @@ window.update_activity("Copying the system", None)
 assert not window.meter.get_visible() and not window.explanation.get_visible() and window.spinner.get_visible()
 advance.set()
 wait(window, "Close")
-expected = {"vibe": "install-link", "bots": "link", "command-center": "link"}
+expected = {"vibe": "install", "bots": "link", "command-center": "link"}
 assert not window.busy
-assert calls == [("preview", "", {}, False)] + 3 * [("preview", "", expected, True)] + [
-    ("install", phrase, expected, True)]
+assert calls == [("preview", "", {})] + 3 * [("preview", "", expected)] + [
+    ("install", phrase, expected)]
 picture(window, "setup-complete")
 print("GTK geometry, tab order, skip, edit, missing dependency, review, confirmation, progress and completion passed")
 
@@ -348,7 +342,7 @@ entry.set_text(phrase)
 confirm.clicked()
 wait(window, "Close")
 assert docker_calls[-3:] == [False, True, True]
-assert calls[-1] == ("install", phrase, {}, False)
+assert calls[-1] == ("install", phrase, {})
 print("Independent GTK Docker opt-in, local owner, selection review and confirmation passed")
 
 protected = True
@@ -364,7 +358,7 @@ picture(window, "setup-encryption")
 first.clicked()
 wait(window, "Skip Blasto apps")
 assert all(field.get_active_id() == "skip" for field in menus().values())
-assert menus()["Vibe"].set_active_id("install-link")
+assert menus()["Vibe"].set_active_id("install")
 wait(window, "Continue").clicked()
 review = wait(window, "Review setup")
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
@@ -394,8 +388,8 @@ assert confirm.get_sensitive()
 confirm.clicked()
 wait(window, "Close")
 assert protected_calls[-3:] == [False, True, True] and not docker_calls[-1]
-assert calls[-1] == ("install", phrase + " HOME", {"vibe": "install-link"}, False)
-print("Optional LUKS2 home, independent credentials, Vibe trial selection and consent passed")
+assert calls[-1] == ("install", phrase + " HOME", {"vibe": "install"})
+print("Optional LUKS2 home, independent credentials, Vibe selection and consent passed")
 
 protected = False
 # Revisiting the product screen must invalidate the previous download plan
@@ -528,8 +522,7 @@ clients = {"Vibe": "vibe", "Pulse": "pulse", "Bots": "bots", "Node": "node",
            "Command Center": "command-center"}
 assert set(fields) == set(clients) | {"Core"}
 assert all(field.get_active_id() == "skip" for field in fields.values())
-signup, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert not signup.get_active()
+assert not any(isinstance(w, Gtk.CheckButton) for w in widgets(window))
 core = fields["Core"]
 assert not core.set_active_id("install-link")
 assert core.set_active_id("link")
@@ -540,20 +533,17 @@ for mask in range(1 << len(clients)):
         assert fields[label].set_active_id("install" if mask & (1 << index) else "skip")
     assert core.get_sensitive() == (mask == 0)
     assert core.get_active_id() == ("required" if mask else "link")
-for label in ("Vibe", "Pulse", "Bots"):
-    assert fields[label].set_active_id("install-link")
-for label in ("Node", "Command Center"):
+for label in clients:
     assert not fields[label].set_active_id("install-link")
     assert fields[label].get_active_id() == "install"
-assert not signup.get_active() and calls == [("preview", "", {}, False)]
-signup.set_active(True)
+assert calls == [("preview", "", {})]
 wait(window, "Continue")
 picture(window, "setup-catalog")
 wait(window, "Continue").clicked()
 review = wait(window, "Review setup")
-selected = {"vibe": "install-link", "pulse": "install-link", "bots": "install-link",
+selected = {"vibe": "install", "pulse": "install", "bots": "install",
             "node": "install", "command-center": "install", "core": "link"}
-assert window.apps == selected and calls[-1] == ("preview", "", selected, True)
+assert window.apps == selected and calls[-1] == ("preview", "", selected)
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
 assert not preview.get_sensitive()
 for field in widgets(window):
@@ -563,9 +553,8 @@ review.clicked()
 confirm = wait(window, "Install Blasto OS")
 summary, = (w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)
             and "Blasto Core required." in w.get_text())
-assert "Install Node, Command Center" in summary
-assert "Install and add trial links for Vibe, Pulse, Bots" in summary
-assert "Add links for Core" in summary and "Add the general Blasto trial signup link" in summary
+assert "Install Vibe, Pulse, Bots, Node, Command Center" in summary
+assert "Add links for Core" in summary and "trial" not in summary and "signup" not in summary
 assert SERVICES in summary and "asks separately" in summary and "Core setup succeeds" in summary
 assert not confirm.get_sensitive() and sample not in summary
 
@@ -574,15 +563,13 @@ wait(window, "Review setup")
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 fields = menus()
-signup, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
-assert signup.get_active() and fields["Core"].get_active_id() == "required"
+assert fields["Core"].get_active_id() == "required"
 assert all(fields[label].get_active_id() == selected[key] for label, key in clients.items())
 assert fields["Pulse"].set_active_id("skip")
-signup.set_active(False)
 wait(window, "Continue").clicked()
 wait(window, "Review setup")
 remaining = {key: value for key, value in selected.items() if key != "pulse"}
-assert calls[-1] == ("preview", "", remaining, False) and window.apps == remaining
+assert calls[-1] == ("preview", "", remaining) and window.apps == remaining
 wait(window, "Back").clicked()
 wait(window, "Skip all")
 fields = menus()
@@ -592,7 +579,7 @@ for label in ("Command Center", "Node", "Vibe", "Bots"):
 assert fields["Core"].get_sensitive() and fields["Core"].get_active_id() == "link"
 wait(window, "Continue").clicked()
 review = wait(window, "Review setup")
-assert calls[-1] == ("preview", "", {"core": "link"}, False)
+assert calls[-1] == ("preview", "", {"core": "link"})
 preview, = (w for w in widgets(window) if isinstance(w, Gtk.CheckButton))
 assert preview.get_sensitive()
 preview.set_active(True)
@@ -600,6 +587,6 @@ review.clicked()
 wait(window, "Install Blasto OS")
 labels = [w.get_text() for w in widgets(window) if isinstance(w, Gtk.Label)]
 assert any("Add links for Core" in msg for msg in labels)
-assert all("Stack Installer" not in msg and SERVICES not in msg and "trial signup" not in msg for msg in labels)
+assert all("Stack Installer" not in msg and SERVICES not in msg for msg in labels)
 assert len(calls) == 4 and all(call[0] == "preview" for call in calls)
-print("32 desktop app combinations, signup links, separate stack review and link-only return passed")
+print("32 desktop app combinations, product links, separate stack review and link-only return passed")

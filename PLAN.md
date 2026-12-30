@@ -44,7 +44,7 @@ When testing resumes on Mac and Windows, start with Desktop in Parallels on a pr
 | Hardware and firmware | [19 Broadcom and Cypress firmware pairs](docs/WIFI-FIRMWARE.md#broadcom-and-cypress-files) recognized in Debian packages. | On physical amd64 and ARM64 machines, identify adapters, load firmware, join a test network and reconnect. Complete the [device checks](#4-publish-evidence-for-each-machine) before claiming model support. |
 | Installed resource use | [40 cold starts](RESULTS.md#installed-footprints-compared-with-debian) compared the two editions with Debian in QEMU. A [KVM trial](RESULTS.md#core-on-an-accelerated-x86-64-guest) met the x86-64 Core idle target with a change that slowed allocation. | Repeat on target hardware. Publish settings, omissions, medians, ranges, missed targets and the impact of proposed changes. |
 | Windows dual boot | [Windows on both CPUs](docs/PREVIEW-064.md#windows-setup-checks-on-both-cpus) resized NTFS on a disposable virtual disk. [34 QEMU starts](release/INVENTORY.md#comparing-both-installer-types-on-064-1) used a stand-in for Windows. | In a backed-up disposable Windows VM, reserve space, boot both operating systems, interrupt setup and recover Windows independently. Test real PCs separately. Keep kits private. |
-| Optional products and trials | [One signed Node package verified on the build host](docs/PREVIEW-064.md#optional-software-and-trial-service). The public service returned a fallback catalog. | Verify publisher authorization, signed downloads, Stack Installer and selected apps on both CPUs. With an approved test account, check signup, refusal, retries, outages, eligibility and expiry. Verify that offline setup remains usable. |
+| Optional products | [One signed Node package verified on the build host](docs/PREVIEW-064.md#optional-software-and-trial-service). That check used the earlier download host. | Verify publisher authorization, signed downloads, Stack Installer and selected apps on both CPUs. Check refusal, retries and outages. Verify that offline setup remains usable. |
 | Public distribution | [Notices and sources checked](docs/PREVIEW-064.md#distribution-review). Enrolled QEMU firmware refused all four original DVDs. [Eight live starts with Debian EFI files](BUILD.md#secure-boot-results-on-temporary-copies) passed on temporary copies. A [temporary installation test](BUILD.md#results-on-disposable-nvme-disks) also passed 20 starts with enrolled QEMU firmware, including recovery. | Complete license, attribution, source, signing and Secure Boot review. Test each release format. Publish limitations, support dates and a security contact. Check clean downloads and recovery. |
 
 Record the evidence for each [completed item](#progress). The ARM64 hosting item records the first-pass decision above. For other blocked trials, record the blocker and keep the box open.
@@ -307,21 +307,21 @@ For every feature, show the proposed data and destination before sending anythin
 
 Check the publisher, CPU and integrity before use. In an explicitly enabled unsigned development build, require independently reviewed checksums over HTTPS, a prominent warning in both installers and a distinct approval before downloading. Show the warning again during service setup and retries. Never switch to unsigned mode on a signature failure.
 
-After sign-in, show the [full service list](APPS.md#confirm-services-separately) even for a single desktop app. The current stack includes Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing. Ask separately before starting Stack Installer. Explain local or cloud destinations and any charges. Wait for success before installing the selected clients. If deployment stops partway, inspect service state before retrying. Declining must leave the OS usable.
+After sign-in, show the [full service list](APPS.md#confirm-services-separately) even for a single desktop app. The current stack includes Core, Bots, Pulse, Vibe and Command Center. Ask separately before starting Stack Installer. Explain local or cloud destinations and any charges from the user's own provider. Wait for success before installing the selected clients. If deployment stops partway, inspect service state before retrying. Declining must leave the OS usable.
 
-Offer trial links only for supported plans. Visiting a page, installing software and accepting a trial are separate decisions. The service owns eligibility, start, duration, expiry and billing. Never hard-code a 14-day entitlement or use an OS restore to restart one.
+Every Blasto product is free, with no license key, trial, invitation or billing step. Visiting a page and installing software are separate decisions.
 
 - [x] **Keep installation media free of Blasto products.** Retire private bundles. Support a local offline base and optional menu links.
 - [x] **Offer [on-demand Blasto products during CLI and graphical setup](APPS.md).** Start on Skip. Every product requires Blasto Core. Let people choose desktop apps individually. Show the full stack and get separate consent before [Stack Installer](https://github.com/blastoinc/stack-installer) sets up Core and AI service components. Check [cancellation, retry and recovery](RESULTS.md#on-demand-setup-and-separate-consent) using isolated HTTPS fixtures on both CPUs. Keep an offline fallback when a download fails.
 - [x] **Check [unsigned development downloads](APPS.md#unsigned-development-only).** Require explicit approval, keep separate service consent and test the CLI and GUI in isolated VMs. Keep this path out of standard builds.
 - [x] **Verify [offline fallback](RESULTS.md#missing-or-changed-installer-downloads).** Reject unavailable or changed Stack Installer downloads before writing. Check both interfaces with signed and unsigned test packages.
-- [x] **Offer a trial through the service.** Allow individual signup links for Vibe, Bots and Pulse. Let the user open signup separately. The service determines plans, eligibility, duration and expiry. The OS never starts a trial, creates an account or assumes a fixed number of days.
-- [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen signup links on both boots and launch each product after rollback.
+- [x] **Remove trials and signup.** Every product is free. A link opens the product page and nothing else.
+- [x] **Check private amd64 startup.** In [graphical setup with a local owner](RESULTS.md#private-amd64-application-startup), install Vibe, Bots, Command Center and Node together. Check the chosen links on both boots and launch each product after rollback.
 - [x] **Check installer choices.** Exercise skip, single and multiple selection, unavailable packages, cancellation and offline use. [Verify package and link choices](RESULTS.md#installing-an-app-with-a-trial-link) after reboot and rollback on amd64 and arm64 with signed test packages.
 - [x] **Check compact setup.** Verify [keyboard navigation and large text](RESULTS.md#setup-on-small-displays) with all six products on small virtual displays.
-- [x] **Check the browser.** Open the selected trial shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
-- [x] **Check the public pages.** Compare the installer links with the [public catalog and signup forms](RESULTS.md#public-signup-pages). Record whether the service is using fallback data.
-- [ ] **Verify the products and trial service.** Verify the authorized signature and live download of each supported commercial build and Stack Installer on both CPUs. Test signup, refusal, service outages, eligibility and expiry with an approved service test account. Confirm a failed signup leaves the OS usable before starting item 1.
+- [x] **Check the browser.** Open the selected shortcut and [verify the active Firefox address](RESULTS.md#installed-trial-shortcuts) on each CPU before and after recovery.
+- [ ] **Repeat the browser and selection checks.** The VM results above predate the product page links. Run them again on both CPUs.
+- [ ] **Verify the products.** Verify the authorized signature and live [GitHub Releases](APPS.md#verify-a-published-debian-package) download of each supported build and Stack Installer on both CPUs. Test refusal and service outages. Confirm a failed setup leaves the OS usable before starting item 1.
 
 ### [Everyday help](docs/ai/README.md#everyday-help)
 
@@ -365,7 +365,7 @@ Offer trial links only for supported plans. Visiting a page, installing software
 ### [Development and collaboration](docs/ai/README.md#development-and-collaboration)
 
 - [ ] 16. **Vibe setup** suggests optional Blasto apps for a project.
-  - **Check** — Explain dependencies and leave selection, installation and trial activation to the user and service.
+  - **Check** — Explain dependencies and leave selection and installation to the user.
 - [ ] 17. **Project setup** identifies Debian dependencies in an approved project folder.
   - **Check** — Suggest packages from a manifest without running project scripts.
 - [ ] 18. **Docker doctor** explains a container failure using selected logs.

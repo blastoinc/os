@@ -2,7 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from setup_fixture import products, stack
+from setup_fixture import stack
 import qualify_products as qa
 
 
@@ -23,14 +23,11 @@ def measure(arch, run, case):
                              other=case == 14)
     except ValueError:
         return 0
-    expected = {"trial": products.TRIAL}
+    added = {}
     records = []
     for name in names:
-        action = "install-link" if name in ("vibe", "bots", "pulse") else "install"
-        package, *address = run("app-choice", name, action, "desktop", arch, arch).split()
+        package = run("app-choice", name, "install", "desktop", arch, arch)
         records.append(f"{package}\t{arch}\tinstalled")
-        if address:
-            expected[name], = address
     if case == 15:
         records.clear()
     if case == 16:
@@ -42,16 +39,16 @@ def measure(arch, run, case):
     if case == 19:
         records += records
     if case == 20:
-        del expected["trial"]
+        added["vibe"] = "https://blasto.dev/vibe/"
     if case == 21:
-        del expected["vibe"]
+        added["node"] = "https://blasto.dev/node/"
     if case == 22:
-        expected["command-center"] = products.TRIAL + "?plan=command-center"
-    if case == 23:
-        expected["vibe"] += "&days=14"
+        added["command-center"] = "https://blasto.dev/#command-center"
+    if case in (23, 24):
+        added["vibe"] = "https://blasto.dev/vibe/?days=14"
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        stack.write_links(root, expected)
+        stack.write_links(root, added)
         links = {p.name: [line for line in p.read_text().splitlines() if line.startswith("Exec=")]
                  for p in root.rglob("*.desktop")}
         if case == 24:
@@ -60,5 +57,4 @@ def measure(arch, run, case):
             qa.installed(arch, names, "\n".join(records), links)
         except ValueError:
             return 0
-        plans = len(links) - 1
-        return 3 if not plans else 1 if len(records) == 1 else 2
+        return 1 if len(records) == 1 else 2

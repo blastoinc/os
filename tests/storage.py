@@ -27,7 +27,7 @@ def validate(arch, mode, *, profile, fresh, gui, apps, transaction, network):
 
 def validate_options(args):
     validate(args.arch, args.storage, profile=args.profile, fresh=not args.boot_only, gui=args.gui,
-             apps=args.fixture_apps or args.fixture_outage or args.test_trial_link or args.test_common_apps,
+             apps=args.fixture_apps or args.fixture_outage or args.test_product_link or args.test_common_apps,
              transaction=args.apt_recover or args.kernel_recover or args.docker_recover or args.install_docker
              or args.test_debian_upgrade or args.efi_repair or args.usb_media,
              network=args.network_test)

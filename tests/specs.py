@@ -60,7 +60,6 @@ import metadata_fixture
 import service_fixture
 import delivery_fixture
 import development_fixture
-import trial_service_fixture
 import docker_bundle_fixture
 import home_bundle_fixture
 import home_setup_fixture
@@ -283,16 +282,15 @@ def app_selection(run, values):
     edition = ("core", "desktop", "unknown")[values["edition"]]
     cpu = ("amd64", "arm64", "unknown")[values["cpu"]]
     bundle = ("absent", "amd64", "arm64", "unknown")[values["bundle"]]
-    url = {"vibe": "trial/?plan=vibe", "pulse": "trial/?plan=pulse", "bots": "trial/?plan=bots",
-           "core": "core/", "node": "node/", "command-center": "#command-center"}.get(product, "invalid")
+    url = "#command-center" if product == "command-center" else product + "/"
     actual = run("app-choice", product, action, edition, cpu, bundle)
     return ("skip", "https://blasto.dev/" + url, product + "-desktop", "unknown-product",
             "desktop-required", "unknown-cpu", "unknown-action", "no-package",
-            "wrong-package-cpu", product + "-desktop https://blasto.dev/" + url, "no-trial-page", "stack-installer").index(actual)
+            "wrong-package-cpu", None, None, "stack-installer").index(actual)
 
 
 def stack_action(run, values):
-    step = ("setup", "services", "clients", "trial", "development")[values["step"]]
+    step = ("setup", "services", "clients", "signup", "development")[values["step"]]
     verified = ("missing", "verified", "wrong-cpu")[values["core"]]
     login = ("preview", "review", "owner")[values["login"]]
     consent = ("none", "full-stack", "completed", "unknown", "allow-dev")[values["consent"]]
@@ -342,9 +340,6 @@ RUNNERS = {
     "account-local": ("os.account.local.v1", {
         "scenario": span("account-case", 22),
     }, span("account-state", 2), lambda run, v: run("owner", v["scenario"])),
-    "apps-public-signup": ("os.apps.public-signup.v1", {
-        "scenario": span("public-signup-case", 33),
-    }, span("public-signup-result", 3), lambda run, v: run("public-signup", v["scenario"])),
     "install-guest-window": ("os.install.guest-window.v1", {
         "scenario": span("guest-window-case", 36),
     }, span("guest-window-heading", 11), lambda run, v: run("guest-window", v["scenario"])),
@@ -393,7 +388,7 @@ RUNNERS = {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
     "apps-release": ("os.apps.release.v1", {
-        "scenario": span("product-release-case", 47),
+        "scenario": span("product-release-case", 59),
     }, span("product-release-result", 1), lambda run, v: run("product-release", v["scenario"])),
     "apps-product-matrix": ("os.apps.product-matrix.v1", {
         "scenario": span("matrix-case", 30),
@@ -412,7 +407,7 @@ RUNNERS = {
     }, span("qualification-result", 4), lambda run, v: run("qualification", v["scenario"])),
     "apps-browser": ("os.apps.browser.v1", {
         "scenario": span("browser-case", 29),
-    }, span("browser-check", 3), lambda run, v: run("apps-browser", v["scenario"])),
+    }, span("browser-check", 1), lambda run, v: run("apps-browser", v["scenario"])),
     "apps-setup": ("os.apps.setup.v1", {
         "scenario": span("setup-case", 42),
     }, span("setup-result", 10), lambda run, v: run("setup", v["scenario"])),
@@ -957,8 +952,6 @@ def measure(path, target, *, launches=None):
             return docker_bundle_fixture.exercise(target, *args)
         if tool == "engine-setup":
             return engine_setup_fixture.exercise(target, *args, prefix=TARGETS[target])
-        if tool == "public-signup":
-            return trial_service_fixture.measure(target, run, *args)
         if tool == "guest-window":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_window_fixture.measure(target, policy, *args)

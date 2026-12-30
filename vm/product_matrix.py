@@ -108,4 +108,4 @@ def preflight(catalog, files):
         status = desktop(ROOT / "out" / ("desktop-" + catalog.arch), catalog.arch, scratch)
         count = matrix(catalog, files, status, scratch)
     print(f"Offline APT accepted Stack Installer and {count} client combinations for {catalog.arch}.")
-    print("Simulation only. No products, services or trials started.")
+    print("Simulation only. No products or services started.")

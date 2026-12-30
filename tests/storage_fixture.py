@@ -102,7 +102,7 @@ def launch(arch, case):
     profile = "desktop" if desktop else "core"
     options = SimpleNamespace(
         arch=cpu, storage=mode, profile="other" if case == 29 else profile, boot_only=case in (9, 28),
-        gui=gui, fixture_apps=case in (11, 32), fixture_outage=case == 31, test_trial_link=case == 30,
+        gui=gui, fixture_apps=case in (11, 32), fixture_outage=case == 31, test_product_link=case == 30,
         test_common_apps=case == 33, apt_recover=case == 12, kernel_recover=False, docker_recover=False,
         install_docker=case == 34, usb_media=case == 35, efi_repair=case == 36, test_debian_upgrade=case == 37,
         network_test={13: "isolated", 19: "mirror", 38: "internet"}.get(case, "offline"))

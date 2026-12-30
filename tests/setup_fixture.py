@@ -23,7 +23,7 @@ import rollback
 def dispatch(scenario):
     service = runpy.run_path(str(ROOT / "installer/action"))
     action = "restore" if scenario in (17, 19) else "checkpoints"
-    response = {"action": action, "confirmation": "RESTORE disk selected", "apps": {}, "trial": False}
+    response = {"action": action, "confirmation": "RESTORE disk selected", "apps": {}}
     if scenario == 18:
         response["apps"] = {"vibe": "install"}
     if scenario == 19:
@@ -172,16 +172,15 @@ def exercise(arch, case):
         disk = SimpleNamespace(profile=profile, size=(1 if case in (8, 40) else 16) * 1024**3)
         actions = {
             0: {}, 1: {"command-center": "link", "bots": "link"},
-            2: {}, 4: {"vibe": "install", "pulse": "install", "bots": "link"},
-            5: {"bots": "install"}, 6: {}, 7: {}, 15: {}, 21: {"../untrusted.deb": "install"},
+            2: {"vibe": "link"}, 4: {"vibe": "install", "pulse": "install", "bots": "link"},
+            5: {"bots": "install"}, 6: {"vibe": "link"}, 7: {"vibe": "trial"}, 15: {}, 21: {"../untrusted.deb": "install"},
             22: {"vibe": "https://example.invalid"}, 23: {"pulse": "activate"}, 24: {},
         }.get(case, {"vibe": "install"})
         if case >= 34:
-            actions = {36: {"bots": "install-link"}, 37: {"command-center": "install-link"},
-                       35: {"vibe": "install-link", "pulse": "install-link"},
-                       42: {"pulse": "install-link", "vibe": "install", "bots": "link"}
-                       }.get(case, {"vibe": "install-link"})
-        trial = 14 if case == 7 else case in (2, 4, 6, 35)
+            actions = {36: {"bots": "install", "vibe": "link"}, 37: {"vibe": "install-link"},
+                       35: {"vibe": "install", "pulse": "install", "bots": "link", "node": "link"},
+                       42: {"pulse": "install", "vibe": "install", "bots": "link", "command-center": "link"}
+                       }.get(case, {"vibe": "install", "bots": "link"})
         if case not in (0, 1, 2, 6, 7, 24):
             fixture(work / "download", arch)
             stack.stage(work / "download", arch, FIXTURES / "publisher.asc", bundle)
@@ -196,8 +195,6 @@ def exercise(arch, case):
                 # Use unprivileged data fixtures for the real dpkg database, as for Pre-Depends.
                 for name in inventory:
                     inventory[name] = package(work, work, name + "-desktop", arch)
-            if case == 37:
-                inventory["command-center"] = inventory["vibe"]
             if case == 41:
                 inventory["vibe"] = SimpleNamespace(arch="arm64" if arch == "amd64" else "amd64")
             if 9 <= case <= 13:
@@ -212,7 +209,7 @@ def exercise(arch, case):
                     item = package(work, libraries, "libnotify4", arch)
                     (libraries / "SHA256SUMS").write_text(f"{item.digest}  {item.file.name}\n")
             try:
-                plan = products.prepare(actions, trial, disk, arch, inventory,
+                plan = products.prepare(actions, disk, arch, inventory,
                                         policy=(*prefix, tools / f"app-choice-{arch}"), runtime=libraries,
                                         estimator=(*prefix, tools / f"transaction-{arch}"))
             except (Refused, ValueError, FileNotFoundError):
@@ -220,10 +217,8 @@ def exercise(arch, case):
         if case >= 34:
             packages = {"vibe-desktop"} if case == 34 else {"pulse-desktop", "vibe-desktop"}
             assert set(plan.files) == packages
-            pages = {34: ["vibe"], 35: ["vibe", "pulse"], 42: ["pulse", "bots"]}[case]
-            expected = {name: f"https://blasto.dev/trial/?plan={name}" for name in pages}
-            if case == 35:
-                expected["trial"] = "https://blasto.dev/trial/"
+            pages = {34: ["bots/"], 35: ["bots/", "node/"], 42: ["bots/", "#command-center"]}[case]
+            expected = {page.strip("/#"): "https://blasto.dev/" + page for page in pages}
             return configure_fixture(plan, work, arch, expected)
         if case in (25, 27):
             assert [step[0] for step in plan.steps] == ["Inst", "Conf", "Inst", "Conf"]
@@ -231,10 +226,10 @@ def exercise(arch, case):
         if plan.files:
             if set(plan.files) == {"vibe-desktop", "libnss3", "libnotify4"} and not plan.links:
                 return 6
-            if set(plan.files) == {"vibe-desktop"} and not plan.links and not plan.trial:
+            if set(plan.files) == {"vibe-desktop"} and not plan.links:
                 return 4
-            if (set(plan.files) == {"vibe-desktop", "pulse-desktop"} and plan.trial and
-                    plan.links == {"bots": "https://blasto.dev/trial/?plan=bots"}):
+            if (set(plan.files) == {"vibe-desktop", "pulse-desktop"} and
+                    plan.links == {"bots": "https://blasto.dev/bots/"}):
                 return 5
             raise AssertionError(plan)
         root = work / "target"
@@ -242,10 +237,10 @@ def exercise(arch, case):
         entries = {file.name: file.read_text() for file in root.rglob("*.desktop")}
         if not root.exists():
             return 0
-        if entries.keys() == {"blasto-trial-setup.desktop"} and (
-                'Exec=/usr/bin/xdg-open "https://blasto.dev/trial/"' in entries["blasto-trial-setup.desktop"]):
+        if entries.keys() == {"blasto-vibe-setup.desktop"} and (
+                'Exec=/usr/bin/xdg-open "https://blasto.dev/vibe/"' in entries["blasto-vibe-setup.desktop"]):
             return 3
         if (len(entries) == 2 and 'https://blasto.dev/#command-center"' in entries["blasto-command-center-setup.desktop"]
-                and 'https://blasto.dev/trial/?plan=bots"' in entries["blasto-bots-setup.desktop"]):
+                and 'https://blasto.dev/bots/"' in entries["blasto-bots-setup.desktop"]):
             return 2
         raise AssertionError(entries)

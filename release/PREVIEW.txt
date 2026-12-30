@@ -2,8 +2,8 @@ Blasto OS | Debian 13 | {profile} | {arch}
 Private, unsigned development build for an isolated test VM
 
 Use {iso} on {platform}.
-Keep the files private. This kit has no release signature, commercial app
-packages, trial entitlements, disk encryption or Secure Boot support.
+Keep the files private. This kit has no release signature, Blasto app
+packages, disk encryption or Secure Boot support.
 Testing in QEMU cannot establish support for another hypervisor.
 
 Verify your copy
@@ -51,8 +51,8 @@ Try Blasto OS
    Then run blasto-install, or open Install Blasto OS from System Tools
    on Desktop. Stop if the guest rejects the disk or the details differ.
    Choose a new local administrator password. Desktop product links are
-   optional and start unselected. The service determines trial eligibility
-   and length. Adding a link never starts a trial.
+   optional and start unselected. Every Blasto product is free. A link
+   opens a product page and installs nothing.
 
 4. Only confirm the displayed phrase for a new, disposable virtual disk.
    The percentage shows how much of the disk has been checked for data.
@@ -65,7 +65,7 @@ Try Blasto OS
    for an installed app such as Firefox ESR. On Core, run blasto-apps.
    Reopen the guide any time from the Desktop menu or the terminal.
    New apps need internet access and administrator approval. Shortcuts
-   are optional for each graphical app. No trial is required.
+   are optional for each graphical app.
 
 Recover from this ISO
 ---------------------
@@ -83,7 +83,7 @@ and boot from disk. Your home files stay separate. Local accounts and
 passwords return to their earlier state.
 
 Record the CPU, VM settings, hypervisor and version, ISO checksum, and the
-last successful step. Exclude passwords, invitation codes and identifiers.
+last successful step. Exclude passwords, setup codes and identifiers.
 See https://github.com/blastoinc/os/blob/main/INSTALL.md for current limits.
 
 The inventory folder lists installed packages, original notices, source

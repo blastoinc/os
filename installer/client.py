@@ -58,12 +58,12 @@ def print_progress(value):
     print(progress_details(value)[0], flush=True)
 
 
-def request(op, confirmation="", progress=print_progress, apps=None, trial=False, account=None, docker=False, *,
+def request(op, confirmation="", progress=print_progress, apps=None, account=None, docker=False, *,
             development=False, encrypted=False, unlock=None):
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     result = None
     with subprocess.Popen(BACKEND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
-        data = {"action": op, "confirmation": confirmation, "apps": {} if apps is None else apps, "trial": trial}
+        data = {"action": op, "confirmation": confirmation, "apps": {} if apps is None else apps}
         if docker:
             data["docker"] = docker
         if encrypted:

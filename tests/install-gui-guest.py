@@ -103,11 +103,10 @@ def submit(attempt):
     first.clicked()
     skip = show("Skip Blasto apps" if engine or protected else "Skip all", "products")
     fields = {w.get_accessible().get_name(): w for w in widgets(window) if isinstance(w, Gtk.ComboBoxText)}
-    signup, = [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)]
-    assert len(fields) == 6 and not signup.get_active()
+    assert len(fields) == 6 and not any(isinstance(w, Gtk.CheckButton) for w in widgets(window))
     assert all(field.get_active_id() == "skip" for field in fields.values())
     if selecting:
-        assert fields["Vibe"].set_active_id("install-link")
+        assert fields["Vibe"].set_active_id("install")
     if "--fixture-apps" in sys.argv:
         if os.uname().machine == "aarch64":
             assert fields["Pulse"].set_active_id("install")
@@ -117,8 +116,6 @@ def submit(attempt):
         assert fields["Node"].set_active_id("skip")
     if selecting:
         assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
-        if not attempt:
-            signup.set_active(True)
         button, = (w for w in widgets(window) if isinstance(w, Gtk.Button) and w.get_label() == "Continue")
         button.clicked()
     else:
@@ -196,7 +193,7 @@ if "--fixture-outage" in sys.argv:
         assert len(stats) >= 14 and not any(stats[index] for index in (4, 6, 11, 13))
         assert not os.path.exists("/dev/vda1")
         again.clicked()
-        assert not window.development and not window.apps and not window.trial
+        assert not window.development and not window.apps
 
 submit(None)
 finish = show("Close", "complete")

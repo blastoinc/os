@@ -187,7 +187,7 @@ def review(root, arch, case):
 
 
 def dispatch(case):
-    request = {"action": "preview", "confirmation": "", "apps": {}, "trial": False}
+    request = {"action": "preview", "confirmation": "", "apps": {}}
     if case == 54:
         request["development"] = True
     if case == 55:

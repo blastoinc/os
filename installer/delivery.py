@@ -52,13 +52,13 @@ def catalogue(profile, arch):
         return None, "The product catalog could not be verified. You can install offline or add links."
 
 
-def review(actions, trial, disk, arch, catalog, docker, login="review", *,
+def review(actions, disk, arch, catalog, docker, login="review", *,
            encrypted=False, gate=GATE, policy=(POLICY,), estimator=(products.ESTIMATOR,)):
     require(type(docker) is bool, "Invalid Docker choice.")
     require(type(encrypted) is bool and (not encrypted or login in ("review", "owner")),
             "Encrypted home requires a password-protected owner.")
     inventory = catalog.entries if catalog else {}
-    order = products.select(actions, trial, disk.profile, arch, inventory, policy)
+    order = products.select(actions, disk.profile, arch, inventory, policy)
     decision = route(gate, "setup", len(order.apps), "core" in inventory, login)
     engine = engine_setup.packages(arch, login) if docker else {}
     requested = None
@@ -103,16 +103,16 @@ def resolve(order, arch, folder, progress, *, development=False):
     else:
         require(order.decision == "offline" and not order.selection.apps, "Missing Core setup.")
     steps = products.simulate(files, arch, products.BASE) if files else ()
-    return products.Plan(apps, order.selection.links, order.selection.trial, files, steps,
+    return products.Plan(apps, order.selection.links, files, steps,
                          bool(order.engine), requested, system_mib=order.system_mib)
 
 
 @contextmanager
-def confirmed(actions, trial, disk, arch, docker, login, progress, *, encrypted=False, development=False):
+def confirmed(actions, disk, arch, docker, login, progress, *, encrypted=False, development=False):
     with tempfile.TemporaryDirectory(dir="/run", prefix="blasto-download-") as work:
         try:
             catalog, _ = catalogue(disk.profile, arch)
-            order = review(actions, trial, disk, arch, catalog, docker, login, encrypted=encrypted)
+            order = review(actions, disk, arch, catalog, docker, login, encrypted=encrypted)
             plan = resolve(order, arch, Path(work), progress, development=development)
         except (Refused, ValueError, OSError, subprocess.SubprocessError) as error:
             raise BeforeWrite(f"{error} Disk unchanged. Review your setup choices and try again.") from error

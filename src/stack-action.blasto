@@ -1,4 +1,4 @@
-// The product chooser cannot authorize service deployment or start a trial.
+// The product chooser cannot authorize service deployment.
 function route(step: string, count: u64, core: string, login: string, consent: string): string {
     if (count > 6) {
         return "invalid-selection";
@@ -57,7 +57,7 @@ test(route("clients", 2, "verified", "owner", "full-stack") === "keep-pending");
 test(route("clients", 2, "verified", "owner", "completed") === "download-clients");
 test(route("clients", 1, "absent", "owner", "completed") === "core-required");
 test(route("services", 1, "verified", "preview", "full-stack") === "owner-required");
-test(route("trial", 1, "verified", "owner", "none") === "unknown-action");
+test(route("signup", 1, "verified", "owner", "none") === "unknown-action");
 test(route("development", 1, "verified", "owner", "allow-dev") === "allow-development");
 test(route("development", 2, "verified", "owner", "none") === "keep-pending");
 test(route("development", 2, "verified", "owner", "full-stack") === "keep-pending");

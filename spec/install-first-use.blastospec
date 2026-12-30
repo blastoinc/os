@@ -17,7 +17,7 @@
     {"id":"gui-core","rule":"Require Desktop for the GTK test.","inputs":{"scenario":6},"expected":0},
     {"id":"desktop-media-core","rule":"Do not recover Core using Desktop media.","inputs":{"scenario":7},"expected":0},
     {"id":"usb","rule":"Use the optical device.","inputs":{"scenario":8},"expected":0},
-    {"id":"signup","rule":"Run signup link checks separately.","inputs":{"scenario":9},"expected":0},
+    {"id":"signup","rule":"Run product link checks separately.","inputs":{"scenario":9},"expected":0},
     {"id":"legacy","rule":"Refuse retired product media.","inputs":{"scenario":10},"expected":0},
     {"id":"common-apps","rule":"Keep online app transactions off this VM.","inputs":{"scenario":11},"expected":0},
     {"id":"docker","rule":"Require the ordinary installation without optional Docker.","inputs":{"scenario":12},"expected":0},

@@ -17,7 +17,7 @@ import first_use_guest as guest
 EXTRA = {
     2: "--owner --recover --storage nvme", 3: "--owner --gui --desktop-recovery",
     4: "--storage sata", 5: "--boot-only", 6: "--gui", 7: "--desktop-recovery", 8: "--usb-media",
-    9: "--test-trial-link vibe", 10: "--test-product vibe", 11: "--test-common-apps",
+    9: "--test-product-link vibe", 10: "--test-product vibe", 11: "--test-common-apps",
     12: "--install-docker", 13: "--test-debian-upgrade", 14: "--network-test internet",
     15: "--kernel-recover", 16: "--docker-recover", 17: "--apt-recover", 18: "--encrypt-home",
     19: "--fixture-apps", 20: "--fixture-outage", 21: "--network-test virtual-wifi", 22: "--efi-repair",

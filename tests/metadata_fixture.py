@@ -85,7 +85,7 @@ def reject(arch, case):
     main = runpy.run_path(str(ROOT / "tests/install-vm.py"))["main"]
     options = {23: ["--test-product", "vibe", "--gui"],
                24: ["--fixture-apps"], 25: ["--fixture-apps", "--network-test", "isolated"],
-               26: ["--fixture-apps", "--boot-only"], 27: ["--fixture-apps", "--test-trial-link", "bots"]}
+               26: ["--fixture-apps", "--boot-only"], 27: ["--fixture-apps", "--test-product-link", "bots"]}
     argv = ["install-vm.py", arch, "--profile", "core" if case == 24 else "desktop", *options[case]]
     with patch.object(sys, "argv", argv), redirect_stderr(StringIO()) as err, \
             patch.object(Path, "mkdir", side_effect=AssertionError("Created a test folder")), \

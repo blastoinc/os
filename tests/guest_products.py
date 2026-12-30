@@ -75,11 +75,11 @@ class Fixture:
     def before(self, console, failure):
         # A preview and a shortcut must not contact the download host.
         console.send(b"blasto-install --preview --app vibe | grep -Fq 'Blasto Core required.' && "
-                     b"blasto-install --preview --link vibe | grep -Fq 'trial signup link' && "
+                     b"blasto-install --preview --link vibe | grep -Fq 'product information link' && "
                      b"printf 'BLASTO_%s_OK\\n' PREVIEW" + failure)
         console.wait(b"BLASTO_PREVIEW_OK")
         self.check([])
-        print("Offline preview and signup links made no requests", flush=True)
+        print("Offline preview and product links made no requests", flush=True)
 
     def login(self, console, phase, failure):
         command = b"sudo -n /usr/bin/blasto-products"

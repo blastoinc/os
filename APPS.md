@@ -9,44 +9,44 @@ The [common application catalog](src/common-app.blasto) is independent of these 
 | Choice | What happens |
 | --- | --- |
 | Skip all | Install the base OS with a [local login](INSTALL.md#local-sign-in). No service or download is required. |
-| Add a link | Create a shortcut locally. Open it after sign-in to visit the service. This action installs no product and starts no trial. |
+| Add a link | Create a shortcut locally. Open it after sign-in to read about the product. This action installs no product. |
 | Install a Blasto product | Require Blasto Core. Download the pinned installer and selected software on demand. This path is pending [delivery qualification](PLAN.md#before-item-1--optional-product-setup). |
 
 The standard build offers links only. A Desktop build with [approved download metadata](#prepare-a-download-feed) also offers installation for the available products. It never loads a product from installation media. The former private ISO option is retired. A package request without a trusted download fails before disk changes. It never turns into a link automatically.
 
-Trial pages for [Vibe](https://blasto.dev/trial/?plan=vibe), [Bots](https://blasto.dev/trial/?plan=bots) and [Pulse](https://blasto.dev/trial/?plan=pulse) send only the selected product ID. [Command Center](https://blasto.dev/#command-center), [Node](https://blasto.dev/node/) and [Core](https://blasto.dev/core/) link to product information. The [trial service](https://blasto.dev/trial/) owns the available plans, invitation requirements, eligibility, start time, duration, expiry and billing. Never grant access based on a local clock, snapshot, selection file or a fixed number of days. Restoring an OS snapshot cannot reset a trial.
+Every Blasto product is free. There is no license key, trial, invitation or subscription. The links open the product pages for [Vibe](https://blasto.dev/vibe/), [Bots](https://blasto.dev/bots/), [Pulse](https://blasto.dev/pulse/), [Command Center](https://blasto.dev/#command-center), [Node](https://blasto.dev/node/) and [Core](https://blasto.dev/core/). They carry no information about you or your computer. Model providers, Cloudflare or your database host may still charge you for their own services.
 
-Installation must work without signing up. Visiting a page is separate from accepting a trial. Setup never collects product passwords, payment details or invitation codes. If signup fails, retry from the app menu. The OS keeps working.
+Setup never collects product passwords or payment details and sends nothing to Blasto Inc.
 
 ## Choose products in setup
 
-In [Desktop setup](INSTALL.md), review the virtual disk and open **Optional Blasto products**. Choose each app or link individually, or skip the page. The separate checkbox adds the general signup page. Choosing any installation requires a local administrator with a password. Core becomes required automatically and returns to your previous choice if you remove all the apps.
+In [Desktop setup](INSTALL.md), review the virtual disk and open **Optional Blasto products**. Choose each app or link individually, or skip the page. Choosing any installation requires a local administrator with a password. Core becomes required automatically and returns to your previous choice if you remove all the apps.
 
 ![GTK test with Vibe selected, links for Bots and Command Center and Blasto Core required](evidence/amd64/required-core.png)
 
-This screenshot uses a test catalog. Availability depends on approved releases for your CPU.
+This screenshot uses a test catalog and an earlier build that still offered trial links. Availability depends on approved releases for your CPU.
 
 | Product | CLI ID | Available link |
 | --- | --- | --- |
-| Vibe | `vibe` | Trial signup |
-| Bots | `bots` | Trial signup |
-| Pulse | `pulse` | Trial signup |
+| Vibe | `vibe` | Product information |
+| Bots | `bots` | Product information |
+| Pulse | `pulse` | Product information |
 | Command Center | `command-center` | Product information |
 | Node | `node` | Product information |
-| Blasto Core | `core` | Product information only |
+| Blasto Core | `core` | Product information |
 
-Preview a trial shortcut, product information and the general signup page in the terminal. Omit all options to skip.
+Preview product page links in the terminal. Omit all options to skip.
 
 ```sh
-blasto-install --preview --link vibe --link command-center --trial
-blasto-install --link vibe --link command-center --trial
+blasto-install --preview --link vibe --link command-center
+blasto-install --link vibe --link command-center
 ```
 
-On a Desktop build offering downloads, select Vibe with its signup link, Pulse without a link and just the information link for Command Center.
+On a Desktop build offering downloads, select Vibe and Pulse, and just the information link for Command Center.
 
 ```sh
-blasto-install --preview --app-and-trial-link vibe --app pulse --link command-center
-blasto-install --app-and-trial-link vibe --app pulse --link command-center
+blasto-install --preview --app vibe --app pulse --link command-center
+blasto-install --app vibe --app pulse --link command-center
 ```
 
 ### Confirm services separately
@@ -56,22 +56,22 @@ blasto-install --app-and-trial-link vibe --app pulse --link command-center
 1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
 2. **Confirm the OS installation.** Setup downloads only the pinned Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
 3. **Sign in as the local owner.** Open **Finish Blasto setup** from the app menu or run `blasto-products` in a terminal. Use `blasto-products --review` to view the selection without starting setup.
-4. **Decide about the whole stack.** Stack Installer sets up Blasto Core, Admin, Bots, Pulse, Vibe, Command Center and shared billing together. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
-5. **Confirm a saved installation.** Before starting a new installation, setup checks `blasto-stack show` as the local owner. If Stack Installer already has a saved installation, check privately that it is yours and the destination is correct. Type `USE SAVED SETUP` to reuse it or press Enter to stop. Setup checks again after confirmation or after `blasto-stack install` returns successfully. It discards all output because it can contain sign-in details. Opening a browser for a cloud signup or pilot alone leaves setup pending. A saved installation is a local record. The service decides whether access is available and when a trial ends.
+4. **Decide about the whole stack.** Stack Installer sets up Blasto Core, Bots, Pulse, Vibe and Command Center together. It needs no license key. This applies even if you picked one desktop app. Press Enter to leave everything pending. Type `SET UP SERVICES` to open the interactive installer. Review its sign-in, local or cloud destination and any costs there. Only agree to the changes you want.
+5. **Confirm a saved installation.** Before starting a new installation, setup checks `blasto-stack show` as the local owner. If Stack Installer already has a saved installation, check privately that it is yours and the destination is correct. Type `USE SAVED SETUP` to reuse it or press Enter to stop. Setup checks again after confirmation or after `blasto-stack install` returns successfully. It discards all output because it can contain sign-in details. Opening a browser for a cloud sign-in alone leaves setup pending. A saved installation is a local record.
 6. **Finish the selected clients.** Only the chosen desktop apps install. If a download fails, reopen setup and type `INSTALL APPS` to retry missing apps. Setup rechecks the saved result first, including after rollback. It will never provision services again on a client retry.
 
 If you see **Core setup pending**, check the original service installation privately as the same owner. Do not share the output of `blasto-stack show`. A missing result can mean an unfinished setup, a different user profile or an older installer. If an earlier deployment might still exist, recover its saved state before authorizing new infrastructure or charges. After a browser handoff with no installation, reopen **Finish Blasto setup** and confirm the full service list again. If the OS already has a retry record but Stack Installer lacks a result, finish or restore the original installation in Stack Installer first. Reopen the OS guide to retry. The base OS stays usable offline.
 
 If setup asks you to review a build, run `dpkg-query -W -f='${Version} ${Architecture} ${Installed-Size}\n' node-desktop` with the package named in the message. Two builds can reuse a version. Setup checks the installed CPU, version and size of Stack Installer and the selected clients. A mismatch stops setup before provisioning or downloading clients. It never replaces a conflicting package automatically. Debian runtime libraries can receive separate security updates. These metadata checks can detect a conflict but cannot prove that installed files match. Setup verifies each downloaded archive against the catalog’s SHA-256 digest.
 
-After a service error or interruption, inspect progress in Stack Installer before retrying. A partial deployment can outlive the VM. A successful run records a digest of the chosen release metadata on the separate home volume. It prevents automatic provisioning after a client failure or OS rollback. It contains no credentials and proves neither entitlement nor service health. Restoring a system checkpoint does not reverse cloud changes.
+After a service error or interruption, inspect progress in Stack Installer before retrying. A partial deployment can outlive the VM. A successful run records a digest of the chosen release metadata on the separate home volume. It prevents automatic provisioning after a client failure or OS rollback. It contains no credentials and does not prove service health. Restoring a system checkpoint does not reverse cloud changes.
 
 ## Delivery requirements
 
 1. Keep every Blasto application, Core, Stack Installer, service image and AI component out of installation media, VM downloads and container images. The [media checks](scripts/media-apps) reject the legacy build flag, extra archives and unexpected media files. The [base audit](live/audit.py) checks package records in the manifest and the disk. Build from a clean, verified source. These checks cannot detect arbitrary renamed binaries on a modified disk.
 2. Use [Blasto Stack Installer](https://github.com/blastoinc/stack-installer) on demand to set up Core and the service components needed for AI. Download it only for a confirmed selection. Require signed packages for distribution. For [private developer testing](#unsigned-development-only), allow explicitly approved, checksum-pinned packages for the correct CPU. Never put the installer on the ISO.
 3. Explain the required services before consent. Let people choose desktop clients individually. Show the full service stack and obtain separate consent before running Stack Installer. Declining the services leaves the base usable and the clients uninstalled. A download, link or installer launch cannot prove Core setup succeeded. A failed or cancelled operation must leave the base usable.
-4. Keep installation separate from signup. Keep billing and account decisions with the service. The [AI checklist](docs/ai/README.md) stays on hold until the non-AI prerequisites are complete.
+4. Never require a license key, trial, invitation or payment. The [AI checklist](docs/ai/README.md) stays on hold until the non-AI prerequisites are complete.
 
 ## Verify a published Debian package
 
@@ -83,9 +83,9 @@ scripts/check-product-release amd64 node 1.0.0 --keyring /path/to/authorized-pub
 
 Choose `amd64` or `arm64`. For the product use `core` for Stack Installer, or choose `vibe`, `bots`, `pulse`, `node` or `command-center`. Supply the approved release number for that product. The example shows the command format. A release can be missing on either CPU.
 
-The [checker](release/product_release.py) contacts the version directory on `downloads.blasto.dev`. It authenticates `SHA256SUMS` with `SHA256SUMS.asc` before selecting the package and signature. It checks both digests and the package signature before reading Debian metadata. The package must match the product, CPU and version. Stack Installer must contain the expected root-owned command. Redirects and unsigned files stop the check. It uses a temporary folder and removes the downloads when it finishes.
+The [checker](release/product_release.py) reads the version tag on [GitHub Releases](https://github.com/blastoinc), such as `https://github.com/blastoinc/node-desktop/releases/download/v1.0.0/`. It sends no credentials, so the product repository must be public. It authenticates `SHA256SUMS` with `SHA256SUMS.asc` before selecting the package and signature. It checks both digests and the package signature before reading Debian metadata. The package must match the product, CPU and version. Stack Installer must contain the expected root-owned command. GitHub answers each download with one HTTPS redirect to `release-assets.githubusercontent.com`. The checker follows exactly that redirect. Any other host, port, protocol or second redirect stops the check, and so does an unsigned file. It uses a temporary folder and removes the downloads when it finishes.
 
-Record the product, version, CPU, date and SHA-256 for each pass. A missing file leaves that product and CPU unverified. The build host can use an HTTPS proxy. Check the installer separately against the approved [download feed](#prepare-a-download-feed) in a fresh VM. A build host pass cannot establish guest connectivity, account eligibility or trial duration. The command never executes a product or starts a trial.
+Record the product, version, CPU, date and SHA-256 for each pass. A missing file leaves that product and CPU unverified. The build host can use an HTTPS proxy. Check the installer separately against the approved [download feed](#prepare-a-download-feed) in a fresh VM. A build host pass cannot establish guest connectivity. The command never executes a product.
 
 ## Check private product installers
 
@@ -132,7 +132,7 @@ scripts/product-feed amd64 --check-desktop --keyring /path/to/authorized-publish
 
 The [offline check](vm/product_matrix.py) locks the local build, verifies its manifest and reads the package database without mounting the guest disk. It requires a clean baseline without the packages and runtime libraries being staged. APT first simulates Stack Installer and its Debian libraries. The check then models that installation in a temporary database and tries each combination of the available clients. Five clients give 31 combinations. A missing dependency or a conflict stops staging, even if each app works on its own.
 
-This is a build-host simulation. It does not run package scripts, test upgrades, start services or check accounts and trial eligibility. It cannot predict system changes made later by the user or by Stack Installer. Keep the checks and consent prompts on the actual device. The same option works with the [private development workflow](#unsigned-development-only) and keeps its separate warning and checksum requirements.
+This is a build-host simulation. It does not run package scripts, test upgrades, start services or check accounts. It cannot predict system changes made later by the user or by Stack Installer. Keep the checks and consent prompts on the actual device. The same option works with the [private development workflow](#unsigned-development-only) and keeps its separate warning and checksum requirements.
 
 ### Configure the Desktop build
 
@@ -156,7 +156,7 @@ The [metadata step](scripts/media-products) rechecks the staged packages, includ
 
 The developer option applies only to Blasto downloads. Debian repository verification, OS release signing and standard preview checks still apply. Start on **Skip**. The graphical installer displays this warning after you choose a product. Check **I accept the risk of unsigned Blasto packages** and choose **Allow unsigned build** to continue. **Back** clears your approval and lets you skip the products. The terminal asks for `DEV` before the usual disk confirmation. Press Enter to cancel. A preview makes no requests.
 
-The warning appears again before service setup and on retries. Approving unsigned packages gives no permission to deploy services, start a trial or bypass Blasto Core. The full stack requires [its own decision](#confirm-services-separately) after login.
+The warning appears again before service setup and on retries. Approving unsigned packages gives no permission to deploy services or bypass Blasto Core. The full stack requires [its own decision](#confirm-services-separately) after login.
 
 ### Build with private development packages
 
@@ -197,7 +197,7 @@ xvfb-run -a /usr/bin/python3 tests/installer-ui.py
 
 The tests cover mixed choices, skip, cancellation, signatures, modified packages, wrong CPU, missing dependencies, low space and recovery. A local browser substitute records the exact URL handed to `xdg-open` and exercises a failed handoff. No account is created.
 
-The [GTK test](tests/installer-ui.py) simulates a catalog with all five clients. It checks the Core requirement for all 32 subsets, the three available product signup links and the separate general signup link. It reviews the service list before confirmation, goes back to remove a client and checks that a link alone leaves offline setup available. No real package, signup or service is used in this check.
+The [GTK test](tests/installer-ui.py) simulates a catalog with all five clients. It checks the Core requirement for all 32 subsets and the product page link for Core. It reviews the service list before confirmation, goes back to remove a client and checks that a link alone leaves offline setup available. No real package, signup or service is used in this check.
 
 The HTTPS test requires OpenSSL, curl and a temporary loopback listener. It generates a disposable certificate and tests valid downloads, untrusted TLS, modified files and a missing object. The signed fixtures use an inert CLI simulator and data-only clients. No account or service is involved.
 
@@ -242,7 +242,7 @@ Prepare either the signed or unsigned fixture in a clean build. For the final co
 
 Both paths select Vibe twice. The test service withholds Stack Installer on the first attempt and serves an altered copy of the same size on the second. Each attempt with unsigned packages requires fresh development approval. After each failure the installer must report that the disk is unchanged. The test verifies zero writes and zero discards on the blank target. GTK also checks that **Review setup again** clears the previous choices.
 
-The test skips all products, installs the base system on that same disk, removes the virtual network adapter and checks for leftover product tools. It repeats the checks after an offline rollback. These fixtures cannot activate accounts or start a commercial trial.
+The test skips all products, installs the base system on that same disk, removes the virtual network adapter and checks for leftover product tools. It repeats the checks after an offline rollback. These fixtures cannot activate accounts.
 
 Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) used a retired packaging path. Repeat installation, cancellation, login and rollback over the on-demand path before release.
 
@@ -251,20 +251,12 @@ Earlier [private startup tests](RESULTS.md#private-amd64-application-startup) us
 Rebuild the Desktop disk if it predates the LXQt `qtxdg-tools` dependency. With a Core recovery ISO and a freshly built Desktop ISO, run each example in its own build tree with a new test disk.
 
 ```sh
-python3 tests/install-vm.py amd64 --profile desktop --test-trial-link vibe
-python3 tests/install-vm.py arm64 --profile desktop --test-trial-link bots
+python3 tests/install-vm.py amd64 --profile desktop --test-product-link vibe
+python3 tests/install-vm.py arm64 --profile desktop --test-product-link bots
 ```
 
-The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. Inside the disposable VM, it selects and copies the address from the foreground Firefox window and requires an exact match. The clipboard contents stay inside the VM. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load and the test sends no signup request. The browser can be changed in desktop settings after installation.
+The test signs in as a local owner, opens the actual installed menu entry through the desktop launcher and checks that a new Firefox window belongs to that user and receives the selected URL. Inside the disposable VM, it selects and copies the address from the foreground Firefox window and requires an exact match. The clipboard contents stay inside the VM. It repeats after Btrfs rollback. Both runs have only a loopback interface. The page cannot load. The browser can be changed in desktop settings after installation.
 
 ### Check public trial pages
 
-An optional check on a Linux build host reads the public catalog and the general, Vibe, Bots and Pulse signup pages. Run it as a regular user after building the native policy with `scripts/check`.
-
-```sh
-python3 tests/trial_service.py --public-pages
-```
-
-The [check](tests/trial_service.py) makes five HTTPS GET requests to `blasto.dev` with no credentials, cookies, redirects or form submissions. It compares native URLs before making requests and requires the expected product IDs and a plan selector on each page. It reports a fallback response and any service default at the time of the check. The [offline Firefox replay](RESULTS.md#trial-plan-selection-in-firefox) also checked the plan selection and displayed duration on both CPUs. The OS never uses this observation to choose trial terms. An unavailable page makes this test incomplete. It has no effect on installation.
-
-A successful check establishes only that public links and catalog entries exist. It does not run the site's JavaScript or confirm plan preselection. Use an approved non-billable test account to check invitation handling, selection, service refusal, cancellation, eligibility and expiry before and after system recovery. Keep account details and invitation codes out of test logs.
+This check is gone. Blasto products are free and have no trial or signup pages. Earlier [results](RESULTS.md) still link here.

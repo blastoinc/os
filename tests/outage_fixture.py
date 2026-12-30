@@ -11,7 +11,7 @@ import guest_products
 
 MAIN = runpy.run_path(str(Path(__file__).with_name("install-vm.py")))["main"]
 FLAGS = [
-    [], ["--gui"], [], ["--fixture-apps"], ["--test-trial-link", "vibe"], ["--boot-only"],
+    [], ["--gui"], [], ["--fixture-apps"], ["--test-product-link", "vibe"], ["--boot-only"],
     ["--network-test", "internet"], ["--install-docker"], ["--kernel-recover"],
     ["--test-product", "vibe"], ["--network-test", "mirror"], ["--network-test", "isolated"],
     ["--efi-repair"], ["--storage", "nvme"], ["--apt-recover"], ["--docker-recover"], [], [],

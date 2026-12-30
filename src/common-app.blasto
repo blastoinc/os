@@ -1,5 +1,5 @@
 // Decide which Debian package and system launcher an installed profile may offer.
-// A dash in the third column marks a terminal tool. No product or trial is included.
+// A dash in the third column marks a terminal tool. No Blasto product is included.
 function offer(profile: string, app: string): string {
     if (profile === "desktop") {
         if (app === "firefox") {
