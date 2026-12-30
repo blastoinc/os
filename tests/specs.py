@@ -651,7 +651,7 @@ RUNNERS = {
         "scenario": span("hyperv-prompt-case", 57),
     }, span("hyperv-prompt-result", 1), lambda run, v: run("hyperv-prompt", v["scenario"])),
     "live-hyperv-input": ("os.live.hyperv-input.v1", {
-        "scenario": span("hyperv-input-case", 40),
+        "scenario": span("hyperv-input-case", 63),
     }, span("hyperv-input-result", 1), lambda run, v: run("hyperv-input", v["scenario"])),
     "live-hyperv-desktop": ("os.live.hyperv-desktop.v1", {
         "scenario": span("hyperv-desktop-case", 40),

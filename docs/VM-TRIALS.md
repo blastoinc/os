@@ -89,6 +89,10 @@ Look for the Desktop result. The guest must report Hyper-V, UEFI, the live optic
 
 Choose **desktop-input** to repeat these checks and test the virtual mouse and keyboard. Only this choice sends input. It opens a test entry inside the guest. Hyper-V moves the synthetic mouse, clicks the entry, types the fixed test word and presses Return. The guest has to confirm the click and each character in order. The Windows helper uses the ID of this VM to select its [mouse](https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-syntheticmouse) and [keyboard](https://learn.microsoft.com/en-us/windows/win32/hyperv_v2/msvm-keyboard). It does not use the host clipboard or send keys to a host window.
 
+The [first input run](https://github.com/blastoinc/os/actions/runs/52686103566/job/163051487854) checked the Windows copy of the Desktop DVD and removed the temporary VM. It returned an incomplete result. The log did not establish which guest operation failed.
+
+The input worker now sends the reviewed GTK test in small pieces. It checks each reply and compares the SHA-256 of the complete program before opening the entry. No input goes to a window until it reports a valid target. On failure, look for `Last virtual input step`. This identifies the latest attempted step, which may still be waiting for a reply. Only the final guest and cleanup messages can confirm a pass.
+
 The test runs without a VM connection window. Check that window, a physical keyboard and pointer, and Desktop installation separately on a Windows PC. Record those results in the host sheet.
 
 ## Install and recover Core on Hyper-V

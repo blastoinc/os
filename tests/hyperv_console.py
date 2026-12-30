@@ -165,8 +165,11 @@ def run(args):
         import hyperv_input
         hyperv_input.identifier(identity[0])
     if action == "worker":
+        if test_input:
+            hyperv_input.notice(sys.stderr, "connect")
         with connect(name) as stream:
-            session = Console(PacedPort(stream), secrets.token_hex(16).encode())
+            port, token = PacedPort(stream), secrets.token_hex(16).encode()
+            session = hyperv_input.InputConsole(port, token, sys.stderr) if test_input else Console(port, token)
             try:
                 probe(session, desktop)
                 if test_input:

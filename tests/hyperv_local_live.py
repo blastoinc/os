@@ -93,6 +93,9 @@ def power(directory, trial):
     if result.returncode and trial == INSTALL:
         from hyperv_install import failure_hint
         print(failure_hint(result.stderr), flush=True)
+    if result.returncode and trial == INPUT:
+        from hyperv_input import failure_hint
+        print(failure_hint(result.stderr), flush=True)
     replies(result.stdout.splitlines(), trial)
     require(result.returncode == 0, "Host process failed")
 
