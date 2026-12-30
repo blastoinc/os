@@ -84,6 +84,11 @@ def transcript(phase, case):
                 line == b"HV_GUI_CANCELLED" or
                 line.startswith(POINT + b"  ") or line == b"Cancelled. No changes made."):
             framed.append(PROMPT)
+        if line in (checked(b"BLANK"), checked(b"NOCHANGE")):
+            tag = b"BEFOREIO" if line == checked(b"BLANK") else b"AFTERIO"
+            counters = b" 5 0 44 7 0 0 0 0 0 9 2 0 0 0 0 0 0"
+            digest = hashlib.sha256(counters + b"\n").hexdigest().encode("ascii")
+            framed.extend((b" ".join((checked(tag), digest, counters)), PROMPT))
     wire.data = io.BytesIO(b"\r\n".join(framed) + b"\r\n")
     return wire
 
@@ -133,7 +138,10 @@ def lifecycle(case):
             assert b"firefox-esr" in text and b"blasto-apps" in text
     assert b"/usr/bin/blasto-installer" in records[0] and b"/usr/bin/blasto-installer" in gui.program()
     assert records[0].count(b"blasto_zip=") == 1
-    assert records[0].count(b"sha256sum <<<") == 2
+    assert records[0].count(b'sha256sum <<<"$blasto_setup"') == 2
+    assert records[0].count(b'sha256sum <<<"$counts"') == 2
+    assert records[0].index(b" BEFOREIO ") < records[0].index(b"blasto_zip=")
+    assert records[0].index(b"cancel") < records[0].index(b" AFTERIO ") < records[0].index(b" GUIRECHECK ")
     assert b"blasto-install --restore" in records[3]
     assert b"test ! -e /var/tmp/hv-test" in records[4]
 
@@ -160,7 +168,7 @@ def selection(case):
     elif case < 38:
         wire = Wire("install", 0)
         try:
-            gui.install(wire, (b"", PASS[:-1], b"g" * 48)[case - 35], setup.UNTOUCHED, setup.KEY)
+            gui.install(wire, (b"", PASS[:-1], b"g" * 48)[case - 35], setup.KEY)
         finally:
             assert not wire.sent.getvalue()
     else:

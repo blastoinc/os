@@ -205,15 +205,49 @@ def open_window(session, password, *, confirmed=False):
     return session.expect(rb"(?:^|[\r\n])HV_GUI_TARGET (INSTALL sda [0-9a-f]{8})\r?\n")[1]
 
 
-def install(session, password, untouched, key_pattern):
+def check_disk(session, label):
+    """Check the partition list and the kernel counters separately."""
+    require(label in (b"BLANK", b"NOCHANGE"), "Unexpected disk check")
+    session.check(label, b'layout=$(lsblk -nrpo NAME /dev/sda) && test "$layout" = /dev/sda')
+    tag = b"BEFOREIO" if label == b"BLANK" else b"AFTERIO"
+    stage = session.phase = tag.decode("ascii")
+    # A dropped digit must not turn a nonzero counter into a zero.
+    session.send(b'counts=$(cat /sys/block/sda/stat) && sum=$(sha256sum <<<"$counts") && '
+                 b"printf '\\nHV_%s_%s %s %s\\n' " + tag + b" " + session.nonce +
+                 b" \"${sum%% *}\" \"$counts\" || printf '\\nHV_%s\\n' FAILURE")
+    response = rb"(?:^|[\r\n])(HV_[^\r\n]{0,512})\r?\n|" + PROMPT
+    line = session.expect(response)[1]
+    prefix = b"HV_" + tag + b"_" + session.nonce + b" "
+    require(line is not None and line.startswith(prefix), "Missing disk reply")
+    digest, separator, raw = line[len(prefix):].partition(b" ")
+    if not separator or digest != hashlib.sha256(raw + b"\n").hexdigest().encode("ascii"):
+        session.stream.enter(stage + "-checksum")
+        raise ValueError("Damaged disk reply")
+    if not re.fullmatch(rb"[ \t]*[0-9]{1,20}(?:[ \t]+[0-9]{1,20}){16}[ \t]*", raw):
+        session.stream.enter(stage + "-format")
+        raise ValueError("Unexpected disk counters")
+    values = [int(field) for field in raw.split()]
+    if max(values) >= 2**64:
+        session.stream.enter(stage + "-format")
+        raise ValueError("Invalid disk counter")
+    # Linux block stat fields 5-8 count writes and 12-15 count discards.
+    for kind, counters in (("writes", values[4:8]), ("discards", values[11:15])):
+        if any(counters):
+            session.stream.enter(stage + "-" + kind)
+            raise ValueError("Unexpected disk activity")
+    session.phase = stage + "-prompt"
+    require(session.expect(response)[1] is None, "Missing disk prompt")
+
+
+def install(session, password, key_pattern):
     require(re.fullmatch(rb"[0-9a-f]{48}", password), "Use the temporary test credential.")
     session.check(b"PREVIEW", REPORT)
-    session.check(b"BLANK", untouched)
+    check_disk(session, b"BLANK")
     first = open_window(session, password)
     session.send(b"cancel")
     session.expect(CANCELLED)
     session.shell("cancelled")
-    session.check(b"NOCHANGE", untouched)
+    check_disk(session, b"NOCHANGE")
     session.check(b"RECHECK", REPORT)
     require(first == open_window(session, password, confirmed=True), "Unexpected target after cancellation.")
     session.send(first)

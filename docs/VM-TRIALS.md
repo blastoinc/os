@@ -102,6 +102,8 @@ Select **desktop-install** in **Windows build check** on `main` to run two offli
 
 Before each Desktop setup probe, wait for the banner and login prompt. Let the shell settle for five seconds. Disable echo, select a plain terminal and ask for the session challenge in three short commands. Require a distinct reply and another prompt after each one. If the job stops at a mute, term or silent step, it has not yet checked the disk on this boot. The installer controller logs the step name without the terminal text.
 
+Check the new Desktop disk before opening the first window and again after cancellation. `BLANK` and `NOCHANGE` check the partition list. `BEFOREIO` and `AFTERIO` read the 17 Linux block counters. A `-checksum` suffix means the serial reading failed its integrity check. A `-format` suffix means the fields were invalid. Any write or discard activity stops the run at `-writes` or `-discards`. Only the fixed stage label reaches the log. A stopped run leaves installation unverified.
+
 Before sending the temporary password, the worker compares the complete GTK test program with the expected SHA-256. It sends the compressed program once in labeled blocks, checks each reply and verifies the decoded text. The guest keeps the text in a read-only Bash variable. After cancellation the worker checks the full text again before opening the second window. The password and confirmation travel separately. A failed transfer stops the test. It cannot authorize installation.
 
 1. Verify the read-only DVD, storage model, empty SCSI disk, display, LXQt session and VM Check report.
