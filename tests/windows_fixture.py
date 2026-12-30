@@ -29,7 +29,7 @@ def measure(arch, case):
             raise AssertionError("Unsupported Windows handoff.")
         entries = [row.split(":") for row in rows]
         boot, system = [p for p in entries if p[1].endswith(("0011", "0012"))]
-        start = {3: 49, 31: 85}.get(case, 50) * 2**30
+        start = {3: 49, 31: 85, 61: 49}.get(case, 50) * 2**30
         size = {1: 16, 2: 128}.get(case, 32) * 2**30
         if (boot[0], int(boot[2]), int(boot[3]), system[0], int(system[2]), int(system[3])) != (
                 "d8225ec9-1512-4826-9104-05a9376faf34", start, 128 * 2**20,

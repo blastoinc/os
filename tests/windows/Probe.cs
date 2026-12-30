@@ -37,6 +37,18 @@ namespace Blasto.Setup
             if (test >= 3 && test <= 6) capacity = end + gap + (test == 5 ? 24UL : 2UL) * GiB;
             switch (test)
             {
+                case 60:
+                case 61:
+                case 62:
+                case 63:
+                    // A small trailing recovery partition can begin within the final MiB.
+                    // Use a sector-aligned capacity to distinguish the exact fit from it.
+                    ulong targetEnd = end + (test == 63 ? 33UL : 32UL) * GiB;
+                    capacity = targetEnd + MiB - (test == 61 ? 0UL : 512UL);
+                    if (test != 63) parts.RemoveAt(3);
+                    if (test != 62)
+                        parts.Add(new Partition(Partition.Recovery, Key(5), targetEnd, MiB / 4));
+                    break;
                 case 13: parts.Add(new Partition(Partition.Recovery, Key(5), start, GiB)); break;
                 case 14: parts.Add(new Partition(Partition.Recovery, Key(3), 100 * GiB, GiB)); break;
                 case 15: parts.Add(new Partition(Key(9), Key(5), 100 * GiB, GiB)); break;
@@ -93,7 +105,7 @@ namespace Blasto.Setup
         {
             try
             {
-                if (scenario >= 60)
+                if (scenario >= 100)
                 {
                     string[,] guests = {
                         { "Microsoft Corporation", "Virtual Machine" },
@@ -127,7 +139,7 @@ namespace Blasto.Setup
                         { "VMware, Inc.", "VMware２0,1" },
                         { "Oracle Corporation", "VirtualBox\u0000other" },
                     };
-                    int row = scenario - 60;
+                    int row = scenario - 100;
                     new WindowsStorage.Conditions {
                         VirtualGuest = WindowsStorage.RecognizedGuest(guests[row, 0], guests[row, 1]),
                         Native = cpu, CleanNTFS = true, Admin = true, SupportedWindows = true,

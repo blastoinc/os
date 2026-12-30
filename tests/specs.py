@@ -768,7 +768,7 @@ RUNNERS = {
         "scenario": span("windows-host-case", 51),
     }, span("windows-host-result", 2), lambda run, v: run("windows-vm-host", v["scenario"])),
     "windows-setup": ("os.windows.prepare.v1", {
-        "scenario": span("windows-setup-case", 59),
+        "scenario": span("windows-setup-case", 63),
     }, span("windows-setup-result", 6), lambda run, v: run("windows-setup", v["scenario"])),
     "install-desktop-efi": ("os.install.desktop-efi.v1", {
         "scenario": span("desktop-efi-case", 55),
