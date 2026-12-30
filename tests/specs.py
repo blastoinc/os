@@ -154,6 +154,7 @@ import desktop_frame_fixture
 import desktop_poweroff_fixture
 import browser_fixture
 import qualification_fixture
+import spec_jobs_fixture
 import blastospec_coverage_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -924,6 +925,9 @@ RUNNERS = {
     "resources-comparison": ("os.resources.comparison.v1", {
         "scenario": span("comparison-case", 35),
     }, span("comparison-result", 2), lambda run, v: run("compare-installed", v["scenario"])),
+    "spec-jobs": ("os.ci.spec-jobs.v1", {
+        "scenario": span("spec-jobs-case", 24),
+    }, span("spec-jobs-result", 2), lambda run, v: run("spec-jobs", v["scenario"])),
     "blastospec-coverage": ("os.ci.blastospec-coverage.v1", {
         "scenario": span("coverage-case", 58),
     }, span("coverage-result", 5), lambda run, v: run("blastospec-coverage", v["scenario"])),
@@ -1296,6 +1300,8 @@ def measure(path, target, *, launches=None):
             return source_review_fixture.measure(target, *args)
         if tool == "inventory":
             return inventory_fixture.measure(target, *args)
+        if tool == "spec-jobs":
+            return spec_jobs_fixture.measure(*args, job_count, run_pair, measure_target)
         if tool == "blastospec-coverage":
             return blastospec_coverage_fixture.measure(target, *args)
         if tool == "artwork":
@@ -1322,6 +1328,54 @@ def measure(path, target, *, launches=None):
     print(f"{path.name} | {target} | {len(results)} matched", flush=True)
 
 
+def job_count():
+    jobs = os.environ.get("BLASTO_SPEC_JOBS", "1")
+    if jobs not in ("1", "2"):
+        raise SystemExit("BLASTO_SPEC_JOBS must be 1 or 2")
+    return int(jobs)
+
+
+def measure_target(paths, target, *, check=measure):
+    from contextlib import redirect_stdout
+    from tempfile import TemporaryFile
+
+    # Only the native amd64 process observes launches. Both processes still
+    # validate the measured results with the checker for every operation.
+    native = target == "amd64" and os.uname().machine == "x86_64"
+    host = arm_host.observe(target) if native else None
+    done = []
+    with TemporaryFile(mode="w+", encoding="utf-8") as report, redirect_stdout(report):
+        for path in paths:
+            direct = host if native and path.stem in arm_host.POLICIES else None
+            try:
+                check(path, target, launches=direct)
+            except SystemExit as error:
+                raise RuntimeError(f"{path.name} on {target} stopped with {error}") from error
+            done.append(path)
+        report.seek(0)
+        return target, done, report.read()
+
+
+def run_pair(paths):
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    # Isolate process-wide fixtures, including audit hooks, patches and
+    # environment variables. Each target owns its own report filenames.
+    with ProcessPoolExecutor(max_workers=2, mp_context=get_context("spawn")) as pool:
+        pending = {cpu: pool.submit(measure_target, paths, cpu) for cpu in TARGETS}
+        try:
+            results = {cpu: task.result() for cpu, task in pending.items()}
+        except SystemExit as error:
+            raise RuntimeError("BlastoSpec worker exited before returning its results") from error
+    for cpu in TARGETS:
+        target, done, _ = results[cpu]
+        if target != cpu or done != paths:
+            raise RuntimeError(f"Incomplete BlastoSpec checks for {cpu}")
+    for _, _, output in results.values():
+        print(output, end="", flush=True)
+
+
 def main():
     paths = sorted((ROOT / "spec").rglob("*.blastospec"))
     required = {ROOT / "spec" / f"{name}.blastospec" for name in RUNNERS}
@@ -1329,6 +1383,9 @@ def main():
         raise SystemExit(f"Each BlastoSpec needs a runner and vice versa: {set(paths) ^ required}")
     if not set(arm_host.POLICIES) <= set(RUNNERS):
         raise SystemExit("Missing a program check for the native ARM64 job")
+    if job_count() == 2:
+        run_pair(paths)
+        return
     # Exercise the same observer on the ordinary x86-64 build host. Cross
     # checks under user mode emulation remain separate from the native job.
     host = arm_host.observe("amd64") if os.uname().machine == "x86_64" else None
