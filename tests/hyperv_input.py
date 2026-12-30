@@ -5,10 +5,11 @@ import inspect
 from pathlib import Path
 import re
 import subprocess
+import time
 import uuid
 
 from desktop_devices_guest import input_check, typed_prefix
-from hyperv_console import Console
+from hyperv_console import Console, PROMPT
 from hyperv_exchange import require
 
 CLICK = "click"
@@ -16,7 +17,9 @@ TYPE = "type"
 
 
 BLOCKS = (b"PARTA", b"PARTB", b"PARTC", b"PARTD", b"PARTE", b"PARTF", b"PARTG", b"PARTH")
-PROGRESS = ("connect", "login", "SILENT", "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "SESSION", "REPORT",
+PROGRESS = ("connect", "login", "settle", "mute-send", "mute-read", "mute-prompt",
+            "term-send", "term-read", "term-prompt", "SILENT", "silent-read", "silent-prompt",
+            "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "SESSION", "REPORT",
             "WINDOW", *(part.decode("ascii") for part in BLOCKS), "SOURCE", "window", "pointer", "click",
             "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")
 STEPS = {("BLASTO_INPUT_STEP " + s).encode("ascii"): s for s in PROGRESS}
@@ -42,9 +45,37 @@ class InputConsole(Console):
         self.status = status
         notice(status, "login")
 
+    def setup_line(self, steps, line, expected):
+        def enter(step):
+            self.phase = step
+            notice(self.status, step)
+
+        enter(steps[0])
+        self.send(line)
+        enter(steps[1])
+        # A bare prompt or a previous acknowledgement cannot confirm this line.
+        reply = self.expect(rb"(?:^|[\r\n])(HV_[^\r\n]{0,80})\r?\n|" + PROMPT)
+        require(reply[1] == expected, "Missing serial setup response.")
+        enter(steps[2])
+        self.expect(PROMPT)
+
     def check(self, label, command):
-        notice(self.status, label.decode("ascii"))
-        super().check(label, command)
+        if label != b"SILENT":
+            notice(self.status, label.decode("ascii"))
+            return super().check(label, command)
+        require(command == b"stty -echo && export TERM=dumb", "Review the login sequence.")
+        # Give the new shell time to finish starting. Avoid an echoed conditional
+        # spanning several terminal lines during Desktop startup. Require the
+        # same two settings and the full session challenge before probing the VM.
+        self.phase = "settle"
+        notice(self.status, self.phase)
+        time.sleep(5)
+        self.setup_line(("mute-send", "mute-read", "mute-prompt"),
+                        b"stty -echo && printf '\\nHV_%s\\n' MUTED", b"HV_MUTED")
+        self.setup_line(("term-send", "term-read", "term-prompt"),
+                        b"export TERM=dumb && printf '\\nHV_%s\\n' PLAIN", b"HV_PLAIN")
+        self.setup_line(("SILENT", "silent-read", "silent-prompt"),
+                        b"printf '\\nHV_SILENT_%s\\n' " + self.nonce, b"HV_SILENT_" + self.nonce)
 
 
 def program():

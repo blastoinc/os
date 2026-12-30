@@ -91,6 +91,10 @@ Choose **desktop-input** to repeat these checks and test the virtual mouse and k
 
 The [first input run](https://github.com/blastoinc/os/actions/runs/52686103566/job/163051487854) checked the Windows copy of the Desktop DVD and removed the temporary VM. It returned an incomplete result. The log did not establish which guest operation failed.
 
+The [second input run](https://github.com/blastoinc/os/actions/runs/52696962651/job/163086971888) reached the first shell prompt. Its last recorded step was `SILENT`, which covered both sending a command and waiting for its reply and prompt. It stopped before testing graphics or input. The log cannot tell which part stalled.
+
+For **desktop-input**, the worker waits five seconds after the first prompt. It sends one short line at a time to disable echo, set the terminal type and check the session challenge. Each line requires its own acknowledgement and a fresh prompt. On failure, `mute`, `term` and `silent` identify those three exchanges. A `send` step means the write started, a `read` step means the worker is waiting for the reply and a `prompt` step means it received the reply. `SILENT` starts the challenge write. The runner keeps the console text and challenge out of the report.
+
 The input worker now sends the reviewed GTK test in small pieces. It checks each reply and compares the SHA-256 of the complete program before opening the entry. No input goes to a window until it reports a valid target. On failure, look for `Last virtual input step`. This identifies the latest attempted step, which may still be waiting for a reply. Only the final guest and cleanup messages can confirm a pass.
 
 The test runs without a VM connection window. Check that window, a physical keyboard and pointer, and Desktop installation separately on a Windows PC. Record those results in the host sheet.
