@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-input-copy.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Read back a bounded slot over the virtual serial connection before committing a program block.",
   "inputs": {
-    "scenario": {"min":0,"max":35,"unit":"hyperv-input-copy-case"}
+    "scenario": {"min":0,"max":51,"unit":"hyperv-input-copy-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-input-copy-result"},
   "examples": [
@@ -43,6 +43,22 @@
     {"id":"replay","rule":"Reject a valid reply for the previous slot.","inputs":{"scenario":32},"expected":0},
     {"id":"damaged","rule":"Refuse a malformed prefix ahead of the current reply.","inputs":{"scenario":33},"expected":0},
     {"id":"no-append","rule":"Do not append or enter the digest stage after repeated damage.","inputs":{"scenario":34},"expected":1},
-    {"id":"exact","rule":"Read back all five slots, retry the last one and assemble the exact live entry program in Bash.","inputs":{"scenario":35},"expected":1}
+    {"id":"exact","rule":"Read back all five slots, retry the last one and assemble the exact live entry program in Bash.","inputs":{"scenario":35},"expected":1},
+    {"id":"full-slot","rule":"Allow 30 ms per byte in a full 128-character slot.","inputs":{"scenario":36},"expected":1},
+    {"id":"split-slot","rule":"Keep the pacing interval across a full and partial slot.","inputs":{"scenario":37},"expected":1},
+    {"id":"full-program","rule":"Keep the pacing interval across five slots in a 640-character block.","inputs":{"scenario":38},"expected":1},
+    {"id":"paced-replace","rule":"Pace the replacement after a changed readback just like the first attempt.","inputs":{"scenario":39},"expected":1},
+    {"id":"write-error","rule":"Identify a failed slot write without printing port details.","inputs":{"scenario":40},"expected":0},
+    {"id":"short-slot","rule":"Stop if the virtual port accepts zero bytes.","inputs":{"scenario":41},"expected":0},
+    {"id":"flush-error","rule":"Do not wait for a reply if the slot flush fails.","inputs":{"scenario":42},"expected":0},
+    {"id":"read-error","rule":"Distinguish a failed reply read from a failed write.","inputs":{"scenario":43},"expected":0},
+    {"id":"wrong-session","rule":"Identify a mismatched session without exposing the expected challenge.","inputs":{"scenario":44},"expected":0},
+    {"id":"bad-character","rule":"Distinguish invalid slot content from an invalid challenge.","inputs":{"scenario":45},"expected":0},
+    {"id":"missing-shell","rule":"Identify a missing prompt after valid readback.","inputs":{"scenario":46},"expected":0},
+    {"id":"repeated-reply","rule":"Refuse a second reply in place of the shell prompt.","inputs":{"scenario":47},"expected":0},
+    {"id":"last-damage","rule":"Identify the final failed comparison after exactly two replacements.","inputs":{"scenario":48},"expected":0},
+    {"id":"early-shell","rule":"Stop at the reply tag check on a premature prompt.","inputs":{"scenario":49},"expected":0},
+    {"id":"wrong-attempt","rule":"Do not accept another attempt’s reply tag.","inputs":{"scenario":50},"expected":0},
+    {"id":"command-pace","rule":"Leave the regular 10 ms interval in place for other commands.","inputs":{"scenario":51},"expected":1}
   ]
 }

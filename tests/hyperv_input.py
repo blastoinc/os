@@ -25,6 +25,7 @@ PROGRESS = ("connect", "login", "settle", "mute-send", "mute-read", "mute-prompt
             "term-send", "term-read", "term-prompt", "SILENT", "silent-read", "silent-prompt",
             "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "SESSION", "REPORT",
             *(label.decode("ascii") + "-copy" for label in VM_PARTS + BLOCKS), "slot-retry",
+            "slot-write", "slot-reply", "slot-tag", "slot-value", "slot-prompt", "slot-damaged",
             *(step for stages in VM_STAGES.values() for step in stages), "WINDOW", "vm-read", "vm-prompt",
             *(part.decode("ascii") for part in BLOCKS), "SOURCE", "window", "pointer", "click",
             "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")
@@ -45,10 +46,28 @@ def failure_hint(stderr):
     return "No virtual input step received"
 
 
+class SlotWriter:
+    """Give each program byte extra time to reach the guest UART."""
+
+    def __init__(self, port, wait):
+        self.port, self.wait = port, wait
+
+    def write(self, data):
+        # PacedPort already waits 10 ms on every serial write. Keep that
+        # behavior for commands. Allow 20 ms more for each readback line.
+        require(data and self.port.write(data[:1]) == 1, "Short slot write.")
+        self.wait(0.020)
+        return 1
+
+    def flush(self):
+        self.port.flush()
+
+
 class InputConsole(Console):
-    def __init__(self, stream, nonce, status):
+    def __init__(self, stream, nonce, status, *, slot_wait=time.sleep):
         super().__init__(stream, nonce)
         self.status = status
+        self.slot_sender = Console(SlotWriter(stream, slot_wait), nonce)
         notice(status, "login")
 
     def confirm_line(self, steps, line, expected):
@@ -91,18 +110,30 @@ class InputConsole(Console):
         for attempt in range(3):
             tag = b"%s%d%d" % (label, index, attempt)
             expected = b"HV_" + tag + b"_" + self.nonce + b":"
-            self.send(name + b"=" + piece + b"; printf '\\nHV_%s_%s:%s\\n' " +
-                      tag + b" " + self.nonce + b' "$' + name + b'"')
-            result = rb"(?:^|[\r\n])(HV_[^\r\n]*)\r?\n|" + PROMPT
-            line = self.expect(result)[1]
-            require(line is not None and line.startswith(expected), "Missing slot reply.")
-            value = line[len(expected):]
-            require(re.fullmatch(rb"[A-Za-z0-9+/=]{0,128}", value), "Invalid slot reply.")
-            require(self.expect(result)[1] is None, "Missing slot prompt.")
+            step = "slot-write"
+            try:
+                self.slot_sender.send(name + b"=" + piece + b"; printf '\\nHV_%s_%s:%s\\n' " +
+                                      tag + b" " + self.nonce + b' "$' + name + b'"')
+                result = rb"(?:^|[\r\n])(HV_[^\r\n]*)\r?\n|" + PROMPT
+                step = "slot-reply"
+                line = self.expect(result)[1]
+                step = "slot-tag"
+                require(line is not None and line.startswith(expected), "Missing slot reply.")
+                value = line[len(expected):]
+                step = "slot-value"
+                require(re.fullmatch(rb"[A-Za-z0-9+/=]{0,128}", value), "Invalid slot reply.")
+                step = "slot-prompt"
+                require(self.expect(result)[1] is None, "Missing slot prompt.")
+            except (OSError, ValueError):
+                # Publish only this fixed stage. The response, expected value
+                # and exception text could all carry console or session data.
+                notice(self.status, step)
+                raise
             if value == piece:
                 return
             if attempt < 2:
                 notice(self.status, "slot-retry")
+        notice(self.status, "slot-damaged")
         raise ValueError("Could not confirm program bytes.")
 
     def check(self, label, command):

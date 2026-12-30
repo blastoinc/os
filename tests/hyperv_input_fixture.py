@@ -105,7 +105,7 @@ def events(case):
     prefix = b"\r\n".join(blocks) + b"\r\n"
     wire.inbox = io.BytesIO(prefix + b"\r\n".join([*rows[:-1], prompt, rows[-1], prompt]))
     status = io.StringIO()
-    guest = inputs.InputConsole(wire, TOKEN, status)
+    guest = inputs.InputConsole(wire, TOKEN, status, slot_wait=lambda seconds: None)
     calls = []
 
     def invoke(argv, **kwargs):
@@ -384,7 +384,7 @@ def window_trial(case):
         assert desktop.GUI in wire.sent and b"sha256sum" not in wire.sent
         return
     status = io.StringIO()
-    guest = inputs.InputConsole(wire, TOKEN, status)
+    guest = inputs.InputConsole(wire, TOKEN, status, slot_wait=lambda seconds: None)
     try:
         guest.check(b"WINDOW", desktop.GUI + (b" " if case == 26 else b""))
     finally:
