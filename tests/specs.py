@@ -655,7 +655,7 @@ RUNNERS = {
         "scenario": span("hyperv-input-login-case", 37),
     }, span("hyperv-input-login-result", 1), lambda run, v: run("hyperv-input-login", v["scenario"])),
     "live-hyperv-input-copy": ("os.live.hyperv-input-copy.v1", {
-        "scenario": span("hyperv-input-copy-case", 35),
+        "scenario": span("hyperv-input-copy-case", 51),
     }, span("hyperv-input-copy-result", 1), lambda run, v: run("hyperv-input-copy", v["scenario"])),
     "live-hyperv-input-window": ("os.live.hyperv-input-window.v1", {
         "scenario": span("hyperv-input-window-case", 42),

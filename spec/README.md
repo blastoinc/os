@@ -378,7 +378,7 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.hyperv-input-login.v1](live-hyperv-input-login.blastospec) confirms the initial serial settings, session challenge and prompt order for the [diskless Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Use simulated short reads and interrupted replies to verify the fail-closed behavior. Run the separate Windows check on the reviewed build.
 
-[os.live.hyperv-input-copy.v1](live-hyperv-input-copy.blastospec) checks readback of small program segments and limits replacement to the current slot. Exercise lost bytes, repeated damage, replies from another attempt, and Bash reassembly before running the [Hyper-V Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v).
+[os.live.hyperv-input-copy.v1](live-hyperv-input-copy.blastospec) checks readback of small program segments and limits replacement to the current slot. Exercise paced writes, stage-specific failure reports, lost bytes, repeated damage, replies from another attempt and Bash reassembly before running the [Hyper-V Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v).
 
 [os.live.hyperv-input-window.v1](live-hyperv-input-window.blastospec) checks the VM Check program, digest and command replies before the [diskless Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Exercise the transfer in Bash and interrupt individual replies. Run the separate Windows check on the reviewed build.
 
