@@ -230,3 +230,86 @@ def measure(scenario):
     except (ValueError, subprocess.CalledProcessError):
         return 0
     return 1
+
+
+LOGIN = ["login", "settle", "mute-send", "mute-read", "mute-prompt", "term-send", "term-read",
+         "term-prompt", "SILENT", "silent-read", "silent-prompt"]
+COMMANDS = [
+    b"stty -echo && printf '\\nHV_%s\\n' MUTED",
+    b"export TERM=dumb && printf '\\nHV_%s\\n' PLAIN",
+    b"printf '\\nHV_SILENT_%s\\n' " + TOKEN,
+]
+
+
+def login_trial(case):
+    if case == 30:
+        for label in LOGIN:
+            stream = io.StringIO()
+            inputs.notice(stream, label)
+            stream.write("private detail\nBLASTO_INPUT_STEP unknown\n")
+            assert inputs.failure_hint(stream.getvalue().encode()) == "Last virtual input step " + label
+        return
+    if case == 31:
+        port = Serial(28)
+        hv.Console(port, TOKEN).ready()
+        assert port.sent.startswith(b"if stty -echo && export TERM=dumb; then ")
+        return
+
+    prompt = (b"\x1b[?2004h" if case == 1 else b"") + b"blasto@desktop:~$ "
+    rows = [b"BLASTO_CONSOLE_READY", prompt, b"HV_MUTED", prompt, b"HV_PLAIN", prompt, b"HV_SILENT_" + TOKEN, prompt]
+    if 6 <= case <= 13:
+        rows.pop(case - 6)
+    elif case in (14, 15, 16, 17, 18, 23, 24):
+        index, value = {
+            14: (6, b"HV_SILENT_" + b"a" * 32), 15: (2, b"xHV_MUTED"), 16: (4, b"HV_PLAIN extra"),
+            17: (2, COMMANDS[0]), 18: (6, rows[6] + b"x"), 23: (6, rows[6][:-1]), 24: (4, rows[2])
+        }[case]
+        rows[index] = value
+    elif case == 19:
+        rows[2], rows[4] = rows[4], rows[2]
+    elif 20 <= case <= 22:
+        rows.insert(2 * (case - 19), prompt)
+    elif 25 <= case <= 27:
+        rows.insert(2, (b"HV_FAILURE", b"Kernel panic", b"UEFI Interactive Shell")[case - 25])
+    elif case == 32:
+        rows = rows[:2]
+    elif case == 33:
+        rows.insert(7, b"HV_FAILURE")
+    elif case == 4:
+        rows[1] += COMMANDS[0]
+
+    class Channel(Serial):
+        def read(self, size):
+            return super().read(1 if case == 3 else size)
+
+    port = Channel(38 if case == 28 else 28)
+    status = io.StringIO()
+    session = inputs.InputConsole(port, TOKEN, status)
+    port.inbox = io.BytesIO((b"\n" if case == 2 else b"\r\n").join(rows) + b"\r\n")
+    with patch.object(inputs.time, "sleep") as delay:
+        if case == 29:
+            try:
+                session.check(b"SILENT", b"other")
+            finally:
+                assert not port.sent
+            return
+        try:
+            session.ready()
+        finally:
+            if case in (20, 21, 22, 32):
+                assert port.sent.splitlines() == COMMANDS[:1 if case == 32 else case - 19]
+        delay.assert_called_once_with(5)
+    assert port.sent.splitlines() == COMMANDS and max(map(len, COMMANDS)) <= 64
+    assert status.getvalue().splitlines() == ["BLASTO_INPUT_STEP " + step for step in LOGIN]
+    if case == 5:
+        assert inputs.failure_hint((status.getvalue() + "private\n").encode()) == "Last virtual input step silent-prompt"
+    if case == 34:
+        subprocess.run(["bash", "-n"], input=port.sent, check=True, timeout=5)
+
+
+def login_measure(scenario):
+    try:
+        login_trial(scenario)
+    except ValueError:
+        return 0
+    return 1

@@ -650,6 +650,9 @@ RUNNERS = {
     "live-hyperv-prompt": ("os.live.hyperv-prompt.v1", {
         "scenario": span("hyperv-prompt-case", 57),
     }, span("hyperv-prompt-result", 1), lambda run, v: run("hyperv-prompt", v["scenario"])),
+    "live-hyperv-input-login": ("os.live.hyperv-input-login.v1", {
+        "scenario": span("hyperv-input-login-case", 34),
+    }, span("hyperv-input-login-result", 1), lambda run, v: run("hyperv-input-login", v["scenario"])),
     "live-hyperv-input": ("os.live.hyperv-input.v1", {
         "scenario": span("hyperv-input-case", 63),
     }, span("hyperv-input-result", 1), lambda run, v: run("hyperv-input", v["scenario"])),
@@ -1196,6 +1199,8 @@ def measure(path, target, *, launches=None):
             return hyperv_flush_fixture.measure(*args)
         if tool == "hyperv-prompt":
             return hyperv_prompt_fixture.measure(*args)
+        if tool == "hyperv-input-login":
+            return hyperv_input_fixture.login_measure(*args)
         if tool == "hyperv-input":
             return hyperv_input_fixture.measure(*args)
         if tool == "hyperv-desktop":
