@@ -51,12 +51,15 @@ PERSIST = {
 GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
 DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
-CHECKS = DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+RESTORE_CHECKS = frozenset(("HOLDKEY", "VERIFYKEY"))
+RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
+                          for suffix in ("", "-disk", "-key", "-instructions", "-challenge"))
+CHECKS = RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
-STEPS = DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
+STEPS = RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
@@ -98,7 +101,8 @@ class SerialPort(PacedPort):
 
     def write(self, data):
         written = super().write(data)
-        if self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO:
+        if (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
+                self.last in RESTORE_CHECKS or self.last in RESTORE_STEPS):
             # Allow the guest UART the same extra time as the input window test.
             time.sleep(0.020)
         return written
@@ -196,21 +200,55 @@ def install(session, password):
     return key
 
 
+def desktop_restore_offer(session, disk, key, kernel, confirm):
+    """Verify both invocations on the fresh, single-checkpoint Desktop disk."""
+    step = "restore-confirm" if confirm else "restore-cancel"
+    # Let udev finish processing the previous read-only inspection. A failed
+    # settle, command or challenge ends the trial. Never retry a restore here.
+    prefix = b"" if confirm else b"readonly restore_key=" + key + b" && "
+    session.check(b"VERIFYKEY" if confirm else b"HOLDKEY",
+                  b"udevadm settle --timeout=30 && " + prefix + b'test "$restore_key" = ' + key)
+    session.phase = step
+    command = b'blasto-install --restore "$restore_key"'
+    session.send((session.with_sync(command) if confirm else command) + FAIL)
+    session.phase = step + "-disk"
+    # Do not search past a different disk, an early challenge or a shell prompt.
+    row = session.expect(rb"(?:^|[\r\n])Offline disk ([^\r\n]*)\r?\n|(?:^|[\r\n])> |" + PROMPT)
+    require(row[1] == b"/dev/sda | " + disk, "Unexpected recovery disk.")
+    session.phase = step + "-key"
+    row = session.expect(rb"^([^\r\n]*)\r?\n|^> |" + PROMPT)
+    require(row[1] == key + b"  " + kernel, "Unexpected recovery checkpoint or kernel.")
+    session.phase = step + "-instructions"
+    result = session.expect(rb"(?:^|[\r\n])(Type the following phrase to restore\. Press Enter to cancel\.)\r?\n"
+                            rb"|(?:^|[\r\n])(?:Offline disk |RESTORE |> |[0-9]{8}T[0-9]{6}Z-)|" + PROMPT)
+    require(result[1], "Expected the restore instructions.")
+    session.phase = step + "-challenge"
+
+
 def recover(session, key):
     require(re.fullmatch(KEY, key), "Unexpected checkpoint.")
     session.phase = "checkpoints"
     session.send(b"blasto-install --checkpoints" + FAIL)
     disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
     session.phase = "match"
-    session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
+    if session.desktop:
+        row = session.expect(rb"^([^\r\n]*)\r?\n|^> |" + PROMPT)
+        match = row[1] and re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", row[1])
+        require(match, "Expected one valid installed checkpoint.")
+        kernel = match[1]
+    else:
+        session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
     session.shell("match")
     answer = b"RESTORE " + disk + b" " + key
     for response in (b"", answer):
-        session.phase = "restore"
-        command = b"blasto-install --restore " + key
-        session.send((session.with_sync(command) if response else command) + FAIL)
-        session.expect(rb"Type the following phrase to restore\. Press Enter to cancel\.\r?\n")
-        session.phase = "challenge"
+        if session.desktop:
+            desktop_restore_offer(session, disk, key, kernel, bool(response))
+        else:
+            session.phase = "restore"
+            command = b"blasto-install --restore " + key
+            session.send((session.with_sync(command) if response else command) + FAIL)
+            session.expect(rb"Type the following phrase to restore\. Press Enter to cancel\.\r?\n")
+            session.phase = "challenge"
         session.expect(rb"^" + re.escape(answer) + rb"\r?\n> ")
         session.send(response)
         if not response:

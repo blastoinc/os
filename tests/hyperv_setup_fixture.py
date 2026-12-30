@@ -15,7 +15,7 @@ from hyperv_local_live_fixture import ENV
 import hyperv_local_live as live
 import hyperv_console as console
 import hyperv_install as setup
-from hyperv_install_fixture import GUEST, PASS, PHASES, POINT, PROMPT, TOKEN, Wire
+from hyperv_install_fixture import DISK, GUEST, PASS, PHASES, POINT, PROMPT, TOKEN, Wire
 import hyperv_setup as gui
 
 ANSWER = b"INSTALL sda 1324cdef"
@@ -71,6 +71,11 @@ def transcript(phase, case):
         lines[start:start] = first
     if phase in ("installed", "unchanged", "restored") and case == PHASES.index(phase) + 22:
         lines.remove(checked(b"DESKTOP"))
+    if phase == "recover":
+        offers = [i for i, line in enumerate(lines) if line.startswith(b"Type the following phrase to restore.")]
+        assert len(offers) == 2
+        for i, label in reversed(list(zip(offers, (b"HOLDKEY", b"VERIFYKEY")))):
+            lines[i:i] = [checked(label), b"Offline disk /dev/sda | " + DISK, POINT + b"  6.12.0"]
     if case == 25 and phase == "recover":
         lines.remove(checked(b"SESSION"))
     if case == 27 and phase == "recover":
@@ -82,7 +87,8 @@ def transcript(phase, case):
         framed.append(line)
         if (line.startswith(b"HV_") and line.endswith(b"_" + TOKEN) or
                 line == b"HV_GUI_CANCELLED" or
-                line.startswith(POINT + b"  ") or line == b"Cancelled. No changes made."):
+                (line.startswith(POINT + b"  ") and checked(b"HOLDKEY") not in framed) or
+                line == b"Cancelled. No changes made."):
             framed.append(PROMPT)
         if line in (checked(b"BLANK"), checked(b"NOCHANGE")):
             tag = b"BEFOREIO" if line == checked(b"BLANK") else b"AFTERIO"
