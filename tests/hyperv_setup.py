@@ -1,7 +1,12 @@
 """Exercise the GTK installer on the new disconnected Hyper-V disk."""
+import base64
+import gzip
+import hashlib
 import inspect
 import re
+import time
 
+from hyperv_console import PROMPT
 from hyperv_exchange import require
 
 SIZE = 24 * 1024**3
@@ -14,6 +19,28 @@ INSTALLED = (b'test -x /usr/bin/startlxqt && test -x /usr/bin/blasto-apps && tes
              b'test "$(ls /sys/class/net)" = lo && test -z "$(ls /usr/local/share/applications/blasto-*-setup.desktop '
              b'2>/dev/null)" && test ! -e /usr/share/doc/vibe-desktop')
 CANCELLED = rb"(?:^|[\r\n])HV_GUI_CANCELLED\r?\n"
+
+
+def desktop_login(session, command):
+    """Finish the first command in small steps on a busy Desktop UART."""
+    require(command == b"stty -echo && export TERM=dumb", "Review the login sequence.")
+    session.phase = "settle"
+    session.stream.enter(session.phase)
+    time.sleep(5)
+    # As in the diskless input test, avoid a long echoed conditional. Require
+    # a fresh prompt after each reply, including the full session challenge.
+    result = rb"(?:^|[\r\n])(HV_[^\r\n]{0,80})\r?\n|" + PROMPT
+    for stage, line, expected in (
+        ("mute", b"stty -echo && printf '\\nHV_%s\\n' MUTED", b"HV_MUTED"),
+        ("term", b"export TERM=dumb && printf '\\nHV_%s\\n' PLAIN", b"HV_PLAIN"),
+        ("silent", b"printf '\\nHV_SILENT_%s\\n' " + session.nonce, b"HV_SILENT_" + session.nonce),
+    ):
+        session.phase = stage + "-send"
+        session.send(line)
+        session.phase = stage + "-read"
+        require(session.expect(result)[1] == expected, "Missing setup response.")
+        session.phase = stage + "-prompt"
+        require(session.expect(result)[1] is None, "Missing setup prompt.")
 
 
 def guest_setup():
@@ -133,16 +160,46 @@ def guest_setup():
     print("\nHV_GUI_INSTALLED " + key, flush=True)
 
 
+PARTS = tuple(b"GUI" + bytes([ch]) for ch in b"ABCDEFGH")
+CHUNK = 384
+START = b'python3 -I - <<<"$blasto_setup"'
+
+
+def program():
+    return inspect.getsource(guest_setup).encode("ascii") + b"guest_setup()\n"
+
+
+def blocks(source):
+    data = base64.b64encode(gzip.compress(source, compresslevel=6, mtime=0))
+    require(0 < len(data) <= CHUNK * len(PARTS), "Review the graphical setup transfer size.")
+    for start in range(0, len(data), CHUNK):
+        assign = b"blasto_zip+=" if start else b"blasto_zip="
+        yield PARTS[start // CHUNK], assign + data[start:start + CHUNK]
+
+
+def verify_program(session, confirmed):
+    # Send only the test source. No password, device selection or confirmation
+    # travels in these blocks. A second launch must use the same verified text.
+    source = program()
+    if not confirmed:
+        for label, assign in blocks(source):
+            session.check(label, assign)
+        # Bash removes the final newline during command substitution. Both
+        # sha256sum and the interpreter get it back via the same here-string.
+        session.check(b"GUICOPY", b'blasto_setup=$(set -o pipefail; printf %s "$blasto_zip" | base64 -d | gzip -dc) '
+                                  b'&& unset blasto_zip && readonly blasto_setup')
+    digest = hashlib.sha256(source).hexdigest().encode("ascii")
+    session.check(b"GUIRECHECK" if confirmed else b"GUIHASH",
+                  b'got=$(sha256sum <<<"$blasto_setup") && test "$got" = "' + digest + b'  -"')
+
+
 def open_window(session, password, *, confirmed=False):
+    verify_program(session, confirmed)
     session.phase = "installer"
-    command = b"python3 -I - <<'HVGUI'"
+    command = START
     if confirmed:
         command = session.with_sync(command)
     session.send(command + b" || printf '\\nHV_%s\\n' FAILURE")
-    for line in inspect.getsource(guest_setup).splitlines():
-        session.send(line.encode("ascii"))
-    session.send(b"guest_setup()")
-    session.send(b"HVGUI")
     session.expect(rb"(?:^|[\r\n])HV_GUI_OWNER\r?\n")
     session.send(password)
     return session.expect(rb"(?:^|[\r\n])HV_GUI_TARGET (INSTALL sda [0-9a-f]{8})\r?\n")[1]

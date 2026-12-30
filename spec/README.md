@@ -143,6 +143,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V Core disk flush](live-hyperv-flush.blastospec) | Confirm disk writes before the first shutdown | Installer reports, reply boundaries and prompts |
 | [Hyper-V live prompts](live-hyperv-prompt.blastospec) | First and subsequent shell prompts on the serial port | Core and Desktop replies, pacing and wrong accounts |
 | [Private Hyper-V link](live-hyperv-link.blastospec) | Test two diskless Core guests | Private switch, driver, guest addresses and data in both directions |
+| [Hyper-V Desktop login](live-hyperv-setup-login.blastospec) | Start a Desktop setup shell | Terminal settings, challenge response and readiness before the first probe |
 | [Hyper-V graphical setup](live-hyperv-setup.blastospec) | Test two new Desktop guests | GTK cancellation, installation, owner sign-in and recovery |
 | [Hyper-V input](live-hyperv-input.blastospec) | Check the virtual mouse and keyboard | VM identity, pointer bounds and guest events |
 | [Hyper-V Desktop](live-hyperv-desktop.blastospec) | Check a diskless graphical guest | Selected DVD, LXQt, graphics and VM Check |
@@ -395,7 +396,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.hyperv-link.v1](live-hyperv-link.blastospec) checks the [private two-guest test](../docs/VM-TRIALS.md#check-ethernet-between-two-private-hyper-v-guests). Its [fixture](../tests/hyperv_link_fixture.py) measures concurrent console reads, selection, address bounds, stage order, simulated guest responses and shutdown checks without connecting to a network. A result of 1 accepts the input and 0 rejects it. Run the manual job to test actual virtual Ethernet.
 
-[os.live.hyperv-setup.v1](live-hyperv-setup.blastospec) checks the [graphical installation trial](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). Its [runner](../tests/hyperv_setup_fixture.py) measures the serial conversation with simulated guest replies, installation guards and host selection. Result 1 accepts a selection, input or conversation. Result 0 refuses it. Run the real installer separately.
+[os.live.hyperv-setup-login.v1](live-hyperv-setup-login.blastospec) checks the [first Desktop commands](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). The [fixture](../tests/hyperv_setup_login_fixture.py) sends commands through the real controller to a simulated serial port. It checks pacing, prompt order and failure handling. A 1 accepts the conversation and a 0 refuses it.
+
+[os.live.hyperv-setup.v1](live-hyperv-setup.blastospec) revision 2 checks the [graphical installation trial](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). Its [runner](../tests/hyperv_setup_fixture.py) checks the transfer and digest in Bash, simulated guest replies, installation guards and host selection. Result 1 accepts a selection, input or conversation. Result 0 refuses it. Run the real installer separately.
 
 [os.live.hyperv-input.v1](live-hyperv-input.blastospec) checks program transfer, restricted failure messages and the virtual mouse and keyboard sequence in [the Desktop test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Its [fixture](../tests/hyperv_input_fixture.py) measures the command, identity rules, coordinate bounds, event sequence and PowerShell call arguments with simulated replies. A fresh interpreter repeats the event sequence with the Linux account modules and GTK unavailable on the host. Result 1 accepts the test input. Result 0 refuses it. A real Hyper-V run is still needed to test the host devices.
 
