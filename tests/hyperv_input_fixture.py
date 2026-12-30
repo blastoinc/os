@@ -68,8 +68,20 @@ def events(case):
         rows[8] = b"prefix BLASTO_INPUT_OK"
     elif case == 36:
         rows[9] = b"HV_INPUT_" + b"0" * 32
-    wire.inbox = io.BytesIO(b"ready\r\n" + b"\r\n".join([*rows[:-1], b"blasto@blasto:~$ ", rows[-1], b"blasto@blasto:~$ "]))
-    guest = hv.Console(wire, TOKEN)
+    prompt = b"blasto@blasto:~$ "
+    chunks = [b"HV_" + label + b"_" + TOKEN for label in (*inputs.BLOCKS[:5], b"SOURCE")]
+    if 42 <= case <= 47:
+        del chunks[case-42]
+    if case == 48:
+        chunks[1] = chunks[0]
+    if case == 49:
+        chunks[-1] = b"HV_SOURCE_" + b"0" * 32
+    if case == 50:
+        chunks[3] = b"HV_FAILURE"
+    prefix = b"".join(line + b"\r\n" + prompt + b"\r\n" for line in chunks)
+    wire.inbox = io.BytesIO(prefix + b"\r\n".join([*rows[:-1], prompt, rows[-1], prompt]))
+    status = io.StringIO()
+    guest = inputs.InputConsole(wire, TOKEN, status)
     calls = []
 
     def invoke(argv, **kwargs):
@@ -89,14 +101,77 @@ def events(case):
     finally:
         if case in (20, 31, 37):
             assert calls == [["click", "512", "384"]], "Do not type after a failed click"
-        if case in (19, 32, 33):
+        if case in (19, 32, 33) or 42 <= case <= 50:
             assert not calls, "Do not send input without a valid pointer target"
     ex.require(calls == [["click", "512", "384"], ["type"]], "Click the entry before typing")
-    first, source = wire.sent.split(b"\n", 1)
-    program, tail = source.split(b"\nHVINPUT\n")
-    ex.require(b"python3 -I -" in first and b"entry.connect" in program and
-               b"lsblk" in tail and TOKEN in tail, "Guest UI and final response")
-    compile(program, "input-window", "exec")
+    assert b"python3 -Iu -" in wire.sent and b"sha256sum" in wire.sent and b"lsblk" in wire.sent
+    assert TOKEN in wire.sent and all(len(line) <= 2048 for line in wire.sent.splitlines())
+    assert status.getvalue().splitlines() == ["BLASTO_INPUT_STEP " + step for step in
+        ("login", "PARTA", "PARTB", "PARTC", "PARTD", "PARTE", "SOURCE", "window", "pointer",
+         "click", "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")]
+
+
+def transfer(case):
+    """Exercise the real command in Bash without launching any program from the wire."""
+    commands = []
+    launch = []
+    console = SimpleNamespace(check=lambda label, data: commands.append((label, data)), send=launch.append)
+    if case in (55, 56):
+        with patch.object(inputs, "program", return_value=b"" if case == 55 else b"x"*3841):
+            try:
+                inputs.window(console)
+            finally:
+                assert not commands and not launch
+        return
+    inputs.window(console)
+    assert [tag for tag, data in commands] == [*inputs.BLOCKS[:5], b"SOURCE"]
+    assert all(0 < len(data) < 900 and b"\n" not in data for tag, data in commands)
+    assert len(launch) == 1 and b"| timeout 100 python3 -Iu -" in launch[0]
+    body = [item[1] for item in commands]
+    if case == 52:
+        body[1] = body[1][:-1]
+    elif case == 53:
+        body[2], body[3] = body[3], body[2]
+    elif case == 54:
+        body[2] += b"QUJD"
+    command = b" && ".join(body) + b" && " + launch[0].split(b" | timeout")[0]
+    result = subprocess.run(["bash", "--norc", "-c", command], env={"PATH": "/usr/bin:/bin", "blasto_gtk": "old"},
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    if result.returncode:
+        assert not result.stdout
+        raise ValueError("Source check refused input")
+    assert result.stdout == inputs.program()
+    compile(result.stdout, "desktop-entry", "exec")
+
+
+def hints(case):
+    if case == 57:
+        for step in inputs.PROGRESS:
+            status = io.StringIO()
+            inputs.notice(status, step)
+            assert inputs.failure_hint(status.getvalue().encode("ascii")) == "Last virtual input step " + step
+    elif case == 58:
+        inputs.notice(io.StringIO(), "unknown\nBLASTO_INPUT_STEP login")
+    elif case == 59:
+        data = b"BLASTO_INPUT_STEP click\r\nBLASTO_INPUT_STEP typing\r\nprivate message\r\n"
+        assert inputs.failure_hint(data) == "Last virtual input step typing"
+    elif case == 60:
+        assert inputs.failure_hint(b"") == "No virtual input step received"
+    elif case == 61:
+        data = b"BLASTO_INPUT_STEP click suffix\nother BLASTO_INPUT_STEP click\nBLASTO_INPUT_STEP \xff"
+        assert inputs.failure_hint(data) == "No virtual input step received"
+    else:
+        from contextlib import redirect_stdout
+        import hyperv_local_live as live
+        result = subprocess.CompletedProcess([], 1, b"private output\n", b"private\nBLASTO_INPUT_STEP prompt\n")
+        output = io.StringIO()
+        with patch.object(live.subprocess, "run", return_value=result), redirect_stdout(output):
+            try:
+                live.power(Path("temporary"), live.INPUT if case == 62 else live.DESKTOP)
+            except ValueError:
+                assert output.getvalue() == ("Last virtual input step prompt\n" if case == 62 else "")
+                return
+        raise AssertionError("Do not accept incomplete results")
 
 
 def host():
@@ -131,7 +206,7 @@ events(18)
 
 
 def measure(scenario):
-    if not 0 <= scenario <= 40:
+    if not 0 <= scenario <= 63:
         raise AssertionError("Unknown Hyper-V input case")
     try:
         if scenario < 10:
@@ -144,8 +219,14 @@ def measure(scenario):
             events(scenario)
         elif scenario == 39:
             host()
-        else:
+        elif scenario == 40:
             portable_worker()
+        elif scenario < 51:
+            events(scenario)
+        elif scenario < 57:
+            transfer(scenario)
+        else:
+            hints(scenario)
     except (ValueError, subprocess.CalledProcessError):
         return 0
     return 1

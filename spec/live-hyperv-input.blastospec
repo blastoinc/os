@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-input.v1",
-  "revision": 1,
-  "purpose": "Check the diskless Hyper-V guest mouse click and keyboard events.",
+  "revision": 2,
+  "purpose": "Confirm the test program, clicked entry, keyboard events and fixed failure hints in a diskless Hyper-V guest.",
   "inputs": {
-    "scenario": {"min":0,"max":40,"unit":"hyperv-input-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-input-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-input-result"},
   "examples": [
@@ -48,6 +48,29 @@
     {"id":"click-error","rule":"Stop if the mouse command fails.","inputs":{"scenario":37},"expected":0},
     {"id":"keyboard-error","rule":"Stop if the keyboard command fails.","inputs":{"scenario":38},"expected":0},
     {"id":"local","rule":"Check the fixed guest target, device selection and workflow files.","inputs":{"scenario":39},"expected":1},
-    {"id":"host-imports","rule":"Load the host worker in a fresh interpreter and process the full input sequence without Linux account modules or GTK.","inputs":{"scenario":40},"expected":1}
+    {"id":"host-imports","rule":"Load the host worker in a fresh interpreter and process the full input sequence without Linux account modules or GTK.","inputs":{"scenario":40},"expected":1},
+    {"id":"confirmed","rule":"Confirm all five transfers, the program digest and the ordered input events.","inputs":{"scenario":41},"expected":1},
+    {"id":"missing-first","rule":"Stop before input when the first transfer lacks confirmation.","inputs":{"scenario":42},"expected":0},
+    {"id":"missing-second","rule":"Stop before input when the second transfer lacks confirmation.","inputs":{"scenario":43},"expected":0},
+    {"id":"missing-third","rule":"Stop before input when the third transfer lacks confirmation.","inputs":{"scenario":44},"expected":0},
+    {"id":"missing-fourth","rule":"Stop before input when the fourth transfer lacks confirmation.","inputs":{"scenario":45},"expected":0},
+    {"id":"missing-last","rule":"Stop before input when the last transfer lacks confirmation.","inputs":{"scenario":46},"expected":0},
+    {"id":"missing-source","rule":"Stop before pointer movement if the complete program was never checked.","inputs":{"scenario":47},"expected":0},
+    {"id":"stale-reply","rule":"A repeated earlier answer cannot confirm the next segment.","inputs":{"scenario":48},"expected":0},
+    {"id":"other-guest","rule":"Require the current guest token on the digest confirmation.","inputs":{"scenario":49},"expected":0},
+    {"id":"upload-failed","rule":"Never send user input after a transport error.","inputs":{"scenario":50},"expected":0},
+    {"id":"bash-source","rule":"Use Bash to reconstruct the exact GTK test and verify the digest without starting a window.","inputs":{"scenario":51},"expected":1},
+    {"id":"short-source","rule":"Reject a missing byte in the transmitted test.","inputs":{"scenario":52},"expected":0},
+    {"id":"changed-order","rule":"Reject two program segments in the wrong order.","inputs":{"scenario":53},"expected":0},
+    {"id":"extra-source","rule":"Reject appended bytes even when decoding succeeds.","inputs":{"scenario":54},"expected":0},
+    {"id":"empty-source","rule":"Stop before sending an empty program.","inputs":{"scenario":55},"expected":0},
+    {"id":"large-source","rule":"Bound the number of serial transfers.","inputs":{"scenario":56},"expected":0},
+    {"id":"stage-names","rule":"Round-trip the fixed virtual input stage names.","inputs":{"scenario":57},"expected":1},
+    {"id":"unexpected-stage","rule":"Reject a status label containing another message.","inputs":{"scenario":58},"expected":0},
+    {"id":"last-stage","rule":"Report only the last recognized stage on Windows line endings.","inputs":{"scenario":59},"expected":1},
+    {"id":"no-progress","rule":"Use a generic hint for an empty failure channel.","inputs":{"scenario":60},"expected":1},
+    {"id":"partial-match","rule":"Discard unrelated data, embedded tokens and malformed status lines.","inputs":{"scenario":61},"expected":1},
+    {"id":"input-hint","rule":"On a failed input check show the fixed hint and reject the incomplete result.","inputs":{"scenario":62},"expected":1},
+    {"id":"desktop-separate","rule":"Keep the input hint out of an ordinary Desktop probe.","inputs":{"scenario":63},"expected":1}
   ]
 }
