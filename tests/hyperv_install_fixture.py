@@ -89,7 +89,6 @@ class Wire:
                 lines.append(b"The previous root is retained as @failed-20261201T163000Z-abcdef012345.")
             if case != 30:
                 lines.append(b"Shut down, eject the ISO and verify the restored system.")
-                lines.append(PROMPT)
         else:
             check("OWNER")
             lines.append(b"HV_AUTH ")

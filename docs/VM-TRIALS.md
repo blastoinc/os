@@ -109,6 +109,10 @@ The worker now waits for the `blasto` shell prompt before the first command and 
 
 The installer trial checks the read-only DVD device (`DVD`), the mounted live ISO (`SOURCE`) and the overlay root and Hyper-V storage driver (`OPTICAL`) separately. A bare check name such as `DVD` identifies the send operation. At `DVD-reply` the worker is waiting for a matching response. At `DVD-prompt` it has seen the response and is waiting for the shell. All three checks must pass before the live system check.
 
+The [fourth attempt](https://github.com/blastoinc/os/actions/runs/52649942011/job/162932494591) confirmed the first installation and shutdown in 99.6 seconds. The installed guest signed in and shut down twice, in 70.0 and 70.3 seconds. During recovery the worker saw the restore completion message and a Bash prompt, then stopped at `recover SYNC-reply`. The log cannot tell us whether the final flush ran. The restored boot and the second VM remain unverified in that run.
+
+The confirmed restore now starts `sync` in the same shell command after the installer exits successfully. Cancelling the first prompt still leaves the disk unchanged. The worker checks the restore messages, a separate `HV_SYNC` reply for this boot and the return of the live account prompt. It sends no more commands after the confirmation. A missing or incorrect reply fails the trial. Never retry a restore automatically.
+
 On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check or event. The worker reports a check before writing to the serial port or looking for a response, even when the previous read already returned the response. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
 
 If no label arrived, verify the worker and its connection before repeating the test on fresh disks. Keep raw console output, the temporary password and disk details private. A label cannot replace a confirmation. Each guest must still complete all five boots and pass the disk and cleanup checks.

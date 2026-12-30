@@ -3,7 +3,7 @@ from io import BytesIO, StringIO
 from unittest.mock import patch
 
 import hyperv_install as setup
-from hyperv_install_fixture import PASS, POINT, PROMPT, TOKEN, Wire
+from hyperv_install_fixture import DISK, PASS, POINT, PROMPT, TOKEN, Wire
 
 LABELS = ("DVD", "SOURCE", "OPTICAL")
 
@@ -97,7 +97,7 @@ def interactive(case):
         ("install", "finish", b"start the VM from its virtual disk.", b" SYNC "),
         ("recover", "match", b"  6.12.0", b"--restore"),
         ("recover", "cancelled", b"Cancelled. No changes made.", b"RESTORE "),
-        ("recover", "finish", b"verify the restored system.", b" SYNC "),
+        ("recover", "SYNC", b"HV_SYNC_" + TOKEN, b"if sync;"),
         ("installed", "privilege", b"HV_ADMIN_" + TOKEN, b" STATE "),
     )[case]
     wire = Wire(phase, 0)
@@ -116,12 +116,54 @@ def interactive(case):
     raise AssertionError("Unexpected success")
 
 
+def recovery(n):
+    """Model a console that accepts no more input after confirmation."""
+    wire, status = Wire("recover", 0), StringIO()
+    data = wire.data.getvalue()
+    ack = b"HV_SYNC_" + TOKEN
+    tail = ack + b"\r\n" + PROMPT + b"\r\n"
+    assert data.endswith(tail)
+    replies = {
+        53: ack + b"\n" + PROMPT,
+        54: ack + b"\r\n\x1b[?2004h" + PROMPT,
+        55: b"HV_SYNC_" + b"0" * 32 + b"\r\n" + tail,
+        56: PROMPT + b"\r\n" + tail,
+        57: ack[:-1] + b"\r\n" + PROMPT,
+        58: PROMPT,
+        59: b"HV_FAILURE\r\n" + tail,
+        60: ack + b"\r",
+        61: ack + b" extra\r\n" + PROMPT,
+        62: ack + b"\r\n",
+        63: ack + b"\r\nblasto@blasto:~# ",
+    }
+    wire.data = BytesIO(data[:-len(tail)] + replies.get(n, tail))
+    if n == 52:
+        wire.read = lambda count: wire.data.read(1)
+    session = setup.InstallConsole(setup.SerialPort(wire, "recover", status), TOKEN)
+    with patch.object(setup.time, "sleep", lambda delay: None):
+        try:
+            setup.trial(session, "recover", PASS, POINT)
+        finally:
+            commands = wire.sent.getvalue().splitlines()
+            base = b"blasto-install --restore " + POINT
+            success = b" && sync && printf '\\nHV_%s_%s\\n' SYNC " + TOKEN
+            expected = [base + setup.FAIL, b"", base + success + setup.FAIL, b"RESTORE " + DISK + b" " + POINT]
+            assert commands[-4:] == expected and commands.count(expected[-1]) == 1
+            assert sum(b"sync" in line for line in commands) == 1
+            stage = "SYNC-prompt" if n < 55 or n >= 62 else "SYNC-reply"
+            events = status.getvalue().encode()
+            assert setup.failure_hint(events) == "Last installation step recover " + stage
+            assert TOKEN not in events and DISK not in events and POINT not in events and PASS not in events
+
+
 def measure(scenario):
     try:
         if scenario < 45:
             optical(scenario)
-        else:
+        elif scenario < 51:
             interactive(scenario - 45)
+        else:
+            recovery(scenario)
     except ValueError:
         return 0
     return 1
