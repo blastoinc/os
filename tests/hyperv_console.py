@@ -81,12 +81,16 @@ class Console:
         self.check(b"SILENT", b"stty -echo && export TERM=dumb")
 
 
-def probe(console):
+def probe(console, desktop=False):
     console.ready()
     console.check(b"PLATFORM", PLATFORM)
     console.check(b"OPTICAL", OPTICAL)
     console.check(b"DISKLESS", DISKLESS)
-    console.check(b"LIVE", LIVE)
+    if desktop:
+        from hyperv_desktop import desktop_checks
+        desktop_checks(console)
+    else:
+        console.check(b"LIVE", LIVE)
 
 
 def connect(name):
@@ -105,18 +109,21 @@ def connect(name):
 def allowed(env):
     if env.get("GITHUB_JOB") == "probe":
         from hyperv_local_live import selection
-        require(selection(env)["trial"] == MEDIA, "Expected the local diskless trial.")
+        choice = selection(env)["trial"]
+        require(choice in (MEDIA, "desktop-live"), "Expected a local diskless trial.")
         require(re.fullmatch("blasto-local-[a-z0-9_]{8}", env.get("BLASTO_LOCAL_FOLDER", "")),
-                "Expected the local Core job.")
+                "Expected the local Linux job.")
+        return choice
     else:
         trial = context(env, "Windows", "open")
         require(trial["trial"] == MEDIA and env.get("GITHUB_JOB") == "recipient" and
                 "BLASTO_LOCAL_FOLDER" not in env and "BLASTO_WINDOWS_CHECK" not in env,
                 "Expected the receiving job.")
+        return MEDIA
 
 
 def run(args):
-    allowed(os.environ)
+    desktop = allowed(os.environ) == "desktop-live"
     require(os.name == "nt" and len(args) == 2 and args[0] in ("probe", "worker") and NAME.fullmatch(args[1]),
             "Use the manual Windows job.")
     action, name = args
@@ -124,17 +131,20 @@ def run(args):
         with connect(name) as stream:
             session = Console(stream, secrets.token_hex(16).encode())
             try:
-                probe(session)
+                probe(session, desktop)
             except (OSError, ValueError):
                 sys.exit("Stopped during the " + session.phase + " check.")
     else:
         subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "worker", name],
-                       stdin=subprocess.DEVNULL, timeout=300, check=True)
-        print("Verified the live Core console, UEFI, Hyper-V optical driver and diskless guest.")
+                       stdin=subprocess.DEVNULL, timeout=540 if desktop else 300, check=True)
+        if desktop:
+            print("Verified diskless Desktop, UEFI, Hyper-V DVD and graphics, LXQt and the VM Check window.")
+        else:
+            print("Verified the live Core console, UEFI, Hyper-V optical driver and diskless guest.")
 
 
 if __name__ == "__main__":
     try:
         run(sys.argv[1:])
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        sys.exit("Core console check failed. " + type(exc).__name__)
+        sys.exit("Linux console check failed. " + type(exc).__name__)

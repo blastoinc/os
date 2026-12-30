@@ -21,17 +21,20 @@ def workflow():
     require(set(doc) == {"name", "on", "permissions", "jobs"} and doc["permissions"] == {"contents": "read"}
             and list(doc["on"]) == ["workflow_dispatch"] and list(doc["jobs"]) == ["probe"],
             "One manual read-only job")
+    choices = ["probe", "core", "core-live", "core-install",
+               "desktop-live"]
+    guard = " || ".join(f"inputs.stage == '{name}'" for name in choices)
     stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
     require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
             stage["type"] == "choice" and stage["required"] == "true" and
-            stage["default"] == "probe" and stage["options"] == ["probe", "core", "core-live", "core-install"],
+            stage["default"] == "probe" and stage["options"] == choices and list(host.STAGES) == choices,
             "Probe is the default")
     job = doc["jobs"]["probe"]
     require(set(job) == {"if", "runs-on", "timeout-minutes", "steps", "env"} and job["runs-on"] == "windows-2025"
             and job["timeout-minutes"] == "325" and job["env"] == {"BLASTO_WINDOWS_CHECK": "${{ inputs.stage }}"}
             and job["if"] == (
                 "github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' && "
-                "github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live' || inputs.stage == 'core-install')"), "Hosted Windows on main")
+                f"github.event_name == 'workflow_dispatch' && ({guard})"), "Hosted Windows on main")
     checkout, step = job["steps"]
     require(checkout == {
         "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -124,24 +127,25 @@ def lifecycle(n):
                 return b"\r\n".join({29: lines[:1], 30: lines[::-1], 31: lines + [b"x"]}.get(n, lines))
         return b""
 
-    def build(name, commit):
+    def build(name, commit, profile):
+        assert profile == ("desktop" if n == 61 else "core")
         assert entries == [(name, base / "temporary", 2)] and commit == "8" * 40
         assert calls == ["fetch", "import", "apt", "guest"]
         calls.append("build")
         if n == 54:
             raise ValueError("Build failed")
-        return 390309888, "c" * 64
+        return count, "c" * 64
 
     class Guest:
         @staticmethod
         def save(name, count, checksum):
-            assert name == entries[0][0] and (count, checksum) == (390309888, "c" * 64)
+            assert name == entries[0][0] and (count, checksum) == (count, "c" * 64)
             calls.append("save")
             if n == 56:
                 raise ValueError("Copy failed")
 
     with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()), \
-            patch.object(host, "build_core", build), \
+            patch.object(host, "build_image", build), \
             patch.object(host, "registered", side_effect=lambda: list(entries)), \
             patch.object(host, "download", download), patch.object(host, "wsl", wsl):
         base = Path(folder)
@@ -151,7 +155,10 @@ def lifecycle(n):
                 choice = "core-live"
             if n in (59, 60):
                 choice = "core-install"
-            guest = Guest() if n in (55, 56, 58, 59) else None
+            if n == 61:
+                choice = "desktop-live"
+            count = 795664384 if n == 61 else 390309888
+            guest = Guest() if n in (55, 56, 58, 59, 61) else None
             host.trial(base, choice, "8" * 40, guest)
         finally:
             if n in (21, 57, 58, 60):
@@ -162,7 +169,7 @@ def lifecycle(n):
                 assert calls.count("remove") == 1
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
-        extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"]}.get(n, [])
+        extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"], 61: ["build", "save"]}.get(n, [])
         assert calls == ["fetch", "import", "apt", "guest"] + extra + ["remove"]
 
 

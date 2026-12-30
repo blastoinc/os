@@ -111,6 +111,7 @@ import hyperv_console_fixture
 import hyperv_exchange_fixture
 import hyperv_serial_fixture
 import hyperv_progress_fixture
+import hyperv_desktop_fixture
 import hyperv_install_fixture
 import hyperv_local_live_fixture
 import hyperv_local_build_fixture
@@ -640,6 +641,9 @@ RUNNERS = {
     "live-hyperv-progress": ("os.live.hyperv-progress.v1", {
         "scenario": span("hyperv-progress-case", 63),
     }, span("hyperv-progress-result", 1), lambda run, v: run("hyperv-progress", v["scenario"])),
+    "live-hyperv-desktop": ("os.live.hyperv-desktop.v1", {
+        "scenario": span("hyperv-desktop-case", 40),
+    }, span("hyperv-desktop-result", 1), lambda run, v: run("hyperv-desktop", v["scenario"])),
     "live-hyperv-install": ("os.live.hyperv-install.v1", {
         "scenario": span("hyperv-install-case", 63),
     }, span("hyperv-install-result", 1), lambda run, v: run("hyperv-install", v["scenario"])),
@@ -653,13 +657,13 @@ RUNNERS = {
         "scenario": span("user-probe-case", 27),
     }, span("user-probe-result", 1), lambda run, v: run("hyperv-probe", v["scenario"])),
     "build-hyperv-boot": ("os.build.hyperv-boot.v1", {
-        "scenario": span("local-boot-case", 37),
+        "scenario": span("local-boot-case", 46),
     }, span("local-boot-result", 1), lambda run, v: run("hyperv-boot", v["scenario"])),
     "build-hyperv-image": ("os.build.hyperv-image.v1", {
-        "scenario": span("local-image-case", 51),
+        "scenario": span("local-image-case", 61),
     }, span("local-image-result", 1), lambda run, v: run("hyperv-image", v["scenario"])),
     "build-hyperv-local": ("os.build.hyperv-local.v1", {
-        "scenario": span("local-build-case", 60),
+        "scenario": span("local-build-case", 61),
     }, span("local-build-result", 1), lambda run, v: run("hyperv-local", v["scenario"])),
     "build-hyperv-dvd": ("os.build.hyperv-dvd.v1", {
         "event": span("dvd-event", 2), "ref": span("dvd-ref", 3), "cpu": span("dvd-cpu", 1),
@@ -1173,6 +1177,8 @@ def measure(path, target, *, launches=None):
             return hyperv_serial_fixture.measure(*args)
         if tool == "hyperv-progress":
             return hyperv_progress_fixture.measure(*args)
+        if tool == "hyperv-desktop":
+            return hyperv_desktop_fixture.measure(*args)
         if tool == "hyperv-install":
             return hyperv_install_fixture.measure(*args)
         if tool == "hyperv-core":

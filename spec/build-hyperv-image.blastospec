@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-image.v1",
-  "revision": 1,
-  "purpose": "Build only from the reviewed source and check the two live boots and media report in the same job.",
+  "revision": 2,
+  "purpose": "Build standard Core or Desktop only from the reviewed source and check the two live boots and media report in the same job.",
   "inputs": {
-    "scenario": {"min":0,"max":51,"unit":"local-image-case"}
+    "scenario": {"min":0,"max":61,"unit":"local-image-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-image-result"},
   "examples": [
@@ -59,6 +59,16 @@
     {"id":"live-denied","rule":"Report the most advanced known stage on a permission error.","inputs":{"scenario":48},"expected":0},
     {"id":"bound","rule":"Ignore an old error outside the tail and reject the failed command.","inputs":{"scenario":49},"expected":0},
     {"id":"certificate","rule":"Reject a toolchain certificate failure.","inputs":{"scenario":50},"expected":0},
-    {"id":"unsupported","rule":"Reject an unsupported call without exposing raw output.","inputs":{"scenario":51},"expected":0}
+    {"id":"unsupported","rule":"Reject an unsupported call without exposing raw output.","inputs":{"scenario":51},"expected":0},
+    {"id":"desktop-record","rule":"Accept the two live boots and a matching Desktop receipt.","inputs":{"scenario":52},"expected":1},
+    {"id":"core-log","rule":"Reject a Core boot record for Desktop.","inputs":{"scenario":53},"expected":0},
+    {"id":"core-count","rule":"Reject a Core sized report for Desktop.","inputs":{"scenario":54},"expected":0},
+    {"id":"desktop-first","rule":"Accept one byte over 640 MiB for Desktop.","inputs":{"scenario":55},"expected":1},
+    {"id":"desktop-last","rule":"Accept the 1 GiB upper limit for Desktop.","inputs":{"scenario":56},"expected":1},
+    {"id":"desktop-large","rule":"Limit a Desktop image to 1 GiB.","inputs":{"scenario":57},"expected":0},
+    {"id":"desktop-log","rule":"Reject a Desktop record for Core.","inputs":{"scenario":58},"expected":0},
+    {"id":"unsupported-profile","rule":"Reject any other edition.","inputs":{"scenario":59},"expected":0},
+    {"id":"desktop-account","rule":"Keep the same restricted build account for Desktop.","inputs":{"scenario":60},"expected":1},
+    {"id":"invalid-command","rule":"Reject an unknown edition before invoking a command.","inputs":{"scenario":61},"expected":0}
   ]
 }

@@ -109,9 +109,17 @@ def check_size(count, trial):
             (trial == MEDIA and LOW <= count <= HIGH)), "Unexpected transfer size.")
 
 
-def check_iso(file):
+def volume_size(count, profile):
+    if profile == "core":
+        check_size(count, MEDIA)
+    else:
+        require(profile == "desktop" and type(count) is int and HIGH < count <= 1024 * 1024**2,
+                "Expected a standard Desktop ISO size.")
+
+
+def check_iso(file, profile="core"):
     require(ordinary(file), "Expected a local ISO.")
-    check_size(file.stat().st_size, MEDIA)
+    volume_size(file.stat().st_size, profile)
     with file.open("rb") as stream:
         stream.seek(16 * 2048)
         header = stream.read(2048)
@@ -119,18 +127,20 @@ def check_iso(file):
             "Expected the standard Blasto live volume.")
 
 
-def build_input(repo):
+def build_input(repo, profile="core"):
     # Test a new standard build, never media from a release or a dual-boot job.
     out = repo / "out"
-    for route in ("dual-core-amd64", "windows-kits"):
+    require(profile in ("core", "desktop"), "Only standard Linux media.")
+    for route in ("dual-core-amd64", "dual-desktop-amd64", "windows-kits"):
         require(not (out / route).exists() and not (out / route).is_symlink(),
                 "Use a clean job without Windows setup files.")
-    source = out / "amd64" / ISO
-    check_iso(source)
+    folder = "amd64" if profile == "core" else "desktop-amd64"
+    source = out / folder / ("blasto-" + profile + "-amd64.iso")
+    check_iso(source, profile)
     note = source.with_suffix(".iso.sha256")
     before = digest(source)
     require(ordinary(note) and note.stat().st_size < 128 and
-            note.read_bytes() == (before + "  " + ISO + "\n").encode(),
+            note.read_bytes() == (before + "  " + source.name + "\n").encode(),
             "Expected the digest from the two Linux live boots.")
     # The ordinary preview inspector checks the EFI layout, ties the volume
     # to all three boot files and rejects Windows and product setup media.
@@ -138,8 +148,8 @@ def build_input(repo):
     import preview
     require(preview.ROOT == repo, "Expected the same checkout.")
     with tempfile.TemporaryDirectory() as temp:
-        preview.payload(source, "amd64", "core", Path(temp), windows=False)
-    require(before == digest(source), "Core changed during inspection.")
+        preview.payload(source, "amd64", profile, Path(temp), windows=False)
+    require(before == digest(source), "Image changed during inspection.")
     return source
 
 

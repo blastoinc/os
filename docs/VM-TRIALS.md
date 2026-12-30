@@ -81,6 +81,14 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Check the Desktop DVD on Hyper-V
+
+Choose **desktop-live** in **Windows build check** on `main`. The runner builds the standard x86-64 Desktop ISO in WSL, boots it twice in QEMU and checks its contents. It compares a local Windows copy to the SHA-256 from the build. After removing the temporary Linux environment, it starts a new Generation 2 guest with 4 GiB of RAM, two virtual CPUs, one read-only DVD, no disk and no network adapter. Only this test VM has Secure Boot turned off. The workflow uploads no files.
+
+Look for the Desktop result. The guest must report Hyper-V, UEFI, the live optical source, a clean package state, an active X display, LXQt, Openbox and the Hyper-V graphics driver. The test opens **Blasto VM Check**, verifies the missing-disk warning, refreshes the report, compares both readings to fresh terminal output and closes the window. The guest must shut down normally. Check the VM removal, unchanged ISO and cleanup messages too.
+
+The test uses the serial port and programs inside the guest. Check the VM connection window, host keyboard and pointer separately and record the results in the host sheet. This trial does not run the installer.
+
 ## Install and recover Core on Hyper-V
 
 Choose **core-install** in **Windows build check** on `main`. This optional trial needs one disposable Windows Server runner. It makes the same [local Core image](#boot-a-new-core-iso-on-its-windows-build-host), then runs the five starts below on **two new VMs**. Its ISO, VM directories and virtual drives stay on that runner.

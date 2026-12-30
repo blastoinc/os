@@ -4,11 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Probe runs the tools. Core builds and boots x86-64 in WSL. Core-live boots it on Hyper-V. Core-install tests two new 4 GiB virtual disks.
+        description: >-
+          Probe runs the tools. Core builds and boots x86-64 in WSL. Core-live boots it on Hyper-V.
+          Core-install tests two new 4 GiB virtual disks.
+          Desktop-live checks LXQt without a hard disk.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install]
+        options: [probe, core, core-live, core-install, desktop-live]
 
 permissions:
   contents: read
@@ -17,7 +20,9 @@ jobs:
   probe:
     if: >-
       github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' || inputs.stage == 'core-live' || inputs.stage == 'core-install')
+      github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' ||
+      inputs.stage == 'core-live' || inputs.stage == 'core-install' ||
+      inputs.stage == 'desktop-live')
     runs-on: windows-2025
     timeout-minutes: 325
     env:
