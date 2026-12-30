@@ -118,9 +118,10 @@ CHECKS = ("SILENT", "TYPING", "PLATFORM", "OPTICAL", "DISKLESS", "KIND", "INSTAL
           "CORE", "AUDIT", "LIVE", "UNPACK", "DIGEST", "FINAL",
           *(label.decode("ascii") for label in PARTS))
 PHASES = {"connect", "login", "prompt", "address-prompt", "complete-prompt", "finished"}
+ECHO_ERRORS = ("pending", "closed", "line", "echo", "pipe", "send", "bracket", "escape", "control", "extended")
 for step in (*CHECKS, "address", "listen", "dial"):
     PHASES.update((step, step + "-reply"))
-    PHASES.update(step + "-" + reason for reason in ("pending", "closed", "line", "echo", "pipe", "send"))
+    PHASES.update(step + "-" + reason for reason in ECHO_ERRORS)
 PHASES.update(step + "-prompt" for step in CHECKS)
 PHASES.update(("listen-data", "dial-data"))
 NOTES = {f"BLASTO_PAIR_{side} {step}".encode("ascii"): (side, step)
@@ -203,6 +204,14 @@ class UnexpectedEcho(ValueError):
             self.reason = "closed"
         elif reply in (b"\r", b"\n"):
             self.reason = "line"
+        elif reply == b"[":
+            self.reason = "bracket"
+        elif reply == b"\x1b":
+            self.reason = "escape"
+        elif len(reply) == 1 and (reply < b" " or reply == b"\x7f"):
+            self.reason = "control"
+        elif len(reply) == 1 and reply > b"\x7f":
+            self.reason = "extended"
         else:
             self.reason = "echo"
 
@@ -212,6 +221,9 @@ class EchoPort:
 
     def __init__(self, port):
         self.port = port
+        # Only printable keys have per-byte flow control. The raw pipe is
+        # unbuffered. Keep the original delays for startup and the final LF.
+        self.keys = port.stream if isinstance(port, LinkPort) else port
         self.clock_lines = 0
 
     def expect_echo(self, expected):
@@ -244,8 +256,9 @@ class EchoPort:
         # Until the LF the canonical line discipline keeps it out of Bash.
         first = data[:1]
         require(first and (b" " <= first <= b"~" or data == b"\n"), "Invalid link input")
-        require(self.port.write(first) == 1, "Short private serial write")
-        self.port.flush()
+        output = self.port if first == b"\n" else self.keys
+        require(output.write(first) == 1, "Short private serial write")
+        output.flush()
         if first != b"\n":
             self.expect_echo(first)
         return 1

@@ -116,6 +116,7 @@ import hyperv_progress_fixture
 import hyperv_flush_fixture
 import hyperv_prompt_fixture
 import hyperv_input_copy_fixture
+import hyperv_link_pacing_fixture
 import hyperv_link_clock_fixture
 import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
@@ -679,6 +680,9 @@ RUNNERS = {
     "live-hyperv-input-window": ("os.live.hyperv-input-window.v1", {
         "scenario": span("hyperv-input-window-case", 42),
     }, span("hyperv-input-window-result", 1), lambda run, v: run("hyperv-input-window", v["scenario"])),
+    "live-hyperv-link-pacing": ("os.live.hyperv-link-pacing.v1", {
+        "scenario": span("hyperv-link-pacing-case", 39),
+    }, span("hyperv-link-pacing-result", 1), lambda run, v: run("hyperv-link-pacing", v["scenario"])),
     "live-hyperv-link-clock": ("os.live.hyperv-link-clock.v1", {
         "scenario": span("hyperv-link-clock-case", 39),
     }, span("hyperv-link-clock-result", 1), lambda run, v: run("hyperv-link-clock", v["scenario"])),
@@ -1275,6 +1279,8 @@ def measure(path, target, *, launches=None):
             return hyperv_input_copy_fixture.measure(*args)
         if tool == "hyperv-input-window":
             return hyperv_input_fixture.window_measure(*args)
+        if tool == "hyperv-link-pacing":
+            return hyperv_link_pacing_fixture.measure(*args)
         if tool == "hyperv-link-clock":
             return hyperv_link_clock_fixture.measure(*args)
         if tool == "hyperv-link-echo":
