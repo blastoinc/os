@@ -2,7 +2,11 @@
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from hashlib import sha256
+from pathlib import Path
+import subprocess
+import sys
 import tarfile
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import hyperv_local as host
@@ -70,8 +74,8 @@ def desktop(n):
 
 
 def build(n):
-    profile = "desktop" if n == 60 else "core"
-    count = 795664384 if n == 60 else 390309888
+    profile = "desktop" if n in (60, 62) else "core"
+    count = 795664384 if profile == "desktop" else 390309888
     report = str(count).encode() + b" " + HASH + b"\n"
     data = archive()
     calls = []
@@ -82,9 +86,18 @@ def build(n):
         step = len(calls)
         calls.append(step)
         assert arguments[3] == ("root" if step == 0 else "builder")
+        if profile == "desktop" and step == 2:
+            assert arguments[-3:] == ["/usr/bin/python3", "-IB", "-"] and source == builder.ARTWORK
+            if n == 62:
+                raise ValueError("Simulated rendering failure")
+            return b""
+        if profile == "desktop" and step > 2:
+            step -= 1
         if step == 0:
             assert source == builder.DEPS and b"--no-install-recommends" in source
-            assert b"useradd " in source and b"rustup" in source
+            assert b"useradd " in source and b'rustup "$@"\n' in source and b"inkscape" not in source
+            shell = arguments.index("/bin/sh")
+            assert arguments[shell:] == ["/bin/sh", "-s"] + (["--", "inkscape"] if profile == "desktop" else [])
         elif step == 1:
             assert source == data and arguments[-2:] == [builder.EXTRACT, sha256(source).hexdigest()]
         elif step == 2:
@@ -106,7 +119,7 @@ def build(n):
         finally:
             assert git.call_count == 1
             assert git.call_args.args[0][-5:] == ["--format=tar", REF, "--", ".", ":(exclude)docs/screenshots/**"]
-            assert len(calls) == (5 if n in (34, 60) else n - 34)
+            assert len(calls) == {34: 5, 60: 6, 62: 3}.get(n, n - 34)
     assert size == count and digest == HASH.decode()
 
 
@@ -139,13 +152,38 @@ def failure(n):
             raise
 
 
+def render(n):
+    """Run the real WSL input with a small, local stand-in for brand-assets."""
+    with TemporaryDirectory() as home:
+        tool = Path(home) / "source/scripts/brand-assets"
+        tool.parent.mkdir(parents=True)
+        tool.write_text(r"""#!/usr/bin/python3 -I
+from pathlib import Path
+import sys
+folder = Path(sys.argv[1])
+assert len(sys.argv) == 2 and not list(folder.iterdir())
+for filename in ("screen.png", "horizon.png", "lockup.png", "blasto-os.png"):
+    (folder / filename).write_bytes(b"\x89PNG\r\n\x1a\n")
+""" + {
+            1: "sys.exit(1)\n",
+            2: "(folder / 'screen.png').unlink()\n",
+            3: "(folder / 'horizon.png').write_bytes(b'broken')\n",
+            4: "(folder / 'lockup.png').write_bytes(b'\\x89PN')\n",
+            5: "(folder / 'blasto-os.png').unlink()\n",
+        }.get(n, ""))
+        tool.chmod(0o700)
+        check = subprocess.run([sys.executable, "-IB", "-"], input=builder.ARTWORK,
+                               env={"HOME": home, "PATH": "/usr/bin:/bin"}, timeout=10, capture_output=True)
+        return int(check.returncode == 0)
+
+
 def measure(scenario):
     try:
         if scenario < 22:
             sources(scenario)
         elif scenario < 34:
             result(scenario)
-        elif scenario < 40 or scenario == 60:
+        elif scenario < 40 or scenario in (60, 62):
             build(scenario)
         elif scenario < 52:
             failure(scenario - 40)

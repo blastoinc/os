@@ -11,7 +11,7 @@ REQUIRED = {"scripts/build-iso", "scripts/check", "tests/hyperv_exchange.py",
             "release/preview.py", "vm/images.sha512"}
 DEPS = b"""set -eu
 export DEBIAN_FRONTEND=noninteractive
-apt-get -qy --no-install-recommends install ca-certificates openssl gcc gcc-aarch64-linux-gnu libc6-dev libc6-dev-arm64-cross binutils dpkg-dev python3-yaml curl xz-utils zstd debian-archive-keyring gnupg sqv cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil qemu-system-arm qemu-efi-aarch64 dosfstools mtools grub-common xorriso squashfs-tools gzip rustup
+apt-get -qy --no-install-recommends install ca-certificates openssl gcc gcc-aarch64-linux-gnu libc6-dev libc6-dev-arm64-cross binutils dpkg-dev python3-yaml curl xz-utils zstd debian-archive-keyring gnupg sqv cpio e2fsprogs mono-mcs libmono-system-windows-forms4.0-cil libmono-system-management4.0-cil qemu-system-arm qemu-efi-aarch64 dosfstools mtools grub-common xorriso squashfs-tools gzip rustup "$@"
 test ! -e /home/builder
 useradd --user-group --create-home --shell /bin/bash builder
 """
@@ -28,6 +28,17 @@ target = Path.home() / "source"
 target.mkdir(mode=0o700)
 with tarfile.open(fileobj=BytesIO(data), mode="r:") as archive:
     archive.extractall(target, filter="data")
+"""
+ARTWORK = rb"""from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+with TemporaryDirectory() as stage:
+    tool = Path.home() / "source/scripts/brand-assets"
+    subprocess.run([tool, stage], stdin=subprocess.DEVNULL, check=True, timeout=120)
+    for name in ("screen.png", "horizon.png", "lockup.png", "blasto-os.png"):
+        with (Path(stage) / name).open("rb") as image:
+            if image.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise ValueError("Invalid Desktop artwork")
 """
 COMPILERS = b"""set -eu
 cd "$HOME"
@@ -118,6 +129,8 @@ def build(wsl, name, commit, profile="core"):
     args = ["--distribution", name, "--user"]
     root = [*args, "root", "--exec", "/usr/bin/env", "-i",
             "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "/bin/sh", "-s"]
+    if profile == "desktop":
+        root.extend(["--", "inkscape"])
     user = [*args, "builder", "--exec", "/usr/bin/env", "-i", "HOME=/home/builder",
             "PATH=/home/builder/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C.UTF-8",
             "USER=builder", "RUSTUP_TOOLCHAIN=1.90.0"]
@@ -125,6 +138,9 @@ def build(wsl, name, commit, profile="core"):
     wsl(root, DEPS, timeout=900)
     print("Verifying the source in the build account.", flush=True)
     wsl([*user, "/usr/bin/python3", "-IB", "-c", EXTRACT, sha256(data).hexdigest()], data)
+    if profile == "desktop":
+        print("Checking the Desktop artwork as the build user.", flush=True)
+        wsl([*user, "/usr/bin/python3", "-IB", "-"], ARTWORK)
     print("Preparing Blasto 0.8.0 and Rust 1.90.0.", flush=True)
     wsl([*user, "/bin/sh", "-s"], COMPILERS, timeout=900)
     print(f"Checking both targets, building {edition} and testing two offline boots.", flush=True)
