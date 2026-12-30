@@ -34,6 +34,14 @@ DESKTOP_RESULTS = [
 
 INPUT_REPLY = b"The guest received a virtual mouse click, six keystrokes and Return."
 INPUT_RESULTS = [DESKTOP_RESULTS[0], INPUT_REPLY, *DESKTOP_RESULTS[1:]]
+LINK = "core-link"
+LINK_RESULTS = [
+    b"Prepared two diskless Core guests on one private Hyper-V switch.",
+    b"Verified both Hyper-V network drivers and two link-local exchanges.",
+    b"Both private guests shut down normally.",
+    b"Removed both private guests and their temporary virtual switch.",
+    RESULTS[3],
+]
 INSTALL = "core-install"
 SETUP = "desktop-install"
 PHASES = ("install", "installed", "unchanged", "recover", "restored")
@@ -44,8 +52,9 @@ CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for 
 
 def replies(lines, trial):
     """Use only fixed status messages and bounded phase timings."""
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP), "Unknown local Hyper-V check")
-    expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS, INPUT: INPUT_RESULTS}.get(trial, [])
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK), "Unknown local Hyper-V check")
+    expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS, INPUT: INPUT_RESULTS,
+                LINK: LINK_RESULTS}.get(trial, [])
     if trial in (INSTALL, SETUP):
         finish = DESKTOP_RESULTS if trial == SETUP else RESULTS
         for removed in CLEAN:
@@ -56,7 +65,7 @@ def replies(lines, trial):
         if match:
             require((trial, match[1]) in ((INSTALL, b"Core"), (SETUP, b"Desktop")), "Wrong installation")
             steps.append(match[2].decode("ascii"))
-        elif line in RESULTS or line in INPUT_RESULTS or line == DISK or line in CLEAN:
+        elif line in RESULTS or line in INPUT_RESULTS or line in LINK_RESULTS or line == DISK or line in CLEAN:
             steps.append(line)
         else:
             continue
@@ -66,7 +75,7 @@ def replies(lines, trial):
 
 def selection(env):
     trial = host.context(env)
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP) and "BLASTO_TRIAL" not in env,
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK) and "BLASTO_TRIAL" not in env,
             "Use a local Linux guest check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")

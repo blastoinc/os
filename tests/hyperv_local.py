@@ -26,6 +26,7 @@ GUEST_PROFILES = {
     "desktop-live": "desktop",
     "desktop-input": "desktop",
     "desktop-install": "desktop",
+    "core-link": "core",
 }
 STAGES = ("probe", "core", *GUEST_PROFILES)
 PROBE = Path(__file__).with_name("hyperv_local_probe.py")

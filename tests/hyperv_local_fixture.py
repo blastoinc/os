@@ -22,7 +22,7 @@ def workflow():
             and list(doc["on"]) == ["workflow_dispatch"] and list(doc["jobs"]) == ["probe"],
             "One manual read-only job")
     choices = ["probe", "core", "core-live", "core-install",
-               "desktop-live", "desktop-input", "desktop-install"]
+               "desktop-live", "desktop-input", "desktop-install", "core-link"]
     guard = " || ".join(f"inputs.stage == '{name}'" for name in choices)
     stage = doc["on"]["workflow_dispatch"]["inputs"]["stage"]
     require(list(doc["on"]["workflow_dispatch"]["inputs"]) == ["stage"] and
@@ -161,8 +161,10 @@ def lifecycle(n):
                 choice = "desktop-input"
             if n == 63:
                 choice = "desktop-install"
+            if n == 64:
+                choice = "core-link"
             count = 795664384 if n in (61, 62, 63) else 390309888
-            guest = Guest() if n in (55, 56, 58, 59, 61, 62, 63) else None
+            guest = Guest() if n in (55, 56, 58, 59, 61, 62, 63, 64) else None
             host.trial(base, choice, "8" * 40, guest)
         finally:
             if n in (21, 57, 58, 60):
@@ -174,7 +176,7 @@ def lifecycle(n):
             if n not in {21, 25, 26, 32, 33, 34}:
                 assert not entries
         extra = {53: ["build"], 55: ["build", "save"], 59: ["build", "save"], 61: ["build", "save"],
-                 62: ["build", "save"], 63: ["build", "save"]}.get(n, [])
+                 62: ["build", "save"], 63: ["build", "save"], 64: ["build", "save"]}.get(n, [])
         assert calls == ["fetch", "import", "apt", "guest"] + extra + ["remove"]
 
 
