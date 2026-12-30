@@ -66,7 +66,7 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install', 'core-link') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Linux boot on this runner.'
@@ -102,7 +102,12 @@ foreach ($pass in 1..$count) {
     $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $folder
     try {
-        Test-LinuxVM $folder $iso
+        if ($choice -ceq 'core-link') {
+            . (Join-Path $PSScriptRoot 'hyperv-link.ps1')
+            Test-PrivatePair $folder $iso
+        } else {
+            Test-LinuxVM $folder $iso
+        }
         if ((Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
             throw 'The Linux image changed.'
         }

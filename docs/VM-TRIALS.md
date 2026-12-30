@@ -81,6 +81,17 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Check Ethernet between two private Hyper-V guests
+
+Choose **core-link** in **Windows build check** on `main`. The hosted Windows runner builds and inspects one standard x86-64 Core DVD. After the Linux build environment has been removed, it creates a **new private Hyper-V switch** for this test. It uses no physical uplink or management adapter.
+
+- Start two new Generation 2 VMs with the same read-only DVD. Each gets two CPUs, 2.5 GiB RAM, one synthetic adapter and no hard disk. Secure Boot is off only inside these unsigned test guests.
+- Read both serial consoles concurrently during startup. Wait for both guests before exchanging any test traffic.
+- Check UEFI, the live optical source, package state, the `hv_netvsc` driver, carrier, distinct IPv6 link-local addresses and the absence of a default route in each guest.
+- In each direction, send 32 KiB of temporary test data over TCP and compare the entire reply. Require normal shutdown and remove both guests and the temporary switch. Verify the unchanged ISO before deleting the local copy.
+
+The test keeps addresses and console logs out of the report. A pass covers the link between the two guests. The [host checks](#test-each-installation) still need DHCP, DNS, HTTPS and Debian updates.
+
 ## Test the graphical installer on Hyper-V
 
 Select **desktop-install** in **Windows build check** on `main` to run two offline installations from a fresh standard Desktop ISO. The same runner builds and inspects the ISO inside WSL, checks a local Windows copy and removes the temporary Linux environment. It then creates one new Generation 2 guest at a time with 4 GiB RAM, two virtual CPUs and a new 24 GiB dynamic VHDX. It leaves networking disconnected. Secure Boot is off for these unsigned test guests. The normal Windows setup kits are never part of this test.

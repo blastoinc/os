@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 5,
-  "purpose": "Check a same-runner x86-64 Core or Desktop ISO copy, boot preconditions, shutdown and post-boot integrity.",
+  "revision": 6,
+  "purpose": "Check local image handoff and distinguish two-guest link checks from other boot and recovery jobs.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },

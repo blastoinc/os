@@ -9,10 +9,11 @@ on:
           Core-install tests two new 4 GiB virtual disks.
           Desktop-live checks LXQt without a hard disk. Desktop-input adds virtual mouse and keyboard checks.
           Desktop-install runs the graphical installer twice on new 24 GiB virtual disks.
+          Core-link checks two diskless VMs on a new private switch.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install]
+        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link]
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' ||
       inputs.stage == 'core-live' || inputs.stage == 'core-install' ||
       inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input' ||
-      inputs.stage == 'desktop-install')
+      inputs.stage == 'desktop-install' || inputs.stage == 'core-link')
     runs-on: windows-2025
     timeout-minutes: 325
     env:

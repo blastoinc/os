@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 9,
-  "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
+  "revision": 10,
+  "purpose": "Check the optional two-guest network trial alongside the existing Windows build stages.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },
