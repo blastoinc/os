@@ -23,6 +23,7 @@ RESULTS = [
 
 
 DESKTOP = "desktop-live"
+INPUT = "desktop-input"
 DESKTOP_ISO = "blasto-desktop-amd64.iso"
 DESKTOP_RESULTS = [
     b"Verified diskless Desktop, UEFI, Hyper-V DVD and graphics, LXQt and the VM Check window.",
@@ -31,6 +32,8 @@ DESKTOP_RESULTS = [
     b"Verified the unchanged Desktop ISO.",
 ]
 
+INPUT_REPLY = b"The guest received a virtual mouse click, six keystrokes and Return."
+INPUT_RESULTS = [DESKTOP_RESULTS[0], INPUT_REPLY, *DESKTOP_RESULTS[1:]]
 INSTALL = "core-install"
 PHASES = ("install", "installed", "unchanged", "recover", "restored")
 STAGE = re.compile(rb"Verified Core (install|installed|unchanged|recover|restored) and guest shutdown in ([1-9][0-9]{0,5}) ms\.")
@@ -40,8 +43,8 @@ CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for 
 
 def replies(lines, trial):
     """Use only fixed status messages and bounded phase timings."""
-    require(trial in (MEDIA, INSTALL, DESKTOP), "Unknown local Hyper-V check")
-    expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS}.get(trial, [])
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT), "Unknown local Hyper-V check")
+    expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS, INPUT: INPUT_RESULTS}.get(trial, [])
     if trial == INSTALL:
         for removed in CLEAN:
             expected.extend([*PHASES, DISK, *RESULTS[2:], removed])
@@ -50,7 +53,7 @@ def replies(lines, trial):
         match = STAGE.fullmatch(line)
         if match:
             steps.append(match[1].decode("ascii"))
-        elif line in RESULTS or line in DESKTOP_RESULTS or line == DISK or line in CLEAN:
+        elif line in RESULTS or line in INPUT_RESULTS or line == DISK or line in CLEAN:
             steps.append(line)
         else:
             continue
@@ -60,7 +63,7 @@ def replies(lines, trial):
 
 def selection(env):
     trial = host.context(env)
-    require(trial in (MEDIA, INSTALL, DESKTOP) and "BLASTO_TRIAL" not in env,
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT) and "BLASTO_TRIAL" not in env,
             "Use a local Linux guest check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
@@ -98,7 +101,7 @@ class Boot:
     def __init__(self, directory, run):
         self.directory = directory
         self.run = run
-        self.profile = "desktop" if run["trial"] == DESKTOP else "core"
+        self.profile = "desktop" if run["trial"] in (DESKTOP, INPUT) else "core"
         self.iso = directory / (DESKTOP_ISO if self.profile == "desktop" else ISO)
         self.note = directory / "checks.json"
         self.receipt = None

@@ -33,7 +33,11 @@ function Test-LinuxVM([string] $Root, [string] $Image) {
             throw 'Expected one DVD and no disk or network adapter.'
         }
         Start-VM -VM $created
-        python -IB $console probe $name
+        if ($choice -ceq 'desktop-input') {
+            python -IB $console probe $name $created.Id
+        } else {
+            python -IB $console probe $name
+        }
         if ($LASTEXITCODE) { throw 'The live guest did not confirm its checks.' }
         # Normal guest shutdown through the integration service. A forced cleanup
         # on the failure path cannot produce a successful result.
@@ -62,7 +66,7 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Linux boot on this runner.'
@@ -79,7 +83,7 @@ if ($env:GITHUB_JOB -cne 'recipient') {
     $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
     $report = Join-Path $stage 'sealed/checks.json'
 }
-$edition = if ($choice -ceq 'desktop-live') { 'Desktop' } else { 'Core' }
+$edition = if ($choice -cin @('desktop-live', 'desktop-input')) { 'Desktop' } else { 'Core' }
 $iso = Join-Path $stage ("blasto-" + $edition.ToLowerInvariant() + "-amd64.iso")
 $note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
