@@ -14,6 +14,8 @@ run_native_test() {
         python3 -IS tests/live_kvm.py --hosted "$arch" "$1"
     elif [[ $1 == preflight ]]; then
         python3 -IS tests/live_kvm.py "$arch"
+    elif [[ $1 == pages ]]; then
+        python3 -IS tests/measure-core-pressure.py "$arch" --kvm --page-sizes
     elif [[ $1 == pressure ]]; then
         python3 -IS tests/measure-core-pressure.py "$arch" --kvm
     elif [[ $1 == nested ]]; then
@@ -31,7 +33,7 @@ case ${2-simulate} in
     simulate|tcg) ;;
     upgrade) extra+=(--test-debian-upgrade) ;;
     apps) extra+=(--test-common-apps) ;;
-    kvm|pressure-kvm) run_native_test preflight ;;
+    kvm|pressure-kvm|pages-kvm) run_native_test preflight ;;
     desktop-kvm|nested-kvm)
         run_native_test preflight
         dir=out/desktop-$arch
@@ -41,7 +43,7 @@ case ${2-simulate} in
         run_native_test "${2%-kvm}"
         (cd "$dir" && sha256sum --strict -c "blasto-desktop-$arch.iso.sha256")
         exit 0 ;;
-    *) echo 'Select simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm or nested-kvm.' >&2; exit 2 ;;
+    *) echo 'Select simulate, upgrade, apps, tcg, kvm, pressure-kvm, pages-kvm, desktop-kvm or nested-kvm.' >&2; exit 2 ;;
 esac
 for path in "out/$arch" "out/installed-core-$arch"; do
     [[ ! -e $path && ! -L $path ]] || { echo 'Use a clean runner.' >&2; exit 2; }
@@ -51,9 +53,9 @@ if [[ ${2-simulate} == tcg ]]; then
     echo "$arch Core passed the two offline TCG boots."
     exit 0
 fi
-if [[ ${2-simulate} == pressure-kvm ]]; then
+if [[ ${2-simulate} == pressure-kvm || ${2-simulate} == pages-kvm ]]; then
     (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
-    run_native_test pressure
+    run_native_test "${2%-kvm}"
     (cd "out/$arch" && sha256sum --strict -c "blasto-core-$arch.iso.sha256")
     exit 0
 fi

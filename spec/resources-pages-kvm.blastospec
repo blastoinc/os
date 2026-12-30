@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "operation": "os.resources.pages-kvm.v1",
+  "revision": 1,
+  "purpose": "Check the command, access and image verification for the page size trial with active KVM.",
+  "inputs": {
+    "scenario": {"min":0,"max":23,"unit":"pages-kvm-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"pages-kvm-result"},
+  "examples": [
+    {"id":"trial","rule":"Run preflight, build Core, verify before and after the accelerated page size trial.","inputs":{"scenario":0},"expected":1},
+    {"id":"preflight","rule":"Stop before build if the device check fails.","inputs":{"scenario":1},"expected":0},
+    {"id":"build","rule":"Stop before the workload if the build fails.","inputs":{"scenario":2},"expected":0},
+    {"id":"before","rule":"Refuse a changed ISO before running the workload.","inputs":{"scenario":3},"expected":0},
+    {"id":"failure","rule":"Fail if the page size comparison fails.","inputs":{"scenario":4},"expected":0},
+    {"id":"after","rule":"Reject an ISO changed during measurement.","inputs":{"scenario":5},"expected":0},
+    {"id":"push","rule":"Refuse guest work on push.","inputs":{"scenario":6},"expected":0},
+    {"id":"branch","rule":"Refuse guest work outside main.","inputs":{"scenario":7},"expected":0},
+    {"id":"occupied","rule":"Require a fresh build directory.","inputs":{"scenario":8},"expected":0},
+    {"id":"direct","rule":"Keep both KVM and page size flags in the local test command.","inputs":{"scenario":9},"expected":1},
+    {"id":"account","rule":"Use the fixed command when the user already has KVM access.","inputs":{"scenario":10},"expected":1},
+    {"id":"group","rule":"Run the workload as the normal user with only the verified device group.","inputs":{"scenario":11},"expected":1},
+    {"id":"other-runner","rule":"Reject a self-hosted machine for the hosted path.","inputs":{"scenario":12},"expected":0},
+    {"id":"environment","rule":"Require the runner environment.","inputs":{"scenario":13},"expected":0},
+    {"id":"windows","rule":"Require a Linux runner.","inputs":{"scenario":14},"expected":0},
+    {"id":"other-branch","rule":"Require main for the hosted command.","inputs":{"scenario":15},"expected":0},
+    {"id":"pull-request","rule":"Require manual selection.","inputs":{"scenario":16},"expected":0},
+    {"id":"no-group","rule":"Reject a missing device group.","inputs":{"scenario":17},"expected":0},
+    {"id":"root-group","rule":"Never use the root group.","inputs":{"scenario":18},"expected":0},
+    {"id":"owner","rule":"Reject an unexpected device owner.","inputs":{"scenario":19},"expected":0},
+    {"id":"wrong-group","rule":"Reject an unexpected device group.","inputs":{"scenario":20},"expected":0},
+    {"id":"mode","rule":"Require read and write access through the device group.","inputs":{"scenario":21},"expected":0},
+    {"id":"identity","rule":"Reject an unexpected effective identity.","inputs":{"scenario":22},"expected":0},
+    {"id":"device","rule":"Do not proceed without a usable KVM device.","inputs":{"scenario":23},"expected":0}
+  ]
+}

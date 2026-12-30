@@ -110,6 +110,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Btrfs recovery](recovery-checkpoint.blastospec) | Decide if the updater can attempt a checkpoint | Decision from the native snapshot tool |
 | [Installed comparison](resources-comparison.blastospec) | Validate the eight sets of five cold boots | Comparison refused, within budget or above budget |
 | [Memory pressure totals](resources-memory-stalls.blastospec) | Preserve separately rounded kernel counters across a workload | Checked start values, deltas and CSV readback |
+| [Page size job](pages-dispatch.blastospec) | Choose the correct hosted guest job | CPU, branch, event and prerequisites |
+| [Page sizes with KVM](resources-pages-kvm.blastospec) | Require hardware acceleration for the three settings | Command selection, access and image integrity |
 | [Core pressure tests with KVM](resources-pressure-kvm.blastospec) | Require active hardware acceleration for the complete offline trial | Verified launch, audit and separate results or refusal |
 | [Core recovery under load](resources-core-pressure.blastospec) | Compare paired cold starts and recovery after a package failure | Native memory budget, kernel counters and complete trial records |
 | [Anonymous page sizes](resources-page-sizes.blastospec) | Check the default, mixed and disabled kernel settings | Guest switches, page fault counters and complete recovery results |
@@ -649,6 +651,8 @@ copy, existing file preserved and failed copy cleaned up. Run the separate
 
 [os.resources.memory-stalls.v1](resources-memory-stalls.blastospec) tests readings from both ends of the [memory workload](../BUILD.md#measure-core-recovery-under-memory-load). The [observer](../tests/core_pressure_fixture.py) passes them through the guest log parser and ten-row CSV writer. Results distinguish refusal (0), an ordinary reading (1) and a preserved one-microsecond difference from the kernel's separate rounding (2). The absolute full total cannot exceed the some total at either endpoint.
 
+[os.resources.pages-kvm.v1](resources-pages-kvm.blastospec) checks the [accelerated page size test](../BUILD.md#compare-page-sizes-with-hardware-acceleration). The [fixture](../tests/pressure_kvm_fixture.py) simulates the device and permissions, runs the manual selector with substitute tools and checks which commands ran. A 1 permits that path and a 0 stops it. Only a run on the actual device can establish KVM acceleration.
+
 [os.resources.pressure-kvm.v1](resources-pressure-kvm.blastospec) revision 1 checks the optional [accelerated workload](../BUILD.md#repeat-the-core-workload-with-kvm). The [fixture](../tests/pressure_kvm_fixture.py) exercises the manual workflow entry, guest guards, checkpoint selection, login and audit, hosted runner permissions and QEMU monitor replies. It uses real empty QCOW2 overlays and simulated guests to check that the runner releases a separate report only after ten restores. A failed last login or modified media invalidates the entire run. Result 1 means the check succeeded and 0 means the request was refused or failed. A live run needs a matching KVM host.
 
 [os.resources.page-sizes.v1](resources-page-sizes.blastospec) revision 1 exercises the optional [three-setting comparison](../BUILD.md#compare-anonymous-page-sizes). The [fixture](../tests/page_sizes_fixture.py) checks native Core budgets, a temporary GRUB edit, per-size kernel switches and reports for a matching CPU and ISO. Results are refusal (0), valid order (1), within the memory limit (2), memory miss (3), temporary menu edit (4), three validated rows (5) and accepted guest switches (6). Only a real guest can supply memory measurements and restore evidence.
@@ -735,6 +739,8 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 - Ref 0 means main, 1 another branch, 2 a tag and 3 a pull request merge ref. CPU 0 is amd64 and 1 is arm64.
 - Modes 0–7 follow the workflow choices in order from `simulate` to `nested-kvm`.
 - Results 0–3 mean no native or guest job, refusal of the selection, native tools alone, or a guest selection on the x86-64 runner. Result 4 selects the native ARM64 build and two emulated boots. Results 5–8 add Core, pressure, Desktop or nested KVM tests, respectively. A selected step still needs an actual successful run.
+
+[os.build.pages-dispatch.v1](pages-dispatch.blastospec) checks the [pages-kvm choice](../BUILD.md#compare-page-sizes-with-hardware-acceleration) with the same event, ref and CPU values. A result of 0 means no dispatch, 1 a refused request, 3 the x86-64 job and 10 the native ARM64 KVM page size trial.
 
 [os.build.arm-kvm-hosts.v1](arm-kvm-hosts.blastospec) revision 1 covers the separate [`kvm-hosts` selection](../VM-HOST.md#find-an-arm64-runner-with-a-kvm-device). It uses the same event, ref, CPU and route numbers. Route 9 selects only the three fixed ARM64 Linux runner images. The fixture checks the matrix, independent failures, checkout and preflight command. It cannot establish that any runner has a KVM device.
 

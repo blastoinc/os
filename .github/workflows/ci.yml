@@ -25,7 +25,7 @@ on:
         required: false
         type: choice
         default: simulate
-        options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm, kvm-hosts]
+        options: [simulate, upgrade, apps, tcg, kvm, pressure-kvm, desktop-kvm, nested-kvm, kvm-hosts, pages-kvm]
 
 permissions:
   contents: read
@@ -285,7 +285,7 @@ jobs:
             (github.ref_type == 'branch' && github.ref != 'refs/heads/main' && inputs.package_check == 'simulate') ||
             (github.ref == 'refs/heads/main' &&
               (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' ||
-               inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+               inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm' || inputs.package_check == 'pages-kvm'))
           )
         id: reference
         run: |
@@ -295,7 +295,7 @@ jobs:
         if: >-
           github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.package_check != 'kvm-hosts' &&
           !(inputs.guest_cpu == 'arm64' && (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' ||
-            inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+            inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm' || inputs.package_check == 'pages-kvm'))
         timeout-minutes: 180
         env:
           GUEST_CPU: ${{ inputs.guest_cpu }}
@@ -322,7 +322,7 @@ jobs:
         (github.ref_type == 'branch' && github.ref != 'refs/heads/main' && inputs.package_check == 'simulate') ||
         (github.ref == 'refs/heads/main' &&
           (inputs.package_check == 'kvm' || inputs.package_check == 'tcg' || inputs.package_check == 'desktop-kvm' ||
-           inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm'))
+           inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm' || inputs.package_check == 'pages-kvm'))
       )
     needs: check
     runs-on: ubuntu-24.04-arm
@@ -361,7 +361,7 @@ jobs:
           python3 tests/exports.py
       # Review branches stop after checking the tools. All guest work stays on main.
       - name: Check for a usable native KVM device before building media
-        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm')
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm' || inputs.package_check == 'desktop-kvm' || inputs.package_check == 'nested-kvm' || inputs.package_check == 'pressure-kvm' || inputs.package_check == 'pages-kvm')
         env:
           BLASTO_KVM_RUNNER: ${{ runner.environment }}
         run: python3 -IS tests/live_kvm.py --hosted arm64 preflight
@@ -418,6 +418,14 @@ jobs:
         run: |
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
           python3 -IS tests/live_kvm.py --hosted arm64 pressure
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+      - name: Compare three one-boot page settings with active KVM
+        if: github.ref == 'refs/heads/main' && (inputs.package_check == 'pages-kvm')
+        env:
+          BLASTO_KVM_RUNNER: ${{ runner.environment }}
+        run: |
+          (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
+          python3 -IS tests/live_kvm.py --hosted arm64 pages
           (cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)
       - name: Verify Core live boots, installation and recovery with active KVM
         if: github.ref == 'refs/heads/main' && (inputs.package_check == 'kvm')

@@ -483,6 +483,10 @@ RUNNERS = {
         "cpu": span("dispatch-cpu", 1), "mode": span("dispatch-mode", 8),
     }, span("windows-arm-job", 1), lambda run, v: run(
         "windows-arm-dispatch", v["event"], v["ref"], v["cpu"], v["mode"])),
+    "pages-dispatch": ("os.build.pages-dispatch.v1", {
+        "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
+        "cpu": span("dispatch-cpu", 1),
+    }, span("dispatch-route", 10), lambda run, v: run("pages-dispatch", v["event"], v["ref"], v["cpu"])),
     "arm-kvm-hosts": ("os.build.arm-kvm-hosts.v1", {
         "event": span("dispatch-event", 2), "ref": span("dispatch-ref", 3),
         "cpu": span("dispatch-cpu", 1),
@@ -925,6 +929,9 @@ RUNNERS = {
     "resources-memory-stalls": ("os.resources.memory-stalls.v1", {
         "scenario": span("memory-counter-case", 19),
     }, span("memory-counter-result", 2), lambda run, v: run("memory-stalls", v["scenario"])),
+    "resources-pages-kvm": ("os.resources.pages-kvm.v1", {
+        "scenario": span("pages-kvm-case", 23),
+    }, span("pages-kvm-result", 1), lambda run, v: run("pages-kvm", v["scenario"])),
     "resources-pressure-kvm": ("os.resources.pressure-kvm.v1", {
         "scenario": span("pressure-kvm-case", 63),
     }, span("pressure-kvm-result", 1), lambda run, v: run("pressure-kvm", v["scenario"])),
@@ -1067,6 +1074,8 @@ def measure(path, target, *, launches=None):
             return comparison_fixture.exercise(run, *args)
         if tool == "memory-stalls":
             return core_pressure_fixture.counters(target, run, *args)
+        if tool == "pages-kvm":
+            return pressure_kvm_fixture.pages_kvm(target, *args)
         if tool == "pressure-kvm":
             return pressure_kvm_fixture.exercise(target, run, *args)
         if tool == "page-sizes":
@@ -1120,6 +1129,8 @@ def measure(path, target, *, launches=None):
             return arm_dispatch_fixture.measure(*args)
         if tool == "windows-arm-dispatch":
             return arm_dispatch_fixture.windows_arm(*args)
+        if tool == "pages-dispatch":
+            return arm_dispatch_fixture.measure_pages(*args)
         if tool == "arm-kvm-hosts":
             return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":

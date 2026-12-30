@@ -9,7 +9,7 @@ EVENTS = ("workflow_dispatch", "push", "pull_request")
 REFS = (("branch", "refs/heads/main"), ("branch", "refs/heads/review/check"),
         ("tag", "refs/tags/preview"), ("", "refs/pull/42/merge"))
 CPUS = ("amd64", "arm64")
-MODES = ("simulate", "upgrade", "apps", "tcg", "kvm", "pressure-kvm", "desktop-kvm", "nested-kvm", "kvm-hosts")
+MODES = ("simulate", "upgrade", "apps", "tcg", "kvm", "pressure-kvm", "desktop-kvm", "nested-kvm", "kvm-hosts", "pages-kvm")
 IMAGES = ("ubuntu-22.04-arm", "ubuntu-24.04-arm", "ubuntu-26.04-arm")
 
 
@@ -113,7 +113,7 @@ def route(doc, event, ref, cpu, mode):
     require(all(enabled(s, context) for s in (checkout, compiler, verify)), "Skipped native setup")
     # Check every guest condition even when an outer job would hide it.
     actions = ("arm64 preflight", "qemu-system-arm", "scripts/iso arm64", "arm64 desktop",
-               "arm64 nested", "arm64 pressure", "arm64 install")
+               "arm64 nested", "arm64 pressure", "arm64 pages", "arm64 install")
     require(len(guest_steps) == len(actions) and
             all(cmd in step["run"] for cmd, step in zip(actions, guest_steps)),
             "Review the ARM64 guest steps")
@@ -140,14 +140,14 @@ def route(doc, event, ref, cpu, mode):
     require(not host_guest, "Guest work selected in both jobs")
     if not any(flags):
         return 2
-    preflight, dependencies, boot, desktop, nested, pressure, core = flags
+    preflight, dependencies, boot, desktop, nested, pressure, pages, core = flags
     require(dependencies and boot, "Missing ARM64 guest build or boot")
     if not preflight:
-        require(not any((desktop, nested, pressure, core)), "KVM selected without preflight")
+        require(not any((desktop, nested, pressure, core, pages)), "KVM selected without preflight")
         return 4
-    choices = (core, pressure, desktop, nested)
+    choices = (core, pressure, desktop, nested, pages)
     require(sum(choices) == 1, "Expected one KVM test")
-    return 5 + choices.index(True)
+    return 10 if pages else 5 + choices.index(True)
 
 
 def windows_arm(event, ref, cpu, mode):
@@ -175,6 +175,24 @@ def windows_arm(event, ref, cpu, mode):
     if selected:
         require(enabled(server, context), "Keep the x86-64 comparison job")
     return int(selected)
+
+
+def measure_pages(event, ref, cpu):
+    doc = workflow()
+    job = doc["jobs"]["check"]["steps"][-1]
+    require(job["env"] == {
+        "GUEST_CPU": "${{ inputs.guest_cpu }}", "PACKAGE_CHECK": "${{ inputs.package_check || 'simulate' }}",
+        "BLASTO_KVM_RUNNER": "${{ runner.environment }}"},
+        "Pass the CPU, selected test and runner environment")
+    require(job["run"].strip().endswith('tests/connected-core "$GUEST_CPU" "$PACKAGE_CHECK"'),
+            "Use the standard guest test")
+    pages = doc["jobs"]["native-arm64"]["steps"][-2]
+    digest = "(cd out/arm64 && sha256sum --strict -c blasto-core-arm64.iso.sha256)"
+    require(pages["env"] == {"BLASTO_KVM_RUNNER": "${{ runner.environment }}"} and
+            pages["run"].splitlines() == [
+                digest, "python3 -IS tests/live_kvm.py --hosted arm64 pages", digest],
+            "Run the page size trial between the ARM64 image checks")
+    return route(doc, event, ref, cpu, MODES.index("pages-kvm"))
 
 
 def measure_hosts(event, ref, cpu):

@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "operation": "os.build.pages-dispatch.v1",
+  "revision": 1,
+  "purpose": "Check which job can run the optional Core page size experiment on a hosted runner.",
+  "inputs": {
+    "event": {"min":0,"max":2,"unit":"dispatch-event"},
+    "ref": {"min":0,"max":3,"unit":"dispatch-ref"},
+    "cpu": {"min":0,"max":1,"unit":"dispatch-cpu"}
+  },
+  "output": {"min":0,"max":10,"unit":"dispatch-route"},
+  "examples": [
+    {"id":"manual-main-amd64","rule":"Use the x86-64 host job for the pages trial.","inputs":{"event":0,"ref":0,"cpu":0},"expected":3},
+    {"id":"manual-main-arm64","rule":"Use the native ARM64 job with the pages trial after KVM preflight.","inputs":{"event":0,"ref":0,"cpu":1},"expected":10},
+    {"id":"manual-branch-amd64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":1,"cpu":0},"expected":1},
+    {"id":"manual-branch-arm64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":1,"cpu":1},"expected":1},
+    {"id":"manual-tag-amd64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":2,"cpu":0},"expected":1},
+    {"id":"manual-tag-arm64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":2,"cpu":1},"expected":1},
+    {"id":"manual-merge-amd64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":3,"cpu":0},"expected":1},
+    {"id":"manual-merge-arm64","rule":"Refuse a guest trial outside main.","inputs":{"event":0,"ref":3,"cpu":1},"expected":1},
+    {"id":"push-main-amd64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":0,"cpu":0},"expected":0},
+    {"id":"push-main-arm64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":0,"cpu":1},"expected":0},
+    {"id":"push-branch-amd64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":1,"cpu":0},"expected":0},
+    {"id":"push-branch-arm64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":1,"cpu":1},"expected":0},
+    {"id":"push-tag-amd64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":2,"cpu":0},"expected":0},
+    {"id":"push-tag-arm64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":2,"cpu":1},"expected":0},
+    {"id":"push-merge-amd64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":3,"cpu":0},"expected":0},
+    {"id":"push-merge-arm64","rule":"Do not run the manual workflow.","inputs":{"event":1,"ref":3,"cpu":1},"expected":0},
+    {"id":"pull-request-main-amd64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":0,"cpu":0},"expected":0},
+    {"id":"pull-request-main-arm64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":0,"cpu":1},"expected":0},
+    {"id":"pull-request-branch-amd64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":1,"cpu":0},"expected":0},
+    {"id":"pull-request-branch-arm64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":1,"cpu":1},"expected":0},
+    {"id":"pull-request-tag-amd64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":2,"cpu":0},"expected":0},
+    {"id":"pull-request-tag-arm64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":2,"cpu":1},"expected":0},
+    {"id":"pull-request-merge-amd64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":3,"cpu":0},"expected":0},
+    {"id":"pull-request-merge-arm64","rule":"Do not run the manual workflow.","inputs":{"event":2,"ref":3,"cpu":1},"expected":0}
+  ]
+}
