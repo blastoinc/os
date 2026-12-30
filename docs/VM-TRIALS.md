@@ -95,6 +95,10 @@ The [second input run](https://github.com/blastoinc/os/actions/runs/52696962651/
 
 For **desktop-input**, the worker waits five seconds after the first prompt. It sends one short line at a time to disable echo, set the terminal type and check the session challenge. Each line requires its own acknowledgement and a fresh prompt. On failure, `mute`, `term` and `silent` identify those three exchanges. A `send` step means the write started, a `read` step means the worker is waiting for the reply and a `prompt` step means it received the reply. `SILENT` starts the challenge write. The runner keeps the console text and challenge out of the report.
 
+The [third input run](https://github.com/blastoinc/os/actions/runs/52710098449/job/163129932077) reached `WINDOW` after the login settings, LXQt and the command-line report passed. It timed out before the mouse test. The last marker covered the entire VM Check command and both replies, so the exact cause is unknown.
+
+For the input run, the worker now sends the same VM Check program in four parts (`VMA` through `VMD`). It verifies the decoded program against the local SHA-256 digest (`VMSOURCE`) before launching it (`WINDOW`). A `-read` marker means the command was written and a `-prompt` marker means its reply arrived. The worker must see the next prompt before continuing. `vm-read` and `vm-prompt` cover the window test itself. The separate **desktop-live** run still sends its original command.
+
 The input worker now sends the reviewed GTK test in small pieces. It checks each reply and compares the SHA-256 of the complete program before opening the entry. No input goes to a window until it reports a valid target. On failure, look for `Last virtual input step`. This identifies the latest attempted step, which may still be waiting for a reply. Only the final guest and cleanup messages can confirm a pass.
 
 The test runs without a VM connection window. Check that window, a physical keyboard and pointer, and Desktop installation separately on a Windows PC. Record those results in the host sheet.

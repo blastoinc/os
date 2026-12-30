@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import hyperv_console as hv
+import hyperv_desktop as desktop
 import hyperv_exchange as ex
 import hyperv_input as inputs
 from hyperv_console_fixture import Serial, TOKEN
@@ -111,7 +112,7 @@ def events(case):
          "click", "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")]
 
 
-def transfer(case):
+def transfer(case, *, invalid=False):
     """Exercise the real command in Bash without launching any program from the wire."""
     commands = []
     launch = []
@@ -133,7 +134,7 @@ def transfer(case):
     elif case == 53:
         body[2], body[3] = body[3], body[2]
     elif case == 54:
-        body[2] += b"QUJD"
+        body[2] += b"!" if invalid else b"QUJD"
     command = b" && ".join(body) + b" && " + launch[0].split(b" | timeout")[0]
     result = subprocess.run(["bash", "--norc", "-c", command], env={"PATH": "/usr/bin:/bin", "blasto_gtk": "old"},
                             stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
@@ -275,6 +276,9 @@ def login_trial(case):
         rows = rows[:2]
     elif case == 33:
         rows.insert(7, b"HV_FAILURE")
+    elif 35 <= case <= 37:
+        pos = 2 + 2 * (case - 35)
+        rows.insert(pos, rows[pos])
     elif case == 4:
         rows[1] += COMMANDS[0]
 
@@ -310,6 +314,121 @@ def login_trial(case):
 def login_measure(scenario):
     try:
         login_trial(scenario)
+    except ValueError:
+        return 0
+    return 1
+
+
+VM_LABELS = (b"VMA", b"VMB", b"VMC", b"VMD", b"VMSOURCE", b"WINDOW")
+
+
+def window_trial(case):
+    prompt = (b"\x1b[?2004h" if case == 3 else b"") + b"blasto@desktop:~$ "
+    rows = [line for label in VM_LABELS for line in (b"HV_" + label + b"_" + TOKEN, prompt)]
+    if 4 <= case <= 15:
+        rows.pop(case - 4)
+    elif case == 16:
+        rows[10] = b"HV_WINDOW_" + b"0" * 32
+    elif case == 17:
+        rows.insert(10, prompt)
+    elif case == 18:
+        rows.insert(10, rows[8])
+    elif case == 19:
+        rows[10] = rows[10][:-1]
+    elif case in (20, 21, 40, 41):
+        alert = {40: b"Kernel panic", 41: b"UEFI Interactive Shell"}.get(case, b"HV_FAILURE")
+        rows.insert(11 if case == 21 else 10, alert)
+    elif case == 22:
+        rows[2], rows[4] = rows[4], rows[2]
+    elif case == 23:
+        rows[6] = rows[4]
+    elif case == 24:
+        rows[8] = b"HV_VMSOURCE_" + b"0" * 32
+    elif case == 27:
+        rows[10] = b"printf 'HV_%s_%s' WINDOW " + TOKEN
+
+    class Channel(Serial):
+        def read(self, size):
+            return super().read(1 if case == 2 else size)
+
+    wire = Channel(38 if case == 25 else 28)
+    wire.inbox = io.BytesIO((b"\n" if case == 1 else b"\r\n").join(rows) + b"\r\n")
+    if case == 37:
+        wire.inbox = io.BytesIO(b"HV_WINDOW_" + TOKEN + b"\r\n" + prompt)
+        hv.Console(wire, TOKEN).check(b"WINDOW", desktop.GUI)
+        assert desktop.GUI in wire.sent and b"sha256sum" not in wire.sent
+        return
+    status = io.StringIO()
+    guest = inputs.InputConsole(wire, TOKEN, status)
+    try:
+        guest.check(b"WINDOW", desktop.GUI + (b" " if case == 26 else b""))
+    finally:
+        if 4 <= case <= 13 or case in (22, 23, 24, 25, 26):
+            assert b"python3" not in wire.sent
+        if case in (25, 26):
+            assert not wire.sent
+    lines = wire.sent.splitlines()
+    assert len(lines) == 6 and max(map(len, lines)) <= 512 and desktop.GUI not in wire.sent
+    assert b"sha256sum" in lines[4] and b"timeout 120 python3 -I -" in lines[5]
+    assert all(TOKEN in line for line in lines)
+    steps = ["login"]
+    for part in ("VMA", "VMB", "VMC", "VMD", "VMSOURCE"):
+        steps.extend((part, part + "-read", part + "-prompt"))
+    steps.extend(("WINDOW", "vm-read", "vm-prompt"))
+    if case == 28:
+        for label in steps:
+            data = ("BLASTO_INPUT_STEP " + label + "\nprivate\nBLASTO_INPUT_STEP unknown\n").encode()
+            assert inputs.failure_hint(data) == "Last virtual input step " + label
+    if case == 39:
+        assert status.getvalue().splitlines() == ["BLASTO_INPUT_STEP " + step for step in steps]
+    if case in (29, 30, 31, 32, 33, 38):
+        shell_trial(case, lines)
+
+
+def shell_trial(case, lines):
+    # Run the actual transfer commands. Stop on a failure reply, as the
+    # host would. Compare the final pipe with the reviewed source as bytes.
+    if case == 30:
+        left, right = lines[1].split(b"+=", 1)
+        lines[1] = left + b"+=" + right[1:]
+    if case == 31:
+        front, rest = lines[1].split(b"; then", 1)
+        other, trailer = lines[2].split(b"; then", 1)
+        lines[1], lines[2] = other + b"; then" + rest, front + b"; then" + trailer
+    if case in (32, 33):
+        lines[3] = lines[3].replace(b"; then", (b"QUJD" if case == 32 else b"!") + b"; then", 1)
+    assert all(line.endswith(b" FAILURE; fi") for line in lines)
+    source = b"\n".join(line.replace(b" FAILURE; fi", b" FAILURE; exit 1; fi") for line in lines)
+    actual = source.replace(b"timeout 120 python3 -I -", b"false" if case == 38 else b"cat")
+    assert actual != source
+    r = subprocess.run(["bash", "--norc"], input=actual, env={"PATH": "/usr/bin:/bin", "blasto_gtk": "old"},
+                       capture_output=True, timeout=10)
+    replies = [b"\nHV_" + label + b"_" + TOKEN + b"\n" for label in VM_LABELS]
+    if case == 38:
+        assert r.returncode == 1 and r.stdout == b"".join(replies[:-1]) + b"\nHV_FAILURE\n"
+        return
+    if r.returncode:
+        assert r.returncode == 1 and r.stdout == b"".join(replies[:4]) + b"\nHV_FAILURE\n"
+        raise ValueError("Digest refused the transmitted program")
+    assert r.stdout == b"".join(replies[:-1]) + desktop.WINDOW.encode("ascii") + replies[-1]
+
+
+def window_measure(scenario):
+    try:
+        if scenario == 42:
+            transfer(54, invalid=True)
+        elif 34 <= scenario <= 36:
+            calls = []
+            stub = SimpleNamespace(check=lambda label, data: calls.append(label))
+            source = b"x" * (0, 1152, 1153)[scenario - 34]
+            try:
+                inputs.transfer(stub, source, inputs.VM_PARTS, 384, b"VMSOURCE")
+            finally:
+                if scenario != 35:
+                    assert not calls
+            assert calls == list(VM_LABELS[:-1])
+        else:
+            window_trial(scenario)
     except ValueError:
         return 0
     return 1
