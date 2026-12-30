@@ -4,7 +4,7 @@
   "revision": 1,
   "purpose": "Check the diskless Hyper-V guest mouse click and keyboard events.",
   "inputs": {
-    "scenario": {"min":0,"max":39,"unit":"hyperv-input-case"}
+    "scenario": {"min":0,"max":40,"unit":"hyperv-input-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-input-result"},
   "examples": [
@@ -47,6 +47,7 @@
     {"id":"wrong-response","rule":"Require the same session token.","inputs":{"scenario":36},"expected":0},
     {"id":"click-error","rule":"Stop if the mouse command fails.","inputs":{"scenario":37},"expected":0},
     {"id":"keyboard-error","rule":"Stop if the keyboard command fails.","inputs":{"scenario":38},"expected":0},
-    {"id":"local","rule":"Check the fixed guest target, device selection and workflow files.","inputs":{"scenario":39},"expected":1}
+    {"id":"local","rule":"Check the fixed guest target, device selection and workflow files.","inputs":{"scenario":39},"expected":1},
+    {"id":"host-imports","rule":"Load the host worker in a fresh interpreter and process the full input sequence without Linux account modules or GTK.","inputs":{"scenario":40},"expected":1}
   ]
 }

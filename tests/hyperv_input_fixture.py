@@ -2,6 +2,7 @@
 import io
 from pathlib import Path
 import subprocess
+import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -117,8 +118,20 @@ def host():
                                                         "user32", "get-clipboard", "set-clipboard")), "Local device methods")
 
 
+def portable_worker():
+    # Start clean so the fixture's own imports cannot hide a guest-only dependency.
+    script = """import sys
+sys.path.insert(0, sys.argv[1])
+sys.modules.update(grp=None, pwd=None, gi=None)
+from hyperv_input_fixture import events
+events(18)
+"""
+    subprocess.run([sys.executable, "-IBS", "-c", script, str(Path(__file__).resolve().parent)],
+                   stdin=subprocess.DEVNULL, timeout=20, check=True)
+
+
 def measure(scenario):
-    if not 0 <= scenario <= 39:
+    if not 0 <= scenario <= 40:
         raise AssertionError("Unknown Hyper-V input case")
     try:
         if scenario < 10:
@@ -129,8 +142,10 @@ def measure(scenario):
                             (640, 2161, 320, 1080), (1024, 768, 613, 384), (1024, 768, 512, 283))[scenario - 10])
         elif scenario < 39:
             events(scenario)
-        else:
+        elif scenario == 39:
             host()
+        else:
+            portable_worker()
     except (ValueError, subprocess.CalledProcessError):
         return 0
     return 1

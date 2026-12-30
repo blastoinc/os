@@ -1,7 +1,6 @@
 """Exercise guest USB events and route two generated tones to the emulated audio card."""
 import array
 import base64
-import grp
 import hashlib
 import json
 import math
@@ -46,6 +45,8 @@ def verify_framebuffer(*, name, driver, outputs, device, groups, video, props, r
 
 
 def framebuffer():
+    import grp
+
     node = Path("/dev/fb0")
     fb = Path("/sys/class/graphics/fb0")
     props = subprocess.check_output(["udevadm", "info", "--query=property", "--name=/dev/fb0"],
