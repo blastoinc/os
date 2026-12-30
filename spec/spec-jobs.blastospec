@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "operation": "os.ci.spec-jobs.v1",
+  "revision": 1,
+  "purpose": "Allow one or two test processes while requiring every check on both CPU targets.",
+  "inputs": {
+    "scenario": {"min":0,"max":24,"unit":"spec-jobs-case"}
+  },
+  "output": {"min":0,"max":2,"unit":"spec-jobs-result"},
+  "examples": [
+    {"id":"default","rule":"Keep the existing sequential run when the variable is absent.","inputs":{"scenario":0},"expected":1},
+    {"id":"one","rule":"Allow one job to run both targets in sequence.","inputs":{"scenario":1},"expected":1},
+    {"id":"two","rule":"Allow two jobs with one complete suite per CPU.","inputs":{"scenario":2},"expected":2},
+    {"id":"empty","rule":"Reject an empty job setting.","inputs":{"scenario":3},"expected":0},
+    {"id":"zero","rule":"Never skip the entire suite.","inputs":{"scenario":4},"expected":0},
+    {"id":"negative","rule":"Reject negative values.","inputs":{"scenario":5},"expected":0},
+    {"id":"large","rule":"Do not start more than two jobs.","inputs":{"scenario":6},"expected":0},
+    {"id":"padded","rule":"Reject a leading zero.","inputs":{"scenario":7},"expected":0},
+    {"id":"space","rule":"Reject trailing whitespace.","inputs":{"scenario":8},"expected":0},
+    {"id":"automatic","rule":"Require an explicit choice.","inputs":{"scenario":9},"expected":0},
+    {"id":"name","rule":"Do not use a CPU name to select just one target.","inputs":{"scenario":10},"expected":0},
+    {"id":"both","rule":"Require both target reports and collect their output in CPU order.","inputs":{"scenario":11},"expected":2},
+    {"id":"other","rule":"Reject results attributed to another CPU.","inputs":{"scenario":12},"expected":0},
+    {"id":"partial","rule":"Reject a target that omits a check.","inputs":{"scenario":13},"expected":0},
+    {"id":"duplicate","rule":"Reject a repeated check in place of the next check.","inputs":{"scenario":14},"expected":0},
+    {"id":"order","rule":"Reject changes to the assigned operation order.","inputs":{"scenario":15},"expected":0},
+    {"id":"extra","rule":"Reject extra operations.","inputs":{"scenario":16},"expected":0},
+    {"id":"worker","rule":"Propagate a failed worker.","inputs":{"scenario":17},"expected":0},
+    {"id":"early","rule":"Treat a premature successful exit as failure.","inputs":{"scenario":18},"expected":0},
+    {"id":"no-output","rule":"Do not publish a successful first report when the second result is incomplete.","inputs":{"scenario":19},"expected":1},
+    {"id":"direct","rule":"Observe a native policy program in the x86-64 worker.","inputs":{"scenario":20},"expected":1},
+    {"id":"cross","rule":"Keep ARM emulation separate from the native launch observer.","inputs":{"scenario":21},"expected":1},
+    {"id":"checked","rule":"Require a successful return from every operation.","inputs":{"scenario":22},"expected":1},
+    {"id":"measure","rule":"Propagate a measurement error.","inputs":{"scenario":23},"expected":0},
+    {"id":"worker-exit","rule":"Reject worker termination before the first result.","inputs":{"scenario":24},"expected":0}
+  ]
+}

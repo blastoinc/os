@@ -173,6 +173,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Guest package sources](release-guest-sources.blastospec) | Rebuild guest packages and native tools from committed inputs | Exact program, package and source archive comparisons |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
+| [BlastoSpec processes](spec-jobs.blastospec) | Run all operations on both architectures | Job count and completeness checks |
 | [BlastoSpec coverage](blastospec-coverage.blastospec) | Block unlisted behavior, unresolved spec pointers and invalid enforcement settings | Checker report and exit status on temporary repositories |
 | [Release files](release-download.blastospec) | Choose the planned VM or Docker file | Full artifact name or a refusal from the Blasto selector |
 | [Resources](resources-budget.blastospec) | Evaluate a Core or Desktop sample | Final status line from the budget tool |
@@ -216,6 +217,14 @@ To inspect a decision or verify a single report after running the suite, use the
 blasto spec check spec/hardware-wifi.blastospec --plan
 blasto spec check spec/hardware-wifi.blastospec --results out/spec/hardware-wifi-arm64.json --target arm64
 ```
+
+### Running the two CPU targets in parallel
+
+`scripts/check` runs the targets in sequence by default. On a Linux build host with resources for two simultaneous test suites, use `BLASTO_SPEC_JOBS=2 scripts/check`. The build still runs once. The two processes use the same executables and write separate reports by CPU. Each has its own launch observer or emulation context. Expect higher peak memory and temporary storage use. Run just one copy of `scripts/check` per checkout.
+
+The parallel run prints the grouped measurements after both targets finish. A failed or partial run can leave individual JSON files behind. Only a successful exit from the complete command establishes a pass. Use `BLASTO_SPEC_JOBS=1` for the usual output after each operation. Other values stop the spec runner.
+
+[os.ci.spec-jobs.v1](spec-jobs.blastospec) tests the job setting, target reports and native launch observation. Cases 0–10 return the selected job count, or 0 on refusal. Case 11 counts complete target reports. The remaining cases return 1 for the stated safeguard or success and 0 for a refused run.
 
 ## Changing a rule
 
