@@ -16,7 +16,7 @@ KEY = rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
 UUID = rb"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"
 FAIL = b" || printf '\\nHV_%s\\n' FAILURE"
 DISK = (b'rows=$(lsblk -bdnr -o NAME,TYPE,SIZE) && '
-        b'test "$(awk \'$2=="disk" { print $1, $3 }\' <<<"$rows")" = "sda 4294967296" && '
+        b'test "$(awk \'$2=="disk" { print $1, $3 }\' <<<"$rows")" = "sda %d" && '
         b'test "$(cat /sys/block/sda/queue/logical_block_size)" = 512 && '
         b'test "$(cat /sys/block/sda/removable /sys/block/sda/ro | xargs)" = "0 0"')
 SCSI = (b'read -r vendor </sys/block/sda/device/vendor && test "$vendor" = Msft && '
@@ -49,12 +49,14 @@ PERSIST = {
 # Only these labels may cross the failure reporting channel. Never copy guest
 # data or a process error message to the Actions log.
 CHECKS = frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
-                    "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC"))
+                    "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
+                    "SESSION", "RECHECK", "DESKTOP"))
 STEPS = CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
+    "installer",
     "rolled-back", "ack", "guest",
 ))
 SIGNALS = {("BLASTO_STEP " + boot + " " + step).encode("ascii"): boot + " " + step
@@ -215,7 +217,7 @@ def owner(session, password, phase):
     session.check(b"STATE", PERSIST[phase])
 
 
-def trial(session, phase, password, key):
+def trial(session, phase, password, key, desktop=False):
     require(phase in SEQUENCE and (key is None if phase == "install" else re.fullmatch(KEY, key or b"")),
             "Missing checkpoint or unexpected phase.")
     if phase in PERSIST:
@@ -227,15 +229,22 @@ def trial(session, phase, password, key):
     session.phase = "ready"
     session.ready()
     session.check(b"PLATFORM", PLATFORM)
-    session.check(b"DISK", DISK)
+    if desktop:
+        import hyperv_desktop as gui
+        import hyperv_setup as setup
+    session.check(b"DISK", DISK % (setup.SIZE if desktop else 4 * 1024**3))
     session.check(b"DRIVER", SCSI)
     if phase in PERSIST:
         owner(session, password, phase)
+        if desktop:
+            session.check(b"DESKTOP", setup.INSTALLED)
     else:
         optical(session)
-        session.check(b"LIVE", LIVE)
+        session.check(b"LIVE", gui.LIVE if desktop else LIVE)
+        if desktop:
+            session.check(b"SESSION", gui.SESSION)
         if phase == "install":
-            key = install(session, password)
+            key = setup.install(session, password, UNTOUCHED, KEY) if desktop else install(session, password)
         else:
             recover(session, key)
     if phase in PERSIST:
@@ -243,7 +252,7 @@ def trial(session, phase, password, key):
     return key
 
 
-def drive(name, requests, results, *, status=None):
+def drive(name, requests, results, desktop=False, *, status=None):
     password = secrets.token_hex(24).encode()
     checkpoint = None
     for phase in SEQUENCE:
@@ -253,7 +262,7 @@ def drive(name, requests, results, *, status=None):
             port = SerialPort(stream, phase, status)
             session = InstallConsole(port, secrets.token_hex(16).encode())
             try:
-                checkpoint = trial(session, phase, password, checkpoint)
+                checkpoint = trial(session, phase, password, checkpoint, desktop)
             except (OSError, ValueError):
                 raise ValueError("The guest did not complete the installation check.") from None
         notify(status, phase, "ack")
@@ -263,11 +272,11 @@ def drive(name, requests, results, *, status=None):
 if __name__ == "__main__":
     try:
         ctx = selection(os.environ)
-        require(os.name == "nt" and ctx["trial"] == "core-install" and
+        require(os.name == "nt" and ctx["trial"] in ("core-install", "desktop-install") and
                 re.fullmatch("blasto-local-[a-z0-9_]{8}", os.environ.get("BLASTO_LOCAL_FOLDER", "")) and
                 len(sys.argv) == 2 and NAME.fullmatch(sys.argv[1]),
-                "Use the manual Core installation job.")
-        drive(sys.argv[1], sys.stdin, sys.stdout, status=sys.stderr)
+                "Use the manual Linux installation job.")
+        drive(sys.argv[1], sys.stdin, sys.stdout, ctx["trial"] == "desktop-install", status=sys.stderr)
     except (OSError, ValueError) as exc:
-        sys.exit("Core installation check failed. " +
+        sys.exit("Linux installation check failed. " +
                  (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

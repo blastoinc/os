@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-desktop.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Check the diskless Hyper-V Desktop trial, ISO selection, LXQt and VM Check dialogue.",
   "inputs": {
     "scenario": {"min":0,"max":40,"unit":"hyperv-desktop-case"}
@@ -48,6 +48,6 @@
     {"id":"other-run","rule":"Reject a completion from a different guest.","inputs":{"scenario":37},"expected":0},
     {"id":"order","rule":"Check the report before the GUI.","inputs":{"scenario":38},"expected":0},
     {"id":"echo","rule":"Do not count a command echo as a response.","inputs":{"scenario":39},"expected":0},
-    {"id":"host","rule":"Share the diskless workflow, memory, guest setup and cleanup checks with virtual input.","inputs":{"scenario":40},"expected":1}
+    {"id":"host","rule":"Keep both diskless paths separate from both installation trials.","inputs":{"scenario":40},"expected":1}
   ]
 }

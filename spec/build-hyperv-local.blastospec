@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 8,
+  "revision": 9,
   "purpose": "Check a temporary Debian build environment on one hosted Windows runner without exchanging images.",
   "inputs": {
-    "scenario": {"min":0,"max":62,"unit":"local-build-case"}
+    "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-build-result"},
   "examples": [
@@ -70,6 +70,7 @@
     {"id":"install-checked","rule":"Copy the new Core ISO before an installation request.","inputs":{"scenario":59},"expected":1},
     {"id":"install-missing","rule":"Reject an installation without the local guest.","inputs":{"scenario":60},"expected":0},
     {"id":"desktop-live","rule":"Inspect Desktop and copy it within the same job before cleanup.","inputs":{"scenario":61},"expected":1},
-    {"id":"desktop-input","rule":"Use the same checked Desktop image for the virtual input job.","inputs":{"scenario":62},"expected":1}
+    {"id":"desktop-input","rule":"Use the same checked Desktop image for the virtual input job.","inputs":{"scenario":62},"expected":1},
+    {"id":"desktop-install","rule":"Keep the graphical installation on the same Windows runner.","inputs":{"scenario":63},"expected":1}
   ]
 }

@@ -156,22 +156,23 @@ def exchange(case):
 def isolated():
     path = Path(__file__).with_name("hyperv_install.py")
     proc = subprocess.run([sys.executable, "-IB", path], capture_output=True, timeout=15)
-    ex.require(proc.returncode == 1 and not proc.stdout and proc.stderr.startswith(b"Core installation check failed."),
+    ex.require(proc.returncode == 1 and not proc.stdout and proc.stderr.startswith(b"Linux installation check failed."),
                "Run the isolated entry point")
     host = (path.parent / "windows/hyperv-install.ps1").read_text() + (path.parent / "windows/hyperv-live.ps1").read_text()
     pos = 0
     for expected in ("RedirectStandardInput = $true", "RedirectStandardOutput = $true",
-                     "hyperv_install.py", "ReadLineAsync()", "verified $Phase", "function Test-CoreInstall",
+                     "hyperv_install.py", "ReadLineAsync()", "verified $Phase", "function Test-LinuxInstall",
                      "Get-VMHardDiskDrive -VM $Guest", "Test-Path -LiteralPath $path",
-                     "New-VHD -Path $path -Dynamic -SizeBytes 4GB -LogicalSectorSizeBytes 512",
+                     "$choice -ceq 'desktop-install') { 24GB } else { 4GB }",
+                     "New-VHD -Path $path -Dynamic -SizeBytes $size -LogicalSectorSizeBytes 512",
                      "Add-VMHardDiskDrive -VM $Guest -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0",
                      "Set-VMComPort", "Start-SessionWorker $Guest.Name", "'" + "', '".join(PHASES) + "'",
                      "Get-VM -Id $Guest.Id", "Get-VMNetworkAdapter -VM $vm", "Get-VMHardDiskDrive -VM $vm",
                      "$drives.Count -ne 1", "$drives[0].Path -ne $path", "Add-VMDvdDrive -VM $vm",
                      "Start-VM -VM $vm", "Confirm-Session $worker $phase", "Stop-VM -VM $vm -Confirm:$false",
                      "Remove-VMDvdDrive", "Test-VHD -Path $path", "$worker.Dispose()", "New-VM -Name $name",
-                     "Test-CoreInstall $created $Root $Image", "Remove-VM -VM $target",
-                     "$choice -ceq 'core-install') { 2 } else { 1 }", "foreach ($pass in 1..$count)",
+                     "Test-LinuxInstall $created $Root $Image", "Remove-VM -VM $target",
+                     "$choice -cin @('core-install', 'desktop-install')) { 2 } else { 1 }", "foreach ($pass in 1..$count)",
                      "New-Item -ItemType Directory -Path $folder", "Remove-Item -LiteralPath $folder"):
         pos = host.index(expected, pos) + len(expected)
     ex.require(not any(s in host.lower() for s in ("mount-", "-disknumber", "get-disk", "add-vmnetworkadapter",
