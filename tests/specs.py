@@ -113,6 +113,7 @@ import hyperv_serial_fixture
 import hyperv_progress_fixture
 import hyperv_flush_fixture
 import hyperv_prompt_fixture
+import hyperv_input_copy_fixture
 import hyperv_input_fixture
 import hyperv_desktop_fixture
 import hyperv_install_fixture
@@ -653,6 +654,9 @@ RUNNERS = {
     "live-hyperv-input-login": ("os.live.hyperv-input-login.v1", {
         "scenario": span("hyperv-input-login-case", 37),
     }, span("hyperv-input-login-result", 1), lambda run, v: run("hyperv-input-login", v["scenario"])),
+    "live-hyperv-input-copy": ("os.live.hyperv-input-copy.v1", {
+        "scenario": span("hyperv-input-copy-case", 35),
+    }, span("hyperv-input-copy-result", 1), lambda run, v: run("hyperv-input-copy", v["scenario"])),
     "live-hyperv-input-window": ("os.live.hyperv-input-window.v1", {
         "scenario": span("hyperv-input-window-case", 42),
     }, span("hyperv-input-window-result", 1), lambda run, v: run("hyperv-input-window", v["scenario"])),
@@ -1204,6 +1208,8 @@ def measure(path, target, *, launches=None):
             return hyperv_prompt_fixture.measure(*args)
         if tool == "hyperv-input-login":
             return hyperv_input_fixture.login_measure(*args)
+        if tool == "hyperv-input-copy":
+            return hyperv_input_copy_fixture.measure(*args)
         if tool == "hyperv-input-window":
             return hyperv_input_fixture.window_measure(*args)
         if tool == "hyperv-input":

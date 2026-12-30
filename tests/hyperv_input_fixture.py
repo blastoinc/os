@@ -1,5 +1,7 @@
 """Measure the input probe with simulated short reads and synthetic user events."""
+import base64
 import io
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -47,6 +49,25 @@ def command(case):
                start.call_args.kwargs["timeout"] == 540, "Fixed input worker")
 
 
+def copies(label, data, prompt):
+    rows = []
+    for i in range(0, len(data), 128):
+        reply = b"HV_%s%d0_%s:" % (label, i // 128, TOKEN) + data[i:i + 128]
+        rows.extend((reply, prompt))
+    return rows
+
+
+def with_copies(rows, labels, source, size, prompt):
+    result = []
+    data = base64.b64encode(source)
+    for offset in range(0, len(data), size):
+        label = labels[offset // size]
+        result.extend(copies(label, data[offset:offset + size], prompt))
+        result.extend(rows[:2])
+        rows = rows[2:]
+    return result + rows
+
+
 def events(case):
     wire = Serial(28)
     rows = [b"BLASTO_POINTER 1024 768 512 384", b"BLASTO_USB_CLICK",
@@ -79,7 +100,9 @@ def events(case):
         chunks[-1] = b"HV_SOURCE_" + b"0" * 32
     if case == 50:
         chunks[3] = b"HV_FAILURE"
-    prefix = b"".join(line + b"\r\n" + prompt + b"\r\n" for line in chunks)
+    chunks = [item for line in chunks for item in (line, prompt)]
+    blocks = with_copies(chunks, inputs.BLOCKS, inputs.program(), 640, prompt)
+    prefix = b"\r\n".join(blocks) + b"\r\n"
     wire.inbox = io.BytesIO(prefix + b"\r\n".join([*rows[:-1], prompt, rows[-1], prompt]))
     status = io.StringIO()
     guest = inputs.InputConsole(wire, TOKEN, status)
@@ -108,7 +131,8 @@ def events(case):
     assert b"python3 -Iu -" in wire.sent and b"sha256sum" in wire.sent and b"lsblk" in wire.sent
     assert TOKEN in wire.sent and all(len(line) <= 2048 for line in wire.sent.splitlines())
     assert status.getvalue().splitlines() == ["BLASTO_INPUT_STEP " + step for step in
-        ("login", "PARTA", "PARTB", "PARTC", "PARTD", "PARTE", "SOURCE", "window", "pointer",
+        ("login", "PARTA-copy", "PARTA", "PARTB-copy", "PARTB", "PARTC-copy", "PARTC",
+         "PARTD-copy", "PARTD", "PARTE-copy", "PARTE", "SOURCE", "window", "pointer",
          "click", "typing", "key1", "key2", "key3", "key4", "key5", "key6", "return", "prompt", "INPUT", "done")]
 
 
@@ -352,6 +376,7 @@ def window_trial(case):
             return super().read(1 if case == 2 else size)
 
     wire = Channel(38 if case == 25 else 28)
+    rows = with_copies(rows, VM_LABELS, desktop.WINDOW.encode("ascii"), 384, prompt)
     wire.inbox = io.BytesIO((b"\n" if case == 1 else b"\r\n").join(rows) + b"\r\n")
     if case == 37:
         wire.inbox = io.BytesIO(b"HV_WINDOW_" + TOKEN + b"\r\n" + prompt)
@@ -368,11 +393,13 @@ def window_trial(case):
         if case in (25, 26):
             assert not wire.sent
     lines = wire.sent.splitlines()
-    assert len(lines) == 6 and max(map(len, lines)) <= 512 and desktop.GUI not in wire.sent
-    assert b"sha256sum" in lines[4] and b"timeout 120 python3 -I -" in lines[5]
+    assert len(lines) == 17 and max(map(len, lines)) <= 320 and desktop.GUI not in wire.sent
+    assert b"sha256sum" in lines[-2] and b"timeout 120 python3 -I -" in lines[-1]
     assert all(TOKEN in line for line in lines)
     steps = ["login"]
     for part in ("VMA", "VMB", "VMC", "VMD", "VMSOURCE"):
+        if part != "VMSOURCE":
+            steps.append(part + "-copy")
         steps.extend((part, part + "-read", part + "-prompt"))
     steps.extend(("WINDOW", "vm-read", "vm-prompt"))
     if case == 28:
@@ -386,31 +413,41 @@ def window_trial(case):
 
 
 def shell_trial(case, lines):
-    # Run the actual transfer commands. Stop on a failure reply, as the
-    # host would. Compare the final pipe with the reviewed source as bytes.
+    # Run the actual writes, appends and digest check under Bash. Damage
+    # individual slots even after an apparent success to exercise the final
+    # integrity check independently from the wire reader.
+    writes = [i for i, line in enumerate(lines) if line.startswith(b"blasto_p")]
     if case == 30:
-        left, right = lines[1].split(b"+=", 1)
-        lines[1] = left + b"+=" + right[1:]
+        left, right = lines[writes[0]].split(b"=", 1)
+        lines[writes[0]] = left + b"=" + right[1:]
     if case == 31:
-        front, rest = lines[1].split(b"; then", 1)
-        other, trailer = lines[2].split(b"; then", 1)
-        lines[1], lines[2] = other + b"; then" + rest, front + b"; then" + trailer
+        a, b = writes[1], writes[2]
+        first, rest = lines[a].split(b"; printf", 1)
+        other, trailer = lines[b].split(b"; printf", 1)
+        lines[a] = first.split(b"=", 1)[0] + b"=" + other.split(b"=", 1)[1] + b"; printf" + rest
+        lines[b] = other.split(b"=", 1)[0] + b"=" + first.split(b"=", 1)[1] + b"; printf" + trailer
     if case in (32, 33):
-        lines[3] = lines[3].replace(b"; then", (b"QUJD" if case == 32 else b"!") + b"; then", 1)
-    assert all(line.endswith(b" FAILURE; fi") for line in lines)
+        last = writes[-1]
+        lines[last] = lines[last].replace(b"; printf", (b"QUJD" if case == 32 else b"!") + b"; printf", 1)
+    assert all(line.endswith(b" FAILURE; fi") for i, line in enumerate(lines) if i not in writes)
     source = b"\n".join(line.replace(b" FAILURE; fi", b" FAILURE; exit 1; fi") for line in lines)
     actual = source.replace(b"timeout 120 python3 -I -", b"false" if case == 38 else b"cat")
     assert actual != source
     r = subprocess.run(["bash", "--norc"], input=actual, env={"PATH": "/usr/bin:/bin", "blasto_gtk": "old"},
                        capture_output=True, timeout=10)
     replies = [b"\nHV_" + label + b"_" + TOKEN + b"\n" for label in VM_LABELS]
+    echoes = re.findall(rb"\nHV_VM[A-D][0-2]0_[a-f0-9]{32}:[^\n]*\n", r.stdout)
+    assert len(echoes) == len(writes)
+    output = r.stdout
+    for echoed in echoes:
+        output = output.replace(echoed, b"", 1)
     if case == 38:
-        assert r.returncode == 1 and r.stdout == b"".join(replies[:-1]) + b"\nHV_FAILURE\n"
+        assert r.returncode == 1 and output == b"".join(replies[:-1]) + b"\nHV_FAILURE\n"
         return
     if r.returncode:
-        assert r.returncode == 1 and r.stdout == b"".join(replies[:4]) + b"\nHV_FAILURE\n"
+        assert r.returncode == 1 and output == b"".join(replies[:4]) + b"\nHV_FAILURE\n"
         raise ValueError("Digest refused the transmitted program")
-    assert r.stdout == b"".join(replies[:-1]) + desktop.WINDOW.encode("ascii") + replies[-1]
+    assert output == b"".join(replies[:-1]) + desktop.WINDOW.encode("ascii") + replies[-1]
 
 
 def window_measure(scenario):

@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-input-window.v1",
-  "revision": 1,
-  "purpose": "Verify the VM Check program and each console reply before testing Hyper-V input.",
+  "revision": 2,
+  "purpose": "Read back the VM Check source, verify its digest and confirm each console reply before testing Hyper-V input.",
   "inputs": {
     "scenario": {"min":0,"max":42,"unit":"hyperv-input-window-case"}
   },
@@ -38,7 +38,7 @@
     {"id":"echo","rule":"An echoed command cannot verify the window.","inputs":{"scenario":27},"expected":0},
     {"id":"hint","rule":"Report only a recognized last stage.","inputs":{"scenario":28},"expected":1},
     {"id":"shell","rule":"Recover the exact VM Check program in Bash.","inputs":{"scenario":29},"expected":1},
-    {"id":"drop","rule":"Reject a missing byte.","inputs":{"scenario":30},"expected":0},
+    {"id":"drop","rule":"Reject a missing byte at the final digest check.","inputs":{"scenario":30},"expected":0},
     {"id":"swap","rule":"Reject out-of-order transfers.","inputs":{"scenario":31},"expected":0},
     {"id":"append","rule":"Reject appended bytes.","inputs":{"scenario":32},"expected":0},
     {"id":"bad-padding","rule":"Refuse malformed Base64 even if the decoded prefix matches.","inputs":{"scenario":33},"expected":0},
