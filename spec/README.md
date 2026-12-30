@@ -143,6 +143,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V Core disk flush](live-hyperv-flush.blastospec) | Confirm disk writes before the first shutdown | Installer reports, reply boundaries and prompts |
 | [Hyper-V live prompts](live-hyperv-prompt.blastospec) | First and subsequent shell prompts on the serial port | Core and Desktop replies, pacing and wrong accounts |
 | [Private Hyper-V link](live-hyperv-link.blastospec) | Test two diskless Core guests | Private switch, driver, guest addresses and data in both directions |
+| [Hyper-V Desktop disk](live-hyperv-setup-disk.blastospec) | Check the new disk twice | Partition layout, serial integrity, write and discard counters |
 | [Hyper-V Desktop login](live-hyperv-setup-login.blastospec) | Start a Desktop setup shell | Terminal settings, challenge response and readiness before the first probe |
 | [Hyper-V graphical setup](live-hyperv-setup.blastospec) | Test two new Desktop guests | GTK cancellation, installation, owner sign-in and recovery |
 | [Hyper-V input](live-hyperv-input.blastospec) | Check the virtual mouse and keyboard | VM identity, pointer bounds and guest events |
@@ -395,6 +396,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-input-window.v1](live-hyperv-input-window.blastospec) checks the VM Check program, digest and command replies before the [diskless Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Exercise the transfer in Bash and interrupt individual replies. Run the separate Windows check on the reviewed build.
 
 [os.live.hyperv-link.v1](live-hyperv-link.blastospec) checks the [private two-guest test](../docs/VM-TRIALS.md#check-ethernet-between-two-private-hyper-v-guests). Its [fixture](../tests/hyperv_link_fixture.py) measures concurrent console reads, selection, address bounds, stage order, simulated guest responses and shutdown checks without connecting to a network. A result of 1 accepts the input and 0 rejects it. Revision 2 checks the order of VM removal, adapter checks, switch identification and final verification in case 53. Case 43 accepts the intermediate cleanup messages. The [PowerShell fixture](../tests/windows/hyperv-switch-test.ps1) tests the removal function with simulated Hyper-V commands. Run the manual job to test actual virtual Ethernet.
+
+[os.live.hyperv-setup-disk.v1](live-hyperv-setup-disk.blastospec) checks the [Desktop serial worker](../tests/hyperv_setup.py). Cases 0–29 run before the first window. Cases 30–59 repeat the checks after cancellation. Each group covers an idle device, write and discard activity, malformed or damaged counters and out-of-order replies. Output 1 accepts the reading and 0 stops setup. The fixture never opens a disk.
 
 [os.live.hyperv-setup-login.v1](live-hyperv-setup-login.blastospec) checks the [first Desktop commands](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). The [fixture](../tests/hyperv_setup_login_fixture.py) sends commands through the real controller to a simulated serial port. It checks pacing, prompt order and failure handling. A 1 accepts the conversation and a 0 refuses it.
 

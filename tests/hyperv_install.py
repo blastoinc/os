@@ -49,12 +49,14 @@ PERSIST = {
 # Only these labels may cross the failure reporting channel. Never copy guest
 # data or a process error message to the Actions log.
 GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
-CHECKS = GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
+DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
+CHECKS = DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
-STEPS = QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
+STEPS = DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
@@ -96,7 +98,7 @@ class SerialPort(PacedPort):
 
     def write(self, data):
         written = super().write(data)
-        if self.last in GUI_UPLOAD or self.last in QUIET_STEPS:
+        if self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO:
             # Allow the guest UART the same extra time as the input window test.
             time.sleep(0.020)
         return written
@@ -263,7 +265,7 @@ def trial(session, phase, password, key, desktop=False):
         if desktop:
             session.check(b"SESSION", gui.SESSION)
         if phase == "install":
-            key = setup.install(session, password, UNTOUCHED, KEY) if desktop else install(session, password)
+            key = setup.install(session, password, KEY) if desktop else install(session, password)
         else:
             recover(session, key)
     if phase in PERSIST:
