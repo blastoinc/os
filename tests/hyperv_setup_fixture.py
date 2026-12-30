@@ -1,8 +1,13 @@
 """Check the five Desktop phases with short reads, host assertions and no disk I/O."""
 from contextlib import nullcontext
+import hashlib
+import inspect
 import io
+import random
+import subprocess
+from tempfile import TemporaryDirectory
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import hyperv_exchange as ex
 from hyperv_local_fixture import workflow
@@ -29,7 +34,8 @@ def transcript(phase, case):
         lines.insert(lines.index(checked(b"SYNC")), checked(b"DESKTOP"))
     if phase == "install":
         prompt = b"HV_GUI_TARGET " + ANSWER
-        lines[lines.index(checked(b"BLANK")) + 1:] = [
+        start = lines.index(checked(b"BLANK")) + 1
+        lines[start:] = [
             b"HV_GUI_OWNER", prompt, b"HV_GUI_CANCELLED", checked(b"NOCHANGE"), checked(b"RECHECK"),
             b"HV_GUI_OWNER", prompt, b"HV_GUI_INSTALLED " + POINT, checked(b"SYNC")]
         if 1 <= case <= 17:
@@ -47,12 +53,30 @@ def transcript(phase, case):
             lines[-7] = b"prefix HV_GUI_CANCELLED"
         if case == 22:
             lines[-3] = prompt + b" HOME"
+        upload = [checked(label) for label, _ in gui.blocks(gui.program())]
+        first = upload + [checked(b"GUICOPY"), checked(b"GUIHASH")]
+        second = checked(b"GUIRECHECK")
+        if 51 <= case <= 55:
+            index = (0, len(upload)//2, len(upload)-1, -2, -1)[case - 51]
+            first[index] = b"HV_FAILURE"
+        if case == 56:
+            second = b"HV_FAILURE"
+        if case == 57:
+            first[-1] = checked(b"GUIHASH").replace(TOKEN, b"1" * len(TOKEN))
+        if case == 58:
+            second = checked(b"GUIHASH")
+        if case == 59:
+            first[-1] = checked(b"GUIHASH")[:-1]
+        lines.insert(start + 5, second)
+        lines[start:start] = first
     if phase in ("installed", "unchanged", "restored") and case == PHASES.index(phase) + 22:
         lines.remove(checked(b"DESKTOP"))
     if case == 25 and phase == "recover":
         lines.remove(checked(b"SESSION"))
     if case == 27 and phase == "recover":
         lines.remove(checked(b"LIVE"))
+    pos = lines.index(checked(b"SILENT"))
+    lines[pos:pos] = [b"HV_MUTED", PROMPT, b"HV_PLAIN", PROMPT]
     framed = []
     for line in lines:
         framed.append(line)
@@ -83,6 +107,10 @@ def lifecycle(case):
         finally:
             if case in (*range(1, 16), 18, 19, 21, 22):
                 assert len(guests) == 1 and ANSWER not in guests[0].sent.getvalue().splitlines()
+            if 51 <= case <= 59:
+                assert len(guests) == 1
+                sent = guests[0].sent.getvalue().splitlines()
+                assert sent.count(PASS) == int(case in (56, 58)) and ANSWER not in sent
             if case in (25, 27):
                 assert len(guests) == 4 and b"RESTORE " not in guests[-1].sent.getvalue()
     ex.require(results.getvalue() == "".join("verified " + p + "\n" for p in PHASES), "Incomplete sequence")
@@ -93,7 +121,7 @@ def lifecycle(case):
     assert [v.count(PASS) for v in commands] == [2, 2, 2, 0, 2]
     assert commands[0].count(b"cancel") == commands[0].count(ANSWER) == 1
     assert commands[0].index(b"cancel") < commands[0].index(ANSWER)
-    start = b"python3 -I - <<'HVGUI'"
+    start = b'python3 -I - <<<"$blasto_setup"'
     second = start + b" && sync && printf '\\nHV_%s_%s\\n' SYNC " + TOKEN + setup.FAIL
     assert commands[0].count(start + setup.FAIL) == commands[0].count(second) == 1
     assert commands[0].index(b"cancel") < commands[0].index(second)
@@ -103,7 +131,9 @@ def lifecycle(case):
             assert b"xrandr --current" in text and b"lxqt-panel" in text
         else:
             assert b"firefox-esr" in text and b"blasto-apps" in text
-    assert records[0].count(b"/usr/bin/blasto-installer") >= 2
+    assert b"/usr/bin/blasto-installer" in records[0] and b"/usr/bin/blasto-installer" in gui.program()
+    assert records[0].count(b"blasto_zip=") == 1
+    assert records[0].count(b"sha256sum <<<") == 2
     assert b"blasto-install --restore" in records[3]
     assert b"test ! -e /var/tmp/hv-test" in records[4]
 
@@ -145,12 +175,92 @@ def selection(case):
             pos = script.index(marker, pos) + len(marker)
 
 
+def program_trial(case):
+    # Use Bash's real command substitution and here-string behavior. The
+    # receiver only prints bytes. Do not run the received installer program.
+    received = []
+
+    class Capture:
+        def check(self, label, command):
+            received.append((label, command))
+
+    gui.verify_program(Capture(), False)
+    gui.verify_program(Capture(), True)
+    blocks = received[:-3]
+    assert [key for key, _ in received[-3:]] == [b"GUICOPY", b"GUIHASH", b"GUIRECHECK"]
+    assert all(key.decode() in setup.GUI_UPLOAD for key, _ in received)
+    assert 3 <= len(blocks) <= 8
+    source = inspect.getsource(gui.guest_setup).encode("ascii") + b"guest_setup()\n"
+    digest = hashlib.sha256(source).hexdigest().encode()
+    assert all(digest in command for _, command in received[-2:])
+    if case == 50:
+        list(gui.blocks(random.Random(0).randbytes(4096)))
+        return
+    commands = [cmd for _, cmd in received]
+    if case == 42:
+        commands[1] = commands[1][:-1]
+    elif case == 43:
+        other = source.replace(b"Runs in the live system.", b"Run in the live system.")
+        assert source != other
+        commands[:-3] = [value for _, value in gui.blocks(other)]
+    elif case == 44:
+        commands[-4] = commands[-4][:-12]
+    elif case == 45:
+        commands[1], commands[2] = commands[2], commands[1]
+    elif case == 46:
+        commands.insert(2, commands[1])
+    elif case in (47, 48):
+        pos = case - 49
+        commands[pos] = commands[pos].replace(digest, b"0" * 64)
+    elif case == 49:
+        commands.insert(-1, b"blasto_setup=changed")
+    elif case == 60:
+        commands = commands[-1:]
+    commands = [b"if " + cmd + b"; then :; else exit 1; fi" for cmd in commands]
+    commands.append(b'cat <<<"$blasto_setup"')
+    with TemporaryDirectory() as tmp:
+        p = subprocess.run(["/bin/bash", "-eu", "-c", b"\n".join(commands)],
+                           env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, cwd=tmp,
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    if p.returncode:
+        assert not p.stdout
+        raise ValueError("No usable program")
+    assert p.stdout == source and not p.stderr
+
+
+def copy_policy(case):
+    wire, progress = Wire("install", 0), io.StringIO()
+    port = setup.SerialPort(wire, "install", progress)
+    if case == 61:
+        with patch.object(setup.time, "sleep") as sleep:
+            for label in sorted(setup.GUI_UPLOAD) + ["LIVE", "installer", "password", "SYNC"]:
+                port.enter(label)
+                sleep.reset_mock()
+                assert port.write(b"abc") == 1
+                expected = [call(0.010)] + ([call(0.020)] if label in setup.GUI_UPLOAD else [])
+                assert sleep.call_args_list == expected
+    elif case == 62:
+        for label in sorted(setup.GUI_UPLOAD):
+            for suffix in ("", "-reply", "-prompt"):
+                port.enter(label + suffix)
+                assert setup.failure_hint(progress.getvalue().encode()) == "Last installation step install " + label + suffix
+    else:
+        port.enter("GUIHASH-reply")
+        secret = PASS + b" malformed"
+        assert setup.failure_hint(progress.getvalue().encode() + b"BLASTO_STEP install " + secret) == \
+            "Last installation step install GUIHASH-reply"
+
+
 def measure(scenario):
-    if not 0 <= scenario <= 40:
+    if not 0 <= scenario <= 63:
         raise AssertionError("Unknown graphical installation case")
     try:
-        if scenario < 28:
+        if scenario < 28 or 51 <= scenario <= 59:
             lifecycle(scenario)
+        elif 41 <= scenario <= 50 or scenario == 60:
+            program_trial(scenario)
+        elif scenario >= 61:
+            copy_policy(scenario)
         else:
             selection(scenario)
     except ValueError:

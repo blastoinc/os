@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-setup.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check two graphical Desktop setups, terminal owner logins and Btrfs restores on new Hyper-V disks.",
   "inputs": {
-    "scenario": {"min":0,"max":40,"unit":"hyperv-setup-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-setup-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-setup-result"},
   "examples": [
@@ -48,6 +48,29 @@
     {"id":"alphabet","rule":"Reject a nonhex test password.","inputs":{"scenario":37},"expected":0},
     {"id":"workflow","rule":"Keep installation separate with two new 24 GiB disks.","inputs":{"scenario":38},"expected":1},
     {"id":"diskless","rule":"Do not treat an installation as a diskless boot.","inputs":{"scenario":39},"expected":0},
-    {"id":"recipient","rule":"Keep graphical setup out of the transfer job.","inputs":{"scenario":40},"expected":0}
+    {"id":"recipient","rule":"Keep graphical setup out of the transfer job.","inputs":{"scenario":40},"expected":0},
+    {"id":"checked-copy","rule":"Recover exactly the test program in an unprivileged Bash shell.","inputs":{"scenario":41},"expected":1},
+    {"id":"drop","rule":"Reject a lost character before opening the installer.","inputs":{"scenario":42},"expected":0},
+    {"id":"different","rule":"Reject a valid compressed transfer of different program text.","inputs":{"scenario":43},"expected":0},
+    {"id":"damaged","rule":"Reject an incomplete compressed stream.","inputs":{"scenario":44},"expected":0},
+    {"id":"reordered","rule":"Reject blocks in the wrong order.","inputs":{"scenario":45},"expected":0},
+    {"id":"duplicate","rule":"Reject a duplicate block.","inputs":{"scenario":46},"expected":0},
+    {"id":"bad-digest","rule":"Reject the wrong digest before the first window.","inputs":{"scenario":47},"expected":0},
+    {"id":"second-digest","rule":"Recheck the source after cancellation.","inputs":{"scenario":48},"expected":0},
+    {"id":"readonly","rule":"Do not let the shell replace the staged program.","inputs":{"scenario":49},"expected":0},
+    {"id":"size","rule":"Refuse a source exceeding the fixed block budget.","inputs":{"scenario":50},"expected":0},
+    {"id":"first-label","rule":"Stop before the password if the first block acknowledgement is missing.","inputs":{"scenario":51},"expected":0},
+    {"id":"middle-label","rule":"Stop if a middle block is refused.","inputs":{"scenario":52},"expected":0},
+    {"id":"last-label","rule":"Stop if the final block is refused.","inputs":{"scenario":53},"expected":0},
+    {"id":"decompress","rule":"Stop if the guest cannot prepare the program.","inputs":{"scenario":54},"expected":0},
+    {"id":"first-reply","rule":"Require the first program digest before releasing a credential.","inputs":{"scenario":55},"expected":0},
+    {"id":"second-reply","rule":"Do not issue a second credential or confirm after a failed digest recheck.","inputs":{"scenario":56},"expected":0},
+    {"id":"stale-first","rule":"A stale digest response cannot open the first window.","inputs":{"scenario":57},"expected":0},
+    {"id":"stale-second","rule":"The first response cannot stand in for the recheck.","inputs":{"scenario":58},"expected":0},
+    {"id":"truncated","rule":"Reject an incomplete receipt before the password.","inputs":{"scenario":59},"expected":0},
+    {"id":"no-copy","rule":"Refuse an attempt to launch a second window without staging the first.","inputs":{"scenario":60},"expected":0},
+    {"id":"timing","rule":"Pace each upload byte and keep ordinary command timing unchanged.","inputs":{"scenario":61},"expected":1},
+    {"id":"progress","rule":"Only fixed transfer labels may cross the status channel.","inputs":{"scenario":62},"expected":1},
+    {"id":"hidden","rule":"Keep the content of a malformed receipt out of the failure hint.","inputs":{"scenario":63},"expected":1}
   ]
 }

@@ -96,6 +96,10 @@ The test keeps addresses and console logs out of the report. A pass covers the l
 
 Select **desktop-install** in **Windows build check** on `main` to run two offline installations from a fresh standard Desktop ISO. The same runner builds and inspects the ISO inside WSL, checks a local Windows copy and removes the temporary Linux environment. It then creates one new Generation 2 guest at a time with 4 GiB RAM, two virtual CPUs and a new 24 GiB dynamic VHDX. It leaves networking disconnected. Secure Boot is off for these unsigned test guests. The normal Windows setup kits are never part of this test.
 
+Before each Desktop setup probe, wait for the banner and login prompt. Let the shell settle for five seconds. Disable echo, select a plain terminal and ask for the session challenge in three short commands. Require a distinct reply and another prompt after each one. If the job stops at a mute, term or silent step, it has not yet checked the disk on this boot. The installer controller logs the step name without the terminal text.
+
+Before sending the temporary password, the worker compares the complete GTK test program with the expected SHA-256. It sends the compressed program once in labeled blocks, checks each reply and verifies the decoded text. The guest keeps the text in a read-only Bash variable. After cancellation the worker checks the full text again before opening the second window. The password and confirmation travel separately. A failed transfer stops the test. It cannot authorize installation.
+
 1. Verify the read-only DVD, storage model, empty SCSI disk, display, LXQt session and VM Check report.
 2. Open the graphical installer. Check that every optional product starts unselected. Skip products, choose a local password and cancel at the final confirmation. Require zero disk writes and discards.
 3. Repeat the preview and the graphical setup. Confirm the same disk and record the initial Btrfs checkpoint inside the serial worker.

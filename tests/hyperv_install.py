@@ -48,10 +48,13 @@ PERSIST = {
 
 # Only these labels may cross the failure reporting channel. Never copy guest
 # data or a process error message to the Actions log.
-CHECKS = frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
+CHECKS = GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP"))
-STEPS = CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
+QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
+                        for step in ("send", "read", "prompt"))
+STEPS = QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
@@ -91,6 +94,13 @@ class SerialPort(PacedPort):
             notify(self.status, self.boot, label)
             self.last = label
 
+    def write(self, data):
+        written = super().write(data)
+        if self.last in GUI_UPLOAD or self.last in QUIET_STEPS:
+            # Allow the guest UART the same extra time as the input window test.
+            time.sleep(0.020)
+        return written
+
     def read(self, size):
         data = self.stream.read(size)
         if data and not self.received:
@@ -105,6 +115,14 @@ class SerialPort(PacedPort):
 
 class InstallConsole(Console):
     """Label each check before a write or a search of already buffered data."""
+
+    desktop = False
+
+    def check(self, label, command):
+        if self.desktop and label == b"SILENT":
+            from hyperv_setup import desktop_login
+            return desktop_login(self, command)
+        super().check(label, command)
 
     def send(self, line):
         self.stream.enter(self.phase)
@@ -227,6 +245,7 @@ def trial(session, phase, password, key, desktop=False):
         session.expect(rb"Password: ")
         session.send(password)
     session.phase = "ready"
+    session.desktop = desktop
     session.ready()
     session.check(b"PLATFORM", PLATFORM)
     if desktop:
