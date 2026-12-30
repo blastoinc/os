@@ -94,7 +94,7 @@ def interactive(case):
     # utility has exited or that Bash can safely accept another command.
     phase, step, marker, forbidden = (
         ("install", "cancelled", b"Cancelled. No changes made.", b" NOCHANGE "),
-        ("install", "finish", b"start the VM from its virtual disk.", b" SYNC "),
+        ("install", "SYNC", b"HV_SYNC_" + TOKEN, b"if sync;"),
         ("recover", "match", b"  6.12.0", b"--restore"),
         ("recover", "cancelled", b"Cancelled. No changes made.", b"RESTORE "),
         ("recover", "SYNC", b"HV_SYNC_" + TOKEN, b"if sync;"),

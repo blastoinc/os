@@ -121,6 +121,10 @@ The [fourth attempt](https://github.com/blastoinc/os/actions/runs/52649942011/jo
 
 The confirmed restore now starts `sync` in the same shell command after the installer exits successfully. Cancelling the first prompt still leaves the disk unchanged. The worker checks the restore messages, a separate `HV_SYNC` reply for this boot and the return of the live account prompt. It sends no more commands after the confirmation. A missing or incorrect reply fails the trial. Never retry a restore automatically.
 
+In the [next Windows Server run](https://github.com/blastoinc/os/actions/runs/52660550254/job/162967553123), the installer printed its checkpoint and shutdown instructions. The live shell returned, but the test timed out at `install SYNC-reply`. This run did not verify the first shutdown or reach recovery.
+
+After the initial cancellation and checks for an unchanged disk, the second install command now also queues `sync` on success. The test still compares the target, confirms it and enters the password twice. From there it only reads. It requires the checkpoint, the shutdown instructions, a matching flush response and a fresh shell prompt before the host can turn the VM off. A missing response fails the trial. Never repeat the installation automatically.
+
 On a failed install, look for **Last installation step**. The first word after it identifies the boot. The second identifies the last check or event. The worker reports a check before writing to the serial port or looking for a response, even when the previous read already returned the response. For example, `install checkpoint` means the worker was waiting for installation to finish. It gives no assurance that a checkpoint was created.
 
 If no label arrived, verify the worker and its connection before repeating the test on fresh disks. Keep raw console output, the temporary password and disk details private. A label cannot replace a confirmation. Each guest must still complete all five boots and pass the disk and cleanup checks.

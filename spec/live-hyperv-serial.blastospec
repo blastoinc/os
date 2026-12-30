@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-serial.v1",
-  "revision": 2,
-  "purpose": "Verify the DVD and shell handoffs and require a confirmed flush before completing an offline recovery.",
+  "revision": 3,
+  "purpose": "Verify the DVD and shell handoffs and require a confirmed flush before completing an offline install or recovery.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-serial-case"}
   },
@@ -54,7 +54,7 @@
     {"id":"source-length","rule":"Reject an overlong hostname after SOURCE.","inputs":{"scenario":43},"expected":0},
     {"id":"optical-length","rule":"Reject an overlong hostname after OPTICAL.","inputs":{"scenario":44},"expected":0},
     {"id":"cancel","rule":"Wait for Bash after cancelling and before checking for writes.","inputs":{"scenario":45},"expected":0},
-    {"id":"installed","rule":"Require the prompt after installation before syncing.","inputs":{"scenario":46},"expected":0},
+    {"id":"installed","rule":"Require the live prompt after a confirmed installation flush.","inputs":{"scenario":46},"expected":0},
     {"id":"checkpoint","rule":"Wait for the shell after listing checkpoints.","inputs":{"scenario":47},"expected":0},
     {"id":"restore","rule":"Require a prompt between cancelling recovery and offering it again.","inputs":{"scenario":48},"expected":0},
     {"id":"rollback","rule":"Reject failure after the recovery sync reply but before the final shell prompt.","inputs":{"scenario":49},"expected":0},

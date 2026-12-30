@@ -73,7 +73,6 @@ class Wire:
                 lines.append(b"Installed on /dev/sda. Read-only checkpoint " + key + b".")
             if case != 20:
                 lines.append(b"Shut down, eject the ISO and start the VM from its virtual disk.")
-                lines.append(PROMPT)
         elif phase == "recover":
             disk = b"sdb" if case == 25 else b"sda"
             lines.append(b"Offline disk /dev/" + disk + b" | " + DISK)
