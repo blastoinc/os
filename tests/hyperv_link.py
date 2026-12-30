@@ -114,8 +114,8 @@ def address(text):
 
 PARTS = tuple(b"PAIR" + bytes([ch]) for ch in b"ABCDEFGH")
 CHUNK = 320
-CHECKS = ("SILENT", "PLATFORM", "OPTICAL", "DISKLESS", "KIND", "INSTALLER", "REPORT", "CORE",
-          "AUDIT", "LIVE", "UNPACK", "DIGEST", "FINAL",
+CHECKS = ("SILENT", "TYPING", "PLATFORM", "OPTICAL", "DISKLESS", "KIND", "INSTALLER", "REPORT",
+          "CORE", "AUDIT", "LIVE", "UNPACK", "DIGEST", "FINAL",
           *(label.decode("ascii") for label in PARTS))
 PHASES = {"connect", "login", "prompt", "address-prompt", "complete-prompt", "finished"}
 for step in (*CHECKS, "address", "listen", "dial"):
@@ -179,6 +179,45 @@ class LinkConsole(Console):
     def expect(self, pattern):
         notice(self.status, self.side, self.phase)
         return super().expect(pattern)
+
+
+class EchoPort:
+    """Require the terminal to return each printable byte before sending another."""
+
+    def __init__(self, port):
+        self.port = port
+
+    def read(self, size):
+        return self.port.read(size)
+
+    def flush(self):
+        self.port.flush()
+
+    def write(self, data):
+        # Console.send allows only printable ASCII followed by a single LF.
+        # Until the LF the canonical line discipline keeps it out of Bash.
+        first = data[:1]
+        require(first and (b" " <= first <= b"~" or data == b"\n"), "Invalid link input")
+        require(self.port.write(first) == 1, "Short private serial write")
+        self.port.flush()
+        if first != b"\n":
+            require(self.port.read(1) == first, "Unexpected private serial echo")
+        return 1
+
+
+class TypedConsole(LinkConsole):
+    """Use terminal echo only for the two diskless, synthetic link guests."""
+
+    def ready(self):
+        super().ready()
+        # Let the tty echo literally. Readline would redraw long input lines.
+        self.check(b"TYPING", b"set +o emacs && set +o vi && set +H && stty icanon echo")
+        self.stream = EchoPort(self.stream)
+
+    def send(self, line):
+        if isinstance(self.stream, EchoPort):
+            require(not self.buffer, "Unexpected data after private prompt")
+        super().send(line)
 
 
 def program():
@@ -275,7 +314,7 @@ def run(args):
             for side, name in zip(("left", "right"), args[1:]):
                 notice(sys.stderr, side, "connect")
                 port = LinkPort(stack.enter_context(connect(name)))
-                guests.append(LinkConsole(port, secrets.token_hex(16).encode(), side, sys.stderr))
+                guests.append(TypedConsole(port, secrets.token_hex(16).encode(), side, sys.stderr))
             verify(*guests)
             for guest in guests:
                 notice(sys.stderr, guest.side, "finished")
