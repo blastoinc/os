@@ -16,22 +16,24 @@ function Confirm-Session($Worker, [string] $Phase) {
     $Worker.StandardInput.WriteLine($Phase)
     $Worker.StandardInput.Flush()
     $read = $Worker.StandardOutput.ReadLineAsync()
-    if (!$read.Wait([timespan]::FromMinutes(8)) -or $read.Result -cne "verified $Phase") {
+    $wait = if ($edition -ceq 'Desktop' -and $Phase -ceq 'install') { 16 } else { 8 }
+    if (!$read.Wait([timespan]::FromMinutes($wait)) -or $read.Result -cne "verified $Phase") {
         throw "Missing confirmation for $Phase."
     }
 }
 
-function Test-CoreInstall($Guest, [string] $Root, [string] $Image) {
+function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
     if ($Guest.State -ne 'Off' -or (Get-VMNetworkAdapter -VM $Guest) -or
         (Get-VMHardDiskDrive -VM $Guest) -or (Get-VMDvdDrive -VM $Guest)) {
         throw 'Start only with an empty guest.'
     }
     $path = Join-Path $Root 'empty.vhdx'
     if (Test-Path -LiteralPath $path) { throw 'Refusing to reuse a disk.' }
-    $disk = New-VHD -Path $path -Dynamic -SizeBytes 4GB -LogicalSectorSizeBytes 512
-    if ($disk.Path -ne $path -or $disk.Size -ne 4GB -or $disk.VhdType -ne 'Dynamic' -or
+    $size = if ($choice -ceq 'desktop-install') { 24GB } else { 4GB }
+    $disk = New-VHD -Path $path -Dynamic -SizeBytes $size -LogicalSectorSizeBytes 512
+    if ($disk.Path -ne $path -or $disk.Size -ne $size -or $disk.VhdType -ne 'Dynamic' -or
         $disk.VhdFormat -ne 'VHDX' -or $disk.ParentPath -or $disk.LogicalSectorSize -ne 512 -or $disk.Attached) {
-        throw 'Expected one new 4 GiB VHDX.'
+        throw 'Expected one new VHDX of the selected size.'
     }
     Add-VMHardDiskDrive -VM $Guest -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0 -Path $path
     Set-VMFirmware -VM $Guest -EnableSecureBoot Off
@@ -65,7 +67,7 @@ function Test-CoreInstall($Guest, [string] $Root, [string] $Image) {
             if ((Get-VM -Id $Guest.Id).State -ne 'Off') { throw 'Guest shutdown failed.' }
             if ($live) { $first | Remove-VMDvdDrive -Confirm:$false }
             $ms = $timer.ElapsedMilliseconds
-            Write-Output "Verified Core $phase and guest shutdown in $ms ms."
+            Write-Output "Verified $edition $phase and guest shutdown in $ms ms."
         }
         $worker.StandardInput.Close()
         if (!$worker.WaitForExit(15000) -or $worker.ExitCode -ne 0 -or !$worker.StandardOutput.EndOfStream) {

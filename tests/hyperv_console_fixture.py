@@ -133,8 +133,8 @@ def host():
     script = path.read_text()
     offset = 0
     for marker in ("New-VM -Name $name -Generation 2 -NoVHD", "-AutomaticCheckpointsEnabled $false",
-                   "Remove-VMNetworkAdapter", "$choice -ceq 'core-install'",
-                   "Test-CoreInstall $created $Root $Image", "return", "Add-VMDvdDrive -VM $created -Path $Image",
+                   "Remove-VMNetworkAdapter", "$choice -cin @('core-install', 'desktop-install')",
+                   "Test-LinuxInstall $created $Root $Image", "return", "Add-VMDvdDrive -VM $created -Path $Image",
                    "-EnableSecureBoot Off -FirstBootDevice $dvd", "Set-VMComPort",
                    "Get-VMHardDiskDrive -VM $created", "Get-VMNetworkAdapter -VM $created",
                    "Start-VM -VM $created", "python -IB $console probe $name", "if ($LASTEXITCODE)",

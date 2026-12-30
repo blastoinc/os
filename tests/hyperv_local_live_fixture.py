@@ -67,7 +67,9 @@ def handoff(n, base):
         env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-live")
     if n == 47:
         env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-input")
-    desktop = env["BLASTO_WINDOWS_CHECK"] in ("desktop-live", "desktop-input")
+    if n == 52:
+        env = dict(ENV, BLASTO_WINDOWS_CHECK="desktop-install")
+    desktop = env["BLASTO_WINDOWS_CHECK"] in ("desktop-live", "desktop-input", "desktop-install")
     count = (640 << 20) + 2048 if desktop else COUNT
     calls = []
     active = [("other", Path("private"), 2)] if n == 19 else []
@@ -129,7 +131,7 @@ def handoff(n, base):
         try:
             boot.start()
         finally:
-            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37, 40, 47) else ["copy"])
+            assert calls == (["copy", "boot"] if n in (6, 22, 23, 24, 37, 40, 47, 52) else ["copy"])
 
 
 def powershell(n, base):
@@ -166,16 +168,44 @@ def powershell(n, base):
             assert "private" not in trace.getvalue()
 
 
+def installation(n):
+    lines = []
+    for i in (1, 2):
+        phases = ("install", "installed", "unchanged", "recover", "restored")
+        lines.extend(f"Verified Desktop {phase} and guest shutdown in 800 ms.".encode() for phase in phases)
+        lines.extend([b"Verified the disposable VHDX after recovery.", b"Removed the temporary Desktop VM.",
+                      b"Verified the unchanged Desktop ISO.", f"Removed the temporary files for guest {i}.".encode()])
+    if n == 54:
+        del lines[9:]
+    if n == 55:
+        lines[3] = lines[3].replace(b"Desktop", b"Core")
+    if n == 56:
+        lines[16] = b"Verified the unchanged Core ISO."
+    if n == 57:
+        lines[1], lines[2] = lines[2], lines[1]
+    if n == 58:
+        lines.pop(4)
+    if n == 59:
+        lines.pop(17)
+    if n == 60:
+        lines.insert(5, live.INPUT_REPLY)
+    if n == 61:
+        lines[0] = lines[0].replace(b"800", b"0")
+    live.replies(lines, "core-install" if n == 62 else "desktop-install")
+
+
 def measure(scenario):
     try:
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             base = Path(folder).resolve()
             if scenario < 6 or scenario in (38, 39):
                 extract(scenario, base)
-            elif scenario < 28 or scenario in (37, 40, 41, 42, 47):
+            elif scenario < 28 or scenario in (37, 40, 41, 42, 47, 52):
                 handoff(scenario, base)
-            else:
+            elif scenario < 52:
                 powershell(scenario, base)
+            else:
+                installation(scenario)
     except ValueError:
         return 0
     return 1

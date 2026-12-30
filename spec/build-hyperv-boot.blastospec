@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 4,
+  "revision": 5,
   "purpose": "Check a same-runner x86-64 Core or Desktop ISO copy, boot preconditions, shutdown and post-boot integrity.",
   "inputs": {
-    "scenario": {"min":0,"max":51,"unit":"local-boot-case"}
+    "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-boot-result"},
   "examples": [
@@ -59,6 +59,17 @@
     {"id":"input-receipt","rule":"Confirm input before shutdown.","inputs":{"scenario":48},"expected":1},
     {"id":"missing-input","rule":"Refuse a missing keyboard and pointer result.","inputs":{"scenario":49},"expected":0},
     {"id":"unrequested-input","rule":"Refuse an unexpected keyboard and pointer result.","inputs":{"scenario":50},"expected":0},
-    {"id":"late-input","rule":"Refuse a keyboard and pointer result after shutdown.","inputs":{"scenario":51},"expected":0}
+    {"id":"late-input","rule":"Refuse a keyboard and pointer result after shutdown.","inputs":{"scenario":51},"expected":0},
+    {"id":"setup-image","rule":"Use the checked Desktop image for graphical setup.","inputs":{"scenario":52},"expected":1},
+    {"id":"setup-receipt","rule":"Confirm both complete Desktop installation runs.","inputs":{"scenario":53},"expected":1},
+    {"id":"second-guest","rule":"Require the second guest.","inputs":{"scenario":54},"expected":0},
+    {"id":"mixed-recovery","rule":"Reject a Core recovery stage for Desktop.","inputs":{"scenario":55},"expected":0},
+    {"id":"mixed-image","rule":"Reject a Core DVD report for Desktop.","inputs":{"scenario":56},"expected":0},
+    {"id":"signin-order","rule":"Check the two sign-ins in order.","inputs":{"scenario":57},"expected":0},
+    {"id":"absent-recovery","rule":"Require a restored system.","inputs":{"scenario":58},"expected":0},
+    {"id":"absent-cleanup","rule":"Require both cleanup confirmations.","inputs":{"scenario":59},"expected":0},
+    {"id":"extra-input","rule":"Reject virtual input evidence during installation.","inputs":{"scenario":60},"expected":0},
+    {"id":"zero-time","rule":"Require a positive duration.","inputs":{"scenario":61},"expected":0},
+    {"id":"mixed-editions","rule":"Reject Desktop setup results for the Core test.","inputs":{"scenario":62},"expected":0}
   ]
 }

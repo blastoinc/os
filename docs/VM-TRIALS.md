@@ -81,6 +81,18 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Test the graphical installer on Hyper-V
+
+Select **desktop-install** in **Windows build check** on `main` to run two offline installations from a fresh standard Desktop ISO. The same runner builds and inspects the ISO inside WSL, checks a local Windows copy and removes the temporary Linux environment. It then creates one new Generation 2 guest at a time with 4 GiB RAM, two virtual CPUs and a new 24 GiB dynamic VHDX. It leaves networking disconnected. Secure Boot is off for these unsigned test guests. The normal Windows setup kits are never part of this test.
+
+1. Verify the read-only DVD, storage model, empty SCSI disk, display, LXQt session and VM Check report.
+2. Open the graphical installer. Check that every optional product starts unselected. Skip products, choose a local password and cancel at the final confirmation. Require zero disk writes and discards.
+3. Repeat the preview and the graphical setup. Confirm the same disk and record the initial Btrfs checkpoint inside the serial worker.
+4. Sign in at the serial console twice with the DVD detached. Check the installed applications, administrator access and persistence across the two starts.
+5. Recover from the Desktop DVD. Cancel the first restore and confirm the second one. Start from the disk again. Check that the later system change disappeared and the home file survived.
+
+Look for all five shutdowns, VHDX validation, removal of the VM and unchanged ISO on both passes. The test drives GTK through its controls. It uses the terminal for owner sign-in and recovery. Run **desktop-input** separately for virtual input. Test graphical owner login, integration with a physical PC and rollback after an application change on the host sheet.
+
 ## Check the Desktop DVD on Hyper-V
 
 Choose **desktop-live** in **Windows build check** on `main`. The runner builds the standard x86-64 Desktop ISO in WSL, boots it twice in QEMU and checks its contents. It compares a local Windows copy to the SHA-256 from the build. After removing the temporary Linux environment, it starts a new Generation 2 guest with 4 GiB of RAM, two virtual CPUs, one read-only DVD, no disk and no network adapter. Only this test VM has Secure Boot turned off. The workflow uploads no files.

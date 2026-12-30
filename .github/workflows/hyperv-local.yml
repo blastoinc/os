@@ -7,12 +7,12 @@ on:
         description: >-
           Probe runs the tools. Core builds and boots x86-64 in WSL. Core-live boots it on Hyper-V.
           Core-install tests two new 4 GiB virtual disks.
-          Desktop-live checks LXQt without a hard disk.
-          Desktop-input adds virtual mouse and keyboard checks.
+          Desktop-live checks LXQt without a hard disk. Desktop-input adds virtual mouse and keyboard checks.
+          Desktop-install runs the graphical installer twice on new 24 GiB virtual disks.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install, desktop-live, desktop-input]
+        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install]
 
 permissions:
   contents: read
@@ -23,7 +23,8 @@ jobs:
       github.repository == 'blastoinc/os' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' ||
       inputs.stage == 'core-live' || inputs.stage == 'core-install' ||
-      inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input')
+      inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input' ||
+      inputs.stage == 'desktop-install')
     runs-on: windows-2025
     timeout-minutes: 325
     env:

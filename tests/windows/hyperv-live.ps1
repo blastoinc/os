@@ -18,8 +18,8 @@ function Test-LinuxVM([string] $Root, [string] $Image) {
             throw 'Unexpected optical device on a new guest.'
         }
         if ($initial.Count) { $initial[0] | Remove-VMDvdDrive -Confirm:$false }
-        if ($choice -ceq 'core-install') {
-            Test-CoreInstall $created $Root $Image
+        if ($choice -cin @('core-install', 'desktop-install')) {
+            Test-LinuxInstall $created $Root $Image
             return
         }
         $dvd = Add-VMDvdDrive -VM $created -Path $Image -Passthru
@@ -66,7 +66,7 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Linux boot on this runner.'
@@ -83,7 +83,7 @@ if ($env:GITHUB_JOB -cne 'recipient') {
     $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
     $report = Join-Path $stage 'sealed/checks.json'
 }
-$edition = if ($choice -cin @('desktop-live', 'desktop-input')) { 'Desktop' } else { 'Core' }
+$edition = if ($choice -cin @('desktop-live', 'desktop-input', 'desktop-install')) { 'Desktop' } else { 'Core' }
 $iso = Join-Path $stage ("blasto-" + $edition.ToLowerInvariant() + "-amd64.iso")
 $note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
@@ -94,10 +94,10 @@ if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
     throw 'The Linux image does not match the selected run.'
 }
 $null = Get-VMHost -ErrorAction Stop
-if ($choice -ceq 'core-install') {
+if ($choice -cin @('core-install', 'desktop-install')) {
     . (Join-Path $PSScriptRoot 'hyperv-install.ps1')
 }
-$count = if ($choice -ceq 'core-install') { 2 } else { 1 }
+$count = if ($choice -cin @('core-install', 'desktop-install')) { 2 } else { 1 }
 foreach ($pass in 1..$count) {
     $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $folder
@@ -111,5 +111,5 @@ foreach ($pass in 1..$count) {
         Remove-Item -LiteralPath $folder -Recurse -Force
     }
     if (Test-Path -LiteralPath $folder) { throw 'Temporary guest cleanup failed.' }
-    if ($choice -ceq 'core-install') { Write-Output "Removed the temporary files for guest $pass." }
+    if ($choice -cin @('core-install', 'desktop-install')) { Write-Output "Removed the temporary files for guest $pass." }
 }

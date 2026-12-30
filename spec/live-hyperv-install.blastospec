@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-install.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check a disposable Hyper-V installation, second login, recovery and cleanup using an offline console transcript.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-install-case"}
@@ -44,7 +44,7 @@
     {"id":"iso","rule":"Accept the standard Core image size for the installation choice.","inputs":{"scenario":33},"expected":1},
     {"id":"tiny","rule":"Reject a sample-sized ISO for the installation choice.","inputs":{"scenario":34},"expected":0},
     {"id":"other","rule":"Reject a request to install from a dual boot kit.","inputs":{"scenario":35},"expected":0},
-    {"id":"isolated","rule":"Check isolated Python startup and the fixed host configuration.","inputs":{"scenario":36},"expected":1},
+    {"id":"isolated","rule":"Check the shared worker and the fixed 4 GiB Core size.","inputs":{"scenario":36},"expected":1},
     {"id":"clean","rule":"Require a fresh installation without an existing checkpoint.","inputs":{"scenario":37},"expected":0},
     {"id":"empty-key","rule":"Never sign in without a checkpoint from installation.","inputs":{"scenario":38},"expected":0},
     {"id":"unknown","rule":"Refuse an unknown boot phase.","inputs":{"scenario":39},"expected":0},

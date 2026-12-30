@@ -35,24 +35,27 @@ DESKTOP_RESULTS = [
 INPUT_REPLY = b"The guest received a virtual mouse click, six keystrokes and Return."
 INPUT_RESULTS = [DESKTOP_RESULTS[0], INPUT_REPLY, *DESKTOP_RESULTS[1:]]
 INSTALL = "core-install"
+SETUP = "desktop-install"
 PHASES = ("install", "installed", "unchanged", "recover", "restored")
-STAGE = re.compile(rb"Verified Core (install|installed|unchanged|recover|restored) and guest shutdown in ([1-9][0-9]{0,5}) ms\.")
+STAGE = re.compile(rb"Verified (Core|Desktop) (install|installed|unchanged|recover|restored) and guest shutdown in ([1-9][0-9]{0,5}) ms\.")
 DISK = b"Verified the disposable VHDX after recovery."
 CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for number in (1, 2)]
 
 
 def replies(lines, trial):
     """Use only fixed status messages and bounded phase timings."""
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT), "Unknown local Hyper-V check")
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP), "Unknown local Hyper-V check")
     expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS, INPUT: INPUT_RESULTS}.get(trial, [])
-    if trial == INSTALL:
+    if trial in (INSTALL, SETUP):
+        finish = DESKTOP_RESULTS if trial == SETUP else RESULTS
         for removed in CLEAN:
-            expected.extend([*PHASES, DISK, *RESULTS[2:], removed])
+            expected.extend([*PHASES, DISK, *finish[2:], removed])
     steps = []
     for line in lines:
         match = STAGE.fullmatch(line)
         if match:
-            steps.append(match[1].decode("ascii"))
+            require((trial, match[1]) in ((INSTALL, b"Core"), (SETUP, b"Desktop")), "Wrong installation")
+            steps.append(match[2].decode("ascii"))
         elif line in RESULTS or line in INPUT_RESULTS or line == DISK or line in CLEAN:
             steps.append(line)
         else:
@@ -63,7 +66,7 @@ def replies(lines, trial):
 
 def selection(env):
     trial = host.context(env)
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT) and "BLASTO_TRIAL" not in env,
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP) and "BLASTO_TRIAL" not in env,
             "Use a local Linux guest check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
@@ -90,7 +93,7 @@ def power(directory, trial):
     env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
     result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
                             capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=6600)
-    if result.returncode and trial == INSTALL:
+    if result.returncode and trial in (INSTALL, SETUP):
         from hyperv_install import failure_hint
         print(failure_hint(result.stderr), flush=True)
     if result.returncode and trial == INPUT:
@@ -104,7 +107,7 @@ class Boot:
     def __init__(self, directory, run):
         self.directory = directory
         self.run = run
-        self.profile = "desktop" if run["trial"] in (DESKTOP, INPUT) else "core"
+        self.profile = "desktop" if run["trial"] in (DESKTOP, INPUT, SETUP) else "core"
         self.iso = directory / (DESKTOP_ISO if self.profile == "desktop" else ISO)
         self.note = directory / "checks.json"
         self.receipt = None
