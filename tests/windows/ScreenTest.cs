@@ -62,6 +62,11 @@ namespace Blasto.Setup
                 form.Review(new Probe("amd64", 5).Read(), "desktop");
                 Assert(!button.Visible);
                 Capture(form, args[0], "windows-shrink");
+                form.Review(new Probe("amd64", 60).Read(), "desktop");
+                Assert(!button.Visible && !typed.Visible && !box.Visible);
+                Assert(body.Controls.OfType<Label>().Any(label =>
+                    label.Text.Contains("32,767 whole MiB") && label.Text.Contains("32,768 MiB in one gap")));
+                Capture(form, args[0], "windows-one-sector-short");
                 form.Review(plan.Commit(device, true, plan.Phrase), "desktop");
                 Assert(!button.Visible && typed.ReadOnly && typed.Text == device.Read().Code);
                 Capture(form, args[0], "windows-code");

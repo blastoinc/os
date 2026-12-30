@@ -143,7 +143,8 @@ namespace Blasto.Setup
             foreach (Partition next in Parts.Where(p => p.Start >= previous).ToArray().Concat(new Partition[] { null }))
             {
                 ulong low = checked((previous + MiB - 1) / MiB * MiB);
-                ulong high = next == null ? Size - MiB : next.Start;
+                // Keep the final MiB clear even when a recovery partition starts there.
+                ulong high = next == null ? Size - MiB : Math.Min(Size - MiB, next.Start);
                 if (high > low && high - low > best) { start = low; best = high - low; }
                 if (next != null) previous = next.End;
             }

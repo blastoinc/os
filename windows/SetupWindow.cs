@@ -172,8 +172,8 @@ namespace Blasto.Setup
             if (!plan.Fits)
             {
                 detail.Text = summary + string.Format(CultureInfo.InvariantCulture,
-                    "Largest usable gap after C: is {0:F2} GiB. This size needs {1} GiB in one piece.",
-                    (double)plan.Largest / Disk.GiB, gib);
+                    "The largest gap after C: fits {0:N0} whole MiB. A {1} GiB install needs {2:N0} MiB in one gap.",
+                    plan.Largest / Disk.MiB, gib, plan.Bytes / Disk.MiB);
                 instruction.Text = "After a verified backup, open Windows Disk Management. Choose Shrink Volume on C: only if Windows offers enough space. " +
                     "For a fresh gap allow " + (gib * 1024 + 2) + " MB. Leave the space unallocated and check again. Never delete a partition to make room.";
                 return;

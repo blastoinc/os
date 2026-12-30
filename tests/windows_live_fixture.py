@@ -408,7 +408,7 @@ def detached(arch):
 def windows_host(arch, case):
     """Measure the wizard conditions or stop live discovery before opening a disk."""
     if case < 30:
-        outcome = windows_fixture.measure(arch, 60 + case)
+        outcome = windows_fixture.measure(arch, 100 + case)
         if outcome not in (0, 6):
             raise AssertionError("The Windows host probe reached an unexpected step")
         return int(outcome == 6)

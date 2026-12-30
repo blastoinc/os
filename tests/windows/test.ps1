@@ -60,6 +60,33 @@ function Test-BlastoPair {
 
 Test-BlastoPair
 
+# Confirm the end-of-disk limit on sector-aligned synthetic layouts. These
+# examples use the same in-memory provider as the Windows BlastoSpec checks.
+function Test-ReservationBoundary {
+    $probe = Join-Path $folder 'BoundaryTests.exe'
+    try {
+        & $compiler @flags "/out:$probe" windows\Media.cs windows\Reservation.cs windows\WindowsStorage.cs tests\windows\Probe.cs
+        if ($LASTEXITCODE) { throw 'Planner test compilation failed' }
+        foreach ($case in 60..63) {
+            $observed = @(& $probe $cpu $case $folder)
+            if ($LASTEXITCODE) { throw "Planner test $case failed" }
+            if ($case -eq 61) {
+                if ($observed.Count -ne 3 -or $observed[2] -cne '2') {
+                    throw 'The exact fit must create both partitions.'
+                }
+            }
+            elseif ($observed.Count -ne 1 -or $observed[0] -cne '0') {
+                throw "One sector short in test $case. Expected no partition requests."
+            }
+        }
+        Write-Output "Windows planner passed four disk boundary checks on $cpu."
+    }
+    finally {
+        if (Test-Path -LiteralPath $probe) { Remove-Item -LiteralPath $probe }
+    }
+}
+Test-ReservationBoundary
+
 function Get-TestDisk {
     $file = Get-DiskImage -ImagePath $image
     $disk = @($file | Get-Disk)
