@@ -145,6 +145,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V Desktop](live-hyperv-desktop.blastospec) | Check a diskless graphical guest | Selected DVD, LXQt, graphics and VM Check |
 | [Hyper-V Core install](live-hyperv-install.blastospec) | Check setup and Btrfs recovery on a local guest | Isolated SCSI storage, serial replies, owner access and two VM removals |
 | [Windows live boot](build-hyperv-boot.blastospec) | Boot the new ISO on its own build host | Local copy, matching run, cleanup and intact media |
+| [Windows Desktop artwork](build-hyperv-artwork.blastospec) | Render before building Desktop in WSL | Renderer result and four PNG signatures |
 | [Windows image build](build-hyperv-image.blastospec) | Build and inspect Core or Desktop in WSL | Source selection, build account, boot confirmation and media report |
 | [Windows build probe](build-hyperv-local.blastospec) | Check Linux prerequisites on a single Windows runner | Debian archive, temporary distribution, user emulation and QEMU control |
 | [Generation 2 job](build-hyperv-dvd.blastospec) | Select the Windows DVD check explicitly | Job and input selection on main and review branches |
@@ -380,7 +381,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.build.hyperv-boot.v1](build-hyperv-boot.blastospec) revision 3 checks the optional [same-host Core and Desktop tests](../docs/VM-TRIALS.md#boot-a-new-core-iso-on-its-windows-build-host). The [fixture](../tests/hyperv_local_live_fixture.py) uses sparse ISO headers and simulated Windows commands to test the local copy, boot conditions and final checks. A 1 means accept and a 0 means refuse. A real Hyper-V trial requires the manual workflow.
 
-[os.build.hyperv-image.v1](build-hyperv-image.blastospec) revision 2 tests the optional [Core and Desktop builds](../BUILD.md#check-the-windows-build-prerequisites) within WSL. The [fixture](../tests/hyperv_local_build_fixture.py) measures source constraints and the sequence of calls and replies, including filtered failure hints. A 1 accepts the input and a 0 rejects it. A full build on Windows needs the manual job.
+[os.build.hyperv-artwork.v1](build-hyperv-artwork.blastospec) exercises the Desktop preflight script with temporary files and a simulated renderer. A 1 requires a successful command and all four PNG signatures. Only the actual Windows job can confirm rendering inside WSL.
+
+[os.build.hyperv-image.v1](build-hyperv-image.blastospec) revision 3 tests the optional [Core and Desktop builds](../BUILD.md#check-the-windows-build-prerequisites) within WSL. Desktop requests Inkscape and renders the branding as the build user before installing the compilers. Core skips that step. The [fixture](../tests/hyperv_local_build_fixture.py) measures source constraints and the sequence of calls and replies, including filtered failure hints. A 1 accepts the input and a 0 rejects it. A full build on Windows needs the manual job.
 
 [os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 7 checks all choices for the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
 

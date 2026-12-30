@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-image.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Build standard Core or Desktop only from the reviewed source and check the two live boots and media report in the same job.",
   "inputs": {
-    "scenario": {"min":0,"max":61,"unit":"local-image-case"}
+    "scenario": {"min":0,"max":62,"unit":"local-image-case"}
   },
   "output": {"min":0,"max":1,"unit":"local-image-result"},
   "examples": [
@@ -69,6 +69,7 @@
     {"id":"desktop-log","rule":"Reject a Desktop record for Core.","inputs":{"scenario":58},"expected":0},
     {"id":"unsupported-profile","rule":"Reject any other edition.","inputs":{"scenario":59},"expected":0},
     {"id":"desktop-account","rule":"Keep the same restricted build account for Desktop.","inputs":{"scenario":60},"expected":1},
-    {"id":"invalid-command","rule":"Reject an unknown edition before invoking a command.","inputs":{"scenario":61},"expected":0}
+    {"id":"invalid-command","rule":"Reject an unknown edition before invoking a command.","inputs":{"scenario":61},"expected":0},
+    {"id":"desktop-tool","rule":"Stop before installing the compilers if rendering as the Desktop builder fails.","inputs":{"scenario":62},"expected":0}
   ]
 }

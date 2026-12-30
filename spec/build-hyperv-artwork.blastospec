@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.build.hyperv-artwork.v1",
+  "revision": 1,
+  "purpose": "Check the Desktop artwork command and the four PNG signatures before the Windows build.",
+  "inputs": {
+    "scenario": {"min":0,"max":5,"unit":"artwork-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"artwork-result"},
+  "examples": [
+    {"id":"artwork","rule":"Accept a successful render with all four PNG signatures.","inputs":{"scenario":0},"expected":1},
+    {"id":"render-failed","rule":"Require a successful command even when all output signatures match.","inputs":{"scenario":1},"expected":0},
+    {"id":"screen","rule":"Reject a missing screen image.","inputs":{"scenario":2},"expected":0},
+    {"id":"horizon","rule":"Reject a horizon image with another format.","inputs":{"scenario":3},"expected":0},
+    {"id":"lockup","rule":"Reject a truncated PNG signature on the lockup.","inputs":{"scenario":4},"expected":0},
+    {"id":"mark","rule":"Reject a missing desktop mark.","inputs":{"scenario":5},"expected":0}
+  ]
+}
