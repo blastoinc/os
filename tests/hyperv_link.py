@@ -120,6 +120,7 @@ CHECKS = ("SILENT", "TYPING", "PLATFORM", "OPTICAL", "DISKLESS", "KIND", "INSTAL
 PHASES = {"connect", "login", "prompt", "address-prompt", "complete-prompt", "finished"}
 for step in (*CHECKS, "address", "listen", "dial"):
     PHASES.update((step, step + "-reply"))
+    PHASES.update(step + "-" + reason for reason in ("pending", "closed", "line", "echo", "pipe", "send"))
 PHASES.update(step + "-prompt" for step in CHECKS)
 PHASES.update(("listen-data", "dial-data"))
 NOTES = {f"BLASTO_PAIR_{side} {step}".encode("ascii"): (side, step)
@@ -181,11 +182,56 @@ class LinkConsole(Console):
         return super().expect(pattern)
 
 
+# Only the two informational lines from clocksource.c's skipped read-back
+# check can interrupt a key echo. Never discard an unstable clock warning,
+# another kernel message, or a partial record. The guest still owes the byte.
+CLOCK_NAME = rb"(?:tsc|hpet|acpi_pm|kvm-clock|hyperv_clocksource_(?:tsc_page|msr))"
+CLOCK_NOTICE = re.compile(
+    rb"\[ {0,4}[0-9]{1,10}\.[0-9]{6}\] clocksource: (?:"
+    rb"timekeeping watchdog on CPU[0-9]{1,4}: " + CLOCK_NAME +
+    rb" wd-wd read-back delay of [0-9]{1,19}ns|wd-" + CLOCK_NAME +
+    rb"-wd read-back delay of [0-9]{1,19}ns, clock-skew test skipped!)\r?\n"
+)
+
+
+class UnexpectedEcho(ValueError):
+    """Only publish a fixed failure category. Discard the unexpected byte."""
+
+    def __init__(self, reply):
+        super().__init__("Unexpected private serial echo")
+        if not reply:
+            self.reason = "closed"
+        elif reply in (b"\r", b"\n"):
+            self.reason = "line"
+        else:
+            self.reason = "echo"
+
+
 class EchoPort:
     """Require the terminal to return each printable byte before sending another."""
 
     def __init__(self, port):
         self.port = port
+        self.clock_lines = 0
+
+    def expect_echo(self, expected):
+        while True:
+            first = self.port.read(1)
+            if first == expected:
+                return
+            if first != b"[" or self.clock_lines >= 16:
+                raise UnexpectedEcho(first)
+            line = bytearray(first)
+            while len(line) < 160:
+                byte = self.port.read(1)
+                if not byte or len(byte) != 1:
+                    raise UnexpectedEcho(byte)
+                line.extend(byte)
+                if byte == b"\n":
+                    break
+            if not CLOCK_NOTICE.fullmatch(line):
+                raise UnexpectedEcho(first)
+            self.clock_lines += 1
 
     def read(self, size):
         return self.port.read(size)
@@ -201,7 +247,7 @@ class EchoPort:
         require(self.port.write(first) == 1, "Short private serial write")
         self.port.flush()
         if first != b"\n":
-            require(self.port.read(1) == first, "Unexpected private serial echo")
+            self.expect_echo(first)
         return 1
 
 
@@ -215,9 +261,22 @@ class TypedConsole(LinkConsole):
         self.stream = EchoPort(self.stream)
 
     def send(self, line):
-        if isinstance(self.stream, EchoPort):
-            require(not self.buffer, "Unexpected data after private prompt")
-        super().send(line)
+        if not isinstance(self.stream, EchoPort):
+            return super().send(line)
+        if self.buffer:
+            notice(self.status, self.side, self.phase + "-pending")
+            raise ValueError("Unexpected data after private prompt")
+        try:
+            super().send(line)
+        except UnexpectedEcho as error:
+            notice(self.status, self.side, self.phase + "-" + error.reason)
+            raise
+        except OSError:
+            notice(self.status, self.side, self.phase + "-pipe")
+            raise
+        except ValueError:
+            notice(self.status, self.side, self.phase + "-send")
+            raise
 
 
 def program():
