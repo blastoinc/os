@@ -48,13 +48,15 @@ PERSIST = {
 
 # Only these labels may cross the failure reporting channel. Never copy guest
 # data or a process error message to the Actions log.
-STEPS = frozenset((
-    "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply",
-    "PLATFORM", "DISK", "DRIVER", "OPTICAL", "LIVE", "PREVIEW", "BLANK",
-    "target", "instructions", "confirmation", "cancelled", "NOCHANGE",
-    "password", "repeat", "checkpoint", "finish", "OWNER", "sudo",
-    "privilege", "STATE", "checkpoints", "match", "restore", "challenge",
-    "rolled-back", "SYNC", "ack", "guest",
+CHECKS = frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+                    "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC"))
+PROMPT = rb"(?:^|[\r\n])(?:\x1b\[\?2004h)?blasto@[a-zA-Z0-9_.-]{1,64}:~\$ "
+STEPS = CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
+    "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
+    "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
+    "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
+    "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
+    "rolled-back", "ack", "guest",
 ))
 SIGNALS = {("BLASTO_STEP " + boot + " " + step).encode("ascii"): boot + " " + step
            for boot in SEQUENCE for step in STEPS}
@@ -99,10 +101,10 @@ class SerialPort:
         return data
 
     def write(self, data):
-        # Leave time for the guest to drain the UART between short bursts.
-        count = self.stream.write(data[:8])
-        require(count is not None and 0 < count <= min(8, len(data)), "Short serial write")
-        time.sleep(0.025)
+        # Let the guest drain even a single-byte receive register.
+        count = self.stream.write(data[:1])
+        require(len(data) > 0 and count == 1, "Short serial write")
+        time.sleep(0.010)
         return count
 
     def flush(self):
@@ -119,16 +121,35 @@ class InstallConsole(Console):
     def expect(self, pattern):
         if self.phase == "SILENT":
             self.phase = "quiet-reply"
+        elif self.phase in CHECKS:
+            self.phase += "-reply"
         self.stream.enter(self.phase)
         return super().expect(pattern)
+
+    def shell(self, step):
+        self.phase = step + "-prompt"
+        self.expect(PROMPT)
+
+    def check(self, label, command):
+        super().check(label, command)
+        # A response identifies the check. Wait for Bash to accept new input.
+        self.shell(label.decode("ascii"))
 
     def ready(self):
         # The profile prints the banner before Bash finishes login startup.
         # Wait for this account's initial prompt before typing into the UART.
         self.expect(rb"(?:^|[\r\n])BLASTO_CONSOLE_READY\r?\n")
         self.phase = "prompt"
-        self.expect(rb"(?:^|[\r\n])(?:\x1b\[\?2004h)?blasto@[a-zA-Z0-9_.-]{1,64}:~\$ ")
+        self.expect(PROMPT)
         self.check(b"SILENT", b"stty -echo && export TERM=dumb")
+
+
+def optical(session):
+    # Keep the diskless probe and the installation trial on the same checks.
+    device, readonly, source, backing = OPTICAL.split(b" && ", 3)
+    session.check(b"DVD", device + b" && " + readonly)
+    session.check(b"SOURCE", source)
+    session.check(b"OPTICAL", backing)
 
 
 def offer(session):
@@ -148,6 +169,7 @@ def install(session, password):
     session.send(b"")
     session.phase = "cancelled"
     session.expect(rb"Cancelled\. No changes made\.")
+    session.shell("cancelled")
     session.check(b"NOCHANGE", UNTOUCHED)
     require(offer(session) == first, "Target changed after cancellation.")
     session.send(first)
@@ -161,6 +183,7 @@ def install(session, password):
     key = session.expect(rb"Installed on /dev/sda\. Read-only checkpoint (" + KEY + rb")\.")[1]
     session.phase = "finish"
     session.expect(rb"eject the ISO and start the VM from its virtual disk\.")
+    session.shell("finish")
     return key
 
 
@@ -171,6 +194,7 @@ def recover(session, key):
     disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
     session.phase = "match"
     session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
+    session.shell("match")
     answer = b"RESTORE " + disk + b" " + key
     for response in (b"", answer):
         session.phase = "restore"
@@ -182,10 +206,12 @@ def recover(session, key):
         if not response:
             session.phase = "cancelled"
             session.expect(rb"Cancelled\. No changes made\.")
+            session.shell("cancelled")
     session.phase = "rolled-back"
     session.expect(rb"previous root is retained as @failed-" + KEY)
     session.phase = "finish"
     session.expect(rb"eject the ISO and verify the restored system\.")
+    session.shell("finish")
 
 
 def owner(session, password, phase):
@@ -197,6 +223,7 @@ def owner(session, password, phase):
     session.send(password)
     session.phase = "privilege"
     session.expect(rb"[\r\n]HV_ADMIN_" + session.nonce + rb"\r?\n")
+    session.shell("privilege")
     session.check(b"STATE", PERSIST[phase])
 
 
@@ -217,7 +244,7 @@ def trial(session, phase, password, key):
     if phase in PERSIST:
         owner(session, password, phase)
     else:
-        session.check(b"OPTICAL", OPTICAL)
+        optical(session)
         session.check(b"LIVE", LIVE)
         if phase == "install":
             key = install(session, password)

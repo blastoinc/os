@@ -34,16 +34,15 @@ def hint(n):
 
 def relay(n):
     writes = []
-    sizes = {19: 0, 20: 7, 21: 8, 22: 2048, 28: 2049}
+    sizes = {19: 0, 20: 7, 21: 8, 22: 2048, 23: 1, 28: 2049}
     line = b"a\nb" if n == 29 else b"x" * sizes.get(n, 32)
     status = StringIO()
 
     class Stream:
         def write(self, chunk):
-            assert 0 < len(chunk) <= 8
-            part = chunk[:3] if n == 23 else chunk
-            writes.append(part)
-            return {24: 0, 25: None, 26: 9, 27: -1}.get(n, len(part))
+            assert len(chunk) == 1
+            writes.append(chunk)
+            return {24: 0, 25: None, 26: 2, 27: -1}.get(n, len(chunk))
 
         def flush(self):
             writes.append(b"")
@@ -84,9 +83,9 @@ def receive(n):
 # A whole boot can arrive in a single read of up to 4096 bytes. These
 # scenarios differ from the short-read fixtures in their delivery only.
 BUFFERED = {
-    44: (6, "install DISK"), 45: (13, "install confirmation"), 46: (18, "install checkpoint"),
-    47: (20, "install finish"), 48: (15, "install NOCHANGE"), 49: (23, "installed OWNER"),
-    50: (31, "restored STATE"), 51: (24, "recover match"), 52: (0, None),
+    44: (6, "install DISK-reply"), 45: (13, "install confirmation"), 46: (18, "install checkpoint"),
+    47: (20, "install finish"), 48: (15, "install NOCHANGE-reply"), 49: (23, "installed OWNER-reply"),
+    50: (31, "restored STATE-reply"), 51: (24, "recover match"), 52: (0, None),
 }
 
 
@@ -97,7 +96,7 @@ class Buffered(Wire):
 
 def sessions(n):
     sequence = iter(PHASES)
-    case, failure = BUFFERED.get(n, (6, "install DISK") if n == 34 else (0, None))
+    case, failure = BUFFERED.get(n, (6, "install DISK-reply") if n == 34 else (0, None))
     if n == 35:
         failure = "install connect"
     wire = Buffered if n in BUFFERED else Wire
@@ -211,7 +210,7 @@ def startup(n):
             assert status.getvalue().endswith("BLASTO_STEP install SILENT\n")
             if n == 62:
                 return 0
-            assert 0 < len(chunk) <= 8
+            assert len(chunk) == 1
             sent.extend(chunk)
             return len(chunk)
 
@@ -220,7 +219,7 @@ def startup(n):
             assert not flushed and sent.count(b"\n") == 1 and sent.endswith(b"\n")
             assert b"stty -echo && export TERM=dumb" in sent and TOKEN in sent
             flushed = True
-            remaining.extend(b"\r\nHV_SILENT_" + (b"a" * 32 if n == 63 else TOKEN) + b"\r\n")
+            remaining.extend(b"\r\nHV_SILENT_" + (b"a" * 32 if n == 63 else TOKEN) + b"\r\n" + prompt)
 
     session = setup.InstallConsole(setup.SerialPort(Stream(), "install", status), TOKEN)
     session.phase = "ready"
@@ -230,12 +229,12 @@ def startup(n):
         finally:
             raw = status.getvalue().encode()
             assert TOKEN not in raw and b"blasto@" not in raw
-            assert setup.failure_hint(raw) == "Last installation step install " + expected.get(n, "quiet-reply")
+            assert setup.failure_hint(raw) == "Last installation step install " + expected.get(n, "SILENT-prompt")
             if n in (58, 59, 60, 61, 62):
                 assert not sent and not flushed
     assert n in (56, 57) and flushed and not remaining
-    assert pauses.call_count == (len(sent) + 7) // 8
-    assert all(0.02 <= args[0] < 0.1 for args, _ in pauses.call_args_list)
+    assert pauses.call_count == len(sent)
+    assert all(0.01 <= args[0] < 0.1 for args, _ in pauses.call_args_list)
 
 
 def measure(scenario):
