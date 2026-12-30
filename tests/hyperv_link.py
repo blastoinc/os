@@ -1,6 +1,9 @@
 """Exercise exactly two new diskless guests on their own Hyper-V private switch."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+import base64
+import gzip
+import hashlib
 import inspect
 from ipaddress import IPv6Address, IPv6Network
 import os
@@ -9,6 +12,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hyperv_console import Console, DISKLESS, LIVE, NAME, OPTICAL, TOKEN, PacedPort, connect
@@ -108,26 +112,117 @@ def address(text):
     return text
 
 
+PARTS = tuple(b"PAIR" + bytes([ch]) for ch in b"ABCDEFGH")
+CHUNK = 320
+CHECKS = ("SILENT", "PLATFORM", "OPTICAL", "DISKLESS", "LIVE", "UNPACK", "DIGEST", "FINAL",
+          *(label.decode("ascii") for label in PARTS))
+PHASES = {"connect", "login", "prompt", "address-prompt", "complete-prompt", "finished"}
+for step in (*CHECKS, "address", "listen", "dial"):
+    PHASES.update((step, step + "-reply"))
+PHASES.update(step + "-prompt" for step in CHECKS)
+PHASES.update(("listen-data", "dial-data"))
+NOTES = {f"BLASTO_PAIR_{side} {step}".encode("ascii"): (side, step)
+         for side in ("left", "right") for step in PHASES}
+CLEANUP = (b"Confirmed the private VMs were removed.",
+           b"Verified the private switch has no attached adapters.",
+           b"Requested removal of the private switch.")
+
+
+def notice(status, side, step):
+    require(side in ("left", "right") and step in PHASES, "Unknown private test step.")
+    # One write per record. The two reader threads share this stream.
+    status.write(f"BLASTO_PAIR_{side} {step}\n")
+    status.flush()
+
+
+def failure_hint(stdout, stderr):
+    # Report only fixed checkpoints. Cleanup can also run after failed transfers.
+    last = {"left": "unknown", "right": "unknown"}
+    for line in stderr.splitlines():
+        if line in NOTES:
+            side, step = NOTES[line]
+            last[side] = step
+    output = stdout.splitlines()
+    if RESULT.encode("ascii") not in output:
+        return f"Last private link steps left {last['left']} and right {last['right']}"
+    if b"Both private guests shut down normally." not in output:
+        return "Last private link step exchanges verified"
+    if b"Removed both private guests and their temporary virtual switch." in output:
+        return "Last private link step switch removed"
+    progress = [line for line in output if line in CLEANUP]
+    if tuple(progress) != CLEANUP[:len(progress)]:
+        return "Unknown private link cleanup order"
+    return "Last private link step " + ("shutdown", "guests removed", "switch empty",
+                                       "removal requested")[len(progress)]
+
+
+class LinkPort(PacedPort):
+    """Allow for contention while both guests are active on the same host."""
+
+    def write(self, data):
+        count = super().write(data)
+        time.sleep(0.020)
+        return count
+
+
+class LinkConsole(Console):
+    def __init__(self, port, nonce, side, status):
+        super().__init__(port, nonce)
+        self.side, self.status = side, status
+
+    def send(self, line):
+        notice(self.status, self.side, self.phase)
+        super().send(line)
+        self.phase += "-reply"
+
+    def expect(self, pattern):
+        notice(self.status, self.side, self.phase)
+        return super().expect(pattern)
+
+
+def program():
+    return inspect.getsource(guest_link).encode("ascii") + b"import sys\nguest_link(*sys.argv[1:])\n"
+
+
+def blocks(source):
+    data = base64.b64encode(gzip.compress(source, compresslevel=6, mtime=0))
+    require(0 < len(data) <= CHUNK * len(PARTS), "Review the private link transfer size.")
+    for i in range(0, len(data), CHUNK):
+        name = b"pair_data+=" if i else b"pair_data="
+        yield PARTS[i // CHUNK], name + data[i:i + CHUNK]
+
+
+def stage(console):
+    # Copy only the fixed program once per guest. Bash strips the last newline
+    # on assignment. The hash and all three launches use identical here-strings.
+    source = program()
+    for label, command in blocks(source):
+        console.check(label, command)
+    console.check(b"UNPACK", b'pair_code=$(set -o pipefail; printf %s "$pair_data" | base64 -d | gzip -dc) '
+                             b'&& unset pair_data && readonly pair_code')
+    digest = hashlib.sha256(source).hexdigest().encode("ascii")
+    console.check(b"DIGEST", b'got=$(sha256sum <<<"$pair_code") && test "$got" = "' + digest + b'  -"')
+
+
 def execute(console, mode, nonce, local="", peer=""):
     require(TOKEN.fullmatch(nonce) and mode in ("address", "listen", "dial"), "Invalid link operation")
     if mode == "address":
         require(not local and not peer, "Unexpected guest arguments")
     else:
         require(address(local) != address(peer), "The two guests must differ")
-    # Use only the embedded test program, fixed verbs and validated literals.
+    # Only validated literal arguments are variable. No interpolation in Python.
     console.phase = mode
-    console.send(b"timeout 185 python3 -I - <<'HVLINK' || printf '\\nHV_%s\\n' FAILURE")
-    for line in inspect.getsource(guest_link).splitlines():
-        console.send(line.encode("ascii"))
-    args = (DRIVER, mode, nonce.decode("ascii"), local, peer)
-    console.send(("guest_link(*" + repr(args) + ")").encode("ascii"))
-    console.send(b"HVLINK")
+    args = [DRIVER, mode, nonce.decode("ascii"), local, peer]
+    literal = " ".join("'" + value + "'" for value in args).encode("ascii")
+    console.send(b"timeout 185 python3 -I - " + literal +
+                 b" <<<\"$pair_code\" || printf '\\nHV_%s\\n' FAILURE")
 
 
 def prepare(console):
     console.ready()
     for label, test in ((b"PLATFORM", PLATFORM), (b"OPTICAL", OPTICAL), (b"DISKLESS", DISKLESS), (b"LIVE", LIVE)):
         console.check(label, test)
+    stage(console)
     execute(console, "address", console.nonce)
     text = console.expect(rb"(?:^|[\r\n])HV_ADDRESS_" + console.nonce + rb" ([a-f0-9:]{3,39})\r?\n")[1]
     console.shell("address")
@@ -146,6 +241,7 @@ def verify(left, right):
         server.expect(rb"(?:^|[\r\n])HV_LISTEN_" + nonce + rb"\r?\n")
         execute(client, "dial", nonce, there, here)
         for side in (server, client):
+            side.phase = "listen-data" if side is server else "dial-data"
             side.expect(rb"(?:^|[\r\n])HV_DONE_" + nonce + rb"\r?\n")
             side.shell("complete")
     for side in (left, right):
@@ -160,9 +256,14 @@ def run(args):
             all(NAME.fullmatch(n) for n in args[1:]), "Expected two new Core guests")
     if args[0] == "worker":
         with ExitStack() as stack:
-            guests = [Console(PacedPort(stack.enter_context(connect(name))), secrets.token_hex(16).encode())
-                      for name in args[1:]]
+            guests = []
+            for side, name in zip(("left", "right"), args[1:]):
+                notice(sys.stderr, side, "connect")
+                port = LinkPort(stack.enter_context(connect(name)))
+                guests.append(LinkConsole(port, secrets.token_hex(16).encode(), side, sys.stderr))
             verify(*guests)
+            for guest in guests:
+                notice(sys.stderr, guest.side, "finished")
     else:
         subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "worker", *args[1:]],
                        stdin=subprocess.DEVNULL, timeout=900, check=True)

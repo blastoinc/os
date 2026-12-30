@@ -82,22 +82,27 @@ def serial(n):
         b.clear()
     if n == 42:
         b.insert(0, "Kernel panic")
+    copy = [label.decode() for label, _ in link.blocks(link.program())] + ["UNPACK", "DIGEST"]
     for wire, replies in ((left, a), (right, b)):
+        replies = [f"HV_{label}_{tag}" for label in copy] + replies
         replies = [r if r.startswith("HV_LISTEN_") else r + "\r\nblasto@lab:~$ " for r in replies]
         wire.inbox = BytesIO(wire.inbox.getvalue() + ("\r\n".join(replies) + "\r\n").encode())
+    status = StringIO()
     with patch.object(link.secrets, "token_hex", side_effect=[FIRST, SECOND]):
         try:
-            link.verify(console.Console(left, TOKEN), console.Console(right, TOKEN))
+            link.verify(link.LinkConsole(left, TOKEN, "left", status), link.LinkConsole(right, TOKEN, "right", status))
         finally:
+            assert all(line.encode() in link.NOTES for line in status.getvalue().splitlines())
             if n in (30, 31, 32, 41, 42):
                 assert all(b"'listen'" not in w.sent and b"'dial'" not in w.sent for w in (left, right))
     for wire, own, peer, verbs in ((left, A, B, ["listen", "dial"]), (right, B, A, ["dial", "listen"])):
         commands = wire.sent.decode().splitlines()
-        calls = [line for line in commands if line.startswith("guest_link(*")]
-        assert len(calls) == 3 and "'address'" in calls[0]
+        calls = [line for line in commands if line.startswith("timeout 185 python3 -I - ")]
+        assert len(calls) == 3 and f"'address' '{tag}' '' ''" in calls[0]
         for call, action, nonce in zip(calls[1:], verbs, (FIRST, SECOND)):
-            assert call == "guest_link(*" + repr(("hv_netvsc", action, nonce, own, peer)) + ")"
-        assert wire.sent.count(b"timeout 185 python3 -I -") == 3
+            assert f"'hv_netvsc' '{action}' '{nonce}' '{own}' '{peer}'" in call
+        assert all('<<<"$pair_code"' in line for line in calls)
+        assert wire.sent.count(b"readonly pair_code") == 1
         subprocess.run(["bash", "-n"], input=wire.sent, timeout=5, check=True)
 
 

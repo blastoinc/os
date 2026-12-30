@@ -87,8 +87,11 @@ Choose **core-link** in **Windows build check** on `main`. The hosted Windows ru
 
 - Start two new Generation 2 VMs with the same read-only DVD. Each gets two CPUs, 2.5 GiB RAM, one synthetic adapter and no hard disk. Secure Boot is off only inside these unsigned test guests.
 - Read both serial consoles concurrently during startup. Wait for both guests before exchanging any test traffic.
+- Copy the fixed link test into each guest once. Check each block, then unpack it and verify its SHA-256 digest before the first launch. The address check, listener and client use the same read-only shell variable.
 - Check UEFI, the live optical source, package state, the `hv_netvsc` driver, carrier, distinct IPv6 link-local addresses and the absence of a default route in each guest.
 - In each direction, send 32 KiB of temporary test data over TCP and compare the entire reply. Require normal shutdown and remove both guests and the temporary switch. Verify the unchanged ISO before deleting the local copy.
+
+On failure, look for `Last private link steps` to see where each console stopped. A `-reply` or `-prompt` suffix means the runner was waiting for that response. The `listen-data` and `dial-data` stages wait for transfer completion. After both exchanges, `Last private link step` identifies the last confirmed shutdown or cleanup step. These labels omit addresses, temporary identities and console text. No label substitutes for either exchange, normal shutdown, removal or ISO verification.
 
 After removing both VMs, the runner waits until neither VM is registered and no network adapter uses the switch. It checks the original switch ID, generated name and private type again before requesting removal. The test fails if it still finds the switch by ID or name. Each wait allows 20 checks half a second apart. The runner never detaches an unexpected adapter.
 
