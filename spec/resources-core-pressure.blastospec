@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.resources.core-pressure.v1",
-  "revision": 2,
-  "purpose": "Measure Core memory use and recovery after a failed upgrade in ten independent offline trials.",
+  "revision": 3,
+  "purpose": "Measure Core memory use and recovery after a failed upgrade in ten independent offline trials without mixed settings or page size records.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"pressure-case"}
   },

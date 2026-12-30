@@ -1,0 +1,4 @@
+order,arch,mode,policy,index,idle_kib,busy_percent,total_kib,available_kib,held_available_kib,huge_kib,allocation_ms,gzip_ms,package_ms,final_available_kib,some_start_us,full_start_us,some_us,full_us,min_free_kib,alloc_64k,alloc_512k,alloc_2048k,miss,recovery,iso
+1,arm64,never,never,1,116248,0.65,2522268,2396056,536028,0,15339,6891,42516,535028,10097,6360,483,397,6287,0,0,0,false,true,74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1
+2,arm64,mixed,never,1,121824,3.75,2522264,2392356,554008,0,9198,4794,39038,532764,58973,7861,57,57,6287,0,3584,0,false,true,74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1
+3,arm64,default,always,1,174688,1.84,2522264,2339608,513392,1835008,8925,5569,45621,481484,33727,1931,0,0,22528,0,0,896,false,true,74616721b2414d7cc0c87b8a282345f9efdc38da36340d0e1564d7cf2a469ab1

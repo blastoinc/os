@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure two memory policies and interrupted package recovery on disposable Core overlays."""
+"""Measure memory policies and interrupted package recovery on disposable Core overlays."""
 import argparse
 import base64
 import gzip
@@ -30,7 +30,12 @@ ROOT = Path(__file__).resolve().parents[1]
 VM = runpy.run_path(str(ROOT / "tests/install-vm.py"))
 
 
-def one_boot(console, proc):
+def one_boot(console, proc, setting="never"):
+    pressure.require(setting in ("never", "mixed"), "Expected a single-boot memory setting")
+    option = b" transparent_hugepage=never"
+    if setting == "mixed":
+        option += b" thp_anon=64K,512K:always"
+
     def press(data):
         proc.stdin.write(data)
         proc.stdin.flush()
@@ -43,25 +48,28 @@ def one_boot(console, proc):
     press(b"e")
     console.wait(rb"initrd /@root/boot/initrd\.img-")
     time.sleep(0.6)
-    for letter in b"\x0e\x0e\x05 transparent_hugepage=never":
+    for letter in b"\x0e\x0e\x05" + option:
         press(bytes([letter]))
         time.sleep(0.09)
     console.wait(rb"systemd\.gpt_auto=0 transparent_hugepage=never")
     press(b"\x18")
-    info = console.wait(rb"(?i)(command line: [^\r\n]*transparent_hugepage=never|login:|error: unknown command)")
-    if b"transparent_hugepage=never" not in info[0]:
+    info = console.wait(rb"(?i)(command line: [^\r\n]*" + re.escape(option.strip()) +
+                        rb"|login:|error: unknown command)")
+    if option.strip() not in info[0]:
         raise RuntimeError("Kernel did not receive the one-boot option")
     console.deadline = original
 
 
-def payload():
-    script = (ROOT / "tests/installed-sample").read_bytes() + b"\n" + (ROOT / "tests/core-pressure-guest").read_bytes()
+def payload(*, pages=False):
+    marker = b"\npage_trial=1\n" if pages else b"\npage_trial=0\n"
+    script = (ROOT / "tests/installed-sample").read_bytes() + marker + (ROOT / "tests/core-pressure-guest").read_bytes()
     update = (ROOT / "tests/installed-update").read_bytes()
     pressure.require(script.count(b"INSERT_UPDATE_HERE") == 1, "Missing guest package fixture")
     return script.replace(b"INSERT_UPDATE_HERE", base64.b64encode(update))
 
 
-def sample(folder, arch, password, setting, timeout, *, kvm=False):
+def sample(folder, arch, password, setting, timeout, *, kvm=False, pages=False):
+    pressure.require(setting in pressure.POLICY and (pages or setting != "mixed"), "Unexpected measurement")
     parent, channel = socket.socketpair()
     with parent, channel, BytesIO() as log:
         start = time.monotonic()
@@ -69,8 +77,8 @@ def sample(folder, arch, password, setting, timeout, *, kvm=False):
         channel.close()
         try:
             console = VM["Serial"](proc, log, timeout)
-            if setting == "never":
-                one_boot(console, proc)
+            if setting in ("never", "mixed"):
+                one_boot(console, proc, setting)
             VM["sign_in"](console, password)
             console.wait(b"BLASTO_CONSOLE_READY")
             failure = b" || printf 'BLASTO_%s_FAILED\\n' TEST"
@@ -78,7 +86,7 @@ def sample(folder, arch, password, setting, timeout, *, kvm=False):
             console.wait(b"BLASTO_SILENT_READY")
             VM["authenticate"](console, password, failure)
             VM["require_clean_packages"](console, failure)
-            data = base64.encodebytes(gzip.compress(payload(), mtime=0))
+            data = base64.encodebytes(gzip.compress(payload(pages=pages), mtime=0))
             args = f"{arch} core blasto {setting}".encode() + (b" kvm" if kvm else b"")
             console.send(b"set -o pipefail; base64 -d <<'BLASTOSAMPLE' | gzip -d | bash -s -- " +
                          args + failure + b"\n" + data + b"BLASTOSAMPLE")
@@ -95,7 +103,8 @@ def sample(folder, arch, password, setting, timeout, *, kvm=False):
             transcript = log.getvalue()
             body = transcript.split(b"BLASTO_SAMPLE_READY")[-1].split(b"BLASTO_SAMPLE_DONE")[0]
             idle = installed_metrics.read("core", arch, body.decode(errors="replace"), elapsed)
-            record, key = pressure.parse(setting, transcript, idle, (folder / "checkpoint").read_bytes())
+            record, key = pressure.parse(setting, transcript, idle, (folder / "checkpoint").read_bytes(),
+                                         pages=pages)
             with (folder / "update-checkpoint").open("xb") as fh:
                 fh.write(key)
             if kvm:
@@ -122,15 +131,17 @@ def check_disk(disk):
     subprocess.run(["qemu-img", "check", "-q", "-f", "qcow2", disk], check=True)
 
 
-def compare(arch, timeout, *, kvm=False):
-    """Run five pairs. Each boot uses an independent copy of the first owner installation."""
-    order = pressure.plan(arch)
+def compare(arch, timeout, *, kvm=False, pages=False):
+    """Use an independent copy of the first owner installation for each measurement."""
+    order = pressure.plan(arch, pages=pages)
     if kvm:
         live_kvm.preflight(arch)
     pressure.require("," not in str(ROOT), "Use a build path without commas for QEMU")
     media = install_usb.media(ROOT, arch, "core")
     out = ROOT / "out"
-    prefix = "core-workload-kvm" if kvm else "core-workload"
+    prefix = "core-page-sizes" if pages else "core-workload"
+    if kvm:
+        prefix += "-kvm"
     target = out / f"{prefix}-{arch}.csv"
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
@@ -151,7 +162,7 @@ def compare(arch, timeout, *, kvm=False):
             p.chmod(0o400)
         rows = []
         for index, mode in order:
-            print(f"{arch} pair {index}, {mode}", flush=True)
+            print(f"{arch} page sizes, {mode}" if pages else f"{arch} pair {index}, {mode}", flush=True)
             verify()
             with tempfile.TemporaryDirectory(dir=base) as location:
                 folder = Path(location)
@@ -160,7 +171,7 @@ def compare(arch, timeout, *, kvm=False):
                                check=True)
                 for name in ("vars.fd", "checkpoint"):
                     shutil.copyfile(base / name, folder / name)
-                row = sample(folder, arch, password, mode, timeout, kvm=kvm)
+                row = sample(folder, arch, password, mode, timeout, kvm=kvm, pages=pages)
                 verify()
                 for phase in ("recover", "restored"):
                     VM["run"](arch, "core", folder, phase, timeout, password=password, network="offline",
@@ -170,23 +181,25 @@ def compare(arch, timeout, *, kvm=False):
                 rows.append(dict(row, recovery=True, iso=media["core"], arch=arch, index=index))
         check_disk(disk)
         result = base / "measurements.csv"
-        report = pressure.table(arch, media["core"], rows)
+        report = pressure.table(arch, media["core"], rows, pages=pages)
         result.write_text(report, encoding="ascii")
         os.link(result, target)
     print("Saved", target)
     if kvm:
         # Only validated rows are public. Do not retain disks, logs or transient owner credentials.
         for line in report.splitlines():
-            print("KVM_CSV", line, flush=True)
+            print("KVM_PAGES_CSV" if pages else "KVM_CSV", line, flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("--kvm", action="store_true", help="Require KVM in every guest process")
+    parser.add_argument("--page-sizes", action="store_true",
+                        help="Compare the default, 64/512 KiB and disabled settings once each")
     parser.add_argument("--timeout", type=int, default=3600, help="Seconds per guest stage (900–7200)")
     args = parser.parse_args()
     if os.getuid() == 0 or os.getuid() != os.geteuid() or not 900 <= args.timeout <= 7200:
         parser.error("Use an unprivileged build account and a timeout from 900 to 7200 seconds")
     os.umask(0o077)
-    compare(args.arch, args.timeout, kvm=args.kvm)
+    compare(args.arch, args.timeout, kvm=args.kvm, pages=args.page_sizes)

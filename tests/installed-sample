@@ -38,7 +38,7 @@ else
     [[ $(id -un) == blasto ]]
     vm=$(systemd-detect-virt --vm)
     if [[ ${5-} == kvm ]]; then
-        [[ $# == 5 && $2 == core && $3 == blasto && ( $4 == default || $4 == never ) ]]
+        [[ $# == 5 && $2 == core && $3 == blasto && ( $4 == default || $4 == never || $4 == mixed ) ]]
         # QEMU can still identify itself as qemu on ARM. The host checks query-kvm on every launch.
         [[ $vm == kvm || $vm == qemu ]]
     else
