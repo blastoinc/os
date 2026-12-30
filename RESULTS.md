@@ -1519,6 +1519,26 @@ Linux 6.12 reports each cumulative pressure total in whole microseconds. The dif
 
 **Keep Debian's default for now.** The change affected the guest's estimate of available RAM. The allocating process reported 1,835,008 KiB in anonymous huge pages at the default and none with the one-boot setting. These short intervals cannot establish application performance on hardware. Repeat with ordinary applications and sustained memory pressure on physical systems before changing the default.
 
+#### Smaller anonymous pages in Core
+
+We ran a [three-setting comparison](BUILD.md#compare-anonymous-page-sizes) on each 0.6.4-1 Core preview. The results below are individual observations from QEMU software emulation. Each CPU used one fresh installation with 2,560 MiB of RAM and three independent copies for the workload. The [amd64](evidence/amd64/core-page-sizes.csv) and [arm64](evidence/arm64/core-page-sizes.csv) files contain the complete rows in boot order and the ISO digests. Both runs finished on 2026-12-29 UTC.
+
+| CPU | Anonymous huge pages | Idle MiB | Minimum free MiB | Allocate ms | Compress and read ms | Package test ms | 64 KiB faults | 512 KiB faults | 2 MiB faults |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| amd64 | Debian default | 260.3 | 44.0 | 10354 | 4076 | 26497 | 0 | 0 | 896 |
+| amd64 | 64 and 512 KiB | 136.8 | 6.1 | 19559 | 5837 | 32515 | 0 | 3584 | 0 |
+| amd64 | Disabled | 132.6 | 6.1 | 11197 | 6562 | 30689 | 0 | 0 | 0 |
+| arm64 | Debian default | 170.6 | 22.0 | 8925 | 5569 | 45621 | 0 | 0 | 896 |
+| arm64 | 64 and 512 KiB | 119.0 | 6.1 | 9198 | 4794 | 39038 | 0 | 3584 | 0 |
+| arm64 | Disabled | 113.5 | 6.1 | 15339 | 6891 | 42516 | 0 | 0 | 0 |
+
+- On amd64 the mixed setting used 123.5 MiB less at idle than the default and met the 256 MiB target. Touching the buffer took 1.89 times the default duration and 1.75 times the disabled duration.
+- On arm64 the mixed setting used 51.6 MiB less at idle than the default and met the 256 MiB target. Touching the buffer took 1.03 times the default duration and 0.60 times the disabled duration.
+
+The kernel minimum free setting affects the available memory estimate. Counters cover the entire guest during the allocation. The workload held 1,792 MiB, verified 32 MiB of compressed package metadata and checked its memory after a failed package installation. All six Btrfs restores and subsequent logins passed. The package time excludes the restore.
+
+The mixed setting applied only to the test boot. With one reading per setting and CPU, these results do not justify a new default. Repeat the comparison with native acceleration and on physical machines before using it to tune performance.
+
 ### A short workload with less memory
 
 All four [private preview images](#private-previews-with-common-apps) installed with 2,560 MiB of RAM. We signed in as the local owner and shut down. We then gave Core 512 MiB and Desktop 1 GiB for [two more disk starts](BUILD.md#try-a-smaller-guest-after-installation) in QEMU. The guests stayed offline. The disk layout and kernel settings were unchanged.

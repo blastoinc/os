@@ -208,7 +208,7 @@ def trial(root, arch, run, case):
                 raise RuntimeError("Final login stopped")
 
     def sample(folder, cpu, password, mode, timeout, **options):
-        assert (cpu, timeout, options) == (arch, 1800, dict(kvm=kvm))
+        assert (cpu, timeout, options) == (arch, 1800, dict(kvm=kvm, pages=False))
         assert password and (folder / "vars.fd").read_bytes() == b"vars"
         assert (folder / "checkpoint").read_bytes() == ORIGINAL
         assert (folder / "test.qcow2").is_file()

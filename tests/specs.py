@@ -11,6 +11,7 @@ import host_samples_fixture
 import qemu_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
+import page_sizes_fixture
 import pressure_kvm_fixture
 import comparison_fixture
 import live_cpu_fixture
@@ -927,6 +928,9 @@ RUNNERS = {
     "resources-pressure-kvm": ("os.resources.pressure-kvm.v1", {
         "scenario": span("pressure-kvm-case", 63),
     }, span("pressure-kvm-result", 1), lambda run, v: run("pressure-kvm", v["scenario"])),
+    "resources-page-sizes": ("os.resources.page-sizes.v1", {
+        "scenario": span("page-size-case", 57),
+    }, span("page-size-result", 6), lambda run, v: run("page-sizes", v["scenario"])),
     "resources-core-pressure": ("os.resources.core-pressure.v1", {
         "scenario": span("pressure-case", 63),
     }, span("pressure-result", 5), lambda run, v: run("core-pressure", v["scenario"])),
@@ -1065,6 +1069,8 @@ def measure(path, target, *, launches=None):
             return core_pressure_fixture.counters(target, run, *args)
         if tool == "pressure-kvm":
             return pressure_kvm_fixture.exercise(target, run, *args)
+        if tool == "page-sizes":
+            return page_sizes_fixture.exercise(target, run, *args)
         if tool == "core-pressure":
             return core_pressure_fixture.exercise(target, run, *args)
         if tool == "workload":

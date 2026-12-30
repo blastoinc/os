@@ -568,6 +568,16 @@ Only ten complete trials produce `out/core-workload-amd64.csv` or `out/core-work
 
 Linux reports each `/proc/pressure/memory` total in whole microseconds. Subtracting two readings can give a `full_us` change one microsecond larger than `some_us`. For example, if 1,100 and 900 nanoseconds rise to 1,300 and 1,100, the reported values move from (1, 0) to (1, 1). Keep both changes as observed. The [pressure check](tests/core_pressure.py) still requires nondecreasing counters, `full` at most `some` at both endpoints and `full_us` no greater than `some_us + 1`.
 
+#### Compare anonymous page sizes
+
+After a Core build, run `python3 -IS tests/measure-core-pressure.py amd64 --page-sizes` on a Linux host. Substitute `arm64` for ARM64. To require hardware acceleration on a matching CPU, add `--kvm`. Keep the other host workloads quiet. Run just one guest at a time. A new run needs a fresh output path.
+
+This test starts a fresh installation once. It makes three independent overlays of that installation. Each gets one cold start under load, one offline Btrfs restore and one login to check recovery. The order on amd64 is Debian's default, mixed, then disabled. ARM64 reverses the order. The mixed boot adds `transparent_hugepage=never thp_anon=64K,512K:always` to GRUB for that boot only. It disables 2 MiB anonymous huge pages and enables the two smaller sizes. The disabled control uses only `transparent_hugepage=never`. No boot configuration file changes.
+
+The [guest](tests/core-pressure-guest) checks the boot line, global switch and individual anonymous page settings. It reads `vm.min_free_kbytes` and the system-wide `anon_fault_alloc` counters for 64, 512 and 2,048 KiB pages. The CSV records how much each counter increased while the guest touched the 1,792 MiB buffer. Other guest processes can contribute to these counts. The process's `AnonHugePages` field alone cannot confirm the use of smaller sizes.
+
+Only a complete run writes `out/core-page-sizes-amd64.csv` or `out/core-page-sizes-arm64.csv`. The accelerated files include `-kvm` before the CPU. Compare idle memory, allocation time and package recovery with the controls. Treat one run as a screening test and repeat it before drawing conclusions about application performance. Keep Debian's default on installed systems.
+
 #### Repeat the Core workload with KVM
 
 Use a Linux host with the [matching CPU and an accessible KVM device](VM-HOST.md#check-the-running-system). Build the same Core ISO as above. For an x86-64 host, run `python3 -IS tests/measure-core-pressure.py amd64 --kvm`. On ARM64 substitute `arm64`. The runner uses a fixed offline configuration. It stops if acceleration is missing, the guest has a network adapter or a sample cannot be restored.
