@@ -16,6 +16,7 @@ POINT = b"20261201T161000Z-0123456789ab"
 TOKEN = b"c" * 32
 PASS = b"d" * 48
 PHASES = ("install", "installed", "unchanged", "recover", "restored")
+PROMPT = b"blasto@blasto:~$ "
 GUEST = "blasto-core-" + "3" * 32
 
 
@@ -30,7 +31,7 @@ class Wire:
         def check(tag):
             if reject.get(case) == tag and phase == fail_phase.get(case, "install"):
                 lines.append(b"HV_FAILURE")
-            lines.append(b"HV_" + tag.encode() + b"_" + TOKEN)
+            lines.extend([b"HV_" + tag.encode() + b"_" + TOKEN, PROMPT])
 
         live = phase in ("install", "recover")
         if not live:
@@ -39,6 +40,8 @@ class Wire:
         for label in ("SILENT", "PLATFORM", "DISK", "DRIVER"):
             check(label)
         if live:
+            check("DVD")
+            check("SOURCE")
             check("OPTICAL")
             check("LIVE")
         if phase == "install":
@@ -62,7 +65,7 @@ class Wire:
                 lines.extend([title, b"Type the following phrase to begin. Press Enter to cancel.", challenge, b"> "])
                 if not again:
                     if case != 14:
-                        lines.append(b"Cancelled. No changes made.")
+                        lines.extend([b"Cancelled. No changes made.", PROMPT])
                     check("NOCHANGE")
             lines.extend([b"Local password for blasto (blank cancels): ", b"Repeat the local password: "])
             if case != 18:
@@ -70,20 +73,23 @@ class Wire:
                 lines.append(b"Installed on /dev/sda. Read-only checkpoint " + key + b".")
             if case != 20:
                 lines.append(b"Shut down, eject the ISO and start the VM from its virtual disk.")
+                lines.append(PROMPT)
         elif phase == "recover":
             disk = b"sdb" if case == 25 else b"sda"
             lines.append(b"Offline disk /dev/" + disk + b" | " + DISK)
             lines.append((POINT[:-1] + b"0" if case == 24 else POINT) + b"  6.12.0")
+            lines.append(PROMPT)
             for again in (False, True):
                 uuid = DISK[:-1] + b"7" if case == 26 or (case == 27 and again) else DISK
                 lines.extend([b"Type the following phrase to restore. Press Enter to cancel.",
                               b"RESTORE " + uuid + b" " + POINT, b"> "])
                 if not again and case != 28:
-                    lines.append(b"Cancelled. No changes made.")
+                    lines.extend([b"Cancelled. No changes made.", PROMPT])
             if case != 29:
                 lines.append(b"The previous root is retained as @failed-20261201T163000Z-abcdef012345.")
             if case != 30:
                 lines.append(b"Shut down, eject the ISO and verify the restored system.")
+                lines.append(PROMPT)
         else:
             check("OWNER")
             lines.append(b"HV_AUTH ")
