@@ -133,10 +133,23 @@ def open_page(session):
     session.shell("browser")
 
 
+def pending(stream):
+    """Read the byte count on the unbuffered Windows pipe without consuming data."""
+    import _winapi
+    import msvcrt
+
+    handle = msvcrt.get_osfhandle(stream.fileno())
+    return _winapi.PeekNamedPipe(handle)[0] != 0
+
+
 def sign_in(session, password, type_keys):
     """Check tty1 separately before each virtual keyboard entry."""
     def empty(label):
-        if session.buffer:
+        try:
+            clear = not session.buffer and not pending(session.stream.stream)
+        except (OSError, ValueError):
+            clear = False
+        if not clear:
             session.stream.enter(label.decode("ascii") + "-pending")
             raise ValueError("Unexpected data at the keyboard check.")
 

@@ -91,7 +91,8 @@ def lifecycle(n):
 
     worker = StringIO()
     requests = StringIO("".join(phase + "\n" for phase in PHASES))
-    with patch.object(install.time, "sleep"), patch.object(install, "connect", attach), redirect_stdout(messages), \
+    with patch.object(session, "pending", return_value=False), redirect_stdout(messages), \
+            patch.object(install.time, "sleep"), patch.object(install, "connect", attach), \
             patch.object(install.secrets, "token_hex", side_effect=lambda size: ("d" if size == 24 else "c") * (2*size)):
         try:
             install.drive(GUEST, requests, worker, desktop=True, type_keys=keys.append)

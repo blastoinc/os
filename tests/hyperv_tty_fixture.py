@@ -1,5 +1,6 @@
 """Require a separate, correctly ordered response before each owner keyboard entry."""
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import hyperv_install as flow
@@ -31,16 +32,41 @@ def response(i, case):
     )[case]
 
 
-def measure(scenario):
+def replay(scenario, *, split=False, broken_query=False):
     subject, fault = divmod(scenario, 32)
     boot = owner.PHASES[scenario % 3]
     streams, keys, log = [], [], StringIO()
     for i in range(2):
         case = fault if i == subject else 0
-        streams.append(Stream({25: 1, 26: 2}.get(case, 0), response(i, case),
-                              case in (1, 5, 6, 7, 12, 16, 19, 23, 24)))
+        streams.append(Stream({25: 1, 26: 2}.get(case, 0), response(i, 0 if broken_query else case),
+                              split or case in (1, 5, 6, 7, 12, 16, 19, 23, 24)))
+
+    checks = []
+
+    def handle(fd):
+        assert fd == 9
+        return 17
+
+    def peek(value):
+        assert value == 17
+        i = len(keys)
+        line = streams[i]
+        checks.append((i, line.flushed))
+        # A future reply normally becomes available only after the command.
+        # Case 27 also tries it already waiting in the pipe before any write.
+        if broken_query and i == subject and line.flushed == (fault == 28):
+            raise OSError("simulated pipe error")
+        if not line.flushed and not (i == subject and fault == 27 and split):
+            return 0, 0
+        return len(line.incoming.getvalue()) - line.incoming.tell(), 0
+
+    platform = {"msvcrt": SimpleNamespace(get_osfhandle=handle),
+                "_winapi": SimpleNamespace(PeekNamedPipe=peek)}
 
     class Port:
+        def fileno(self):
+            return 9
+
         def read(self, size):
             return streams[len(keys)].read(size)
 
@@ -58,14 +84,14 @@ def measure(scenario):
         assert value == KEYS[i] and not session.buffer
         assert streams[i].flushed and not streams[i].incoming.read()
         keys.append(value)
-        if fault == 27 and subject == len(keys):
+        if fault == 27 and subject == len(keys) and not split:
             session.buffer = b"unexpected"
 
     session = flow.InstallConsole(flow.SerialPort(Port(), boot, log), TOKEN)
     session.desktop = True
-    if fault == 27 and not subject:
+    if fault == 27 and not subject and not split:
         session.buffer = b"unexpected"
-    with patch.object(flow.time, "sleep", delay):
+    with patch.dict("sys.modules", platform), patch.object(flow.time, "sleep", delay):
         try:
             owner.sign_in(session, PASS, keyboard)
         except BrokenPipeError:
@@ -84,6 +110,13 @@ def measure(scenario):
         else:
             assert fault < 6
     assert tuple(keys) == KEYS[:2 if fault < 6 else subject]
+    if fault < 6:
+        assert checks == [(0, False), (0, True), (1, False), (1, True)]
+    if split:
+        assert checks[-1] == (subject, fault != 27)
+        if not broken_query:
+            line = streams[subject].incoming
+            assert line.tell() < len(line.getvalue())
     for i, stream in enumerate(streams):
         expected = (b"if " + owner.PROMPT % (TEXT[i], TEXT[i]) + b"; then printf '\\nHV_%s_%s\\n' " +
                     LABELS[i] + b" " + TOKEN + b"; else printf '\\nHV_%s\\n' FAILURE; fi\n")
@@ -107,3 +140,13 @@ def measure(scenario):
     if fault >= 27:
         assert labels[-1].endswith(tag + "-pending")
     return int(len(keys) == 2)
+
+
+def measure(scenario):
+    result = replay(scenario)
+    fault = scenario % 32
+    if fault >= 27:
+        assert replay(scenario, split=True) == result
+    if fault in (27, 28):
+        assert replay(scenario, split=True, broken_query=True) == result
+    return result
