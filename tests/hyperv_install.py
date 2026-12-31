@@ -50,6 +50,10 @@ PERSIST = {
 # data or a process error message to the Actions log.
 GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
 DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
+LAYOUT = frozenset(("BLANK", "NOCHANGE"))
+LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
+LAYOUT_WAIT = {tag + suffix for tag in LAYOUT for suffix in ("-reply", "-prompt")}
+LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
 RESTORE_CHECKS = frozenset(("HOLDKEY", "VERIFYKEY"))
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
@@ -59,7 +63,8 @@ CHECKS = RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", 
                     "SESSION", "RECHECK", "DESKTOP"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
-STEPS = RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS | {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
+STEPS = LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
+STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
@@ -102,7 +107,7 @@ class SerialPort(PacedPort):
     def write(self, data):
         written = super().write(data)
         if (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
-                self.last in RESTORE_CHECKS or self.last in RESTORE_STEPS):
+                self.last in LAYOUT_SEND or self.last in RESTORE_CHECKS or self.last in RESTORE_STEPS):
             # Allow the guest UART the same extra time as the input window test.
             time.sleep(0.020)
         return written
@@ -131,7 +136,8 @@ class InstallConsole(Console):
         super().check(label, command)
 
     def send(self, line):
-        self.stream.enter(self.phase)
+        step = self.phase + "-send" if self.desktop and self.phase in LAYOUT else self.phase
+        self.stream.enter(step)
         return super().send(line)
 
     def expect(self, pattern):
@@ -140,6 +146,17 @@ class InstallConsole(Console):
         elif self.phase in CHECKS:
             self.phase += "-reply"
         self.stream.enter(self.phase)
+        if self.desktop and self.phase in LAYOUT_WAIT:
+            # Stop at the first response or shell prompt. Never skip a stale
+            # nonce or a continuation prompt to accept a later valid reply.
+            # Start a competing reply at its first byte so HV_FAILURE
+            # still wins the generic failure check after a leading newline.
+            other = rb"(?:^|(?<=[\r\n]))(?:HV_[^\r\n]*\r?\n|> )"
+            result = super().expect(rb"(" + pattern + rb")|" + PROMPT + b"|" + other)
+            if result[1] is None:
+                self.stream.enter(self.phase + "-order")
+                raise ValueError("Unexpected Desktop partition response.")
+            return result
         return super().expect(pattern)
 
     def with_sync(self, command):

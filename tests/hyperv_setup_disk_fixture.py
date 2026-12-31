@@ -87,6 +87,6 @@ def measure(scenario):
     assert b"layout=$(lsblk -nrpo NAME /dev/sda)" in first and b'test "$layout" = /dev/sda' in first
     assert b"cat /sys/block/sda/stat" in second and b"sha256sum" in second
     assert tag + b" " + TOKEN in second and wire.data.read() == b""
-    assert pause.call_args_list.count(call(0.020)) == len(second) + 1
+    assert pause.call_args_list.count(call(0.020)) == len(first) + len(second) + 2
     assert session.stream.last == tag.decode() + "-prompt"
     return 1
