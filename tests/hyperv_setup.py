@@ -1,5 +1,6 @@
 """Exercise the GTK installer on the new disconnected Hyper-V disk."""
 import base64
+from contextlib import contextmanager
 import gzip
 import hashlib
 import inspect
@@ -225,13 +226,27 @@ class CheckedKeys(EchoPort):
             raise
 
 
-def prepare_window(session, confirmed):
+@contextmanager
+def public_checks(session, enable, disable):
+    """Echo public commands one byte at a time. Abort before any private response on failure."""
     # Keep the credential and confirmation outside this function. Bash must
     # leave line editing off so that the terminal echoes exactly one key.
-    session.check(b"KEYS", b"set +o emacs && set +o vi && set +H && stty icanon echo")
+    session.check(enable, b"set +o emacs && set +o vi && set +H && stty icanon echo")
     keys = CheckedKeys(session)
     session.stream = keys
     try:
+        yield
+        # Require an acknowledged setting change, verify it on this terminal
+        # and wait for the prompt before the caller can start the installer.
+        session.check(disable, b"stty -echo -echonl && python3 -IS -c 'import sys,termios as t; "
+                      b"sys.exit(t.tcgetattr(0)[3] & (t.ICANON | t.ECHO | t.ECHONL) != t.ICANON)'")
+        keys.empty()
+    finally:
+        session.stream = keys.previous
+
+
+def prepare_window(session, confirmed):
+    with public_checks(session, b"KEYS", b"PRIVATE"):
         if confirmed:
             check_disk(session, b"NOCHANGE")
             session.check(b"RECHECK", REPORT)
@@ -239,13 +254,6 @@ def prepare_window(session, confirmed):
             session.check(b"PREVIEW", REPORT)
             check_disk(session, b"BLANK")
         verify_program(session, confirmed)
-        # Require an acknowledged setting change, verify it on this terminal
-        # and wait for the prompt before the caller can start the installer.
-        session.check(b"PRIVATE", b"stty -echo -echonl && python3 -IS -c 'import sys,termios as t; "
-                      b"sys.exit(t.tcgetattr(0)[3] & (t.ICANON | t.ECHO | t.ECHONL) != t.ICANON)'")
-        keys.empty()
-    finally:
-        session.stream = keys.previous
 
 
 def open_window(session, password, *, confirmed=False):

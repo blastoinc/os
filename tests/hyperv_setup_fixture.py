@@ -28,8 +28,8 @@ def checked(tag):
 class SetupWire(Wire):
     """The next printable byte must wait for the previous key's echo."""
 
-    def __init__(self):
-        super().__init__("install", 0)
+    def __init__(self, phase="install"):
+        super().__init__(phase, 0)
         self.pending = b""
         self.line = bytearray()
         self.visible = False
@@ -48,9 +48,9 @@ class SetupWire(Wire):
         if data == b"\n":
             if self.visible:
                 self.typed.append(bytes(self.line))
-                if b" PRIVATE " + TOKEN in self.line:
+                if any(label + TOKEN in self.line for label in (b" PRIVATE ", b" CANCELQUIET ", b" CONFIRMQUIET ")):
                     self.visible = False
-            elif b" KEYS " + TOKEN in self.line:
+            elif any(label + TOKEN in self.line for label in (b" KEYS ", b" CANCELKEYS ", b" CONFIRMKEYS ")):
                 self.visible = True
             self.line.clear()
         else:
@@ -61,7 +61,7 @@ class SetupWire(Wire):
 
 
 def transcript(phase, case):
-    wire = SetupWire() if phase == "install" else Wire(phase, 0)
+    wire = SetupWire(phase) if phase in ("install", "recover") else Wire(phase, 0)
     lines = [v for v in wire.data.getvalue().splitlines() if v != PROMPT]
     if phase in ("install", "recover"):
         lines.insert(lines.index(checked(b"LIVE")) + 1, checked(b"SESSION"))
@@ -111,8 +111,10 @@ def transcript(phase, case):
     if phase == "recover":
         offers = [i for i, line in enumerate(lines) if line.startswith(b"Type the following phrase to restore.")]
         assert len(offers) == 2
-        for i, label in reversed(list(zip(offers, (b"HOLDKEY", b"VERIFYKEY")))):
-            lines[i:i] = [checked(label), b"Offline disk /dev/sda | " + DISK, POINT + b"  6.12.0"]
+        batches = ((b"CANCELKEYS", b"WAITDISK", b"HOLDKEY", b"CANCELQUIET"),
+                   (b"CONFIRMKEYS", b"WAITAGAIN", b"VERIFYKEY", b"CONFIRMQUIET"))
+        for i, labels in reversed(list(zip(offers, batches))):
+            lines[i:i] = [*map(checked, labels), b"Offline disk /dev/sda | " + DISK, POINT + b"  6.12.0"]
     if case == 25 and phase == "recover":
         lines.remove(checked(b"SESSION"))
     if case == 27 and phase == "recover":
