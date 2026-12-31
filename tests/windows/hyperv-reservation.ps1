@@ -32,20 +32,49 @@ function Confirm-ReadFile([string] $Path, [uint64] $Size) {
         $disk.VhdType -ne 'Dynamic') { throw 'Unexpected detached test disk.' }
 }
 
-function Invoke-ReadBoot($Trial, [string] $Step, [string] $Reference, [string] $Second, [string] $Media) {
-    $vm = Confirm-ReadGuest $Trial 'Off' $Second $Media
-    $expected = $Step
-    if ($Reference) { $expected += " $Reference" }
-    if ($Step -cin @('aligned', 'shared')) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step start") }
+function Invoke-ReadBoot($Trial, [string] $Step, [string] $Reference, [string] $Second, [string] $Media,
+                         [string] $CopyHash) {
+    $reading = $Step -cin @('aligned', 'shared')
+    if ($reading) {
+        if ($Media -or $Step -cne $Trial.Next -or $Reference -cnotmatch '\A[0-9a-f]{64}\z' -or
+            $Second -ne (Join-Path $Trial.Root "read-$Step.vhdx") -or $CopyHash -notmatch '\A[0-9a-f]{64}\z') {
+            throw 'Unexpected test copy.'
+        }
+    } elseif ($Step -cne 'install' -or !$Media -or $Reference -or $Second -or $CopyHash) {
+        throw 'Expected only the installer DVD.'
+    }
+    # Both owner boots start with just the installed Core disk. Never assume
+    # that the order of two disks at startup matches their controller slots.
+    $vm = Confirm-ReadGuest $Trial 'Off' '' $Media
+    if ($reading) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step start") }
     Start-VM -VM $vm
-    $vm = Confirm-ReadGuest $Trial 'Running' $Second $Media
+    $null = Confirm-ReadGuest $Trial 'Running' '' $Media
+    $expected = if ($reading) { "$Step $Reference" } else { $Step }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $Trial.Process.StandardInput.WriteLine($expected)
     $Trial.Process.StandardInput.Flush()
+    if ($reading) {
+        $ready = $Trial.Process.StandardOutput.ReadLineAsync()
+        if (!$ready.Wait([timespan]::FromMinutes(8)) -or $ready.Result -cne "ready $Step") {
+            throw 'Guest did not confirm an isolated system disk.'
+        }
+        [Console]::Error.WriteLine("BLASTO_RESERVATION $Step attach")
+        Confirm-ReadFile $Second 96GB
+        if ((Get-FileHash -LiteralPath $Second -Algorithm SHA256).Hash -ne $CopyHash) {
+            throw 'The detached copy changed before attachment.'
+        }
+        $vm = Confirm-ReadGuest $Trial 'Running' '' ''
+        Add-VMHardDiskDrive -VM $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 1 -Path $Second
+        $null = Confirm-ReadGuest $Trial 'Running' $Second ''
+        $Trial.Process.StandardInput.WriteLine("attached $Step")
+        $Trial.Process.StandardInput.Flush()
+    }
     $read = $Trial.Process.StandardOutput.ReadLineAsync()
-    if (!$read.Wait([timespan]::FromMinutes(32)) -or $read.Result -cne "verified $Step") {
+    $remaining = [timespan]::FromMinutes(32) - $clock.Elapsed
+    if ($remaining -le [timespan]::Zero -or !$read.Wait($remaining) -or $read.Result -cne "verified $Step") {
         throw 'Incomplete guest read.'
     }
-    if ($Step -cin @('aligned', 'shared')) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step stop") }
+    if ($reading) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step stop") }
     Stop-VM -VM $vm -Confirm:$false
     $null = Confirm-ReadGuest $Trial 'Off' $Second $Media
 }
@@ -68,10 +97,7 @@ function Test-DetachedReservation([string] $Fixture, [ValidateSet('aligned','sha
     if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $original) {
         throw 'The detached test copy differs.'
     }
-    $vm = Confirm-ReadGuest $readTrial 'Off' '' ''
-    [Console]::Error.WriteLine("BLASTO_RESERVATION $Layout attach")
-    Add-VMHardDiskDrive -VM $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 1 -Path $copy
-    Invoke-ReadBoot $readTrial $Layout $Reference $copy ''
+    Invoke-ReadBoot $readTrial $Layout $Reference $copy '' $original
     [Console]::Error.WriteLine("BLASTO_RESERVATION $Layout original")
     $vm = Confirm-ReadGuest $readTrial 'Off' $copy ''
     Get-VMHardDiskDrive -VM $vm | Where-Object { $_.Path -eq $copy } | Remove-VMHardDiskDrive -Confirm:$false
@@ -116,7 +142,7 @@ function Test-ReservationVM($Guest, [string] $Root, [string] $Image) {
         $readTrial = [pscustomobject]@{
             Id = $Guest.Id; Name = $Guest.Name; Root = $Root; System = $system; Process = $task; Next = 'aligned'
         }
-        Invoke-ReadBoot $readTrial 'install' '' '' $Image
+        Invoke-ReadBoot $readTrial 'install' '' '' $Image ''
         $disc | Remove-VMDvdDrive -Confirm:$false
         $vm = Confirm-ReadGuest $readTrial 'Off' '' ''
         Set-VMFirmware -VM $vm -FirstBootDevice (Get-VMHardDiskDrive -VM $vm)

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-reservation.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Read both reserved partitions of two disposable Windows VHDX copies on installed Core without formatting the copies or booting Windows. On failure report a fixed step without exposing guest data.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-reservation-case"}
@@ -59,7 +59,7 @@
     {"id":"no-prompt","rule":"Stop at the counter check if the prompt after revoking administrative access never arrives.","inputs":{"scenario":48},"expected":0},
     {"id":"failure","rule":"Stop on a failed guest command.","inputs":{"scenario":49},"expected":0},
     {"id":"panic","rule":"Stop on a guest kernel panic.","inputs":{"scenario":50},"expected":0},
-    {"id":"sequence","rule":"Require one installation and both reads as the same owner. Confirm each copy only after the read succeeds.","inputs":{"scenario":51},"expected":1},
+    {"id":"sequence","rule":"Require one installation and both reads as the same owner. Require matching readiness and attachment messages before each inspection and confirm each copy only after a successful read.","inputs":{"scenario":51},"expected":1},
     {"id":"missing-install","rule":"Do not inspect a fixture before installation.","inputs":{"scenario":52},"expected":0},
     {"id":"missing-aligned","rule":"Do not skip the first inspection.","inputs":{"scenario":53},"expected":0},
     {"id":"missing-shared","rule":"Do not skip the second inspection.","inputs":{"scenario":54},"expected":0},

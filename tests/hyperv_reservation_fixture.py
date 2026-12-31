@@ -39,7 +39,7 @@ def progress():
             for invalid in (value[:-1], b"x" + value, value[:-1] + b"x\n", value[:-1] + b"\r\r\n",
                             value[:-1] + b"\0\n", value[:-1] + b"\xff\n"):
                 assert reader.failure_hint(invalid) == "No reservation step received"
-    assert len(names) == 92
+    assert len(names) == 112
     for slot, step in (("unknown", "owner"), ("aligned", "install"), ("setup", "owner"),
                        ("shared", "chunk-Q"), ("shared", "scan\n")):
         out = StringIO()
@@ -291,7 +291,18 @@ def order(n):
         requests[2] = requests[1]
     if n == 58:
         requests.append("install")
-    output, logins, reads = StringIO(), [], []
+    requests.insert(2, "attached aligned")
+    requests.insert(4, "attached shared")
+    if n in (64, 65, 66, 67, 68, 69):
+        if n in (64, 65):
+            requests.pop(2 if n == 64 else 4)
+        elif n in (66, 67):
+            requests[2 if n == 66 else 4] = "attached " + ("shared" if n == 66 else "aligned")
+        elif n == 68:
+            requests[2] += " extra"
+        else:
+            requests.insert(2, "ready aligned")
+    output, logins, copies, reads = StringIO(), [], [], []
     trace = StringIO()
 
     @contextmanager
@@ -308,7 +319,13 @@ def order(n):
         assert logins[0] == secret
         logins.append(placement)
 
+    def connected(session, secret, placement, *, status):
+        assert status is trace and secret == logins[0] and logins[-1] == placement
+        assert reads == copies
+        copies.append(placement)
+
     def scan(session, layout, value, *, status):
+        assert copies[-1] == layout
         assert status is trace
         assert value == FINGERPRINT
         reads.append(layout)
@@ -316,12 +333,124 @@ def order(n):
             raise ValueError("Scan failed")
 
     with patch.object(reader, "connect", connect), patch.object(reader.setup, "trial", setup), \
-            patch.object(reader, "login", owner), patch.object(reader, "read", scan):
+            patch.object(reader, "login", owner), patch.object(reader, "attached", connected), \
+            patch.object(reader, "read", scan):
         reader.drive("other" if n == 59 else NAME, StringIO("\n".join(requests) + "\n"), output, status=trace)
     assert trace.getvalue().splitlines() == ["BLASTO_RESERVATION " + s for s in (
-        "setup install", "aligned connect", "aligned ack", "shared connect", "shared ack")]
-    assert logins[1:] == reads == ["aligned", "shared"]
-    assert output.getvalue().splitlines() == ["verified install", "verified aligned", "verified shared"]
+        "setup install", "aligned connect", "aligned waiting", "aligned ack",
+        "shared connect", "shared waiting", "shared ack")]
+    assert logins[1:] == copies == reads == ["aligned", "shared"]
+    assert output.getvalue().splitlines() == [
+        "verified install", "ready aligned", "verified aligned", "ready shared", "verified shared"]
+
+
+def pairing(n):
+    # Record both sides of the attachment barrier. Exercise the actual
+    # terminal checks without granting this fixture a disk or privileges.
+    layout = "shared" if n == 1 else "aligned"
+    rows = [b"blasto login: ", b"Password: ", b"BLASTO_CONSOLE_READY"]
+    prompt = b"blasto@blasto:~$ "
+    rows.append(prompt)
+    before = ["SILENT", "PLATFORM", "PRIMARY", "FIRST", "SYSTEM"]
+    after = ["DISCOVER", "SECOND", "SECTOR", "ACCESS", "PARTITIONS", "MOUNTS", "DISK", "DRIVER", "BLANK"]
+    for pos, name in enumerate(before + after):
+        marker = b"HV_" + name.encode() + b"_" + TOKEN
+        if n == pos + 2:
+            marker = b"HV_FAILURE"
+        rows.extend((marker, prompt))
+    port, status = Serial(0), StringIO()
+    port.inbox = BytesIO(b"\r\n".join(rows))
+    session = Console(port, TOKEN)
+    secret = b"local-fake"
+    with patch.object(reader.setup, "owner") as owner:
+        try:
+            reader.login(session, secret, layout, status=status)
+            assert b"/dev/sdb" not in port.sent and b"/block/sdb" not in port.sent
+            assert b"/dev/sda2[/@root]" in port.sent and b"sda 4294967296" in port.sent
+            assert b"hv_storvsc" in port.sent and b"/dev/sr0" in port.sent
+            reader.attached(session, secret, layout, status=status)
+        except ValueError:
+            owner.assert_not_called()
+            if 2 <= n < 16:
+                expect = ["ready", "platform", "primary", "controller", "system", "discovery", "sizes",
+                          "sector", "access", "entries", "mounts", "disks", "driver", "writes"][n - 2]
+                assert reader.failure_hint(status.getvalue().encode()) == "Last reservation step " + layout + " " + expect
+            raise
+        owner.assert_called_once_with(session, secret, "installed" if n == 0 else "unchanged")
+    assert not session.buffer and not port.inbox.read()
+    assert all(s in port.sent for s in (reader.DISCOVER, reader.DISKS, reader.DRIVERS, reader.NO_WRITES))
+    assert secret not in status.getvalue().encode()
+    assert b"sudo " not in port.sent
+    subprocess.run(["bash", "-n"], input=port.sent, timeout=5, check=True)
+
+
+def discovery(case):
+    # Use shell builtins in place of every disk-facing operation and sleep.
+    preamble = br"""
+elapsed=0
+sleep() {
+    [[ "$*" == 1 ]] || exit 17
+    ((elapsed+=1))
+}
+test() {
+    if [[ "$1" == -b ]]; then
+        [[ "$2" == /dev/sdb ]] || exit 18
+        ((id!=13 && (id!=14 || elapsed>=35) && (id!=15 || elapsed>=36)))
+    else
+        builtin test "$@"
+    fi
+}
+
+lsblk() {
+ case "$*" in
+  '-bdnr -o NAME,TYPE,SIZE')
+    echo 'loop0 loop 2222'
+    echo 'sr0 rom 390309888'
+    if [[ $id == 12 ]];then echo 'sdb disk 4294967296';echo 'sda disk 103079215104';return;fi
+    [[ $id != 5 ]] || echo 'sdc disk 1073741824'
+    [[ $id == 1 ]] || echo "sda disk $((4294967296+(id==2)))"
+    [[ $id == 3 ]] || echo "sdb disk $((103079215104+(id==4)))"
+    ;;
+  '-nro NAME /dev/sdb')
+    echo sdb
+    for ((i=1; i<=6+(id==9)-(id==10)-(id==16 && elapsed<4); i++));do echo "sdb$i";done
+    ;;
+  '-nro MOUNTPOINTS /dev/sdb')
+    if ((id==17));then return 1;fi
+    for i in {1..7};do if ((id==11 && i==5));then echo /mnt/test;else echo;fi;done
+    ;;
+  *) return 33;;
+ esac
+}
+cat() {
+ case "$*" in
+ '/sys/block/sdb/queue/logical_block_size') echo "$((id==6 ? 4096 : 512))";;
+ '/sys/block/sdb/removable /sys/block/sdb/ro') echo "$((id==7))";echo "$((id==8))";;
+ *) return 34;;
+ esac
+}
+"""
+    script = preamble + b"\nid=" + str(case).encode() + b"\nif " + reader.DISCOVER
+    script += b" && " + reader.DISKS + b'; then echo yes "$elapsed"; else echo no "$elapsed"; fi'
+    result = subprocess.run(["/bin/bash", "--norc", "--noprofile"], input=script,
+                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, capture_output=True, check=True, timeout=5)
+    assert not result.stderr
+    verdict, elapsed = result.stdout.strip().split()
+    assert int(elapsed) == {9: 36, 10: 36, 13: 36, 14: 35, 15: 36, 16: 4}.get(case, 0)
+    return int(verdict == b"yes")
+
+
+def attachment(scenario):
+    try:
+        if scenario < 16:
+            pairing(scenario)
+        elif scenario < 22:
+            order(scenario - 16 + 64)
+        else:
+            return discovery(scenario - 22)
+    except ValueError:
+        return 0
+    return 1
 
 
 def detached(n):

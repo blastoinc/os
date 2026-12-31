@@ -731,6 +731,9 @@ RUNNERS = {
     "build-hyperv-app": ("os.build.hyperv-app.v1", {
         "scenario": span("hyperv-app-trial-case", 39),
     }, span("hyperv-app-trial-result", 1), lambda run, v: run("hyperv-app-trial", v["scenario"])),
+    "live-hyperv-attach": ("os.live.hyperv-attach.v1", {
+        "scenario": span("hyperv-attach-case", 39),
+    }, span("hyperv-attach-result", 1), lambda run, v: run("hyperv-attach", v["scenario"])),
     "live-hyperv-reservation": ("os.live.hyperv-reservation.v1", {
         "scenario": span("hyperv-reservation-case", 63),
     }, span("hyperv-reservation-result", 1), lambda run, v: run("hyperv-reservation", v["scenario"])),
@@ -1377,6 +1380,8 @@ def measure(path, target, *, launches=None):
             return hyperv_apps_fixture.measure(*args)
         if tool == "hyperv-app-trial":
             return hyperv_apps_fixture.trial(*args)
+        if tool == "hyperv-attach":
+            return hyperv_reservation_fixture.attachment(*args)
         if tool == "hyperv-reservation":
             return hyperv_reservation_fixture.measure(*args)
         if tool == "reserved-identity":

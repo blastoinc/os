@@ -20,13 +20,17 @@ READ = "core-reservation"
 ORDER = ("aligned", "shared")
 DIGEST = re.compile("[0-9a-f]{64}")
 TARGET = Path(__file__).resolve().parents[1] / "installer/target.py"
-DISKS = (b'rows=$(lsblk -bdnr -o NAME,TYPE,SIZE) && '
+SIZES = (b'rows=$(lsblk -bdnr -o NAME,TYPE,SIZE) && '
          b'test "$(awk \'$2=="disk" { print $1, $3 }\' <<<"$rows" | sort)" = '
-         b'$\'sda 4294967296\\nsdb 103079215104\' && '
-         b'test "$(cat /sys/block/sdb/queue/logical_block_size)" = 512 && '
-         b'test "$(cat /sys/block/sdb/removable /sys/block/sdb/ro | xargs)" = "0 0" && '
-         b'test "$(lsblk -nro NAME /dev/sdb | wc -l)" = 7 && '
-         b'm=$(lsblk -nro MOUNTPOINTS /dev/sdb) && test -z "$m"')
+         b'$\'sda 4294967296\\nsdb 103079215104\'')
+SECTOR = b'test "$(cat /sys/block/sdb/queue/logical_block_size)" = 512'
+ACCESS = b'test "$(cat /sys/block/sdb/removable /sys/block/sdb/ro | xargs)" = "0 0"'
+PARTITIONS = b'test "$(lsblk -nro NAME /dev/sdb | wc -l)" = 7'
+MOUNTS = b'm=$(lsblk -nro MOUNTPOINTS /dev/sdb) && test -z "$m"'
+DISKS = b" && ".join((SIZES, SECTOR, ACCESS, PARTITIONS, MOUNTS))
+DISCOVER = (b'found=no; for i in {1..36}; do if test -b /dev/sdb && '
+            b'test "$(lsblk -nro NAME /dev/sdb 2>/dev/null | wc -l)" = 7; then found=yes; break; fi; '
+            b'sleep 1; done; test "$found" = yes')
 DRIVERS = setup.SCSI + b" && " + setup.SCSI.replace(b"/sda/", b"/sdb/")
 NO_WRITES = (b"awk 'NF>=15 && $5+$6+$7+$12+$13+$14==0 { ok=1 } END { exit !ok }' "
              b"/sys/block/sdb/stat")
@@ -36,7 +40,8 @@ NO_WRITES = (b"awk 'NF>=15 && $5+$6+$7+$12+$13+$14==0 { ok=1 } END { exit !ok }'
 # These checkpoints never count as evidence of a successful reservation read.
 FIXTURE = ("create", "partitions", "volume", "shrink", "reserve", "preserve", "detach", "metadata",
            "copy", "attach", "start", "stop", "original")
-GUEST = ("connect", "login", "password", "ready", "platform", "disks", "driver", "writes",
+GUEST = ("connect", "login", "password", "ready", "platform", "primary", "controller", "system",
+         "waiting", "discovery", "sizes", "sector", "access", "entries", "mounts", "disks", "driver", "writes",
          "owner", "digest", "scan", "prompt", "counters", "ack")
 CHUNKS = tuple("chunk-" + chr(65 + i) for i in range(16))
 STEPS = {"setup": ("install", "fixture", "compiler", "pair", "boundary", "finish")}
@@ -156,9 +161,33 @@ def login(guest, password, placement, *, status=None):
     guest.send(password)
     mark(status, placement, "ready")
     guest.ready()
-    for label, test in ((b"PLATFORM", PLATFORM), (b"DISK", DISKS), (b"DRIVER", DRIVERS), (b"BLANK", NO_WRITES)):
-        mark(status, placement, {b"PLATFORM": "platform", b"DISK": "disks",
-                                 b"DRIVER": "driver", b"BLANK": "writes"}[label])
+    # Confirm the owner boot on a single disk before asking the host to
+    # attach anything. A second device must never become the system disk.
+    for step, label, test in (
+        ("platform", b"PLATFORM", PLATFORM),
+        ("primary", b"PRIMARY", setup.DISK % (4 * 1024**3)),
+        ("controller", b"FIRST", setup.SCSI),
+        ("system", b"SYSTEM", setup.OWNER),
+    ):
+        mark(status, placement, step)
+        guest.check(label, test)
+
+
+def attached(guest, password, placement, *, status=None):
+    # The Hyper-V slot can be populated before Linux finishes discovering
+    # the partitions. Poll for a bounded time, then require every check.
+    for step, label, test in (
+        ("discovery", b"DISCOVER", DISCOVER),
+        ("sizes", b"SECOND", SIZES),
+        ("sector", b"SECTOR", SECTOR),
+        ("access", b"ACCESS", ACCESS),
+        ("entries", b"PARTITIONS", PARTITIONS),
+        ("mounts", b"MOUNTS", MOUNTS),
+        ("disks", b"DISK", DISKS),
+        ("driver", b"DRIVER", DRIVERS),
+        ("writes", b"BLANK", NO_WRITES),
+    ):
+        mark(status, placement, step)
         guest.check(label, test)
     mark(status, placement, "owner")
     setup.owner(guest, password, "installed" if placement == "aligned" else "unchanged")
@@ -214,6 +243,10 @@ def drive(name, commands, responses, *, status=None):
         with connect(name) as port:
             guest = console(port, "installed" if placement == "aligned" else "unchanged")
             login(guest, password, placement, status=status)
+            mark(status, placement, "waiting")
+            print("ready " + placement, file=responses, flush=True)
+            require(commands.readline() == "attached " + placement + "\n", "Missing copy attachment.")
+            attached(guest, password, placement, status=status)
             read(guest, placement, request[1], status=status)
         mark(status, placement, "ack")
         print("verified " + placement, file=responses, flush=True)
