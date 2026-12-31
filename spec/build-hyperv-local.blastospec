@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 11,
-  "purpose": "Select owner-session checks independently of simpler Windows build and guest trials.",
+  "revision": 12,
+  "purpose": "Keep service checks separate from diskless networking and offline installation on the Windows runner.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },

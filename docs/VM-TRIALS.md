@@ -81,6 +81,20 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Test DHCP, DNS and HTTPS on a private Hyper-V switch
+
+Choose **core-services** in **Windows build check** on `main`. This trial installs Core once on a new 4 GiB VHDX. For a transfer test without disks, choose [core-link](#check-ethernet-between-two-private-hyper-v-guests).
+
+1. The Windows runner builds and verifies a standard x86-64 Core ISO in WSL. After WSL cleanup it creates two temporary Generation 2 guests with two CPUs and 2.5 GiB RAM each. Secure Boot is off only in the unsigned test guests.
+2. The first VM installs offline without a network adapter, shuts down and loses its DVD. The test attaches both guests to a new private switch. The server boots the installed disk. The same worker signs in with the temporary owner password, checks the installed filesystem and verifies administrator access.
+3. The owner starts a temporary test service. A networkd rule under `/run` offers one DHCP lease, one DNS server and no router. The server answers only for its per-run test name. Its HTTPS private key stays in that VM.
+4. The second VM starts from the standard live DVD with no disk. The live account has limited installer access. The client must get its IPv4 configuration automatically, resolve the test name through the system resolver and reject the temporary certificate under ordinary trust settings. One further curl request uses the test certificate explicitly. Both peers verify the exchange. The system trust store stays unchanged.
+5. Check for normal shutdown of both guests, VHDX validation, guest and switch removal, and an unchanged ISO. Both network adapters must stay on the same new private switch. The job never connects the switch to the Windows host or to a physical adapter.
+
+A pass covers this isolated Ethernet test on the hosted runner. Record physical Wi-Fi, Internet access and tests on a Windows PC separately.
+
+The server and client receive separate test programs. Each ordinary guest account verifies the complete source and its session challenge before launch. The command reads the same verified bytes from a read-only shell variable. Only the installed server uses sudo to start the service. The temporary private key stays in that guest.
+
 ## Check Ethernet between two private Hyper-V guests
 
 Choose **core-link** in **Windows build check** on `main`. The hosted Windows runner builds and inspects one standard x86-64 Core DVD. After the Linux build environment has been removed, it creates a **new private Hyper-V switch** for this test. It uses no physical uplink or management adapter.

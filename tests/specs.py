@@ -121,6 +121,7 @@ import hyperv_link_clock_fixture
 import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
+import hyperv_network_fixture
 import hyperv_link_fixture
 import hyperv_start_fixture
 import hyperv_checkpoint_fixture
@@ -705,6 +706,12 @@ RUNNERS = {
     "live-hyperv-link-transfer": ("os.live.hyperv-link-transfer.v1", {
         "scenario": span("hyperv-link-transfer-case", 55),
     }, span("hyperv-link-transfer-result", 1), lambda run, v: run("hyperv-link-transfer", v["scenario"])),
+    "live-hyperv-replies": ("os.live.hyperv-replies.v1", {
+        "scenario": span("hyperv-reply-case", 42),
+    }, span("hyperv-reply-result", 1), lambda run, v: run("hyperv-replies", v["scenario"])),
+    "live-hyperv-network": ("os.live.hyperv-network.v1", {
+        "scenario": span("hyperv-network-case", 63),
+    }, span("hyperv-network-result", 1), lambda run, v: run("hyperv-network", v["scenario"])),
     "live-hyperv-link": ("os.live.hyperv-link.v1", {
         "scenario": span("hyperv-link-case", 63),
     }, span("hyperv-link-result", 1), lambda run, v: run("hyperv-link", v["scenario"])),
@@ -1329,6 +1336,10 @@ def measure(path, target, *, launches=None):
             return hyperv_link_checks_fixture.measure(*args)
         if tool == "hyperv-link-transfer":
             return hyperv_link_transfer_fixture.measure(*args)
+        if tool == "hyperv-replies":
+            return hyperv_network_fixture.replies(*args)
+        if tool == "hyperv-network":
+            return hyperv_network_fixture.measure(*args)
         if tool == "hyperv-link":
             return hyperv_link_fixture.measure(*args)
         if tool == "hyperv-setup-restore":
