@@ -23,12 +23,14 @@ function Confirm-Session($Worker, [string] $Phase) {
     $read = $Worker.StandardOutput.ReadLineAsync()
     $wait = if ($edition -ceq 'Desktop' -and $Phase -ceq 'install') { 16 } else { 8 }
     $login = $choice -ceq 'desktop-session' -and $Phase -in @('installed', 'unchanged', 'restored')
-    $expected = if ($login) { "desktop $Phase" } else { "verified $Phase" }
-    if ($login) { $wait = 13 }
+    $app = $choice -ceq 'core-app' -and $Phase -in @('installed', 'unchanged', 'restored')
+    $expected = if ($login) { "desktop $Phase" } elseif ($app) { "app $Phase" } else { "verified $Phase" }
+    if ($login -or $app) { $wait = 13 }
     if (!$read.Wait([timespan]::FromMinutes($wait)) -or $read.Result -cne $expected) {
         throw "Missing confirmation for $Phase."
     }
     if ($login) { Write-Output 'Verified the installed Desktop session and retained Firefox shortcut.' }
+    if ($app) { Write-Output 'Verified the installed app state.' }
 }
 
 function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
@@ -63,10 +65,14 @@ function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
                 throw 'Unexpected virtual disk.'
             }
             $first = $drives[0]
-            if ($live) {
-                $first = Add-VMDvdDrive -VM $vm -Path $Image -Passthru
+            $checkApp = $choice -ceq 'core-app' -and $phase -ceq 'installed'
+            if ($live -or $checkApp) {
+                if ($checkApp) { Confirm-AppDisc }
+                $media = if ($live) { $Image } else { $appDisc }
+                $dvd = Add-VMDvdDrive -VM $vm -Path $media -Passthru
                 $dvds = @(Get-VMDvdDrive -VM $vm)
-                if ($dvds.Count -ne 1 -or $dvds[0].Path -ne $Image) { throw 'Unexpected live media.' }
+                if ($dvds.Count -ne 1 -or $dvds[0].Path -ne $media) { throw 'Unexpected DVD.' }
+                if ($live) { $first = $dvd }
             }
             Set-VMFirmware -VM $vm -FirstBootDevice $first
             if ((Get-VMFirmware -VM $vm).SecureBoot -ne 'Off') { throw 'Unsigned guest only.' }
@@ -74,7 +80,7 @@ function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
             Confirm-Session $worker $phase
             Stop-VM -VM $vm -Confirm:$false
             if ((Get-VM -Id $Guest.Id).State -ne 'Off') { throw 'Guest shutdown failed.' }
-            if ($live) { $first | Remove-VMDvdDrive -Confirm:$false }
+            if ($live -or $checkApp) { $dvd | Remove-VMDvdDrive -Confirm:$false }
             $ms = $timer.ElapsedMilliseconds
             Write-Output "Verified $edition $phase and guest shutdown in $ms ms."
         }

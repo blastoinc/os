@@ -71,7 +71,7 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install', 'desktop-session', 'core-link', 'core-services', 'core-reservation') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install', 'desktop-session', 'core-link', 'core-services', 'core-reservation', 'core-app') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Linux boot on this runner.'
@@ -88,7 +88,7 @@ if ($env:GITHUB_JOB -cne 'recipient') {
     $stage = Join-Path $env:RUNNER_TEMP 'hv-exchange'
     $report = Join-Path $stage 'sealed/checks.json'
 }
-$installTest = $choice -cin @('core-install', 'desktop-install', 'desktop-session')
+$installTest = $choice -cin @('core-install', 'desktop-install', 'desktop-session', 'core-app')
 $edition = if ($choice -cin @('desktop-live', 'desktop-input', 'desktop-install', 'desktop-session')) { 'Desktop' } else { 'Core' }
 $iso = Join-Path $stage ("blasto-" + $edition.ToLowerInvariant() + "-amd64.iso")
 $note = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
@@ -98,6 +98,19 @@ if ($note.trial -cne $choice -or $note.run -cne $env:GITHUB_RUN_ID -or
     (Get-Item -LiteralPath $iso).Length -ne $note.size -or
     (Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -ne $note.sha256) {
     throw 'The Linux image does not match the selected run.'
+}
+function Confirm-AppDisc {
+    $item = Get-Item -LiteralPath $appDisc -Force
+    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $note.app_sha256 -cnotmatch '\A[a-f0-9]{64}\z' -or $item.Length -ne $note.app_bytes -or
+        $item.Length -lt 9MB -or $item.Length -gt 21MB -or
+        (Get-FileHash -LiteralPath $appDisc -Algorithm SHA256).Hash -ne $note.app_sha256) {
+        throw 'Unexpected Debian test DVD.'
+    }
+}
+if ($choice -ceq 'core-app') {
+    $appDisc = Join-Path $stage 'apps.iso'
+    Confirm-AppDisc
 }
 $null = Get-VMHost -ErrorAction Stop
 if ($installTest) {
@@ -122,6 +135,10 @@ foreach ($pass in 1..$count) {
             throw 'The Linux image changed.'
         }
         Write-Output "Verified the unchanged $edition ISO."
+        if ($choice -ceq 'core-app') {
+            Confirm-AppDisc
+            Write-Output 'Verified the unchanged Debian test DVD.'
+        }
     } finally {
         Remove-Item -LiteralPath $folder -Recurse -Force
     }

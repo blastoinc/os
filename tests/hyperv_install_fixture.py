@@ -168,11 +168,15 @@ def isolated():
                      "Add-VMHardDiskDrive -VM $Guest -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0",
                      "Set-VMComPort", "Start-SessionWorker $Guest.Name", "'" + "', '".join(PHASES) + "'",
                      "Get-VM -Id $Guest.Id", "Get-VMNetworkAdapter -VM $vm", "Get-VMHardDiskDrive -VM $vm",
-                     "$drives.Count -ne 1", "$drives[0].Path -ne $path", "Add-VMDvdDrive -VM $vm",
+                     "$drives.Count -ne 1", "$drives[0].Path -ne $path",
+                     "$checkApp = $choice -ceq 'core-app' -and $phase -ceq 'installed'",
+                     "if ($live -or $checkApp)", "if ($checkApp) { Confirm-AppDisc }",
+                     "$media = if ($live) { $Image } else { $appDisc }",
+                     "Add-VMDvdDrive -VM $vm -Path $media", "if ($live) { $first = $dvd }",
                      "Start-VM -VM $vm", "Confirm-Session $worker $phase", "Stop-VM -VM $vm -Confirm:$false",
-                     "Remove-VMDvdDrive", "Test-VHD -Path $path", "$worker.Dispose()", "New-VM -Name $name",
+                     "if ($live -or $checkApp) { $dvd | Remove-VMDvdDrive", "Test-VHD -Path $path", "$worker.Dispose()", "New-VM -Name $name",
                      "Test-LinuxInstall $created $Root $Image", "Remove-VM -VM $target",
-                     "$installTest = $choice -cin @('core-install', 'desktop-install', 'desktop-session')",
+                     "$installTest = $choice -cin @('core-install', 'desktop-install', 'desktop-session', 'core-app')",
                      "if ($installTest) { 2 } else { 1 }", "foreach ($pass in 1..$count)",
                      "New-Item -ItemType Directory -Path $folder", "Remove-Item -LiteralPath $folder"):
         pos = host.index(expected, pos) + len(expected)
