@@ -50,7 +50,8 @@ PERSIST = {
 # data or a process error message to the Actions log.
 GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
 DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
-LAYOUT = frozenset(("KEYS", "PREVIEW", "BLANK", "NOCHANGE", "RECHECK", "PRIVATE"))
+LAYOUT = frozenset(("ARMGUI", "ARMRETRY", "ARMCANCEL", "ARMCONFIRM", "KEYS", "REKEYS",
+                    "PREVIEW", "BLANK", "NOCHANGE", "RECHECK", "PRIVATE", "REPRIVATE"))
 LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
 RESTORE_CHECKS = frozenset(("CANCELKEYS", "WAITDISK", "HOLDKEY", "CANCELQUIET",
                             "CONFIRMKEYS", "WAITAGAIN", "VERIFYKEY", "CONFIRMQUIET"))

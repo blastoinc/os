@@ -65,7 +65,7 @@ def measure(scenario):
             expected = label.decode() + ("-reply", "-reply-order", "-prompt-order")[variant]
     elif case:
         part = 1 if case == 1 else case - 24 if case >= 24 else (case - 2) % 3
-        batch = 3 * second + part
+        batch = 4 * second + 1 + part
         if case != 1:
             expected = "setup-pipe" if case >= 24 else "setup-closed" if case <= 4 else "setup-echo"
 

@@ -226,15 +226,39 @@ class CheckedKeys(EchoPort):
             raise
 
 
+ARM = {(b"KEYS", b"PRIVATE"): b"ARMGUI",
+       (b"REKEYS", b"REPRIVATE"): b"ARMRETRY",
+       (b"CANCELKEYS", b"CANCELQUIET"): b"ARMCANCEL",
+       (b"CONFIRMKEYS", b"CONFIRMQUIET"): b"ARMCONFIRM"}
+
+
+def enable_echo(session, enable, disable):
+    """Keep the first blind line short. Confirm the mode over the checked link."""
+    tag = ARM.get((enable, disable))
+    require(tag is not None, "Unexpected terminal handoff.")
+    session.phase = tag.decode("ascii")
+    # No conditional block, quoted format string or challenge on this line.
+    # Escaping V keeps the reply out of the command itself.
+    session.send(b"set +o emacs +o vi +H && stty icanon echo && echo && echo H\\V_" + tag)
+    session.expect(rb"(?:^|[\r\n])HV_" + tag + rb"\r?\n")
+    session.shell(tag.decode("ascii"))
+
+
 @contextmanager
 def public_checks(session, enable, disable):
     """Echo public commands one byte at a time. Abort before any private response on failure."""
     # Keep the credential and confirmation outside this function. Bash must
     # leave line editing off so that the terminal echoes exactly one key.
-    session.check(enable, b"set +o emacs && set +o vi && set +H && stty icanon echo")
+    enable_echo(session, enable, disable)
     keys = CheckedKeys(session)
     session.stream = keys
     try:
+        # Even a correct short reply is insufficient. Check every input byte
+        # and require the original challenge, a valid mode and a new prompt.
+        session.check(enable, b"[[ ! -o emacs && ! -o vi && ! -o histexpand ]] && "
+                      b"python3 -IS -c 'import sys,termios as t; mask=t.ICANON|t.ECHO; "
+                      b"sys.exit(t.tcgetattr(0)[3] & mask != mask)'")
+        keys.empty()
         yield
         # Require an acknowledged setting change, verify it on this terminal
         # and wait for the prompt before the caller can start the installer.
@@ -246,7 +270,8 @@ def public_checks(session, enable, disable):
 
 
 def prepare_window(session, confirmed):
-    with public_checks(session, b"KEYS", b"PRIVATE"):
+    pair = (b"REKEYS", b"REPRIVATE") if confirmed else (b"KEYS", b"PRIVATE")
+    with public_checks(session, *pair):
         if confirmed:
             check_disk(session, b"NOCHANGE")
             session.check(b"RECHECK", REPORT)

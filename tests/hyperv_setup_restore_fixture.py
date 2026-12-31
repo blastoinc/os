@@ -120,7 +120,8 @@ def exchange(second, case):
     waiting = b"WAITAGAIN" if second else b"WAITDISK"
     quiet = b"CONFIRMQUIET" if second else b"CANCELQUIET"
     challenge = offer(second, case)
-    result = [checked(opening), PROMPT, checked(waiting), PROMPT, *challenge[:2]]
+    arm = b"HV_ARMCONFIRM" if second else b"HV_ARMCANCEL"
+    result = [arm, PROMPT, checked(opening), PROMPT, checked(waiting), PROMPT, *challenge[:2]]
     if len(challenge) > 2:
         result.extend((checked(quiet), PROMPT, *challenge[2:]))
     return result
@@ -154,19 +155,20 @@ def exercise(second, case):
                 assert setup.failure_hint(report).startswith("Last installation step recover " + step)
             return 0
     cmds = wire.sent.getvalue().splitlines()
-    assert len(cmds) == 13 and cmds[0] == b"blasto-install --checkpoints" + setup.FAIL
-    assert b"readonly restore_key=" + POINT in cmds[3]
-    assert b"readonly" not in cmds[9]
-    for i, label in ((3, b"HOLDKEY"), (9, b"VERIFYKEY")):
-        assert b"stty icanon echo" in cmds[i - 2]
+    assert len(cmds) == 15 and cmds[0] == b"blasto-install --checkpoints" + setup.FAIL
+    assert b"readonly restore_key=" + POINT in cmds[4]
+    assert b"readonly" not in cmds[11]
+    for i, label in ((4, b"HOLDKEY"), (11, b"VERIFYKEY")):
+        assert b"stty icanon echo" in cmds[i - 3]
+        assert b"tcgetattr(0)" in cmds[i - 2] and b"ICANON|t.ECHO" in cmds[i - 2]
         assert b"udevadm settle --timeout=30" in cmds[i - 1]
         assert b'test "$restore_key" = ' + POINT in cmds[i] and label in cmds[i]
         assert b"stty -echo -echonl" in cmds[i + 1] and b"tcgetattr(0)" in cmds[i + 1]
     restore = b'blasto-install --restore "$restore_key"'
-    assert cmds[5] == restore + setup.FAIL and cmds[6] == b""
-    assert cmds[11] == session.with_sync(restore) + setup.FAIL and cmds[12] == ANSWER
-    assert wire.typed == cmds[2:5] + cmds[8:11] and not wire.visible and not wire.pending
-    # The six public checks pace only the line feed. Unchecked input retains its full delay.
-    assert delay.call_args_list.count(call(0.020)) == 12 + sum(len(cmds[i]) for i in (1, 5, 6, 7, 11, 12))
+    assert cmds[6] == restore + setup.FAIL and cmds[7] == b""
+    assert cmds[13] == session.with_sync(restore) + setup.FAIL and cmds[14] == ANSWER
+    assert wire.typed == cmds[2:6] + cmds[9:13] and not wire.visible and not wire.pending
+    # The eight public checks pace only the line feed. Unchecked input retains its full delay.
+    assert delay.call_args_list.count(call(0.020)) == 14 + sum(len(cmds[i]) for i in (1, 6, 7, 8, 13, 14))
     assert session.stream.last == "SYNC-prompt"
     return 1
