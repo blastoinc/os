@@ -296,24 +296,27 @@ def program():
     return inspect.getsource(guest_link).encode("ascii") + b"import sys\nguest_link(*sys.argv[1:])\n"
 
 
-def blocks(source):
+def blocks(source, labels=PARTS):
     data = base64.b64encode(gzip.compress(source, compresslevel=6, mtime=0))
-    require(0 < len(data) <= CHUNK * len(PARTS), "Review the private link transfer size.")
+    require(0 < len(data) <= CHUNK * len(labels), "Review the serial transfer size.")
     for i in range(0, len(data), CHUNK):
         name = b"pair_data+=" if i else b"pair_data="
-        yield PARTS[i // CHUNK], name + data[i:i + CHUNK]
+        yield labels[i // CHUNK], name + data[i:i + CHUNK]
 
 
-def stage(console):
+def transfer(console, source, labels):
     # Copy only the fixed program once per guest. Bash strips the last newline
     # on assignment. The hash and all three launches use identical here-strings.
-    source = program()
-    for label, command in blocks(source):
+    for label, command in blocks(source, labels):
         console.check(label, command)
     console.check(b"UNPACK", b'pair_code=$(set -o pipefail; printf %s "$pair_data" | base64 -d | gzip -dc) '
                              b'&& unset pair_data && readonly pair_code')
     digest = hashlib.sha256(source).hexdigest().encode("ascii")
     console.check(b"DIGEST", b'got=$(sha256sum <<<"$pair_code") && test "$got" = "' + digest + b'  -"')
+
+
+def stage(console):
+    transfer(console, program(), PARTS)
 
 
 def execute(console, mode, nonce, local="", peer=""):

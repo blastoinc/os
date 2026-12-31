@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 7,
-  "purpose": "Verify local image handoff and require the selected diskless, link, installation or graphical sign-in results.",
+  "revision": 8,
+  "purpose": "Check the local image handoff and require service validation for the private guest network trial.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },
