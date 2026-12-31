@@ -7,6 +7,7 @@ if ($ReadInGuest -and ($ExpectedCpu -cne 'amd64' -or $env:BLASTO_WINDOWS_CHECK -
         $env:GITHUB_JOB -cne 'probe' -or !(Test-Path Function:\Test-DetachedReservation))) {
     throw 'Select the isolated guest check.'
 }
+if ($ReadInGuest) { [Console]::Error.WriteLine('BLASTO_RESERVATION setup compiler') }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $folder = Join-Path ([IO.Path]::GetTempPath()) ("blasto-" + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $folder
@@ -62,6 +63,7 @@ function Test-BlastoPair {
     }
 }
 
+if ($ReadInGuest) { [Console]::Error.WriteLine('BLASTO_RESERVATION setup pair') }
 Test-BlastoPair
 
 # Confirm the end-of-disk limit on sector-aligned synthetic layouts. These
@@ -89,6 +91,7 @@ function Test-ReservationBoundary {
         if (Test-Path -LiteralPath $probe) { Remove-Item -LiteralPath $probe }
     }
 }
+if ($ReadInGuest) { [Console]::Error.WriteLine('BLASTO_RESERVATION setup boundary') }
 Test-ReservationBoundary
 
 function Get-TestDisk {
@@ -119,6 +122,7 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
     # the same payload block as the start of the boot reservation.
     $start = if ($Placement -eq 'shared') { 1GB + 1MB } else { 1GB }
     $image = Join-Path $folder "fixture-$Placement.vhdx"
+    if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement create") }
     Write-Output "Checking $Placement VHDX layout."
     try {
         if ($image -notmatch '^[a-zA-Z]:\\[A-Za-z0-9. _\\-]+$') { throw 'Unexpected temp path' }
@@ -129,6 +133,7 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
         if ($LASTEXITCODE) { throw 'Could not create temporary VHDX' }
         $raw = Get-TestDisk
         if ($raw.PartitionStyle -ne 'RAW') { throw 'Expected a fresh virtual disk' }
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement partitions") }
         Initialize-Disk -InputObject $raw -PartitionStyle GPT
         $disk = Get-TestDisk
         if ($disk.PartitionStyle -ne 'GPT' -or !$disk.Guid) { throw 'Missing GPT identity' }
@@ -152,6 +157,7 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
         # formatted or resized. No drive letter or disk number selects the target.
         $data = Get-TestData 91GB $start
         if ($data.Guid -ne $created.Guid) { throw 'New partition identity changed' }
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement volume") }
         $volume = Format-Volume -Partition $data -FileSystem NTFS -NewFileSystemLabel 'BlastoFixture' -Confirm:$false
         if ($volume.FileSystem -ne 'NTFS' -or $volume.DriveLetter -ne $data.DriveLetter) {
             throw 'Expected a new NTFS test volume'
@@ -164,6 +170,7 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
 
         # Model the owner's separate Shrink Volume action in Windows. Never ship
         # a resize operation in the Blasto wizard.
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement shrink") }
         $full = Get-TestData 91GB $start
         if ($full.Guid -ne $created.Guid -or ($full | Get-PartitionSupportedSize).SizeMin -gt 57GB) {
             throw 'The new NTFS test partition cannot be shrunk'
@@ -171,8 +178,10 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
         Resize-Partition -InputObject $full -Size 57GB -Confirm:$false
         $smaller = Get-TestData 57GB $start
         if ($smaller.Guid -ne $created.Guid) { throw 'Identity changed on shrink' }
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement reserve") }
         & $test $current.Guid reserve $cpu $Placement
         if ($LASTEXITCODE) { throw 'Windows Storage reservation test failed' }
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement preserve") }
         $final = Get-TestData 57GB $start
         if ($final.Guid -ne $created.Guid -or $final.DriveLetter -ne $data.DriveLetter -or
             ($final | Get-Volume).HealthStatus -ne 'Healthy' -or [IO.File]::ReadAllText($path) -cne $marker) {
@@ -181,10 +190,12 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
         Write-Output 'Shrank only the test NTFS volume by 34 GiB. Marker and volume verified after reservation.'
         $after = Get-TestDisk
         if ($after.Guid -ne $disk.Guid -or $after.NumberOfPartitions -ne 6) { throw 'Unexpected final layout' }
+        if ($ReadInGuest) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement detach") }
         Dismount-DiskImage -ImagePath $image | Out-Null
         & python tests/windows/InspectVhdx.py $folder $cpu $Placement
         if ($LASTEXITCODE) { throw 'The Linux layout reader rejected the Windows handoff' }
         if ($ReadInGuest) {
+            [Console]::Error.WriteLine("BLASTO_RESERVATION $Placement metadata")
             $proof = @(& python -IB tests/windows/InspectVhdx.py $folder $cpu $Placement --guest-reference)
             if ($LASTEXITCODE -or $proof.Count -ne 1 -or $proof[0] -cnotmatch '\A[0-9a-f]{64}\z') {
                 throw 'The detached test metadata could not be read.'

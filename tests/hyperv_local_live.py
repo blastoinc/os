@@ -183,8 +183,14 @@ def power(directory, trial):
         print(failure_hint(result.stdout, result.stderr), flush=True)
     if result.returncode and trial == SERVICES:
         print(service_failure(result.stderr), flush=True)
-    replies(result.stdout.splitlines(), trial)
-    require(result.returncode == 0, "Host process failed")
+    try:
+        replies(result.stdout.splitlines(), trial)
+        require(result.returncode == 0, "Host process failed")
+    except ValueError:
+        if trial == RESERVED:
+            from hyperv_reservation import failure_hint
+            print(failure_hint(result.stderr), flush=True)
+        raise
 
 
 class Boot:

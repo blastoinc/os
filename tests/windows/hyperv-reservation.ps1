@@ -36,6 +36,7 @@ function Invoke-ReadBoot($Trial, [string] $Step, [string] $Reference, [string] $
     $vm = Confirm-ReadGuest $Trial 'Off' $Second $Media
     $expected = $Step
     if ($Reference) { $expected += " $Reference" }
+    if ($Step -cin @('aligned', 'shared')) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step start") }
     Start-VM -VM $vm
     $vm = Confirm-ReadGuest $Trial 'Running' $Second $Media
     $Trial.Process.StandardInput.WriteLine($expected)
@@ -44,6 +45,7 @@ function Invoke-ReadBoot($Trial, [string] $Step, [string] $Reference, [string] $
     if (!$read.Wait([timespan]::FromMinutes(32)) -or $read.Result -cne "verified $Step") {
         throw 'Incomplete guest read.'
     }
+    if ($Step -cin @('aligned', 'shared')) { [Console]::Error.WriteLine("BLASTO_RESERVATION $Step stop") }
     Stop-VM -VM $vm -Confirm:$false
     $null = Confirm-ReadGuest $Trial 'Off' $Second $Media
 }
@@ -58,6 +60,7 @@ function Test-DetachedReservation([string] $Fixture, [ValidateSet('aligned','sha
         throw 'Unexpected Windows test fixture.'
     }
     Confirm-ReadFile $Fixture 96GB
+    [Console]::Error.WriteLine("BLASTO_RESERVATION $Layout copy")
     $original = (Get-FileHash -LiteralPath $Fixture -Algorithm SHA256).Hash
     $copy = Join-Path $readTrial.Root "read-$Layout.vhdx"
     [IO.File]::Copy($Fixture, $copy, $false)
@@ -66,8 +69,10 @@ function Test-DetachedReservation([string] $Fixture, [ValidateSet('aligned','sha
         throw 'The detached test copy differs.'
     }
     $vm = Confirm-ReadGuest $readTrial 'Off' '' ''
+    [Console]::Error.WriteLine("BLASTO_RESERVATION $Layout attach")
     Add-VMHardDiskDrive -VM $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 1 -Path $copy
     Invoke-ReadBoot $readTrial $Layout $Reference $copy ''
+    [Console]::Error.WriteLine("BLASTO_RESERVATION $Layout original")
     $vm = Confirm-ReadGuest $readTrial 'Off' $copy ''
     Get-VMHardDiskDrive -VM $vm | Where-Object { $_.Path -eq $copy } | Remove-VMHardDiskDrive -Confirm:$false
     $null = Confirm-ReadGuest $readTrial 'Off' '' ''
@@ -116,7 +121,9 @@ function Test-ReservationVM($Guest, [string] $Root, [string] $Image) {
         $vm = Confirm-ReadGuest $readTrial 'Off' '' ''
         Set-VMFirmware -VM $vm -FirstBootDevice (Get-VMHardDiskDrive -VM $vm)
         Write-Output 'Installed Core with both Windows fixtures absent.'
+        [Console]::Error.WriteLine('BLASTO_RESERVATION setup fixture')
         & (Join-Path $PSScriptRoot 'test.ps1') -ExpectedCpu amd64 -ReadInGuest
+        [Console]::Error.WriteLine('BLASTO_RESERVATION setup finish')
         $task.StandardInput.Close()
         if ($readTrial.Next -cne 'done' -or !$task.WaitForExit(15000) -or $task.ExitCode -ne 0 -or
             !$task.StandardOutput.EndOfStream -or !(Test-VHD -Path $system)) {
