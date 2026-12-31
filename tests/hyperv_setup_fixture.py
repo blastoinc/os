@@ -25,8 +25,43 @@ def checked(tag):
     return b"HV_" + tag + b"_" + TOKEN
 
 
+class SetupWire(Wire):
+    """The next printable byte must wait for the previous key's echo."""
+
+    def __init__(self):
+        super().__init__("install", 0)
+        self.pending = b""
+        self.line = bytearray()
+        self.visible = False
+        self.typed = []
+
+    def read(self, count):
+        if self.pending:
+            assert count == 1
+            key, self.pending = self.pending, b""
+            return key
+        # Never deliver a later canned reply past the current prompt.
+        return self.data.read(1)
+
+    def write(self, data):
+        assert len(data) == 1 and not self.pending
+        if data == b"\n":
+            if self.visible:
+                self.typed.append(bytes(self.line))
+                if b" PRIVATE " + TOKEN in self.line:
+                    self.visible = False
+            elif b" KEYS " + TOKEN in self.line:
+                self.visible = True
+            self.line.clear()
+        else:
+            self.line.extend(data)
+            if self.visible:
+                self.pending = data
+        return super().write(data)
+
+
 def transcript(phase, case):
-    wire = Wire(phase, 0)
+    wire = SetupWire() if phase == "install" else Wire(phase, 0)
     lines = [v for v in wire.data.getvalue().splitlines() if v != PROMPT]
     if phase in ("install", "recover"):
         lines.insert(lines.index(checked(b"LIVE")) + 1, checked(b"SESSION"))
@@ -67,8 +102,10 @@ def transcript(phase, case):
             second = checked(b"GUIHASH")
         if case == 59:
             first[-1] = checked(b"GUIHASH")[:-1]
-        lines.insert(start + 5, second)
-        lines[start:start] = first
+        lines[start + 5:start + 5] = [second, checked(b"PRIVATE")]
+        lines.insert(start + 3, checked(b"KEYS"))
+        lines[start:start] = first + [checked(b"PRIVATE")]
+        lines.insert(start - 2, checked(b"KEYS"))
     if phase in ("installed", "unchanged", "restored") and case == PHASES.index(phase) + 22:
         lines.remove(checked(b"DESKTOP"))
     if phase == "recover":
@@ -130,6 +167,9 @@ def lifecycle(case):
     assert len(records) == 5 and all(b"25769803776" in s and b"hv_storvsc" in s for s in records)
     assert all(b"4096 MiB" not in s for s in records)
     assert [v.count(PASS) for v in commands] == [2, 2, 2, 0, 2]
+    assert not guests[0].visible and not guests[0].pending
+    assert sum(b" PRIVATE " + TOKEN in s for s in guests[0].typed) == 2
+    assert all(s not in (PASS, ANSWER, b"cancel") and PASS not in s for s in guests[0].typed)
     assert commands[0].count(b"cancel") == commands[0].count(ANSWER) == 1
     assert commands[0].index(b"cancel") < commands[0].index(ANSWER)
     start = b'python3 -I - <<<"$blasto_setup"'

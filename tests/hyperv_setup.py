@@ -8,6 +8,7 @@ import time
 
 from hyperv_console import PROMPT
 from hyperv_exchange import require
+from hyperv_link import EchoPort, LinkPort, UnexpectedEcho
 
 SIZE = 24 * 1024**3
 REPORT = (b'report=$(blasto-guest) && grep -Fxq "Blasto OS | desktop | amd64 | VM microsoft" <<<"$report" && '
@@ -193,8 +194,62 @@ def verify_program(session, confirmed):
                   b'got=$(sha256sum <<<"$blasto_setup") && test "$got" = "' + digest + b'  -"')
 
 
+class CheckedKeys(EchoPort):
+    """Accept one echo per printable key, only for public setup checks."""
+
+    def __init__(self, session):
+        self.session = session
+        self.previous = session.stream
+        super().__init__(LinkPort(self.previous.stream))
+
+    def enter(self, step):
+        self.previous.enter(step)
+
+    def empty(self):
+        if self.session.buffer:
+            self.enter("setup-pending")
+            raise ValueError("Unexpected data after the setup prompt.")
+
+    def write(self, data):
+        self.empty()
+        try:
+            return super().write(data)
+        except UnexpectedEcho as error:
+            self.enter("setup-" + error.reason)
+            raise
+        except OSError:
+            self.enter("setup-pipe")
+            raise
+        except ValueError:
+            self.enter("setup-send")
+            raise
+
+
+def prepare_window(session, confirmed):
+    # Keep the credential and confirmation outside this function. Bash must
+    # leave line editing off so that the terminal echoes exactly one key.
+    session.check(b"KEYS", b"set +o emacs && set +o vi && set +H && stty icanon echo")
+    keys = CheckedKeys(session)
+    session.stream = keys
+    try:
+        if confirmed:
+            check_disk(session, b"NOCHANGE")
+            session.check(b"RECHECK", REPORT)
+        else:
+            session.check(b"PREVIEW", REPORT)
+            check_disk(session, b"BLANK")
+        verify_program(session, confirmed)
+        # Require an acknowledged setting change, verify it on this terminal
+        # and wait for the prompt before the caller can start the installer.
+        session.check(b"PRIVATE", b"stty -echo -echonl && python3 -IS -c 'import sys,termios as t; "
+                      b"sys.exit(t.tcgetattr(0)[3] & (t.ICANON | t.ECHO | t.ECHONL) != t.ICANON)'")
+        keys.empty()
+    finally:
+        session.stream = keys.previous
+
+
 def open_window(session, password, *, confirmed=False):
-    verify_program(session, confirmed)
+    prepare_window(session, confirmed)
     session.phase = "installer"
     command = START
     if confirmed:
@@ -241,14 +296,10 @@ def check_disk(session, label):
 
 def install(session, password, key_pattern):
     require(re.fullmatch(rb"[0-9a-f]{48}", password), "Use the temporary test credential.")
-    session.check(b"PREVIEW", REPORT)
-    check_disk(session, b"BLANK")
     first = open_window(session, password)
     session.send(b"cancel")
     session.expect(CANCELLED)
     session.shell("cancelled")
-    check_disk(session, b"NOCHANGE")
-    session.check(b"RECHECK", REPORT)
     require(first == open_window(session, password, confirmed=True), "Unexpected target after cancellation.")
     session.send(first)
     key = session.expect(rb"(?:^|[\r\n])HV_GUI_INSTALLED (" + key_pattern + rb")\r?\n")[1]
