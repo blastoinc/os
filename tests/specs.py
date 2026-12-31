@@ -709,6 +709,9 @@ RUNNERS = {
     "live-hyperv-replies": ("os.live.hyperv-replies.v1", {
         "scenario": span("hyperv-reply-case", 42),
     }, span("hyperv-reply-result", 1), lambda run, v: run("hyperv-replies", v["scenario"])),
+    "live-hyperv-service-host": ("os.live.hyperv-service-host.v1", {
+        "scenario": span("hyperv-service-host-case", 31),
+    }, span("hyperv-service-host-result", 1), lambda run, v: run("hyperv-service-host", v["scenario"])),
     "live-hyperv-network": ("os.live.hyperv-network.v1", {
         "scenario": span("hyperv-network-case", 63),
     }, span("hyperv-network-result", 1), lambda run, v: run("hyperv-network", v["scenario"])),
@@ -1338,6 +1341,8 @@ def measure(path, target, *, launches=None):
             return hyperv_link_transfer_fixture.measure(*args)
         if tool == "hyperv-replies":
             return hyperv_network_fixture.replies(*args)
+        if tool == "hyperv-service-host":
+            return hyperv_network_fixture.service_progress(*args)
         if tool == "hyperv-network":
             return hyperv_network_fixture.measure(*args)
         if tool == "hyperv-link":

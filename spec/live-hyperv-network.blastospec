@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-network.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check the temporary DHCP server, resolver and HTTPS trial between a temporary installed host and a diskless Hyper-V client.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-network-case"}
@@ -67,7 +67,7 @@
     {"id":"card","rule":"Reject a name that could add fields to the rule.","inputs":{"scenario":56},"expected":0},
     {"id":"selectors","rule":"Require a separate manual choice on the Windows runner.","inputs":{"scenario":57},"expected":1},
     {"id":"build","rule":"Build the standard Core image and save it before WSL cleanup.","inputs":{"scenario":58},"expected":1},
-    {"id":"results","rule":"Check all six fixed host results in order and suppress unrelated output.","inputs":{"scenario":59},"expected":1},
+    {"id":"results","rule":"Verify the server disk at SCSI 0:0 and installer DVD at SCSI 0:1 before the other six results. Suppress unrelated output.","inputs":{"scenario":59},"expected":1},
     {"id":"removal","rule":"Require an explicit VM and private switch cleanup result.","inputs":{"scenario":60},"expected":0},
     {"id":"duplicate","rule":"Reject reuse of the server identity for the live client.","inputs":{"scenario":61},"expected":0},
     {"id":"early","rule":"Refuse to start the client before the owner and server.","inputs":{"scenario":62},"expected":0},
