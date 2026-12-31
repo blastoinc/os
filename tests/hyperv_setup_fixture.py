@@ -112,10 +112,12 @@ def transcript(phase, case):
     if phase == "recover":
         offers = [i for i, line in enumerate(lines) if line.startswith(b"Type the following phrase to restore.")]
         assert len(offers) == 2
-        batches = ((b"CANCELKEYS", b"WAITDISK", b"HOLDKEY", b"CANCELQUIET"),
+        scan = lines.index(b"Offline disk /dev/sda | " + DISK)
+        batches = ((b"WAITDISK", b"HOLDKEY", b"CANCELQUIET"),
                    (b"CONFIRMKEYS", b"WAITAGAIN", b"VERIFYKEY", b"CONFIRMQUIET"))
         for i, labels in reversed(list(zip(offers, batches))):
             lines[i:i] = [*map(checked, labels), b"Offline disk /dev/sda | " + DISK, POINT + b"  6.12.0"]
+        lines.insert(scan, checked(b"CANCELKEYS"))
     if case == 25 and phase == "recover":
         lines.remove(checked(b"SESSION"))
     if case == 27 and phase == "recover":
