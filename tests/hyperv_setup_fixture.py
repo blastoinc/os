@@ -48,9 +48,10 @@ class SetupWire(Wire):
         if data == b"\n":
             if self.visible:
                 self.typed.append(bytes(self.line))
-                if any(label + TOKEN in self.line for label in (b" PRIVATE ", b" CANCELQUIET ", b" CONFIRMQUIET ")):
+                if any(label + TOKEN in self.line for label in
+                       (b" PRIVATE ", b" REPRIVATE ", b" CANCELQUIET ", b" CONFIRMQUIET ")):
                     self.visible = False
-            elif any(label + TOKEN in self.line for label in (b" KEYS ", b" CANCELKEYS ", b" CONFIRMKEYS ")):
+            elif b"stty icanon echo" in self.line:
                 self.visible = True
             self.line.clear()
         else:
@@ -102,8 +103,8 @@ def transcript(phase, case):
             second = checked(b"GUIHASH")
         if case == 59:
             first[-1] = checked(b"GUIHASH")[:-1]
-        lines[start + 5:start + 5] = [second, checked(b"PRIVATE")]
-        lines.insert(start + 3, checked(b"KEYS"))
+        lines[start + 5:start + 5] = [second, checked(b"REPRIVATE")]
+        lines.insert(start + 3, checked(b"REKEYS"))
         lines[start:start] = first + [checked(b"PRIVATE")]
         lines.insert(start - 2, checked(b"KEYS"))
     if phase in ("installed", "unchanged", "restored") and case == PHASES.index(phase) + 22:
@@ -122,7 +123,12 @@ def transcript(phase, case):
     pos = lines.index(checked(b"SILENT"))
     lines[pos:pos] = [b"HV_MUTED", PROMPT, b"HV_PLAIN", PROMPT]
     framed = []
+    arms = {checked(key): b"HV_" + value for key, value in (
+        (b"KEYS", b"ARMGUI"), (b"REKEYS", b"ARMRETRY"),
+        (b"CANCELKEYS", b"ARMCANCEL"), (b"CONFIRMKEYS", b"ARMCONFIRM"))}
     for line in lines:
+        if line in arms:
+            framed.extend((arms[line], PROMPT))
         framed.append(line)
         if (line.startswith(b"HV_") and line.endswith(b"_" + TOKEN) or
                 line == b"HV_GUI_CANCELLED" or
@@ -170,7 +176,8 @@ def lifecycle(case):
     assert all(b"4096 MiB" not in s for s in records)
     assert [v.count(PASS) for v in commands] == [2, 2, 2, 0, 2]
     assert not guests[0].visible and not guests[0].pending
-    assert sum(b" PRIVATE " + TOKEN in s for s in guests[0].typed) == 2
+    for label in (b" KEYS ", b" PRIVATE ", b" REKEYS ", b" REPRIVATE "):
+        assert sum(label + TOKEN in s for s in guests[0].typed) == 1
     assert all(s not in (PASS, ANSWER, b"cancel") and PASS not in s for s in guests[0].typed)
     assert commands[0].count(b"cancel") == commands[0].count(ANSWER) == 1
     assert commands[0].index(b"cancel") < commands[0].index(ANSWER)

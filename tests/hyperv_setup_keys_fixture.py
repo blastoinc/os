@@ -21,11 +21,12 @@ def measure(scenario):
     wire = transcript("install", 0)
     report = b"RECHECK" if second else b"PREVIEW"
     data = wire.data.getvalue()
-    start = data.index(checked(b"KEYS"))
-    first = data.index(checked(b"KEYS"), start + 1) if second else start
+    start = data.index(b"HV_ARMGUI")
+    opening, closing = (b"REKEYS", b"REPRIVATE") if second else (b"KEYS", b"PRIVATE")
+    first = data.index(b"HV_ARMRETRY") if second else start
     before, active = data[start:first], data[first:]
     if case in range(15, 25):
-        label = b"KEYS" if case <= 17 else report if case <= 20 else b"PRIVATE"
+        label = opening if case <= 17 else report if case <= 20 else closing
         token = checked(label)
         line = {15: STALE, 16: PROMPT, 17: token, 18: STALE, 19: b"HV_FAILURE",
                 20: PROMPT, 21: b"HV_FAILURE", 22: STALE, 23: PROMPT, 24: token}[case]
@@ -33,7 +34,7 @@ def measure(scenario):
     wire.data = io.BytesIO(before + active)
     extra = -1
     if case in (25, 26):
-        tag = checked(b"PRIVATE" if case == 25 else b"KEYS")
+        tag = checked(closing if case == 25 else opening)
         extra = len(before) + active.index(PROMPT, active.index(tag)) + len(PROMPT)
 
     class Transport:
@@ -44,7 +45,7 @@ def measure(scenario):
         def write(self, byte):
             assert len(byte) == 1
             line = wire.line
-            if byte == b"\n" and b" KEYS " + TOKEN in line:
+            if byte == b"\n" and b"stty icanon echo" in line:
                 self.batch += 1
             if wire.visible and self.batch == second + 1 and not self.injected:
                 switch = line.startswith(b"if stty -echo ")
@@ -97,7 +98,8 @@ def measure(scenario):
     assert sent.count(ANSWER) == int(ok)
     if ok:
         assert not wire.visible and not wire.pending and port.last == "SYNC-prompt"
-        assert sum(b" PRIVATE " + TOKEN in line for line in wire.typed) == 2
+        for label in (b" PRIVATE ", b" REPRIVATE "):
+            assert sum(label + TOKEN in line for line in wire.typed) == 1
     else:
         expected = ("", "", "", "setup-echo", "setup-closed", "setup-line", "setup-escape", "setup-control",
                     "setup-extended", "setup-bracket", "setup-bracket", "setup-bracket", "setup-send", "setup-pipe",
@@ -105,6 +107,7 @@ def measure(scenario):
                     "REPORT-reply-order", "REPORT-reply", "REPORT-reply-order", "PRIVATE-reply",
                     "PRIVATE-reply-order", "PRIVATE-reply-order", "PRIVATE-prompt-order", "setup-pending",
                     "setup-pending", "setup-closed")[case]
+        expected = expected.replace("KEYS", opening.decode()).replace("PRIVATE", closing.decode())
         assert expected and port.last == expected.replace("REPORT", report.decode()), (scenario, port.last)
     if case not in range(15, 25):
         assert pipe.injected == bool(case)
