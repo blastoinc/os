@@ -277,7 +277,7 @@ def checkpoint_row(session, *, enter=False):
             continue
         # Share the existing per-transaction limit with the key echo reader.
         # Only its two exact skipped clock measurements can interrupt a row boundary.
-        if CLOCK_NOTICE.fullmatch(line):
+        if CLOCK_NOTICE.fullmatch(row[1] + b"\n"):
             if session.stream.clock_lines >= 16:
                 session.stream.enter("listing-clock")
                 raise ValueError("Too many timekeeping messages.")

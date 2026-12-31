@@ -39,6 +39,9 @@ def variants():
     between = CRLF + header
     before = CRLF
     last = header + record
+    # Either terminal layer can add a carriage return to a clock notice.
+    delay = CLOCK.removesuffix(CRLF) + DOUBLE
+    skipped = SKIPPED.removesuffix(b"\n") + DOUBLE
     return (
         CLEAN,
         last,
@@ -51,9 +54,9 @@ def variants():
         between + CLOCK + record,
         before + CLOCK * 15 + last,
         between + SKIPPED * 16 + record,
-        before + CLOCK * 8 + header + SKIPPED * 8 + record,
+        before + delay * 8 + header + skipped * 8 + record,
         before + CLOCK * 16 + last,
-        before + CLOCK * 8 + header + SKIPPED * 9 + record,
+        before + delay * 8 + header + skipped * 9 + record,
         before + CRLF + last,
         between + CRLF + record,
         before + b"\r" + DOUBLE + last,
