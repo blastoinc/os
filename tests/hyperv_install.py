@@ -52,10 +52,11 @@ GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHA
 DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
 LAYOUT = frozenset(("KEYS", "PREVIEW", "BLANK", "NOCHANGE", "RECHECK", "PRIVATE"))
 LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
-LAYOUT_WAIT = {tag + suffix for tag in LAYOUT for suffix in ("-reply", "-prompt")}
+RESTORE_CHECKS = frozenset(("CANCELKEYS", "WAITDISK", "HOLDKEY", "CANCELQUIET",
+                            "CONFIRMKEYS", "WAITAGAIN", "VERIFYKEY", "CONFIRMQUIET"))
+LAYOUT_WAIT = {tag + suffix for tag in LAYOUT | RESTORE_CHECKS for suffix in ("-reply", "-prompt")}
 LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
-RESTORE_CHECKS = frozenset(("HOLDKEY", "VERIFYKEY"))
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
                           for suffix in ("", "-disk", "-key", "-instructions", "-challenge"))
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
@@ -221,12 +222,16 @@ def install(session, password):
 
 def desktop_restore_offer(session, disk, key, kernel, confirm):
     """Verify both invocations on the fresh, single-checkpoint Desktop disk."""
+    from hyperv_setup import public_checks
+
     step = "restore-confirm" if confirm else "restore-cancel"
     # Let udev finish processing the previous read-only inspection. A failed
     # settle, command or challenge ends the trial. Never retry a restore here.
     prefix = b"" if confirm else b"readonly restore_key=" + key + b" && "
-    session.check(b"VERIFYKEY" if confirm else b"HOLDKEY",
-                  b"udevadm settle --timeout=30 && " + prefix + b'test "$restore_key" = ' + key)
+    enable, disable = (b"CONFIRMKEYS", b"CONFIRMQUIET") if confirm else (b"CANCELKEYS", b"CANCELQUIET")
+    with public_checks(session, enable, disable):
+        session.check(b"WAITAGAIN" if confirm else b"WAITDISK", b"udevadm settle --timeout=30")
+        session.check(b"VERIFYKEY" if confirm else b"HOLDKEY", prefix + b'test "$restore_key" = ' + key)
     session.phase = step
     command = b'blasto-install --restore "$restore_key"'
     session.send((session.with_sync(command) if confirm else command) + FAIL)

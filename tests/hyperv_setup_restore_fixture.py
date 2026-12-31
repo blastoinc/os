@@ -3,7 +3,8 @@ import io
 from unittest.mock import call, patch
 
 import hyperv_install as setup
-from hyperv_install_fixture import DISK, POINT, PROMPT, TOKEN, Wire
+from hyperv_install_fixture import DISK, POINT, PROMPT, TOKEN
+from hyperv_setup_fixture import SetupWire, checked
 
 HEADER = b"Offline disk /dev/sda | " + DISK
 ENTRY = POINT + b"  6.12.117+deb13-amd64"
@@ -95,20 +96,46 @@ def measure(scenario):
     return max(exercise(second, variant) for variant in variants)
 
 
+class RestoreWire(SetupWire):
+    """Deliver batched replies only as far as the current shell prompt."""
+
+    def __init__(self, lines, batch=5):
+        super().__init__("recover")
+        self.batch = batch
+        self.data = io.BytesIO(b"\r\n".join(lines))
+
+    def read(self, size):
+        if self.pending:
+            return super().read(size)
+        limit = min(self.batch, size)
+        start = self.data.tell()
+        end = self.data.getvalue().find(PROMPT, max(0, start + 1 - len(PROMPT)))
+        if end >= 0:
+            limit = min(limit, end + len(PROMPT) - start)
+        return self.data.read(limit)
+
+
+def exchange(second, case):
+    opening = b"CONFIRMKEYS" if second else b"CANCELKEYS"
+    waiting = b"WAITAGAIN" if second else b"WAITDISK"
+    quiet = b"CONFIRMQUIET" if second else b"CANCELQUIET"
+    challenge = offer(second, case)
+    result = [checked(opening), PROMPT, checked(waiting), PROMPT, *challenge[:2]]
+    if len(challenge) > 2:
+        result.extend((checked(quiet), PROMPT, *challenge[2:]))
+    return result
+
+
 def exercise(second, case):
     lines = [HEADER, ENTRY, PROMPT]
-    lines.extend(offer(False, 0 if second else case))
+    lines.extend(exchange(False, 0 if second else case))
     lines.extend((CANCEL, PROMPT))
-    lines.extend(offer(True, case if second else 0))
+    lines.extend(exchange(True, case if second else 0))
     lines.extend((BACKUP, FINISH, DONE, PROMPT))
     if case == 2:
         lines = [POINT + b"  6.12.0" if line == ENTRY else line for line in lines]
-    wire, progress = Wire("recover", 0), io.StringIO()
-    wire.data = io.BytesIO(b"\r\n".join(lines))
-    if case == 0:
-        wire.read = lambda size: wire.data.read(1)
-    if case == 1:
-        wire.read = wire.data.read
+    wire = RestoreWire(lines, 1 if case == 0 else 4096 if case == 1 else 5)
+    progress = io.StringIO()
     session = setup.InstallConsole(setup.SerialPort(wire, "recover", progress), TOKEN)
     session.desktop = True
     with patch.object(setup.time, "sleep") as delay:
@@ -127,15 +154,19 @@ def exercise(second, case):
                 assert setup.failure_hint(report).startswith("Last installation step recover " + step)
             return 0
     cmds = wire.sent.getvalue().splitlines()
-    assert len(cmds) == 7 and cmds[0] == b"blasto-install --checkpoints" + setup.FAIL
-    assert b"readonly restore_key=" + POINT in cmds[1]
-    assert b"readonly" not in cmds[4]
-    for i, label in ((1, b"HOLDKEY"), (4, b"VERIFYKEY")):
-        assert b"udevadm settle --timeout=30 && " in cmds[i]
+    assert len(cmds) == 13 and cmds[0] == b"blasto-install --checkpoints" + setup.FAIL
+    assert b"readonly restore_key=" + POINT in cmds[3]
+    assert b"readonly" not in cmds[9]
+    for i, label in ((3, b"HOLDKEY"), (9, b"VERIFYKEY")):
+        assert b"stty icanon echo" in cmds[i - 2]
+        assert b"udevadm settle --timeout=30" in cmds[i - 1]
         assert b'test "$restore_key" = ' + POINT in cmds[i] and label in cmds[i]
+        assert b"stty -echo -echonl" in cmds[i + 1] and b"tcgetattr(0)" in cmds[i + 1]
     restore = b'blasto-install --restore "$restore_key"'
-    assert cmds[2] == restore + setup.FAIL and cmds[3] == b""
-    assert cmds[5] == session.with_sync(restore) + setup.FAIL and cmds[6] == ANSWER
-    assert delay.call_args_list.count(call(0.020)) == sum(len(s) + 1 for s in cmds[1:])
+    assert cmds[5] == restore + setup.FAIL and cmds[6] == b""
+    assert cmds[11] == session.with_sync(restore) + setup.FAIL and cmds[12] == ANSWER
+    assert wire.typed == cmds[2:5] + cmds[8:11] and not wire.visible and not wire.pending
+    # The six public checks pace only the line feed. Unchecked input retains its full delay.
+    assert delay.call_args_list.count(call(0.020)) == 12 + sum(len(cmds[i]) for i in (1, 5, 6, 7, 11, 12))
     assert session.stream.last == "SYNC-prompt"
     return 1
