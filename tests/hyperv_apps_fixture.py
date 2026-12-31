@@ -112,6 +112,30 @@ def menu(*, accepted):
             + b"Run blasto-apps any time to choose more apps." + PROMPT)
 
 
+def interrupted_menu(accepted, where, interruption, sent):
+    # Keep the rest of the transcript valid. A conflict must end the
+    # transaction before the test answers another question.
+    script = menu(accepted=accepted)
+    assert script.count(where) == 1
+    for width in (1, 4096):
+        wire = Serial(0)
+        wire.inbox = BytesIO(script.replace(where, interruption + b"\r\n" + where))
+        wire.read = lambda size: wire.inbox.read(min(width, size))
+        status = StringIO()
+        session = setup.InstallConsole(setup.SerialPort(wire, "installed", status), TOKEN)
+        session.apps = True
+        with patch.object(setup.time, "sleep"):
+            try:
+                apps.choose(session, accepted)
+            except ValueError as exc:
+                assert str(exc) in ("Guest check failed.", "Unexpected app menu response.")
+                assert wire.sent.count(b"\n") == sent
+                if sent < 4:
+                    assert b"\nyes\n" not in wire.sent
+            else:
+                raise AssertionError("Answered a damaged app menu")
+
+
 def picker(n):
     if n in (30, 31):
         setup.trial(None, "install", b"hidden", None, desktop=n == 30, apps=True if n == 30 else 1)
@@ -180,10 +204,20 @@ def picker(n):
         39: (b"CANCELLED", stale),
         42: (b"PRESENT", check(b"DETACH")),
         43: (b"PRESENT", check(b"CANCELLED")),
-        44: (b"RESTORED", stale),
+        44: (b"RESTORED", b"\r\nHV_RESTORED_" + b"b" * 32 + b"\r\r\n"),
         46: (b"DISC", check(b"ORIGINAL")),
         47: (b"CANCELLED", b"\r\n\x1b[?2004hblasto@blasto:~$ "),
     }
+    interruptions = {
+        23: (True, b"Your apps are ready.", b"\r\nHV_FAILURE", 4),
+        37: (False, b"What would", PROMPT, 1),
+        38: (True, b"Choose one number", b"\r\n> ", 1),
+        39: (False, b"App numbers", stale, 2),
+        41: (True, b"Run blasto-apps", check(b"PRESENT"), 4),
+        47: (True, b"Apply these choices?", extra[47][1], 3),
+    }
+    if n in interruptions:
+        interrupted_menu(*interruptions[n])
     conflict = None
     if n in extra:
         label, message = extra[n]
@@ -191,7 +225,10 @@ def picker(n):
         conflict = label.decode() + "-reply-order"
     if n in (40, 45):
         label = b"CANCELLED" if n == 40 else b"ORIGINAL"
-        script = script.replace(check(label), check(label).removesuffix(PROMPT) + check(label))
+        duplicate = check(label)
+        if n == 45:
+            duplicate = duplicate.replace(PROMPT, b"\r" + PROMPT)
+        script = script.replace(check(label), check(label).removesuffix(PROMPT) + duplicate)
         conflict = label.decode() + "-prompt-order"
     if n == 41:
         end = b"Run blasto-apps any time to choose more apps."
