@@ -133,6 +133,34 @@ def open_page(session):
     session.shell("browser")
 
 
+def pending(stream):
+    """Read the byte count on the unbuffered Windows pipe without consuming data."""
+    import _winapi
+    import msvcrt
+
+    handle = msvcrt.get_osfhandle(stream.fileno())
+    return _winapi.PeekNamedPipe(handle)[0] != 0
+
+
+def sign_in(session, password, type_keys):
+    """Check tty1 separately before each virtual keyboard entry."""
+    def empty(label):
+        try:
+            clear = not session.buffer and not pending(session.stream.stream)
+        except (OSError, ValueError):
+            clear = False
+        if not clear:
+            session.stream.enter(label.decode("ascii") + "-pending")
+            raise ValueError("Unexpected data at the keyboard check.")
+
+    for label, prompt, reply in ((b"TTYNAME", b"blasto login:", b"blasto"),
+                                 (b"TTYPASS", b"Password:", password)):
+        empty(label)
+        session.check(label, PROMPT % (prompt, prompt))
+        empty(label)
+        type_keys(reply)
+
+
 def verify(session, phase, password, type_keys):
     require(phase in PHASES and re.fullmatch(rb"[a-f0-9]{48}", password), "Invalid owner check.")
     guide = Guide(session)
@@ -145,9 +173,7 @@ def verify(session, phase, password, type_keys):
         common_guest.choose(guide, *existing, confirm=True)
         session.shell("apps")
     session.check(b"SHORTCUT", SHORTCUT)
-    for prompt, reply in ((b"blasto login:", b"blasto"), (b"Password:", password)):
-        session.check(b"PROMPT", PROMPT % (prompt, prompt))
-        type_keys(reply)
+    sign_in(session, password, type_keys)
     session.check(b"LXQT", SESSION)
     session.phase = "welcome"
     # Only the fixed acknowledgement may reach the session controller.

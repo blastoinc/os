@@ -118,6 +118,10 @@ The [first sign-in trial](https://github.com/blastoinc/os/actions/runs/529576603
 
 After submitting the password on the virtual keyboard, the test now leaves the serial port idle for 15 seconds. It spaces the LXQt check by 100 ms per byte and the welcome and Firefox commands by 30 ms per byte. A prompt or stale reply out of order stops the check. The suffix `-order` identifies that case without printing any guest text. The existing 13-minute limit includes these delays.
 
+The [next run](https://github.com/blastoinc/os/actions/runs/52969564449/job/164001927228) verified the installed session and the Firefox shortcut. It stopped at `unchanged PROMPT-reply` on the following boot. The two checks shared a label, so the log cannot tell which prompt was missing.
+
+The test now uses `TTYNAME` for the login prompt and `TTYPASS` for the password prompt. It checks the active console and the text of each prompt on tty1 before sending the corresponding keys. Both serial commands use 100 ms per byte within the same boot limit. A reply for the wrong step, a stale nonce or an early prompt stops the test. The suffix `-pending` means the test could not confirm an empty receive buffer and pipe before the check or after its shell prompt. It checks the Windows pipe without consuming data or waiting for a new byte. The log omits that data and all keyboard input.
+
 Each guest must complete the two sign-ins, the offline restore and the restored sign-in. The job discards the disks and local ISO. It does not test an online package download, audio, physical input or VM integration on a Windows PC. Record those in the [host trials](#test-each-installation).
 
 ## Test the graphical installer on Hyper-V

@@ -161,6 +161,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop partition replies](live-hyperv-setup-layout.blastospec) | Check the partition list before and after cancellation | Pacing, wrong order, fragmented input, closed streams and Core timing |
 | [Hyper-V Desktop disk](live-hyperv-setup-disk.blastospec) | Check the new disk twice | Partition layout, serial integrity, write and discard counters |
 | [Hyper-V Desktop login](live-hyperv-setup-login.blastospec) | Start a Desktop setup shell | Terminal settings, challenge response and readiness before the first probe |
+| [Owner keyboard checks](live-hyperv-tty.blastospec) | Check tty1 before entering the name or password | Separate replies, timing and pending data |
 | [Desktop startup](live-hyperv-startup.blastospec) | Check serial timing during Hyper-V sign-in | Initial delay, byte spacing, nonce, prompt and disconnects |
 | [Hyper-V Desktop sign-in](live-hyperv-session.blastospec) | Verify the installed graphical session | Virtual keyboard, Common Apps, local Firefox page and recovery |
 | [Hyper-V graphical setup](live-hyperv-setup.blastospec) | Test two new Desktop guests | GTK cancellation, installation, owner sign-in and recovery |
@@ -442,6 +443,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-setup-disk.v1](live-hyperv-setup-disk.blastospec) checks the [Desktop serial worker](../tests/hyperv_setup.py). Cases 0–29 run before the first window. Cases 30–59 repeat the checks after cancellation. Each group covers an idle device, write and discard activity, malformed or damaged counters and out-of-order replies. Output 1 accepts the reading and 0 stops setup. The fixture never opens a disk.
 
 [os.live.hyperv-setup-login.v1](live-hyperv-setup-login.blastospec) checks the [first Desktop commands](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). The [fixture](../tests/hyperv_setup_login_fixture.py) sends commands through the real controller to a simulated serial port. It checks pacing, prompt order and failure handling. A 1 accepts the conversation and a 0 refuses it.
+
+[os.live.hyperv-tty.v1](live-hyperv-tty.blastospec) checks [the two keyboard entries](../tests/hyperv_session.py). Before entering the name or password, require an empty receive buffer and Windows pipe, a reply for that step and the current session, and a shell prompt with no trailing data in either place. The [simulated port](../tests/hyperv_tty_fixture.py) checks every byte through the newline at 100 ms intervals and records which keys were allowed. Trailing data must stop input even when the last read ends at the prompt. A failure before the password may leave only the name entered.
 
 [os.live.hyperv-startup.v1](live-hyperv-startup.blastospec) runs the [installed LXQt check](../tests/hyperv_install.py) on a simulated serial port and clock. It measures the first write after keyboard sign-in, every byte through the newline, and the order of the reply and prompt. It also checks the welcome and browser commands. A passing replay does not verify graphical sign-in on Hyper-V.
 
