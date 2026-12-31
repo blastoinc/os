@@ -776,6 +776,9 @@ RUNNERS = {
     "live-hyperv-startup": ("os.live.hyperv-startup.v1", {
         "scenario": span("hyperv-startup-case", 63),
     }, span("hyperv-startup-result", 1), lambda run, v: run("hyperv-startup", v["scenario"])),
+    "live-hyperv-listing-start": ("os.live.hyperv-listing-start.v1", {
+        "scenario": span("hyperv-listing-start-case", 40),
+    }, span("hyperv-listing-start-result", 1), lambda run, v: run("hyperv-listing-start", v["scenario"])),
     "live-hyperv-listing": ("os.live.hyperv-listing.v1", {
         "scenario": span("hyperv-listing-case", 63),
     }, span("hyperv-listing-result", 1), lambda run, v: run("hyperv-listing", v["scenario"])),
@@ -1414,6 +1417,8 @@ def measure(path, target, *, launches=None):
             return hyperv_setup_login_fixture.measure(*args)
         if tool == "hyperv-startup":
             return hyperv_start_fixture.measure(*args)
+        if tool == "hyperv-listing-start":
+            return hyperv_listing_fixture.boundary(*args)
         if tool == "hyperv-listing":
             return hyperv_listing_fixture.measure(*args)
         if tool == "hyperv-checkpoint":

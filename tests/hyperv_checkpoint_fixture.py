@@ -6,7 +6,7 @@ import hyperv_install as flow
 from hyperv_setup_restore_fixture import (ANSWER, BACKUP, CANCEL, DISK, DONE, ENTRY, FINISH,
                                           HEADER, POINT, PROMPT, TOKEN, RestoreWire, exchange)
 
-LIST = b"blasto-install --checkpoints" + flow.FAIL
+LIST = flow.listing_command(TOKEN)
 
 
 class ScanWire(RestoreWire):

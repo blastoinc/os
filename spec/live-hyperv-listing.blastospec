@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-listing.v1",
-  "revision": 1,
-  "purpose": "Check line endings, bounded clock notices and unexpected rows before the first Hyper-V Desktop restore offer.",
+  "revision": 2,
+  "purpose": "After confirming the listing marker, check line endings and bounded clock notices before the first Hyper-V Desktop restore offer.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-listing-case"}
   },

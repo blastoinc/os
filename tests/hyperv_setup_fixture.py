@@ -137,6 +137,8 @@ def transcript(phase, case):
                 (line.startswith(POINT + b"  ") and checked(b"HOLDKEY") not in framed) or
                 line == b"Cancelled. No changes made."):
             framed.append(PROMPT)
+        if line == checked(b"CANCELKEYS"):
+            framed.append(checked(b"ROWS"))
         if line in (checked(b"BLANK"), checked(b"NOCHANGE")):
             tag = b"BEFOREIO" if line == checked(b"BLANK") else b"AFTERIO"
             counters = b" 5 0 44 7 0 0 0 0 0 9 2 0 0 0 0 0 0"

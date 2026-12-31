@@ -90,6 +90,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
+    "listing-start", "listing-limit", "listing-notice",
     "listing-read", "listing-format", "listing-clock", "listing-disk", "listing-entry",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
     "decline", "apply", "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
@@ -310,14 +311,58 @@ def checkpoint_row(session, *, enter=False):
         return row[1]
 
 
+# During the scan Linux can report loop setup and Btrfs discovery on the
+# serial console. These messages do not come from the installer. Allow only
+# bounded, complete notices before the tool's output has been released.
+LOG_START = rb"\[ {0,4}[0-9]{1,10}\.[0-9]{6}\] "
+LOOP = rb"loop[0-9]{1,4}"
+VOLUME = rb"(?:" + LOOP + rb"p2|sda2)"
+MOUNT_NOTICE = re.compile(
+    LOG_START + rb"(?:"
+    + LOOP + rb": detected capacity change from 0 to [1-9][0-9]{0,19}| "
+    + LOOP + rb": p1 p2|"
+    rb"BTRFS: device (?:fsid " + UUID + rb"|label BLASTO_SYSTEM) devid 1 transid [0-9]{1,20} /dev/"
+    + VOLUME + rb" \([0-9]{1,5}:[0-9]{1,5}\) scanned by [a-zA-Z0-9_().-]{1,32} \([0-9]{1,8}\)|"
+    rb"BTRFS info \(device " + VOLUME + rb"\): [a-z0-9][A-Za-z0-9., /:()=+_-]{0,185})"
+)
+UNEXPECTED = re.compile(rb"HV_|Offline disk |RESTORE |" + KEY + rb"|\b(?:warning|error|failed)\b", re.I)
+
+
+def listing_command(token):
+    # Send one public line with checked echo. Collect only the unprivileged
+    # CLI's output, including errors, in a pipe. Close on overflow. Never
+    # release a partial or unsuccessful listing, even if its first rows match.
+    return (b"python3 -IS -c 'import subprocess as s,sys; "
+            b"p=s.Popen(sys.argv[2:],stdin=s.DEVNULL,stdout=s.PIPE,stderr=s.STDOUT); "
+            b"d=p.stdout.read(4097); p.stdout.close(); "
+            b"p.wait()==0 and 0<len(d)<=4096 and d.endswith(b\"\\n\") or sys.exit(1); "
+            b"sys.stdout.buffer.write(b\"HV_ROWS_\"+sys.argv[1].encode()+b\"\\n\"+d)' "
+            + token + b" blasto-install --checkpoints" + FAIL)
+
+
+def listing_start(session):
+    session.send(listing_command(session.nonce))
+    line = checkpoint_row(session, enter=True)
+    count = 0
+    while line != b"HV_ROWS_" + session.nonce:
+        if not MOUNT_NOTICE.fullmatch(line) or UNEXPECTED.search(line):
+            session.stream.enter("listing-notice" if line.startswith(b"[") else "listing-start")
+            raise ValueError("Expected the checkpoint listing boundary.")
+        count += 1
+        if count > 32:
+            session.stream.enter("listing-limit")
+            raise ValueError("Too many disk notices.")
+        line = checkpoint_row(session)
+
+
 def desktop_checkpoint(session, key):
     """Check public keystrokes before reading the offline disk for the first time."""
     from hyperv_setup import public_checks
 
     with public_checks(session, b"CANCELKEYS", b"CANCELQUIET"):
         session.phase = "checkpoints"
-        session.send(b"blasto-install --checkpoints" + FAIL)
-        line = checkpoint_row(session, enter=True)
+        listing_start(session)
+        line = checkpoint_row(session)
         disk = re.fullmatch(rb"Offline disk /dev/sda \| (" + UUID + rb")", line)
         if not disk:
             session.stream.enter("listing-disk")
