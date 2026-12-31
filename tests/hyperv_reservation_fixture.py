@@ -21,9 +21,93 @@ MIB = 1048576
 GIB = 1024 * MIB
 
 
+def progress():
+    """Every host and guest diagnostic must have a fixed spelling and a complete line."""
+    from pathlib import Path
+    import re
+    names = set()
+    for slot, steps in reader.STEPS.items():
+        for step in steps:
+            stream = StringIO()
+            reader.mark(stream, slot, step)
+            value = stream.getvalue().encode()
+            label = f"Last reservation step {slot} {step}"
+            assert reader.failure_hint(value) == label
+            assert reader.failure_hint(value[:-1] + b"\r\n") == label
+            assert reader.failure_hint(b"private\n" + value + b"private") == label
+            names.add(value)
+            for invalid in (value[:-1], b"x" + value, value[:-1] + b"x\n", value[:-1] + b"\r\r\n",
+                            value[:-1] + b"\0\n", value[:-1] + b"\xff\n"):
+                assert reader.failure_hint(invalid) == "No reservation step received"
+    assert len(names) == 92
+    for slot, step in (("unknown", "owner"), ("aligned", "install"), ("setup", "owner"),
+                       ("shared", "chunk-Q"), ("shared", "scan\n")):
+        out = StringIO()
+        try:
+            reader.mark(out, slot, step)
+        except ValueError:
+            assert not out.getvalue()
+        else:
+            raise AssertionError("An unexpected label reached the status pipe")
+    # Both PowerShell sources must use the same vocabulary, including the last
+    # host step before the read and the first check after a clean shutdown.
+    tools = Path(__file__).parent / "windows"
+    labels = []
+    for script in ("test.ps1", "hyperv-reservation.ps1"):
+        source = (tools / script).read_text(encoding="utf-8")
+        found = re.findall(r"""[.]WriteLine\(['"]BLASTO_RESERVATION ([a-zA-Z$]+) ([a-z]+)['"]\)""", source)
+        assert len(found) == source.count("BLASTO_RESERVATION ")
+        for slot, step in found:
+            assert slot in ("setup", "$Placement", "$Layout", "$Step")
+            labels.append((slot, step))
+    assert sorted(step for slot, step in labels if slot != "setup") == sorted(reader.FIXTURE)
+    assert sorted(step for slot, step in labels if slot == "setup") == sorted(set(reader.STEPS["setup"]) - {"install"})
+
+
+def host_result(n, rows):
+    from pathlib import Path
+    header = b"BLASTO_RESERVATION "
+    trace = header + b"setup fixture\r\n"
+    target = "aligned" if n < 5 else "shared"
+    label = target + " " + {3: "create", 4: "owner", 5: "scan", 6: "counters", 7: "ack",
+                              8: "original", 9: "digest", 10: "chunk-P"}.get(n, "login")
+    trace += header + label.encode() + b"\n"
+    trace += b"private\n" + header + b"shared private\n" + header + b"shared scan"
+    if n == 11:
+        trace = header + b"setup fixture private\r\n" + header + b"aligned scan"
+    output = StringIO()
+    def power(status, data, trial):
+        reply = subprocess.CompletedProcess([], status, b"\r\n".join(data + [b"private value"]), trace)
+        with redirect_stdout(output), patch.object(live.subprocess, "run", return_value=reply):
+            live.power(Path("blasto-local-test1234"), trial)
+
+    if n == 2:
+        # Neither the markers nor all six replies override a host process error.
+        try:
+            power(1, rows, reader.READ)
+        except ValueError:
+            assert output.getvalue().splitlines()[-1] == "Last reservation step " + label
+        else:
+            raise AssertionError("A failed host reported success")
+        output = StringIO()
+    try:
+        power(n % 2 if n != 12 else 0, rows, live.SERVICES if n == 12 else reader.READ)
+    except ValueError:
+        lines = output.getvalue().splitlines()
+        assert not any("private" in s or "BLASTO_RESERVATION" in s for s in lines)
+        if n == 12:
+            assert not any("reservation step" in s for s in lines)
+        else:
+            expected = "No reservation step received" if n == 11 else "Last reservation step " + label
+            assert lines[-1:] == [expected] and sum("reservation step" in s for s in lines) == 1
+        raise
+    assert n == 2 and output.getvalue().encode().splitlines() == rows
+
+
 def receipt(n):
     if n == 0:
         host.workflow()
+        progress()
         assert live.selection(dict(ENV, BLASTO_WINDOWS_CHECK="core-reservation"))["trial"] == reader.READ
         return
     if n == 1:
@@ -42,10 +126,7 @@ def receipt(n):
         rows.insert(3, rows[2])
     if n == 11:
         rows.insert(0, b"Verified Core install and guest shutdown in 1 ms.")
-    output = StringIO()
-    with redirect_stdout(output):
-        live.replies([*rows, b"private value"], "core-services" if n == 12 else reader.READ)
-    assert output.getvalue().encode().splitlines() == rows
+    host_result(n, rows)
 
 
 def inputs(n):
@@ -181,9 +262,14 @@ def serial(n):
         replies[-2] = "HV_FAILURE"
     port.inbox = BytesIO(("\r\n".join(replies + rows) + "\r\n").encode())
     with patch.object(reader.secrets, "token_hex", return_value=NONCE):
+        status = StringIO()
         try:
-            reader.read(Console(port, TOKEN), "aligned", FINGERPRINT)
+            reader.read(Console(port, TOKEN), "aligned", FINGERPRINT, status=status)
         finally:
+            final = {39: "counters", 40: "counters", 47: "counters", 48: "counters",
+                     61: "chunk-B", 62: "digest"}.get(n, "scan")
+            hint = reader.failure_hint(status.getvalue().encode())
+            assert hint == "Last reservation step aligned " + final
             if n == 42:
                 assert b"sudo -k" not in port.sent
             if n in (61, 62):
@@ -206,6 +292,7 @@ def order(n):
     if n == 58:
         requests.append("install")
     output, logins, reads = StringIO(), [], []
+    trace = StringIO()
 
     @contextmanager
     def connect(name):
@@ -216,11 +303,13 @@ def order(n):
         assert stage == "install" and checkpoint is None and len(secret) == 48
         logins.append(secret)
 
-    def owner(session, secret, placement):
+    def owner(session, secret, placement, *, status):
+        assert status is trace
         assert logins[0] == secret
         logins.append(placement)
 
-    def scan(session, layout, value):
+    def scan(session, layout, value, *, status):
+        assert status is trace
         assert value == FINGERPRINT
         reads.append(layout)
         if n == 60 and len(reads) == 2:
@@ -228,7 +317,9 @@ def order(n):
 
     with patch.object(reader, "connect", connect), patch.object(reader.setup, "trial", setup), \
             patch.object(reader, "login", owner), patch.object(reader, "read", scan):
-        reader.drive("other" if n == 59 else NAME, StringIO("\n".join(requests) + "\n"), output)
+        reader.drive("other" if n == 59 else NAME, StringIO("\n".join(requests) + "\n"), output, status=trace)
+    assert trace.getvalue().splitlines() == ["BLASTO_RESERVATION " + s for s in (
+        "setup install", "aligned connect", "aligned ack", "shared connect", "shared ack")]
     assert logins[1:] == reads == ["aligned", "shared"]
     assert output.getvalue().splitlines() == ["verified install", "verified aligned", "verified shared"]
 
