@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 12,
-  "purpose": "Keep service checks separate from diskless networking and offline installation on the Windows runner.",
+  "revision": 13,
+  "purpose": "Select the detached Windows reservation check separately from the offline installation and network checks.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },

@@ -95,6 +95,8 @@ Install the [build prerequisites](BUILD.md). `scripts/windows-setup` creates the
 - This file check cannot establish how unallocated space reads on a physical device or whether another volume will leave old data after a shrink. The live ISO must still read every byte of both partitions. The test cannot establish Windows startup.
 - [The live tests](spec/windows-live.blastospec) compare the actual Windows planner with Linux inspection of a synthetic disk. [The native policy](src/windows-action.blasto) checks whether the installer may inspect, format or add a boot choice.
 
+The separate [Core reservation test](docs/VM-TRIALS.md#read-windows-reservations-in-installed-core) checks how installed Linux reads every byte of both new partitions on disposable copies of these Windows fixtures. It does not verify Windows startup or authorize changes on a PC.
+
 ### Test the wizard on Windows 11 ARM64
 
 In the [manual workflow](.github/workflows/ci.yml), select a reviewed branch other than `main`, choose `arm64` and keep `simulate`. This runs the Windows 11 ARM64 test, the Windows Server 2022 x86-64 test and the Linux tool checks without starting a guest. The Windows 11 job also runs for that selection on `main`, where separate guest steps may run. The jobs make no kit available for download.

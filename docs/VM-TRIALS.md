@@ -81,6 +81,16 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Read Windows reservations in installed Core
+
+Choose **core-reservation** in **Windows build check** on `main`. The manual job builds a new amd64 Core ISO inside WSL. It installs on a fresh 4 GiB Hyper-V disk with networking disconnected and no Windows disk attached. The worker keeps the temporary owner's password in memory. It removes the DVD before the next two starts.
+
+On the same Windows runner, [the NTFS exercise](../WINDOWS.md#developer-checks) creates two temporary 96 GiB VHDX files one at a time. Each goes through a real NTFS shrink and the Windows reservation code. One layout aligns the boot reservation with a virtual disk payload block. The other shares a block with the last NTFS sector. The original stays detached while Core reads a separate copy.
+
+For each start, check the copy against its original, verify both SCSI disks, sign in and open only the second disk for reading. The guest acknowledges each block of the test program and compares its SHA-256 digest to the reviewed source before running it. The reader drops administrator privileges after opening it. It checks the GPT and NTFS records against the detached image before and after running the [installer's scan](../installer/target.py) across the 128 MiB boot area and the remaining 32,640 MiB. Require every progress interval, sufficient read traffic, no writes or discards, a clean shutdown and an unchanged original. Stop on any nonzero data. A different volume can leave old data after a shrink.
+
+This trial checks access to the reserved space. It has no Windows operating system, boot manager or user data. It does not install on the second disk. Keep [dual boot](../WINDOWS.md) open until both systems start and Windows survives interrupted setup in a backed-up disposable guest. The job uploads no disks, installer kits or credentials.
+
 ## Test DHCP, DNS and HTTPS on a private Hyper-V switch
 
 Choose **core-services** in **Windows build check** on `main`. This trial installs Core once on a new 4 GiB VHDX. For a transfer test without disks, choose [core-link](#check-ethernet-between-two-private-hyper-v-guests).
