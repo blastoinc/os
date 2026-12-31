@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-setup.v1",
-  "revision": 2,
-  "purpose": "Check two graphical Desktop setups, terminal owner logins and Btrfs restores on new Hyper-V disks.",
+  "revision": 3,
+  "purpose": "Test the graphical installer and the serial owner checks independently of optional keyboard sign-in.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-setup-case"}
   },

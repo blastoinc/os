@@ -66,7 +66,8 @@ SLOW_WRITES = frozenset(("ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMC
                         "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
-                    "SESSION", "RECHECK", "DESKTOP"))
+                    "SESSION", "RECHECK", "DESKTOP",
+                    "ABSENT", "CANCELLED", "SHORTCUT", "PROMPT", "LXQT", "FINAL"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
 STEPS = {"setup-" + kind for kind in ("pending", "closed", "line", "bracket", "escape", "control",
@@ -77,7 +78,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
-    "installer",
+    "installer", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
     "rolled-back", "ack", "guest",
 ))
 # A subsequent write can change the active step before CheckedKeys notices
@@ -318,7 +319,8 @@ def owner(session, password, phase):
     session.check(b"STATE", PERSIST[phase])
 
 
-def trial(session, phase, password, key, desktop=False):
+def trial(session, phase, password, key, desktop=False, type_keys=None):
+    require(type_keys is None or (desktop and callable(type_keys)), "Only the installed Desktop accepts input.")
     require(phase in SEQUENCE and (key is None if phase == "install" else re.fullmatch(KEY, key or b"")),
             "Missing checkpoint or unexpected phase.")
     if phase in PERSIST:
@@ -340,6 +342,9 @@ def trial(session, phase, password, key, desktop=False):
         owner(session, password, phase)
         if desktop:
             session.check(b"DESKTOP", setup.INSTALLED)
+            if type_keys is not None:
+                import hyperv_session
+                hyperv_session.verify(session, phase, password, type_keys)
     else:
         optical(session)
         session.check(b"LIVE", gui.LIVE if desktop else LIVE)
@@ -354,7 +359,7 @@ def trial(session, phase, password, key, desktop=False):
     return key
 
 
-def drive(name, requests, results, desktop=False, *, status=None):
+def drive(name, requests, results, desktop=False, type_keys=None, *, status=None):
     password = secrets.token_hex(24).encode()
     checkpoint = None
     for phase in SEQUENCE:
@@ -364,21 +369,30 @@ def drive(name, requests, results, desktop=False, *, status=None):
             port = SerialPort(stream, phase, status)
             session = InstallConsole(port, secrets.token_hex(16).encode())
             try:
-                checkpoint = trial(session, phase, password, checkpoint, desktop)
+                checkpoint = trial(session, phase, password, checkpoint, desktop, type_keys)
             except (OSError, ValueError):
                 raise ValueError("The guest did not complete the installation check.") from None
         notify(status, phase, "ack")
-        print("verified " + phase, file=results, flush=True)
+        done = "desktop " if type_keys is not None and phase in PERSIST else "verified "
+        print(done + phase, file=results, flush=True)
 
 
 if __name__ == "__main__":
     try:
         ctx = selection(os.environ)
-        require(os.name == "nt" and ctx["trial"] in ("core-install", "desktop-install") and
+        stage = ctx["trial"]
+        login = stage == "desktop-session"
+        require(os.name == "nt" and stage in ("core-install", "desktop-install", "desktop-session") and
                 re.fullmatch("blasto-local-[a-z0-9_]{8}", os.environ.get("BLASTO_LOCAL_FOLDER", "")) and
-                len(sys.argv) == 2 and NAME.fullmatch(sys.argv[1]),
+                len(sys.argv) == (4 if login else 2) and NAME.fullmatch(sys.argv[1]),
                 "Use the manual Linux installation job.")
-        drive(sys.argv[1], sys.stdin, sys.stdout, ctx["trial"] == "desktop-install", status=sys.stderr)
+        type_keys = None
+        if login:
+            import hyperv_session
+            from functools import partial
+
+            type_keys = partial(hyperv_session.keyboard, *sys.argv[1:])
+        drive(sys.argv[1], sys.stdin, sys.stdout, stage != "core-install", type_keys, status=sys.stderr)
     except (OSError, ValueError) as exc:
         sys.exit("Linux installation check failed. " +
                  (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

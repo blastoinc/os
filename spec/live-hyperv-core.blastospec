@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-core.v1",
-  "revision": 5,
-  "purpose": "Check the standard Core ISO selection, isolated Hyper-V guest and console responses for manual live trials.",
+  "revision": 6,
+  "purpose": "Keep diskless Hyper-V Core isolated from all installation choices and check the live console.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-core-case"}
   },

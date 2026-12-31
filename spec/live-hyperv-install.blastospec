@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-install.v1",
-  "revision": 2,
-  "purpose": "Check a disposable Hyper-V installation, second login, recovery and cleanup using an offline console transcript.",
+  "revision": 3,
+  "purpose": "Verify separate diskless and installation paths, disk identity, sign-in, recovery and guest cleanup.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-install-case"}
   },

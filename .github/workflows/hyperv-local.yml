@@ -10,10 +10,11 @@ on:
           Desktop-live checks LXQt without a hard disk. Desktop-input adds virtual mouse and keyboard checks.
           Desktop-install runs the graphical installer twice on new 24 GiB virtual disks.
           Core-link checks two diskless VMs on a new private switch.
+          Desktop-session adds virtual keyboard sign-in, Common Apps and local Firefox checks to desktop-install.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link]
+        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link, desktop-session]
 
 permissions:
   contents: read
@@ -25,7 +26,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && (inputs.stage == 'probe' || inputs.stage == 'core' ||
       inputs.stage == 'core-live' || inputs.stage == 'core-install' ||
       inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input' ||
-      inputs.stage == 'desktop-install' || inputs.stage == 'core-link')
+      inputs.stage == 'desktop-install' || inputs.stage == 'core-link' || inputs.stage == 'desktop-session')
     runs-on: windows-2025
     timeout-minutes: 325
     env:
