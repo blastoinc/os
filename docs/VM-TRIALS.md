@@ -105,6 +105,17 @@ Run `pwsh -NoProfile -File tests/windows/hyperv-switch-test.ps1` to simulate del
 
 The test keeps addresses and console logs out of the report. A pass covers the link between the two guests. The [host checks](#test-each-installation) still need DHCP, DNS, HTTPS and Debian updates.
 
+## Test installed Desktop sign-in on Hyper-V
+
+In **Windows build check** select **desktop-session** on `main`. This adds a virtual keyboard test to the [two graphical installations](#test-the-graphical-installer-on-hyper-v) on the same disposable Windows runner. Use **desktop-install** to exercise the installer and serial sign-in without generating keyboard events.
+
+- On the installed system, open Common Apps in the terminal and choose the Firefox ESR shortcut. Cancel first. Check that the shortcut is still absent, approve it on the next attempt and compare it to the bundled launcher.
+- Check the guest, virtual disk, active console and login prompt before typing. The test uses only the new VM's virtual keyboard. It sends the fixed owner name and the temporary test password after their respective prompts. The worker keeps the temporary value out of command arguments, files on the host and the report.
+- Start LXQt as the owner. Confirm that Common Apps appears once, stays closed at the next login and can be reopened after recovery. Check the shortcut in the owner's home directory on all three starts.
+- Open a local page in a temporary Firefox profile on the first and restored desktops. Check the foreground window's process and the unique title set by the local page. The test guests have no network adapter.
+
+Each guest must complete the two sign-ins, the offline restore and the restored sign-in. The job discards the disks and local ISO. It does not test an online package download, audio, physical input or VM integration on a Windows PC. Record those in the [host trials](#test-each-installation).
+
 ## Test the graphical installer on Hyper-V
 
 Select **desktop-install** in **Windows build check** on `main` to run two offline installations from a fresh standard Desktop ISO. The same runner builds and inspects the ISO inside WSL, checks a local Windows copy and removes the temporary Linux environment. It then creates one new Generation 2 guest at a time with 4 GiB RAM, two virtual CPUs and a new 24 GiB dynamic VHDX. It leaves networking disconnected. Secure Boot is off for these unsigned test guests. The normal Windows setup kits are never part of this test.

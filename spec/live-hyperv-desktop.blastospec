@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-desktop.v1",
-  "revision": 3,
-  "purpose": "Check the diskless Hyper-V Desktop trial, ISO selection, LXQt and VM Check dialogue.",
+  "revision": 4,
+  "purpose": "Keep the diskless Desktop and input checks separate from tests that install Desktop on virtual disks.",
   "inputs": {
     "scenario": {"min":0,"max":40,"unit":"hyperv-desktop-case"}
   },

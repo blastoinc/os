@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 10,
-  "purpose": "Check the optional two-guest network trial alongside the existing Windows build stages.",
+  "revision": 11,
+  "purpose": "Select owner-session checks independently of simpler Windows build and guest trials.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },

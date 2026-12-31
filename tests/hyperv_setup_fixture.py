@@ -231,10 +231,10 @@ def selection(case):
         scripts = Path(__file__).parent / "windows"
         script = (scripts / "hyperv-install.ps1").read_text() + (scripts / "hyperv-live.ps1").read_text()
         pos = 0
-        for marker in ("$choice -ceq 'desktop-install') { 24GB } else { 4GB }", "-SizeBytes $size",
+        for marker in ("$edition -ceq 'Desktop') { 24GB } else { 4GB }", "-SizeBytes $size",
                        "$disk.Size -ne $size", "-ControllerNumber 0 -ControllerLocation 0", "Test-VHD",
                        "if ($edition -ceq 'Desktop') { 4GB }", "Test-LinuxInstall $created $Root $Image",
-                       "$choice -cin @('core-install', 'desktop-install')) { 2 } else { 1 }"):
+                       "if ($installTest) { 2 } else { 1 }"):
             pos = script.index(marker, pos) + len(marker)
 
 

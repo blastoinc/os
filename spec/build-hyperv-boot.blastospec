@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 6,
-  "purpose": "Check local image handoff and distinguish two-guest link checks from other boot and recovery jobs.",
+  "revision": 7,
+  "purpose": "Verify local image handoff and require the selected diskless, link, installation or graphical sign-in results.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },

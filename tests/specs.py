@@ -122,6 +122,7 @@ import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
 import hyperv_link_fixture
+import hyperv_session_fixture
 import hyperv_setup_fixture
 import hyperv_setup_restore_fixture
 import hyperv_setup_layout_fixture
@@ -731,6 +732,9 @@ RUNNERS = {
     "live-hyperv-setup-login": ("os.live.hyperv-setup-login.v1", {
         "scenario": span("hyperv-setup-login-case", 35),
     }, span("hyperv-setup-login-result", 1), lambda run, v: run("hyperv-setup-login", v["scenario"])),
+    "live-hyperv-session": ("os.live.hyperv-session.v1", {
+        "scenario": span("hyperv-session-case", 61),
+    }, span("hyperv-session-result", 1), lambda run, v: run("hyperv-session", v["scenario"])),
     "live-hyperv-setup": ("os.live.hyperv-setup.v1", {
         "scenario": span("hyperv-setup-case", 63),
     }, span("hyperv-setup-result", 1), lambda run, v: run("hyperv-setup", v["scenario"])),
@@ -1333,6 +1337,8 @@ def measure(path, target, *, launches=None):
             return hyperv_setup_disk_fixture.measure(*args)
         if tool == "hyperv-setup-login":
             return hyperv_setup_login_fixture.measure(*args)
+        if tool == "hyperv-session":
+            return hyperv_session_fixture.measure(*args)
         if tool == "hyperv-setup":
             return hyperv_setup_fixture.measure(*args)
         if tool == "hyperv-input":

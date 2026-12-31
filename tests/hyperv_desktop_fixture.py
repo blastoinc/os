@@ -104,11 +104,12 @@ def host():
     script = (Path(__file__).parent / "windows/hyperv-live.ps1").read_text()
     offset = 0
     for marker in ("$edition -ceq 'Desktop') { 4GB }", "-NoVHD", "-MemoryStartupBytes $ram",
-                   "Remove-VMNetworkAdapter", "if ($choice -cin @('core-install', 'desktop-install'))",
+                   "Remove-VMNetworkAdapter", "if ($installTest)",
                    "Test-LinuxInstall $created $Root $Image", "return", "Add-VMDvdDrive -VM $created",
                    "Get-VMHardDiskDrive -VM $created", "Get-VMNetworkAdapter -VM $created",
                    "python -IB $console probe $name", "Stop-VM -VM $created", "Remove-VM -VM $target",
-                   "$choice -cin @('desktop-live', 'desktop-input', 'desktop-install')) { 'Desktop' }", '"blasto-" + $edition.ToLowerInvariant()',
+                   "@('desktop-live', 'desktop-input', 'desktop-install', 'desktop-session')) { 'Desktop' }",
+                   '"blasto-" + $edition.ToLowerInvariant()',
                    "Get-FileHash -LiteralPath $iso", "Test-LinuxVM $folder $iso", "Get-FileHash -LiteralPath $iso"):
         offset = script.index(marker, offset) + len(marker)
 

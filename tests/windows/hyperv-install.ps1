@@ -1,6 +1,7 @@
 # The serial worker generates one random guest password in its own memory.
 # Only fixed phase names and acknowledgements cross these two pipes.
-function Start-SessionWorker([string] $Name) {
+# The desktop-session worker separately uses the virtual keyboard of this temporary VM.
+function Start-SessionWorker([string] $Name, [guid] $Id, [string] $Root) {
     $options = [Diagnostics.ProcessStartInfo]::new()
     $options.FileName = (Get-Command python -CommandType Application | Select-Object -First 1).Source
     $options.UseShellExecute = $false
@@ -9,6 +10,10 @@ function Start-SessionWorker([string] $Name) {
     $options.ArgumentList.Add('-IB')
     $options.ArgumentList.Add((Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_install.py'))
     $options.ArgumentList.Add($Name)
+    if ($choice -ceq 'desktop-session') {
+        $options.ArgumentList.Add($Id.ToString())
+        $options.ArgumentList.Add((Split-Path -Leaf $Root))
+    }
     return [Diagnostics.Process]::Start($options)
 }
 
@@ -17,9 +22,13 @@ function Confirm-Session($Worker, [string] $Phase) {
     $Worker.StandardInput.Flush()
     $read = $Worker.StandardOutput.ReadLineAsync()
     $wait = if ($edition -ceq 'Desktop' -and $Phase -ceq 'install') { 16 } else { 8 }
-    if (!$read.Wait([timespan]::FromMinutes($wait)) -or $read.Result -cne "verified $Phase") {
+    $login = $choice -ceq 'desktop-session' -and $Phase -in @('installed', 'unchanged', 'restored')
+    $expected = if ($login) { "desktop $Phase" } else { "verified $Phase" }
+    if ($login) { $wait = 13 }
+    if (!$read.Wait([timespan]::FromMinutes($wait)) -or $read.Result -cne $expected) {
         throw "Missing confirmation for $Phase."
     }
+    if ($login) { Write-Output 'Verified the installed Desktop session and retained Firefox shortcut.' }
 }
 
 function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
@@ -29,7 +38,7 @@ function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
     }
     $path = Join-Path $Root 'empty.vhdx'
     if (Test-Path -LiteralPath $path) { throw 'Refusing to reuse a disk.' }
-    $size = if ($choice -ceq 'desktop-install') { 24GB } else { 4GB }
+    $size = if ($edition -ceq 'Desktop') { 24GB } else { 4GB }
     $disk = New-VHD -Path $path -Dynamic -SizeBytes $size -LogicalSectorSizeBytes 512
     if ($disk.Path -ne $path -or $disk.Size -ne $size -or $disk.VhdType -ne 'Dynamic' -or
         $disk.VhdFormat -ne 'VHDX' -or $disk.ParentPath -or $disk.LogicalSectorSize -ne 512 -or $disk.Attached) {
@@ -38,7 +47,7 @@ function Test-LinuxInstall($Guest, [string] $Root, [string] $Image) {
     Add-VMHardDiskDrive -VM $Guest -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 0 -Path $path
     Set-VMFirmware -VM $Guest -EnableSecureBoot Off
     Set-VMComPort -VMName $Guest.Name -Number 1 -Path "\\.\pipe\$($Guest.Name)"
-    $worker = Start-SessionWorker $Guest.Name
+    $worker = Start-SessionWorker $Guest.Name $Guest.Id $Root
     try {
         foreach ($phase in @('install', 'installed', 'unchanged', 'recover', 'restored')) {
             $timer = [Diagnostics.Stopwatch]::StartNew()
