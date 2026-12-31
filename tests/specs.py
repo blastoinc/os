@@ -127,6 +127,7 @@ import hyperv_reservation_fixture
 import hyperv_network_fixture
 import hyperv_link_fixture
 import hyperv_start_fixture
+import hyperv_listing_fixture
 import hyperv_checkpoint_fixture
 import hyperv_tty_fixture
 import hyperv_session_fixture
@@ -772,6 +773,9 @@ RUNNERS = {
     "live-hyperv-startup": ("os.live.hyperv-startup.v1", {
         "scenario": span("hyperv-startup-case", 63),
     }, span("hyperv-startup-result", 1), lambda run, v: run("hyperv-startup", v["scenario"])),
+    "live-hyperv-listing": ("os.live.hyperv-listing.v1", {
+        "scenario": span("hyperv-listing-case", 63),
+    }, span("hyperv-listing-result", 1), lambda run, v: run("hyperv-listing", v["scenario"])),
     "live-hyperv-checkpoint": ("os.live.hyperv-checkpoint.v1", {
         "scenario": span("hyperv-checkpoint-case", 63),
     }, span("hyperv-checkpoint-result", 1), lambda run, v: run("hyperv-checkpoint", v["scenario"])),
@@ -1405,6 +1409,8 @@ def measure(path, target, *, launches=None):
             return hyperv_setup_login_fixture.measure(*args)
         if tool == "hyperv-startup":
             return hyperv_start_fixture.measure(*args)
+        if tool == "hyperv-listing":
+            return hyperv_listing_fixture.measure(*args)
         if tool == "hyperv-checkpoint":
             return hyperv_checkpoint_fixture.measure(*args)
         if tool == "hyperv-tty":
