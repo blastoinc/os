@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import hyperv_install as flow
 from hyperv_setup_keys_fixture import NOTICE
-from hyperv_setup_restore_fixture import (ANSWER, BACKUP, CANCEL, DISK, DONE, ENTRY, FINISH, HEADER,
+from hyperv_setup_restore_fixture import (ANSWER, BACKUP, CANCEL, DISK, DONE, FINISH,
                                           POINT, PROMPT, TOKEN, RestoreWire, checked, exchange)
 
 LABELS = ((b"CANCELKEYS", b"WAITDISK", b"HOLDKEY", b"CANCELQUIET"),
@@ -48,7 +48,7 @@ class FaultWire(RestoreWire):
 def measure(scenario):
     second, case = divmod(scenario, 27)
     assert second in (0, 1)
-    lines = [HEADER, ENTRY, PROMPT, *exchange(False, 0), CANCEL, PROMPT,
+    lines = [*exchange(False, 0), CANCEL, PROMPT,
              *exchange(True, 0), BACKUP, FINISH, DONE, PROMPT]
     pending = batch = -1
     expected = "SYNC-prompt"
@@ -65,7 +65,7 @@ def measure(scenario):
             expected = label.decode() + ("-reply", "-reply-order", "-prompt-order")[variant]
     elif case:
         part = 1 if case == 1 else case - 24 if case >= 24 else (case - 2) % 3
-        batch = 4 * second + 1 + part
+        batch = 4 * second + 2 + part
         if case != 1:
             expected = "setup-pipe" if case >= 24 else "setup-closed" if case <= 4 else "setup-echo"
 

@@ -252,18 +252,40 @@ def install(session, password):
     return key
 
 
+def desktop_checkpoint(session, key):
+    """Check public keystrokes before reading the offline disk for the first time."""
+    from hyperv_setup import public_checks
+
+    with public_checks(session, b"CANCELKEYS", b"CANCELQUIET"):
+        session.phase = "checkpoints"
+        session.send(b"blasto-install --checkpoints" + FAIL)
+        # The echo of the final Enter may leave a line break. Never search
+        # past an unexpected disk, stale checkpoint, or early prompt.
+        row = session.expect(rb"^(?:\r?\n)?([^\r\n]+)\r?\n|^> |" + PROMPT)
+        disk = row[1] and re.fullmatch(rb"Offline disk /dev/sda \| (" + UUID + rb")", row[1])
+        require(disk, "Unexpected offline disk.")
+        session.phase = "match"
+        row = session.expect(rb"^([^\r\n]*)\r?\n|^> |" + PROMPT)
+        match = row[1] and re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", row[1])
+        require(match, "Expected one valid installed checkpoint.")
+        session.phase = "match-prompt"
+        prompt = session.expect(rb"^(" + PROMPT + rb")|^[^\r\n]*\r?\n|^> ")
+        require(prompt[1], "Expected a prompt after one checkpoint.")
+        # Wait for udev after the scan, without another blind echo switch.
+        session.check(b"WAITDISK", b"udevadm settle --timeout=30")
+        session.check(b"HOLDKEY", b"readonly restore_key=" + key + b' && test "$restore_key" = ' + key)
+    return disk[1], match[1]
+
+
 def desktop_restore_offer(session, disk, key, kernel, confirm):
     """Verify both invocations on the fresh, single-checkpoint Desktop disk."""
     from hyperv_setup import public_checks
 
     step = "restore-confirm" if confirm else "restore-cancel"
-    # Let udev finish processing the previous read-only inspection. A failed
-    # settle, command or challenge ends the trial. Never retry a restore here.
-    prefix = b"" if confirm else b"readonly restore_key=" + key + b" && "
-    enable, disable = (b"CONFIRMKEYS", b"CONFIRMQUIET") if confirm else (b"CANCELKEYS", b"CANCELQUIET")
-    with public_checks(session, enable, disable):
-        session.check(b"WAITAGAIN" if confirm else b"WAITDISK", b"udevadm settle --timeout=30")
-        session.check(b"VERIFYKEY" if confirm else b"HOLDKEY", prefix + b'test "$restore_key" = ' + key)
+    if confirm:
+        with public_checks(session, b"CONFIRMKEYS", b"CONFIRMQUIET"):
+            session.check(b"WAITAGAIN", b"udevadm settle --timeout=30")
+            session.check(b"VERIFYKEY", b'test "$restore_key" = ' + key)
     session.phase = step
     command = b'blasto-install --restore "$restore_key"'
     session.send((session.with_sync(command) if confirm else command) + FAIL)
@@ -283,18 +305,15 @@ def desktop_restore_offer(session, disk, key, kernel, confirm):
 
 def recover(session, key):
     require(re.fullmatch(KEY, key), "Unexpected checkpoint.")
-    session.phase = "checkpoints"
-    session.send(b"blasto-install --checkpoints" + FAIL)
-    disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
-    session.phase = "match"
     if session.desktop:
-        row = session.expect(rb"^([^\r\n]*)\r?\n|^> |" + PROMPT)
-        match = row[1] and re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", row[1])
-        require(match, "Expected one valid installed checkpoint.")
-        kernel = match[1]
+        disk, kernel = desktop_checkpoint(session, key)
     else:
+        session.phase = "checkpoints"
+        session.send(b"blasto-install --checkpoints" + FAIL)
+        disk = session.expect(rb"Offline disk /dev/sda \| (" + UUID + rb")\r?\n")[1]
+        session.phase = "match"
         session.expect(rb"(?:^|[\r\n])" + key + rb"  [0-9]")
-    session.shell("match")
+        session.shell("match")
     answer = b"RESTORE " + disk + b" " + key
     for response in (b"", answer):
         if session.desktop:

@@ -121,15 +121,17 @@ def exchange(second, case):
     quiet = b"CONFIRMQUIET" if second else b"CANCELQUIET"
     challenge = offer(second, case)
     arm = b"HV_ARMCONFIRM" if second else b"HV_ARMCANCEL"
-    result = [arm, PROMPT, checked(opening), PROMPT, checked(waiting), PROMPT, *challenge[:2]]
+    result = [arm, PROMPT, checked(opening), PROMPT]
+    if not second:
+        result.extend((HEADER, ENTRY, PROMPT))
+    result.extend((checked(waiting), PROMPT, *challenge[:2]))
     if len(challenge) > 2:
         result.extend((checked(quiet), PROMPT, *challenge[2:]))
     return result
 
 
 def exercise(second, case):
-    lines = [HEADER, ENTRY, PROMPT]
-    lines.extend(exchange(False, 0 if second else case))
+    lines = exchange(False, 0 if second else case)
     lines.extend((CANCEL, PROMPT))
     lines.extend(exchange(True, case if second else 0))
     lines.extend((BACKUP, FINISH, DONE, PROMPT))
@@ -155,22 +157,22 @@ def exercise(second, case):
                 assert setup.failure_hint(report).startswith("Last installation step recover " + step)
             return 0
     cmds = wire.sent.getvalue().splitlines()
-    assert len(cmds) == 15 and cmds[0] == b"blasto-install --checkpoints" + setup.FAIL
+    assert len(cmds) == 15 and cmds[2] == b"blasto-install --checkpoints" + setup.FAIL
     assert b"readonly restore_key=" + POINT in cmds[4]
     assert b"readonly" not in cmds[11]
-    for i, label in ((4, b"HOLDKEY"), (11, b"VERIFYKEY")):
-        assert b"stty icanon echo" in cmds[i - 3]
-        assert b"tcgetattr(0)" in cmds[i - 2] and b"ICANON|t.ECHO" in cmds[i - 2]
+    for i, label, arm in ((4, b"HOLDKEY", 0), (11, b"VERIFYKEY", 8)):
+        assert b"stty icanon echo" in cmds[arm]
+        assert b"tcgetattr(0)" in cmds[arm + 1] and b"ICANON|t.ECHO" in cmds[arm + 1]
         assert b"udevadm settle --timeout=30" in cmds[i - 1]
         assert b'test "$restore_key" = ' + POINT in cmds[i] and label in cmds[i]
         assert b"stty -echo -echonl" in cmds[i + 1] and b"tcgetattr(0)" in cmds[i + 1]
     restore = b'blasto-install --restore "$restore_key"'
     assert cmds[6] == restore + setup.FAIL and cmds[7] == b""
     assert cmds[13] == session.with_sync(restore) + setup.FAIL and cmds[14] == ANSWER
-    assert wire.typed == cmds[2:6] + cmds[9:13] and not wire.visible and not wire.pending
+    assert wire.typed == cmds[1:6] + cmds[9:13] and not wire.visible and not wire.pending
     # Each public check paces its line feed. Include the quiet commands,
     # their replies and both lines that enable echo in the slower group.
-    assert delay.call_args_list.count(call(0.020)) == 8
-    assert delay.call_args_list.count(call(0.090)) == sum(len(cmds[i]) + 1 for i in (1, 6, 7, 8, 13, 14))
+    assert delay.call_args_list.count(call(0.020)) == 9
+    assert delay.call_args_list.count(call(0.090)) == sum(len(cmds[i]) + 1 for i in (0, 6, 7, 8, 13, 14))
     assert session.stream.last == "SYNC-prompt"
     return 1
