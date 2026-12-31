@@ -151,6 +151,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private link terminal echo](live-hyperv-link-echo.blastospec) | Confirm each input byte | Missing, changed, extra and stale input, independent replies and prompts |
 | [Private link live checks](live-hyperv-link-checks.blastospec) | Check each Core session | Target kind, installer, report, profile, package and status checks |
 | [Private link serial transfer](live-hyperv-link-transfer.blastospec) | Send one program per guest | Source integrity, ordered replies and private diagnostics |
+| [Private service storage](live-hyperv-service-host.blastospec) | Require distinct disk and DVD locations before installing Core | Missing results, failure markers and cleanup |
 | [Private Hyper-V services](live-hyperv-network.blastospec) | Check a live guest DHCP lease, system resolver and HTTPS | Offline installation, scoped replies, certificate refusal and verified response |
 | [Hyper-V service replies](live-hyperv-replies.blastospec) | Match the current server and client messages | Terminal translations, trailing bytes, previous replies and both final prompts |
 | [Private Hyper-V link](live-hyperv-link.blastospec) | Test two diskless Core guests | Private switch, driver, guest addresses and data in both directions |
@@ -427,7 +428,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.hyperv-link-transfer.v1](live-hyperv-link-transfer.blastospec) checks the [serial link test](../tests/hyperv_link.py). Cases 0–15 exercise the verified program in Bash with a recorder in place of the interpreter. Cases 16–31 cover each acknowledgement, stale replies and transfer limits. Cases 32–52 check diagnostic privacy and the separate host success requirement. Cases 53–55 check serial pacing.
 
-[os.live.hyperv-network.v1](live-hyperv-network.blastospec) checks the [private DHCP, DNS and HTTPS trial](../docs/VM-TRIALS.md#test-dhcp-dns-and-https-on-a-private-hyper-v-switch). The [fixture](../tests/hyperv_network_fixture.py) exercises packet handling, lease checks, console messages, owner sign-in order, runtime permissions and certificate handling locally. A result of 1 accepts the input and 0 rejects it. Use the manual job to verify both guests.
+[os.live.hyperv-service-host.v1](live-hyperv-service-host.blastospec) checks [host reports](../tests/hyperv_network_fixture.py). For a failed service job, 1 means the host recognized a complete step name and 0 means it showed the fixed fallback. A recognized failure still stops the job. For whole runs, 1 requires all seven results in order and a successful exit. The [PowerShell tests](../tests/windows/hyperv-service-test.ps1) exercise the disk and DVD checks without Hyper-V.
+
+[os.live.hyperv-network.v1](live-hyperv-network.blastospec) checks the [private DHCP, DNS and HTTPS trial](../docs/VM-TRIALS.md#test-dhcp-dns-and-https-on-a-private-hyper-v-switch). The [fixture](../tests/hyperv_network_fixture.py) exercises packet handling, lease checks, console messages, owner sign-in order, runtime permissions and certificate handling locally. Revision 2 requires the server disk at SCSI 0:0 and the installer DVD at SCSI 0:1 before the installation result. A result of 1 accepts the input and 0 rejects it. Use the manual job to verify both guests.
 
 [os.live.hyperv-replies.v1](live-hyperv-replies.blastospec) checks serial replies in that same service test. The installed owner can have a second terminal through `sudo`. Accept either terminal translating the line feed on the two server messages. Keep the live client on a single console. Require the expected message, test identity and complete line. Reject extra data, additional carriage returns or an earlier test identity.
 

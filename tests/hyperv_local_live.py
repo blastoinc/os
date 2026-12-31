@@ -43,7 +43,13 @@ LINK_RESULTS = [
     RESULTS[3],
 ]
 SERVICES = "core-services"
+SERVICE_STEPS = (
+    "create", "dvd", "volume", "attach", "layout", "worker", "start",
+    "install", "detach", "switch", "server", "client", "shutdown", "cleanup",
+)
+SERVICE_MARKERS = {b"BLASTO_SERVICE " + step.encode("ascii"): step for step in SERVICE_STEPS}
 SERVICE_RESULTS = [
+    b"Verified the server disk at SCSI 0:0 and the installer DVD at SCSI 0:1.",
     b"Installed Core offline on a new service disk.",
     b"Started the temporary server on a private Hyper-V switch.",
     b"Checked DHCP, system DNS, certificate refusal and HTTPS on the live client.",
@@ -114,6 +120,15 @@ def copy(name, output):
     require(result.returncode == 0, "Could not copy the ISO to Windows")
 
 
+def service_failure(stderr):
+    """Return only a complete, known host marker. Never expose a path or a guest reply."""
+    for line in reversed(stderr.split(b"\n")[:-1]):
+        step = SERVICE_MARKERS.get(line.removesuffix(b"\r"))
+        if step:
+            return "Last service step " + step
+    return "No service step received"
+
+
 def power(directory, trial):
     env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
     result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
@@ -127,6 +142,8 @@ def power(directory, trial):
     if result.returncode and trial == LINK:
         from hyperv_link import failure_hint
         print(failure_hint(result.stdout, result.stderr), flush=True)
+    if result.returncode and trial == SERVICES:
+        print(service_failure(result.stderr), flush=True)
     replies(result.stdout.splitlines(), trial)
     require(result.returncode == 0, "Host process failed")
 

@@ -323,14 +323,15 @@ def check_services(n):
     if n == 58:
         host.lifecycle(66)
     if n in (59, 60):
-        rows = [b"Installed Core offline on a new service disk.",
+        rows = [b"Verified the server disk at SCSI 0:0 and the installer DVD at SCSI 0:1.",
+                b"Installed Core offline on a new service disk.",
                 b"Started the temporary server on a private Hyper-V switch.",
                 b"Checked DHCP, system DNS, certificate refusal and HTTPS on the live client.",
                 b"Verified shutdown of both Core guests and the service disk.",
                 b"Removed the private service guests and their temporary switch.",
                 b"Verified the unchanged Core ISO."]
         if n == 60:
-            rows.pop(4)
+            rows.pop(5)
         output = StringIO()
         with redirect_stdout(output):
             live.replies([*rows, b"private console"], "core-services")
@@ -360,6 +361,63 @@ def replies(scenario):
     except ValueError:
         return 0
     return 1
+
+
+STEPS = ("create", "dvd", "volume", "attach", "layout", "worker", "start",
+         "install", "detach", "switch", "server", "client", "shutdown", "cleanup")
+
+
+def service_progress(n):
+    """Exercise the host wrapper with deliberately unrelated output from the worker."""
+    signal = b"BLASTO_SERVICE "
+    marker = signal + b"start"
+    private = b"unrelated guest data"
+    directory = Path("blasto-local-test_456")
+    status = 1
+    rows = []
+    if n < 14:
+        step = STEPS[n]
+        trace = signal + step.encode() + b"\r\n"
+    elif n < 26:
+        trace = (marker + b"\n" + private + b"\n",
+                 marker + b"\r\n" + signal + b"cleanup\n",
+                 marker + b"\n", b"", signal + b"other\n", signal + b"START\n",
+                 marker + b" extra\n", b"x" + marker + b"\n", marker + b"\r", marker,
+                 signal + b"x" * 65537 + b"\n", marker + b"\r\r\n")[n - 14]
+        step = {14: "start", 15: "cleanup", 16: "start"}.get(n)
+    else:
+        step = "shutdown" if n == 31 else None
+        trace = signal + b"shutdown\n"
+        status = int(n == 31)
+        rows = list(live.SERVICE_RESULTS)
+        assert len(rows) == 7 and rows[0] == b"Verified the server disk at SCSI 0:0 and the installer DVD at SCSI 0:1."
+        if n == 27:
+            rows.pop(0)
+        elif n == 28:
+            rows.insert(0, rows[0])
+        elif n == 29:
+            rows[0], rows[1] = rows[1], rows[0]
+        elif n == 30:
+            rows[0] = rows[0].replace(b"0:1", b"0:0")
+    result = subprocess.CompletedProcess([], status, b"\n".join([private, *rows]), trace)
+    out = StringIO()
+    with patch.object(live.subprocess, "run", return_value=result) as run, redirect_stdout(out):
+        try:
+            live.power(directory, "core-services")
+            success = True
+        except ValueError:
+            success = False
+    run.assert_called_once()
+    lines = out.getvalue().splitlines()
+    if status:
+        hint = lines.pop(0)
+        assert not success
+        assert hint == ("Last service step " + step if step else "No service step received")
+    assert all(line.encode() in live.SERVICE_RESULTS for line in lines)
+    assert all(private.decode() not in line for line in lines)
+    if n < 26:
+        return int(hint != "No service step received")
+    return int(success)
 
 
 def measure(scenario):

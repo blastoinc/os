@@ -86,7 +86,7 @@ A successful run checks a diskless Core boot on the selected Windows Server runn
 Choose **core-services** in **Windows build check** on `main`. This trial installs Core once on a new 4 GiB VHDX. For a transfer test without disks, choose [core-link](#check-ethernet-between-two-private-hyper-v-guests).
 
 1. The Windows runner builds and verifies a standard x86-64 Core ISO in WSL. After WSL cleanup it creates two temporary Generation 2 guests with two CPUs and 2.5 GiB RAM each. Secure Boot is off only in the unsigned test guests.
-2. The first VM installs offline without a network adapter, shuts down and loses its DVD. The test attaches both guests to a new private switch. The server boots the installed disk. The same worker signs in with the temporary owner password, checks the installed filesystem and verifies administrator access.
+2. The runner attaches both DVDs at SCSI 0:1, leaving 0:0 for the new server disk. It verifies the server slots before starting, during setup and after shutdown. The first VM installs offline without a network adapter, shuts down and loses its DVD. The test attaches both guests to a new private switch. The server boots the installed disk. The same worker signs in with the temporary owner password, checks the installed filesystem and verifies administrator access.
 3. The owner starts a temporary test service. A networkd rule under `/run` offers one DHCP lease, one DNS server and no router. The server answers only for its per-run test name. Its HTTPS private key stays in that VM.
 4. The second VM starts from the standard live DVD with no disk. The live account has limited installer access. The client must get its IPv4 configuration automatically, resolve the test name through the system resolver and reject the temporary certificate under ordinary trust settings. One further curl request uses the test certificate explicitly. Both peers verify the exchange. The system trust store stays unchanged.
 5. Check for normal shutdown of both guests, VHDX validation, guest and switch removal, and an unchanged ISO. Both network adapters must stay on the same new private switch. The job never connects the switch to the Windows host or to a physical adapter.
@@ -94,6 +94,8 @@ Choose **core-services** in **Windows build check** on `main`. This trial instal
 A pass covers this isolated Ethernet test on the hosted runner. Record physical Wi-Fi, Internet access and tests on a Windows PC separately.
 
 The server and client receive separate test programs. Each ordinary guest account verifies the complete source and its session challenge before launch. The command reads the same verified bytes from a read-only shell variable. Only the installed server uses sudo to start the service. The temporary private key stays in that guest.
+
+If the service check stops, `Last service step` identifies the host operation that failed. A cleanup error takes precedence. A missing or unrecognized step produces `No service step received`. The host prints only fixed messages. Run `pwsh -NoProfile -File tests/windows/hyperv-service-test.ps1` for isolated drive checks without a VM.
 
 ## Check Ethernet between two private Hyper-V guests
 
