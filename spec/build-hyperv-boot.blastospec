@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 9,
-  "purpose": "Check the local image handoff and require both completed reservation reads for the Windows fixture trial.",
+  "revision": 10,
+  "purpose": "Check the local image handoff and require a second verified DVD only for the offline app test.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },

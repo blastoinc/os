@@ -31,13 +31,14 @@ PREVIEW = (b'report=$(blasto-guest) && grep -Fxq "Blasto OS | core | amd64 | VM 
            b'grep -Fxq "Disk | no partitions seen | hv_storvsc | 4096 MiB | 512 byte sectors" <<<"$report" && '
            b'grep -Fq "[preview]" <<<"$report"')
 TITLE = b"Blasto OS Core  |  /dev/sda  |  Virtual Disk  |  4096 MiB"
-OWNER = (b'test ! -b /dev/sr0 && test ! -e /usr/bin/blasto-install && '
+SYSTEM = (b'test ! -e /usr/bin/blasto-install && '
          b'test ! -e /etc/sudoers.d/blasto-live && test ! -e /usr/lib/blasto-live && '
          b'test "$(findmnt -nro SOURCE,FSTYPE -M /)" = "/dev/sda2[/@root] btrfs" && '
          b'test "$(findmnt -nro SOURCE,FSTYPE -M /boot/efi)" = "/dev/sda1 vfat" && '
          b'test "$(findmnt -nro FSROOT -M /home)" = /@home && '
          b'test "$(findmnt -nro FSROOT -M /var/log)" = /@log && '
          b'test -x /usr/sbin/blasto-checkpoint && audit=$(dpkg --audit) && test -z "$audit"')
+OWNER = b'test ! -b /dev/sr0 && ' + SYSTEM
 PERSIST = {
     "installed": (b'test ! -e "$HOME/hv-test" && test ! -e /var/tmp/hv-test && '
                   b'printf saved >"$HOME/hv-test" && printf changed >/var/tmp/hv-test && sync'),
@@ -71,6 +72,7 @@ SLOW_WRITES = TTY_CHECKS | frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "A
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | TTY_CHECKS | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP",
+                    "DISC", "SELECT", "PRESENT", "DETACH", "ORIGINAL", "RESTORED",
                     "ABSENT", "CANCELLED", "SHORTCUT", "LXQT", "FINAL"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
@@ -83,7 +85,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
-    "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
+    "decline", "apply", "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
     "rolled-back", "ack", "guest",
 ))
 # A subsequent write can change the active step before CheckedKeys notices
@@ -337,8 +339,8 @@ def recover(session, key):
     session.finish_sync()
 
 
-def owner(session, password, phase):
-    session.check(b"OWNER", OWNER)
+def authorize(session, password, *, app_disc=False):
+    session.check(b"OWNER", SYSTEM if app_disc else OWNER)
     session.phase = "sudo"
     session.send(b"sudo -k && ! sudo -n true 2>/dev/null && sudo -p 'HV_AUTH ' -v && "
                  b"sudo -n true && printf '\\nHV_%s_%s\\n' ADMIN " + session.nonce + FAIL)
@@ -347,10 +349,19 @@ def owner(session, password, phase):
     session.phase = "privilege"
     session.expect(rb"[\r\n]HV_ADMIN_" + session.nonce + rb"\r?\n")
     session.shell("privilege")
+
+
+def owner(session, password, phase, *, app_key=None):
+    authorize(session, password, app_disc=app_key is not None and phase == "installed")
+    if app_key is not None:
+        import hyperv_apps
+        app_key = hyperv_apps.verify(session, phase, app_key)
     session.check(b"STATE", PERSIST[phase])
+    return app_key
 
 
-def trial(session, phase, password, key, desktop=False, type_keys=None):
+def trial(session, phase, password, key, desktop=False, type_keys=None, *, apps=False):
+    require(type(apps) is bool and not (apps and desktop), "The package test requires Core.")
     require(type_keys is None or (desktop and callable(type_keys)), "Only the installed Desktop accepts input.")
     require(phase in SEQUENCE and (key is None if phase == "install" else re.fullmatch(KEY, key or b"")),
             "Missing checkpoint or unexpected phase.")
@@ -370,7 +381,10 @@ def trial(session, phase, password, key, desktop=False, type_keys=None):
     session.check(b"DISK", DISK % (setup.SIZE if desktop else 4 * 1024**3))
     session.check(b"DRIVER", SCSI)
     if phase in PERSIST:
-        owner(session, password, phase)
+        if apps:
+            key = owner(session, password, phase, app_key=key)
+        else:
+            owner(session, password, phase)
         if desktop:
             session.check(b"DESKTOP", setup.INSTALLED)
             if type_keys is not None:
@@ -390,7 +404,7 @@ def trial(session, phase, password, key, desktop=False, type_keys=None):
     return key
 
 
-def drive(name, requests, results, desktop=False, type_keys=None, *, status=None):
+def drive(name, requests, results, desktop=False, type_keys=None, *, status=None, apps=False):
     password = secrets.token_hex(24).encode()
     checkpoint = None
     for phase in SEQUENCE:
@@ -400,11 +414,13 @@ def drive(name, requests, results, desktop=False, type_keys=None, *, status=None
             port = SerialPort(stream, phase, status)
             session = InstallConsole(port, secrets.token_hex(16).encode())
             try:
-                checkpoint = trial(session, phase, password, checkpoint, desktop, type_keys)
+                checkpoint = trial(session, phase, password, checkpoint, desktop, type_keys, apps=apps)
             except (OSError, ValueError):
                 raise ValueError("The guest did not complete the installation check.") from None
         notify(status, phase, "ack")
         done = "desktop " if type_keys is not None and phase in PERSIST else "verified "
+        if apps and phase in PERSIST:
+            done = "app "
         print(done + phase, file=results, flush=True)
 
 
@@ -413,7 +429,7 @@ if __name__ == "__main__":
         ctx = selection(os.environ)
         stage = ctx["trial"]
         login = stage == "desktop-session"
-        require(os.name == "nt" and stage in ("core-install", "desktop-install", "desktop-session") and
+        require(os.name == "nt" and stage in ("core-install", "core-app", "desktop-install", "desktop-session") and
                 re.fullmatch("blasto-local-[a-z0-9_]{8}", os.environ.get("BLASTO_LOCAL_FOLDER", "")) and
                 len(sys.argv) == (4 if login else 2) and NAME.fullmatch(sys.argv[1]),
                 "Use the manual Linux installation job.")
@@ -423,7 +439,8 @@ if __name__ == "__main__":
             from functools import partial
 
             type_keys = partial(hyperv_session.keyboard, *sys.argv[1:])
-        drive(sys.argv[1], sys.stdin, sys.stdout, stage != "core-install", type_keys, status=sys.stderr)
+        drive(sys.argv[1], sys.stdin, sys.stdout, stage.startswith("desktop-"), type_keys,
+              status=sys.stderr, apps=stage == "core-app")
     except (OSError, ValueError) as exc:
         sys.exit("Linux installation check failed. " +
                  (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))

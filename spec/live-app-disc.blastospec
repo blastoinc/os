@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "operation": "os.live.app-disc.v1",
+  "revision": 1,
+  "purpose": "Produce a separate offline test DVD containing only pinned Debian files.",
+  "inputs": {
+    "scenario": {"min":0,"max":18,"unit":"app-disc-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"app-disc-result"},
+  "examples": [
+    {"id":"amd64","rule":"Copy only the three pinned Debian files and one index alias for amd64.","inputs":{"scenario":0},"expected":1},
+    {"id":"arm64","rule":"Select the separate ARM64 package and index.","inputs":{"scenario":1},"expected":1},
+    {"id":"architecture","rule":"Reject an unsupported CPU.","inputs":{"scenario":2},"expected":0},
+    {"id":"download","rule":"Select the exact amd64 HTTPS download with a byte limit.","inputs":{"scenario":3},"expected":1},
+    {"id":"redirect","rule":"Keep redirects on HTTPS for the ARM64 fixture too.","inputs":{"scenario":4},"expected":1},
+    {"id":"suite","rule":"Reject the testing archive.","inputs":{"scenario":5},"expected":0},
+    {"id":"release","rule":"Stop on a changed release file.","inputs":{"scenario":6},"expected":0},
+    {"id":"index","rule":"Stop on a changed index of the expected size.","inputs":{"scenario":7},"expected":0},
+    {"id":"package","rule":"Stop on a changed package of the expected size.","inputs":{"scenario":8},"expected":0},
+    {"id":"short","rule":"Reject a truncated package.","inputs":{"scenario":9},"expected":0},
+    {"id":"extra","rule":"Reject an extra byte in the index.","inputs":{"scenario":10},"expected":0},
+    {"id":"swap","rule":"Reject a package in place of the index.","inputs":{"scenario":11},"expected":0},
+    {"id":"output","rule":"Reject another output name.","inputs":{"scenario":12},"expected":0},
+    {"id":"root","rule":"Never build the fixture as root.","inputs":{"scenario":13},"expected":0},
+    {"id":"existing","rule":"Keep an existing file intact.","inputs":{"scenario":14},"expected":0},
+    {"id":"link","rule":"Reject a link even when its destination is absent.","inputs":{"scenario":15},"expected":0},
+    {"id":"minimum","rule":"Reject a disc one byte below the size range.","inputs":{"scenario":16},"expected":0},
+    {"id":"maximum","rule":"Reject a disc one byte above the size range.","inputs":{"scenario":17},"expected":0},
+    {"id":"ceiling","rule":"Accept the inclusive size ceiling.","inputs":{"scenario":18},"expected":1}
+  ]
+}

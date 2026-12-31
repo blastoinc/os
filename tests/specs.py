@@ -121,6 +121,7 @@ import hyperv_link_clock_fixture
 import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
+import hyperv_apps_fixture
 import hyperv_reservation_fixture
 import hyperv_network_fixture
 import hyperv_link_fixture
@@ -713,6 +714,15 @@ RUNNERS = {
     "live-hyperv-service-host": ("os.live.hyperv-service-host.v1", {
         "scenario": span("hyperv-service-host-case", 31),
     }, span("hyperv-service-host-result", 1), lambda run, v: run("hyperv-service-host", v["scenario"])),
+    "live-app-disc": ("os.live.app-disc.v1", {
+        "scenario": span("app-disc-case", 18),
+    }, span("app-disc-result", 1), lambda run, v: run("app-disc", v["scenario"])),
+    "live-hyperv-app": ("os.live.hyperv-app.v1", {
+        "scenario": span("hyperv-app-case", 34),
+    }, span("hyperv-app-result", 1), lambda run, v: run("hyperv-app", v["scenario"])),
+    "build-hyperv-app": ("os.build.hyperv-app.v1", {
+        "scenario": span("hyperv-app-trial-case", 39),
+    }, span("hyperv-app-trial-result", 1), lambda run, v: run("hyperv-app-trial", v["scenario"])),
     "live-hyperv-reservation": ("os.live.hyperv-reservation.v1", {
         "scenario": span("hyperv-reservation-case", 63),
     }, span("hyperv-reservation-result", 1), lambda run, v: run("hyperv-reservation", v["scenario"])),
@@ -1346,6 +1356,12 @@ def measure(path, target, *, launches=None):
             return hyperv_link_checks_fixture.measure(*args)
         if tool == "hyperv-link-transfer":
             return hyperv_link_transfer_fixture.measure(*args)
+        if tool == "app-disc":
+            return hyperv_apps_fixture.image(*args)
+        if tool == "hyperv-app":
+            return hyperv_apps_fixture.measure(*args)
+        if tool == "hyperv-app-trial":
+            return hyperv_apps_fixture.trial(*args)
         if tool == "hyperv-reservation":
             return hyperv_reservation_fixture.measure(*args)
         if tool == "reserved-identity":

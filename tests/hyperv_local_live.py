@@ -75,27 +75,57 @@ DISK = b"Verified the disposable VHDX after recovery."
 CLEAN = [f"Removed the temporary files for guest {number}.".encode("ascii") for number in (1, 2)]
 
 
+APP = "core-app"
+APP_ISO = "apps.iso"
+APP_OWNER = b"Verified the installed app state."
+APP_UNCHANGED = b"Verified the unchanged Debian test DVD."
+APP_BUILD = b"""from pathlib import Path
+import sys
+sys.path.insert(0, '/home/builder/source/tests')
+from hyperv_app_disc import build
+print(*build(Path('/home/builder/source/out/apps.iso'), 'amd64'))
+"""
+
+
+def disc(name, target):
+    require(re.fullmatch("BlastoProbe-[0-9a-f]{32}", name) and target.name == APP_ISO,
+            "Expected fresh test media")
+    result = host.wsl(["--distribution", name, "--user", "builder", "--exec", "/usr/bin/env", "-i",
+                       "HOME=/home/builder", "PATH=/usr/bin:/bin", "LC_ALL=C",
+                       "/usr/bin/python3", "-IB", "-"], APP_BUILD, timeout=540)
+    message = re.fullmatch(rb"([1-9][0-9]{6,7}) ([a-f0-9]{64})\r?\n", result)
+    require(message and 9 * 1024**2 <= int(message[1]) <= 21 * 1024**2, "Unexpected Debian DVD report")
+    copy(name, target)
+    return {"app_bytes": int(message[1]), "app_sha256": message[2].decode("ascii")}
+
+
 def replies(lines, trial):
     """Use only fixed status messages and bounded phase timings."""
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK, SESSION, SERVICES, RESERVED), "Unknown local Hyper-V check")
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK, SESSION, SERVICES, RESERVED, APP), "Unknown local Hyper-V check")
     expected = {MEDIA: RESULTS, DESKTOP: DESKTOP_RESULTS, INPUT: INPUT_RESULTS,
                 LINK: LINK_RESULTS, SERVICES: SERVICE_RESULTS, RESERVED: READ_RESULTS}.get(trial, [])
-    if trial in (INSTALL, SETUP, SESSION):
-        finish = RESULTS if trial == INSTALL else DESKTOP_RESULTS
+    if trial in (INSTALL, SETUP, SESSION, APP):
+        finish = RESULTS if trial in (INSTALL, APP) else DESKTOP_RESULTS
         phases = PHASES
         if trial == SESSION:
             phases = ("install", OWNER, "installed", OWNER, "unchanged", "recover", OWNER, "restored")
+        if trial == APP:
+            phases = ("install", APP_OWNER, "installed", APP_OWNER, "unchanged", "recover", APP_OWNER, "restored")
         for removed in CLEAN:
-            expected.extend([*phases, DISK, *finish[2:], removed])
+            expected.extend([*phases, DISK, *finish[2:]])
+            if trial == APP:
+                expected.append(APP_UNCHANGED)
+            expected.append(removed)
     steps = []
     for line in lines:
         match = STAGE.fullmatch(line)
         if match:
-            require((trial, match[1]) in ((INSTALL, b"Core"), (SETUP, b"Desktop"), (SESSION, b"Desktop")),
+            require((trial, match[1]) in ((INSTALL, b"Core"), (APP, b"Core"),
+                                             (SETUP, b"Desktop"), (SESSION, b"Desktop")),
                     "Wrong installation")
             steps.append(match[2].decode("ascii"))
         elif (line in RESULTS or line in INPUT_RESULTS or line in LINK_RESULTS or line in SERVICE_RESULTS or
-              line in READ_RESULTS or line in (DISK, OWNER) or line in CLEAN):
+              line in READ_RESULTS or line in (DISK, OWNER, APP_OWNER, APP_UNCHANGED) or line in CLEAN):
             steps.append(line)
         else:
             continue
@@ -105,7 +135,7 @@ def replies(lines, trial):
 
 def selection(env):
     trial = host.context(env)
-    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK, SESSION, SERVICES, RESERVED) and "BLASTO_TRIAL" not in env,
+    require(trial in (MEDIA, INSTALL, DESKTOP, INPUT, SETUP, LINK, SESSION, SERVICES, RESERVED, APP) and "BLASTO_TRIAL" not in env,
             "Use a local Linux guest check")
     for k in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch("[1-9][0-9]{0,18}", env.get(k, "")), "Missing run identity")
@@ -115,8 +145,9 @@ def selection(env):
 
 def copy(name, output):
     require(re.fullmatch("BlastoProbe-[0-9a-f]{32}", name), "Expected a temporary distribution")
-    require(output.name in (ISO, DESKTOP_ISO), "Unknown standard image")
-    source = ("amd64/" + ISO if output.name == ISO else "desktop-amd64/" + DESKTOP_ISO)
+    require(output.name in (ISO, DESKTOP_ISO, APP_ISO), "Unknown standard image")
+    source = {ISO: "amd64/" + ISO, DESKTOP_ISO: "desktop-amd64/" + DESKTOP_ISO,
+              APP_ISO: APP_ISO}[output.name]
     command = Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe"
     args = [command, "--distribution", name, "--user", "builder", "--exec",
             "/usr/bin/env", "-i", "/bin/cat", "/home/builder/source/out/" + source]
@@ -141,7 +172,7 @@ def power(directory, trial):
     env = dict(os.environ, BLASTO_LOCAL_FOLDER=directory.name)
     result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
                             capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=8400 if trial == SESSION else 6600)
-    if result.returncode and trial in (INSTALL, SETUP, SESSION):
+    if result.returncode and trial in (INSTALL, SETUP, SESSION, APP):
         from hyperv_install import failure_hint
         print(failure_hint(result.stderr), flush=True)
     if result.returncode and trial == INPUT:
@@ -162,15 +193,22 @@ class Boot:
         self.run = run
         self.profile = "desktop" if run["trial"] in (DESKTOP, INPUT, SETUP, SESSION) else "core"
         self.iso = directory / (DESKTOP_ISO if self.profile == "desktop" else ISO)
+        self.apps = directory / APP_ISO if run["trial"] == APP else None
         self.note = directory / "checks.json"
         self.receipt = None
 
     def verify(self):
         require(self.receipt is not None, "Missing local build result")
-        incoming(self.directory, [self.iso.name, self.note.name])
+        files = [self.iso.name, self.note.name]
+        if self.apps is not None:
+            files.append(self.apps.name)
+        incoming(self.directory, files)
         require(self.note.stat().st_size <= 512 and self.note.read_bytes() == self.receipt,
                 "The local run report changed")
         report = json.loads(self.receipt)
+        if self.apps is not None:
+            require(report.get("app_bytes") == self.apps.stat().st_size and
+                    report.get("app_sha256") == digest(self.apps), "The Debian test DVD changed")
         check_iso(self.iso, self.profile)
         require(report["size"] == self.iso.stat().st_size and report["sha256"] == digest(self.iso),
                 "The local ISO changed")
@@ -181,7 +219,8 @@ class Boot:
         require(re.fullmatch("[a-f0-9]{64}", checksum), "Expected a SHA-256 digest")
         incoming(self.directory, [])
         copy(name, self.iso)
-        data = json.dumps(dict(self.run, size=count, sha256=checksum)).encode("ascii")
+        extra = disc(name, self.apps) if self.apps is not None else {}
+        data = json.dumps(dict(self.run, size=count, sha256=checksum, **extra)).encode("ascii")
         with self.note.open("xb") as stream:
             require(stream.write(data) == len(data), "Incomplete local report")
         self.receipt = data

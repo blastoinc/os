@@ -13,10 +13,11 @@ on:
           Desktop-session adds virtual keyboard sign-in, Common Apps and local Firefox checks to desktop-install.
           Core-services installs a temporary 4 GiB Core server and checks a diskless client on a private switch.
           Core-reservation reads two copies of Windows test disks in installed Core.
+          Core-app installs a package from a second read-only DVD and checks rollback.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link, desktop-session, core-services, core-reservation]
+        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link, desktop-session, core-services, core-reservation, core-app]
 
 permissions:
   contents: read
@@ -29,7 +30,8 @@ jobs:
       inputs.stage == 'core-live' || inputs.stage == 'core-install' ||
       inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input' ||
       inputs.stage == 'desktop-install' || inputs.stage == 'core-link' || inputs.stage == 'desktop-session' ||
-      inputs.stage == 'core-services' || inputs.stage == 'core-reservation')
+      inputs.stage == 'core-services' || inputs.stage == 'core-reservation' ||
+      inputs.stage == 'core-app')
     runs-on: windows-2025
     timeout-minutes: 325
     env:

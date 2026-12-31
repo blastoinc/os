@@ -81,6 +81,20 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Install an app on offline Hyper-V Core
+
+In **Windows build check** on `main`, choose **core-app**. This optional test needs one temporary Windows Server runner and no Windows setup kit. It repeats [all five Core starts](#install-and-recover-core-on-hyper-v) on a second empty VM. Keep using the regular Core check to test first boot without any DVD.
+
+**Unsigned development media.** Secure Boot is off in these two Generation 2 guests only. Neither guest has a network adapter or access to a physical disk. Each writes to its own new 4 GiB VHDX.
+
+1. Build the standard Core ISO. As the WSL build user, fetch three Debian 13.8 files over HTTPS for a separate temporary DVD. Check the pinned release file, amd64 index and `htop` package. Verify both images after copying to Windows and remove the temporary distribution.
+2. Cancel and repeat the Core installation. Detach the live ISO. Attach the read-only Debian DVD for the first owner login and start from disk.
+3. Check the installed source list. Use a temporary bind mount to point the app picker at the DVD. Keep the Debian keyring, APT verification and automatic Btrfs checkpoint hook. Cancel once, verify that the app is absent, then pick it again and confirm.
+4. Verify the new checkpoint, installed package, executable, cache cleanup and restored source list. Save test files in home and under `/var/tmp`. Shut down, detach the DVD and check the package and files on another disk boot.
+5. Start the live ISO, cancel recovery, then restore the checkpoint recorded immediately before package installation. After restarting without a DVD, verify that the app and temporary file are gone and the home file survived. Check the unchanged images and cleanup after each VM.
+
+The test exercises the CLI and offline package recovery. It cannot qualify an Internet mirror, a signed Blasto release, the Desktop app picker, Windows dual boot or a physical PC. If Debian replaces any of the three inputs, update the [reviewed pins](../tests/hyperv_app_disc.py) together before another trial.
+
 ## Read Windows reservations in installed Core
 
 Choose **core-reservation** in **Windows build check** on `main`. The manual job builds a new amd64 Core ISO inside WSL. It installs on a fresh 4 GiB Hyper-V disk with networking disconnected and no Windows disk attached. The worker keeps the temporary owner's password in memory. It removes the DVD before the next two starts.
