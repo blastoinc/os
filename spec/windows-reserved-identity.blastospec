@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "operation": "os.windows.reserved-identity.v1",
+  "revision": 1,
+  "purpose": "Bind each read on installed Core to the verified Windows GPT and matching NTFS records of a detached VHDX.",
+  "inputs": {
+    "scenario": {"min":0,"max":10,"unit":"reserved-identity-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"reserved-identity-result"},
+  "examples": [
+    {"id":"fingerprint","rule":"Compare the guest and detached reader on an aligned QEMU VHDX.","inputs":{"scenario":0},"expected":1},
+    {"id":"shared-fingerprint","rule":"Match both readers when the NTFS backup and reservation share a payload block.","inputs":{"scenario":1},"expected":1},
+    {"id":"backup-record","rule":"Do not issue a reference for a different NTFS backup.","inputs":{"scenario":2},"expected":0},
+    {"id":"secondary-gpt","rule":"Reject a damaged secondary GPT table.","inputs":{"scenario":3},"expected":0},
+    {"id":"first-new-sector","rule":"Reject old data at the first reserved sector.","inputs":{"scenario":4},"expected":0},
+    {"id":"last-new-byte","rule":"Reject old data in the last byte of the system reservation.","inputs":{"scenario":5},"expected":0},
+    {"id":"wrong-code","rule":"Do not return an identity for the opposite CPU confirmation.","inputs":{"scenario":6},"expected":0},
+    {"id":"wrong-placement","rule":"Reject a detached image with the wrong boundary.","inputs":{"scenario":7},"expected":0},
+    {"id":"changed-pair","rule":"Detect both NTFS records changing together after the detached check.","inputs":{"scenario":8},"expected":0},
+    {"id":"outside","rule":"Ignore data in the sector immediately after the end of the reservation.","inputs":{"scenario":9},"expected":1},
+    {"id":"arm-reference","rule":"Check that the ARM64 Windows handoff uses its own confirmation.","inputs":{"scenario":10},"expected":1}
+  ]
+}

@@ -121,6 +121,7 @@ import hyperv_link_clock_fixture
 import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
+import hyperv_reservation_fixture
 import hyperv_network_fixture
 import hyperv_link_fixture
 import hyperv_start_fixture
@@ -712,6 +713,12 @@ RUNNERS = {
     "live-hyperv-service-host": ("os.live.hyperv-service-host.v1", {
         "scenario": span("hyperv-service-host-case", 31),
     }, span("hyperv-service-host-result", 1), lambda run, v: run("hyperv-service-host", v["scenario"])),
+    "live-hyperv-reservation": ("os.live.hyperv-reservation.v1", {
+        "scenario": span("hyperv-reservation-case", 63),
+    }, span("hyperv-reservation-result", 1), lambda run, v: run("hyperv-reservation", v["scenario"])),
+    "windows-reserved-identity": ("os.windows.reserved-identity.v1", {
+        "scenario": span("reserved-identity-case", 10),
+    }, span("reserved-identity-result", 1), lambda run, v: run("reserved-identity", v["scenario"])),
     "live-hyperv-network": ("os.live.hyperv-network.v1", {
         "scenario": span("hyperv-network-case", 63),
     }, span("hyperv-network-result", 1), lambda run, v: run("hyperv-network", v["scenario"])),
@@ -1339,6 +1346,10 @@ def measure(path, target, *, launches=None):
             return hyperv_link_checks_fixture.measure(*args)
         if tool == "hyperv-link-transfer":
             return hyperv_link_transfer_fixture.measure(*args)
+        if tool == "hyperv-reservation":
+            return hyperv_reservation_fixture.measure(*args)
+        if tool == "reserved-identity":
+            return hyperv_reservation_fixture.reference(*args)
         if tool == "hyperv-replies":
             return hyperv_network_fixture.replies(*args)
         if tool == "hyperv-service-host":

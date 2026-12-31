@@ -20,6 +20,7 @@ The manual [Windows build check](.github/workflows/hyperv-local.yml) job asks wh
 | **core-link** | [Check a private Ethernet link between two diskless Core guests](docs/VM-TRIALS.md#check-ethernet-between-two-private-hyper-v-guests). |
 | **desktop-session** | [Sign in with the VM keyboard and verify Common Apps and Firefox before and after recovery](docs/VM-TRIALS.md#test-installed-desktop-sign-in-on-hyper-v). |
 | **core-services** | [Install a new Core server offline and check DHCP, DNS and HTTPS on a diskless client](docs/VM-TRIALS.md#test-dhcp-dns-and-https-on-a-private-hyper-v-switch). |
+| **core-reservation** | [Read both reserved partitions on copies of two disposable Windows VHDX files in offline Core](docs/VM-TRIALS.md#read-windows-reservations-in-installed-core). |
 
 The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 2 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
 

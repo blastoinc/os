@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-boot.v1",
-  "revision": 8,
-  "purpose": "Check the local image handoff and require service validation for the private guest network trial.",
+  "revision": 9,
+  "purpose": "Check the local image handoff and require both completed reservation reads for the Windows fixture trial.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-boot-case"}
   },

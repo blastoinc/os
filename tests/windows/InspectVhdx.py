@@ -161,7 +161,7 @@ class Detached:
             return gpt.inspect(self, self.size, arch)
 
 
-def main(folder, arch, placement):
+def main(folder, arch, placement, guest=False):
     need(placement in ("aligned", "shared"), "Expected a Windows fixture placement")
     need(arch in ("amd64", "arm64"), "Expected the native media architecture")
     file = folder / f"fixture-{placement}.vhdx"
@@ -170,12 +170,18 @@ def main(folder, arch, placement):
     with file.open("rb") as stream:
         disk = Detached(stream)
         need(disk.size == 96 * GIB, "Wrong VHDX size")
-        disk.describe()
+        if not guest:
+            disk.describe()
         layout = disk.inspect(arch)
         need(layout.code == (folder / f"handoff-{placement}.txt").read_text(encoding="ascii").strip(),
              "Windows setup and the live installer computed different codes")
         other = "amd64" if arch == "arm64" else "arm64"
         need(disk.inspect(other).code != layout.code, "Windows code did not distinguish the media CPU")
+        if guest:
+            disk.reservations(layout, placement)
+            # inspect already binds the verified pair of NTFS records to the GPT.
+            print(layout.fingerprint.hex())
+            return
         print(f"Detached handoff matched {arch} and differed for {other}.")
         results = disk.reservations(layout, placement)
         print("Live installer accepted both GPT copies, NTFS and the Windows code after shrink.")
@@ -186,5 +192,6 @@ def main(folder, arch, placement):
 
 
 if __name__ == "__main__":
-    need(len(sys.argv) == 4, "Expected the temporary test directory, CPU and placement")
-    main(Path(sys.argv[1]).absolute(), sys.argv[2], sys.argv[3])
+    guest = sys.argv[4:] == ["--guest-reference"]
+    need(len(sys.argv) == 4 or guest, "Expected the temporary test directory, CPU and placement")
+    main(Path(sys.argv[1]).absolute(), sys.argv[2], sys.argv[3], guest)

@@ -1,8 +1,12 @@
 # Exercise the production planner and Storage provider on a unique temporary VHDX.
 # This test never queries, resizes, reformats or selects the runner's boot volume.
-param([ValidateSet('amd64', 'arm64')][string] $ExpectedCpu = 'amd64')
+param([ValidateSet('amd64', 'arm64')][string] $ExpectedCpu = 'amd64', [switch] $ReadInGuest)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($ReadInGuest -and ($ExpectedCpu -cne 'amd64' -or $env:BLASTO_WINDOWS_CHECK -cne 'core-reservation' -or
+        $env:GITHUB_JOB -cne 'probe' -or !(Test-Path Function:\Test-DetachedReservation))) {
+    throw 'Select the isolated guest check.'
+}
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $folder = Join-Path ([IO.Path]::GetTempPath()) ("blasto-" + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $folder
@@ -180,6 +184,13 @@ function Test-Reservation([ValidateSet('aligned','shared')][string]$Placement) {
         Dismount-DiskImage -ImagePath $image | Out-Null
         & python tests/windows/InspectVhdx.py $folder $cpu $Placement
         if ($LASTEXITCODE) { throw 'The Linux layout reader rejected the Windows handoff' }
+        if ($ReadInGuest) {
+            $proof = @(& python -IB tests/windows/InspectVhdx.py $folder $cpu $Placement --guest-reference)
+            if ($LASTEXITCODE -or $proof.Count -ne 1 -or $proof[0] -cnotmatch '\A[0-9a-f]{64}\z') {
+                throw 'The detached test metadata could not be read.'
+            }
+            Test-DetachedReservation $image $Placement $proof[0]
+        }
     }
     finally {
         if (Test-Path -LiteralPath $image) {

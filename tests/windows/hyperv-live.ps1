@@ -18,6 +18,11 @@ function Test-LinuxVM([string] $Root, [string] $Image) {
             throw 'Unexpected optical device on a new guest.'
         }
         if ($initial.Count) { $initial[0] | Remove-VMDvdDrive -Confirm:$false }
+        if ($choice -ceq 'core-reservation') {
+            . (Join-Path $PSScriptRoot 'hyperv-reservation.ps1')
+            Test-ReservationVM $created $Root $Image
+            return
+        }
         if ($installTest) {
             Test-LinuxInstall $created $Root $Image
             return
@@ -66,7 +71,7 @@ if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Window
 }
 $console = Join-Path (Split-Path -Parent $PSScriptRoot) 'hyperv_console.py'
 if ($env:GITHUB_JOB -cne 'recipient') {
-    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install', 'desktop-session', 'core-link', 'core-services') -or
+    if ($env:GITHUB_JOB -cne 'probe' -or $env:BLASTO_WINDOWS_CHECK -cnotin @('core-live', 'core-install', 'desktop-live', 'desktop-input', 'desktop-install', 'desktop-session', 'core-link', 'core-services', 'core-reservation') -or
         $null -ne $env:BLASTO_TRIAL -or
         $env:BLASTO_LOCAL_FOLDER -cnotmatch '\Ablasto-local-[a-z0-9_]{8}\z') {
         throw 'Select a local Linux boot on this runner.'
