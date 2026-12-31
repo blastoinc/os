@@ -31,7 +31,7 @@ def steps(phase):
     if phase == "installed":
         lines = [checked(b"ABSENT"), *question, b"Run blasto-apps any time", checked(b"CANCELLED"),
                  *question, b"Your apps are ready.", b"Run blasto-apps any time"]
-    lines.extend((checked(b"SHORTCUT"), checked(b"PROMPT"), checked(b"PROMPT"), checked(b"LXQT")))
+    lines.extend((checked(b"SHORTCUT"), checked(b"TTYNAME"), checked(b"TTYPASS"), checked(b"LXQT")))
     if phase != "installed":
         lines.append(b"BLASTO_COMMON_OK")
     if phase != "unchanged":
@@ -54,6 +54,8 @@ def lifecycle(n):
         guests.append(wire)
         if phase in session.PHASES:
             headers = wire.data.getvalue().splitlines()
+            # Do not read the next simulated command's answer into an earlier prompt.
+            wire.read = lambda size: wire.data.read(min(1, size))
             extra = steps(phase)
             if phase == phases.get(n):
                 if n in (2, 4):
@@ -71,9 +73,9 @@ def lifecycle(n):
                 elif n == 19:
                     headers.remove(checked(b"SYNC"))
                 else:
-                    tag = {1: b"ABSENT", 3: b"CANCELLED", 6: b"SHORTCUT", 7: b"PROMPT",
-                           8: b"PROMPT", 9: b"LXQT", 12: b"BROWSER", 13: b"FINAL", 15: b"FINAL"}[n]
-                    extra[extra.index(checked(tag)) + int(n == 8)] = b"HV_FAILURE"
+                    tag = {1: b"ABSENT", 3: b"CANCELLED", 6: b"SHORTCUT", 7: b"TTYNAME",
+                           8: b"TTYPASS", 9: b"LXQT", 12: b"BROWSER", 13: b"FINAL", 15: b"FINAL"}[n]
+                    extra[extra.index(checked(tag))] = b"HV_FAILURE"
             insert = headers.index(checked(b"DESKTOP")) + 2
             framed = []
             for line in extra:

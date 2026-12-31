@@ -56,8 +56,9 @@ LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
 RESTORE_CHECKS = frozenset(("CANCELKEYS", "WAITDISK", "HOLDKEY", "CANCELQUIET",
                             "CONFIRMKEYS", "WAITAGAIN", "VERIFYKEY", "CONFIRMQUIET"))
 LAYOUT_WAIT = {tag + suffix for tag in LAYOUT | RESTORE_CHECKS for suffix in ("-reply", "-prompt")}
-# A login command can also encounter a stale shell or continuation prompt.
-LAYOUT_WAIT |= {"LXQT-reply", "LXQT-prompt"}
+# Only a fresh reply and the following shell prompt can authorize a key.
+TTY_CHECKS = frozenset(("TTYNAME", "TTYPASS"))
+LAYOUT_WAIT |= {tag + suffix for tag in TTY_CHECKS | {"LXQT"} for suffix in ("-reply", "-prompt")}
 LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
@@ -65,16 +66,17 @@ RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel"
 # Terminal handoffs, restore replies and the initial LXQt check can coincide
 # with a busy guest. The pipe cannot acknowledge individual keys.
 OWNER_WRITES = frozenset(("welcome", "welcome-prompt", "browser"))
-SLOW_WRITES = frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
+SLOW_WRITES = TTY_CHECKS | frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
                         "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
-CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | TTY_CHECKS | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP",
-                    "ABSENT", "CANCELLED", "SHORTCUT", "PROMPT", "LXQT", "FINAL"))
+                    "ABSENT", "CANCELLED", "SHORTCUT", "LXQT", "FINAL"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
 STEPS = {"setup-" + kind for kind in ("pending", "closed", "line", "bracket", "escape", "control",
                                       "extended", "echo", "pipe", "send")}
+STEPS |= {tag + "-pending" for tag in TTY_CHECKS}
 STEPS |= LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
 STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
