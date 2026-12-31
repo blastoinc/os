@@ -177,6 +177,8 @@ $size = Read-Host 'Virtual bytes from the builder'
 
 The [script](scripts/check-vhdx.ps1) uses [Windows virtual disk information](https://learn.microsoft.com/windows/win32/api/virtdisk/nf-virtdisk-getvirtualdiskinformation) to check for a detached dynamic VHDX with 2 MiB blocks and 512-byte logical sectors. It requests read-only information without opening parent disks, attaching the file or changing a partition. Stop on a mismatch. Keep Windows security settings intact.
 
+For a development trial, use the [private Core import check](docs/VM-TRIALS.md#import-a-fresh-core-vhdx-on-hyper-v). It builds its own disk, starts two copies on the same Windows runner and removes the files. It cannot check your local disk.
+
 A match checks the transfer and the reported disk geometry. It cannot establish the source of the file, the actual guest architecture or a successful Generation 2 boot. Record a real [Hyper-V trial](docs/VM-TRIALS.md) separately.
 
 ### Boot the converted disks in QEMU

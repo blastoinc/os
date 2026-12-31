@@ -31,6 +31,7 @@ GUEST_PROFILES = {
     "core-services": "core",
     "core-reservation": "core",
     "core-app": "core",
+    "core-import": "core",
 }
 STAGES = ("probe", "core", *GUEST_PROFILES)
 PROBE = Path(__file__).with_name("hyperv_local_probe.py")
@@ -216,7 +217,8 @@ def main():
     with ExitStack() as cleanup:
         guest = None
         if stage in GUEST_PROFILES:
-            driver = runpy.run_path(str(Path(__file__).with_name("hyperv_local_live.py")))
+            name = "hyperv_import.py" if stage == "core-import" else "hyperv_local_live.py"
+            driver = runpy.run_path(str(Path(__file__).with_name(name)))
             guest = cleanup.enter_context(driver["workspace"]())
         folder = Path(tempfile.mkdtemp(dir=root, prefix="blasto-probe-"))
         try:

@@ -81,6 +81,18 @@ In **Actions → Windows build check**, choose `main` and **core-live** to run t
 
 A successful run checks a diskless Core boot on the selected Windows Server runner. Keep the Windows PC, Desktop, installation and recovery tests open. The separate [transfer workflow](#rehearse-a-private-test-transfer) exchanges files between two runners.
 
+## Import a fresh Core VHDX on Hyper-V
+
+Choose **core-import** in **Windows build check** on `main`. This manual job creates a private disk for the test. It accepts no disk path, external ISO or URL. The runner does not publish or retain a disk for download.
+
+1. Build the x86-64 Core ISO inside the temporary WSL distribution and boot it twice. Install Core offline with the non-owner test account on a new 4 GiB QCOW2 disk. Shut down before starting the installed system.
+2. Run [the Linux exporter](../DOWNLOADS.md#check-a-vhdx-on-windows). Compare the guest sectors, recheck the source and match the Linux hash to the private Windows copy. Remove the WSL distribution before using Hyper-V.
+3. Run the native Windows detached disk check on the original. Make two copies in succession. Attach only the copy to a new offline Generation 2 VM with no DVD, one SCSI disk and Secure Boot off for this unsigned test.
+4. Start each copy twice. Require the installed Btrfs mounts, a non-administrator account, the Hyper-V SCSI driver, an independent machine identity, a new home marker and the same marker and identity on restart. Compare temporary values only in the serial worker. Keep the identifiers and console private.
+5. Require guest shutdown on every start. Remove each VM and its disk, check the original again and delete the temporary export. Forced cleanup after a failure cannot establish a pass.
+
+This trial covers the Core conversion and import path on the named Windows runner. Record Desktop, Windows PC models, other hypervisors and Windows dual boot separately. Use a clean second installation for the [host matrix](#estimate-the-work). Two copies of one installation cannot fill both cells.
+
 ## Install an app on offline Hyper-V Core
 
 In **Windows build check** on `main`, choose **core-app**. This optional test needs one temporary Windows Server runner and no Windows setup kit. It repeats [all five Core starts](#install-and-recover-core-on-hyper-v) on a second empty VM. Keep using the regular Core check to test first boot without any DVD.

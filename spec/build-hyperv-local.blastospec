@@ -1,8 +1,8 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-local.v1",
-  "revision": 14,
-  "purpose": "Make the offline app test an explicit choice separate from the ordinary installation and reservation checks.",
+  "revision": 15,
+  "purpose": "Offer the private disk import only as a separate manual stage after a local Core build.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"local-build-case"}
   },

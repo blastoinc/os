@@ -121,6 +121,7 @@ import hyperv_link_clock_fixture
 import hyperv_link_echo_fixture
 import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
+import hyperv_import_fixture
 import hyperv_apps_fixture
 import hyperv_reservation_fixture
 import hyperv_network_fixture
@@ -714,6 +715,12 @@ RUNNERS = {
     "live-hyperv-service-host": ("os.live.hyperv-service-host.v1", {
         "scenario": span("hyperv-service-host-case", 31),
     }, span("hyperv-service-host-result", 1), lambda run, v: run("hyperv-service-host", v["scenario"])),
+    "build-hyperv-export": ("os.build.hyperv-export.v1", {
+        "scenario": span("hyperv-export-case", 55),
+    }, span("hyperv-export-result", 1), lambda run, v: run("hyperv-export", v["scenario"])),
+    "live-hyperv-import": ("os.live.hyperv-import.v1", {
+        "scenario": span("hyperv-import-case", 50),
+    }, span("hyperv-import-result", 1), lambda run, v: run("hyperv-import", v["scenario"])),
     "live-app-disc": ("os.live.app-disc.v1", {
         "scenario": span("app-disc-case", 18),
     }, span("app-disc-result", 1), lambda run, v: run("app-disc", v["scenario"])),
@@ -1356,6 +1363,10 @@ def measure(path, target, *, launches=None):
             return hyperv_link_checks_fixture.measure(*args)
         if tool == "hyperv-link-transfer":
             return hyperv_link_transfer_fixture.measure(*args)
+        if tool == "hyperv-export":
+            return hyperv_import_fixture.measure(*args)
+        if tool == "hyperv-import":
+            return hyperv_import_fixture.live(*args)
         if tool == "app-disc":
             return hyperv_apps_fixture.image(*args)
         if tool == "hyperv-app":

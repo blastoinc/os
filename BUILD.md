@@ -22,6 +22,7 @@ The manual [Windows build check](.github/workflows/hyperv-local.yml) job asks wh
 | **core-services** | [Install a new Core server offline and check DHCP, DNS and HTTPS on a diskless client](docs/VM-TRIALS.md#test-dhcp-dns-and-https-on-a-private-hyper-v-switch). |
 | **core-reservation** | [Read both reserved partitions on copies of two disposable Windows VHDX files in offline Core](docs/VM-TRIALS.md#read-windows-reservations-in-installed-core). |
 | **core-app** | [Install and roll back htop on two offline Core guests using a separate Debian test DVD](docs/VM-TRIALS.md#install-an-app-on-offline-hyper-v-core). |
+| **core-import** | [Install once in WSL and start two independent copies of the exported Core VHDX twice on Hyper-V](docs/VM-TRIALS.md#import-a-fresh-core-vhdx-on-hyper-v). |
 
 The [test](tests/hyperv_local.py) requires a fresh GitHub-hosted x86-64 account with WSL 2 enabled and no registered distributions. Use this job only on an ephemeral hosted runner. WSL can access the host's files.
 
