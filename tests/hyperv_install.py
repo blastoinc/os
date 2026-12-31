@@ -84,6 +84,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
+    "listing-read", "listing-format", "listing-clock", "listing-disk", "listing-entry",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
     "decline", "apply", "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
     "rolled-back", "ack", "guest",
@@ -254,6 +255,37 @@ def install(session, password):
     return key
 
 
+def checkpoint_row(session, *, enter=False):
+    """Read one bounded listing row without searching for a later match."""
+    from hyperv_link import CLOCK_NOTICE
+
+    # The printable keys were checked individually. The final Enter can
+    # leave a line ending. Two terminal layers may each insert a CR.
+    while True:
+        try:
+            result = session.expect(rb"^> |" + PROMPT + rb"|^([^\n]{0,256}\n)|^[^\n]{257}")
+        except (OSError, ValueError):
+            session.stream.enter("listing-read")
+            raise
+        line = result[1]
+        row = line and re.fullmatch(rb"([^\r\n]*)\r{0,2}\n", line)
+        if not row:
+            session.stream.enter("listing-format")
+            raise ValueError("Expected a complete checkpoint row.")
+        if enter and not row[1]:
+            enter = False
+            continue
+        # Share the existing per-transaction limit with the key echo reader.
+        # Only its two exact skipped clock measurements can interrupt a row boundary.
+        if CLOCK_NOTICE.fullmatch(row[1] + b"\n"):
+            if session.stream.clock_lines >= 16:
+                session.stream.enter("listing-clock")
+                raise ValueError("Too many timekeeping messages.")
+            session.stream.clock_lines += 1
+            continue
+        return row[1]
+
+
 def desktop_checkpoint(session, key):
     """Check public keystrokes before reading the offline disk for the first time."""
     from hyperv_setup import public_checks
@@ -261,15 +293,17 @@ def desktop_checkpoint(session, key):
     with public_checks(session, b"CANCELKEYS", b"CANCELQUIET"):
         session.phase = "checkpoints"
         session.send(b"blasto-install --checkpoints" + FAIL)
-        # The echo of the final Enter may leave a line break. Never search
-        # past an unexpected disk, stale checkpoint, or early prompt.
-        row = session.expect(rb"^(?:\r?\n)?([^\r\n]+)\r?\n|^> |" + PROMPT)
-        disk = row[1] and re.fullmatch(rb"Offline disk /dev/sda \| (" + UUID + rb")", row[1])
-        require(disk, "Unexpected offline disk.")
+        line = checkpoint_row(session, enter=True)
+        disk = re.fullmatch(rb"Offline disk /dev/sda \| (" + UUID + rb")", line)
+        if not disk:
+            session.stream.enter("listing-disk")
+            raise ValueError("Unexpected offline disk.")
         session.phase = "match"
-        row = session.expect(rb"^([^\r\n]*)\r?\n|^> |" + PROMPT)
-        match = row[1] and re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", row[1])
-        require(match, "Expected one valid installed checkpoint.")
+        line = checkpoint_row(session)
+        match = re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", line)
+        if not match:
+            session.stream.enter("listing-entry")
+            raise ValueError("Expected one valid installed checkpoint.")
         session.phase = "match-prompt"
         prompt = session.expect(rb"^(" + PROMPT + rb")|^[^\r\n]*\r?\n|^> ")
         require(prompt[1], "Expected a prompt after one checkpoint.")

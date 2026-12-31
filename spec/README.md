@@ -171,6 +171,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop partition replies](live-hyperv-setup-layout.blastospec) | Check the partition list before and after cancellation | Pacing, wrong order, fragmented input, closed streams and Core timing |
 | [Hyper-V Desktop disk](live-hyperv-setup-disk.blastospec) | Check the new disk twice | Partition layout, serial integrity, write and discard counters |
 | [Hyper-V Desktop login](live-hyperv-setup-login.blastospec) | Start a Desktop setup shell | Terminal settings, challenge response and readiness before the first probe |
+| [Recovery row checks](live-hyperv-listing.blastospec) | Read one disk and one checkpoint with bounded line noise | Line endings, clock notices and unexpected records |
 | [Checkpoint listing](live-hyperv-checkpoint.blastospec) | Verify the public command and one matching checkpoint | Echo checks, extra rows and interrupted reads |
 | [Owner keyboard checks](live-hyperv-tty.blastospec) | Check tty1 before entering the name or password | Separate replies, timing and pending data |
 | [Desktop startup](live-hyperv-startup.blastospec) | Check serial timing during Hyper-V sign-in | Initial delay, byte spacing, nonce, prompt and disconnects |
@@ -470,6 +471,8 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 [os.live.hyperv-setup-disk.v1](live-hyperv-setup-disk.blastospec) checks the [Desktop serial worker](../tests/hyperv_setup.py). Cases 0–29 run before the first window. Cases 30–59 repeat the checks after cancellation. Each group covers an idle device, write and discard activity, malformed or damaged counters and out-of-order replies. Output 1 accepts the reading and 0 stops setup. The fixture never opens a disk.
 
 [os.live.hyperv-setup-login.v1](live-hyperv-setup-login.blastospec) checks the [first Desktop commands](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). The [fixture](../tests/hyperv_setup_login_fixture.py) sends commands through the real controller to a simulated serial port. It checks pacing, prompt order and failure handling. A 1 accepts the conversation and a 0 refuses it.
+
+[os.live.hyperv-listing.v1](live-hyperv-listing.blastospec) tests [the same controller](../tests/hyperv_install.py) with [split and batched serial input](../tests/hyperv_listing_fixture.py). It permits a single Enter echo before the disk, up to two carriage returns before each LF and up to 16 complete notices about skipped clock measurements across key echo and the two rows. It rejects other output, a seventeenth notice or more than 256 bytes before LF. It checks that invalid input stops recovery before either restore command and keeps raw terminal text out of progress reports.
 
 [os.live.hyperv-checkpoint.v1](live-hyperv-checkpoint.blastospec) runs the [recovery controller](../tests/hyperv_install.py) against [single-byte and batched reads](../tests/hyperv_checkpoint_fixture.py). It checks the echo of every printable byte in the listing command and requires exactly one disk and one matching checkpoint before the first restore offer. An early prompt, wrong echo, additional record or closed port must stop the test before it asks to restore anything. Both restore commands and their answers stay outside the public exchange.
 
