@@ -50,7 +50,7 @@ PERSIST = {
 # data or a process error message to the Actions log.
 GUI_UPLOAD = frozenset("GUI" + part for part in "ABCDEFGH") | {"GUICOPY", "GUIHASH", "GUIRECHECK"}
 DISK_IO = frozenset(("BEFOREIO", "AFTERIO"))
-LAYOUT = frozenset(("BLANK", "NOCHANGE"))
+LAYOUT = frozenset(("KEYS", "PREVIEW", "BLANK", "NOCHANGE", "RECHECK", "PRIVATE"))
 LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
 LAYOUT_WAIT = {tag + suffix for tag in LAYOUT for suffix in ("-reply", "-prompt")}
 LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
@@ -58,12 +58,14 @@ DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format",
 RESTORE_CHECKS = frozenset(("HOLDKEY", "VERIFYKEY"))
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
                           for suffix in ("", "-disk", "-key", "-instructions", "-challenge"))
-CHECKS = RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
-STEPS = LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
+STEPS = {"setup-" + kind for kind in ("pending", "closed", "line", "bracket", "escape", "control",
+                                      "extended", "echo", "pipe", "send")}
+STEPS |= LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
 STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
@@ -155,7 +157,7 @@ class InstallConsole(Console):
             result = super().expect(rb"(" + pattern + rb")|" + PROMPT + b"|" + other)
             if result[1] is None:
                 self.stream.enter(self.phase + "-order")
-                raise ValueError("Unexpected Desktop partition response.")
+                raise ValueError("Unexpected Desktop setup response.")
             return result
         return super().expect(pattern)
 
