@@ -129,6 +129,7 @@ import hyperv_setup_keys_fixture
 import hyperv_restore_keys_fixture
 import hyperv_terminal_mode_fixture
 import hyperv_pending_fixture
+import hyperv_pacing_fixture
 import hyperv_setup_disk_fixture
 import hyperv_setup_login_fixture
 import hyperv_input_fixture
@@ -721,6 +722,9 @@ RUNNERS = {
     "live-hyperv-pending": ("os.live.hyperv-pending.v1", {
         "scenario": span("hyperv-pending-case", 35),
     }, span("hyperv-pending-result", 1), lambda run, v: run("hyperv-pending", v["scenario"])),
+    "live-hyperv-pacing": ("os.live.hyperv-pacing.v1", {
+        "scenario": span("hyperv-pacing-case", 55),
+    }, span("milliseconds", 100), lambda run, v: run("hyperv-pacing", v["scenario"])),
     "live-hyperv-setup-disk": ("os.live.hyperv-setup-disk.v1", {
         "scenario": span("hyperv-setup-disk-case", 59),
     }, span("hyperv-setup-disk-result", 1), lambda run, v: run("hyperv-setup-disk", v["scenario"])),
@@ -1323,6 +1327,8 @@ def measure(path, target, *, launches=None):
             return hyperv_terminal_mode_fixture.measure(*args)
         if tool == "hyperv-pending":
             return hyperv_pending_fixture.measure(*args)
+        if tool == "hyperv-pacing":
+            return hyperv_pacing_fixture.measure(*args)
         if tool == "hyperv-setup-disk":
             return hyperv_setup_disk_fixture.measure(*args)
         if tool == "hyperv-setup-login":

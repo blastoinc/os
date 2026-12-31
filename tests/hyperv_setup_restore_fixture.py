@@ -168,7 +168,9 @@ def exercise(second, case):
     assert cmds[6] == restore + setup.FAIL and cmds[7] == b""
     assert cmds[13] == session.with_sync(restore) + setup.FAIL and cmds[14] == ANSWER
     assert wire.typed == cmds[2:6] + cmds[9:13] and not wire.visible and not wire.pending
-    # The eight public checks pace only the line feed. Unchecked input retains its full delay.
-    assert delay.call_args_list.count(call(0.020)) == 14 + sum(len(cmds[i]) for i in (1, 6, 7, 8, 13, 14))
+    # Each public check paces its line feed. Include the quiet commands,
+    # their replies and both lines that enable echo in the slower group.
+    assert delay.call_args_list.count(call(0.020)) == 8
+    assert delay.call_args_list.count(call(0.090)) == sum(len(cmds[i]) + 1 for i in (1, 6, 7, 8, 13, 14))
     assert session.stream.last == "SYNC-prompt"
     return 1

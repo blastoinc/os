@@ -60,6 +60,10 @@ LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
                           for suffix in ("", "-disk", "-key", "-instructions", "-challenge"))
+# These short Desktop messages cross a terminal mode boundary or go to the
+# restore tool with echo off. The pipe cannot acknowledge individual keys.
+SLOW_WRITES = frozenset(("ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
+                        "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP"))
@@ -121,7 +125,10 @@ class SerialPort(PacedPort):
 
     def write(self, data):
         written = super().write(data)
-        if (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
+        if self.last in SLOW_WRITES:
+            # PacedPort already waited 10 ms. Leave 100 ms in total per byte.
+            time.sleep(0.090)
+        elif (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
                 self.last in LAYOUT_SEND or self.last in RESTORE_CHECKS or self.last in RESTORE_STEPS):
             # Allow the guest UART the same extra time as the input window test.
             time.sleep(0.020)

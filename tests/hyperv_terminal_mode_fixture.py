@@ -1,6 +1,6 @@
 """Exercise the four terminal transitions on a synthetic serial stream."""
 import io
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import hyperv_install as flow
 import hyperv_setup as setup
@@ -45,7 +45,7 @@ def measure(scenario):
     session = flow.InstallConsole(port, TOKEN)
     session.desktop = True
     entered = False
-    with patch.object(flow.time, "sleep"):
+    with patch.object(flow.time, "sleep") as delay:
         try:
             with setup.public_checks(session, start, last if case == 15 else stop):
                 entered = True
@@ -62,6 +62,7 @@ def measure(scenario):
     if case == 15:
         assert not sent and not log.getvalue()
         return 0
+    assert delay.call_args_list.count(call(0.090)) == len(sent[0]) + 1
     assert len(sent[0]) <= 75 and opening not in sent[0] and TOKEN not in sent[0]
     assert b"stty icanon echo" in sent[0] and b"if " not in sent[0]
     if ok:
