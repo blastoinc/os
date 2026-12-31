@@ -114,6 +114,10 @@ In **Windows build check** select **desktop-session** on `main`. This adds a vir
 - Start LXQt as the owner. Confirm that Common Apps appears once, stays closed at the next login and can be reopened after recovery. Check the shortcut in the owner's home directory on all three starts.
 - Open a local page in a temporary Firefox profile on the first and restored desktops. Check the foreground window's process and the unique title set by the local page. The test guests have no network adapter.
 
+The [first sign-in trial](https://github.com/blastoinc/os/actions/runs/52957660385/job/163962521690) finished installation and stopped at `installed LXQT-reply`. This tells us which reply was missing. It does not tell us whether the serial input arrived intact or the desktop started.
+
+After submitting the password on the virtual keyboard, the test now leaves the serial port idle for 15 seconds. It spaces the LXQt check by 100 ms per byte and the welcome and Firefox commands by 30 ms per byte. A prompt or stale reply out of order stops the check. The suffix `-order` identifies that case without printing any guest text. The existing 13-minute limit includes these delays.
+
 Each guest must complete the two sign-ins, the offline restore and the restored sign-in. The job discards the disks and local ISO. It does not test an online package download, audio, physical input or VM integration on a Windows PC. Record those in the [host trials](#test-each-installation).
 
 ## Test the graphical installer on Hyper-V

@@ -56,13 +56,16 @@ LAYOUT_SEND = {tag + "-send" for tag in LAYOUT}
 RESTORE_CHECKS = frozenset(("CANCELKEYS", "WAITDISK", "HOLDKEY", "CANCELQUIET",
                             "CONFIRMKEYS", "WAITAGAIN", "VERIFYKEY", "CONFIRMQUIET"))
 LAYOUT_WAIT = {tag + suffix for tag in LAYOUT | RESTORE_CHECKS for suffix in ("-reply", "-prompt")}
+# A login command can also encounter a stale shell or continuation prompt.
+LAYOUT_WAIT |= {"LXQT-reply", "LXQT-prompt"}
 LAYOUT_ORDER = {phase + "-order" for phase in LAYOUT_WAIT}
 DISK_RESULTS = {name + "-" + action for name in DISK_IO for action in ("format", "checksum", "writes", "discards")}
 RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel", "confirm")
                           for suffix in ("", "-disk", "-key", "-instructions", "-challenge"))
-# These short Desktop messages cross a terminal mode boundary or go to the
-# restore tool with echo off. The pipe cannot acknowledge individual keys.
-SLOW_WRITES = frozenset(("ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
+# Terminal handoffs, restore replies and the initial LXQt check can coincide
+# with a busy guest. The pipe cannot acknowledge individual keys.
+OWNER_WRITES = frozenset(("welcome", "welcome-prompt", "browser"))
+SLOW_WRITES = frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
                         "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
@@ -78,7 +81,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
-    "installer", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
+    "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
     "rolled-back", "ack", "guest",
 ))
 # A subsequent write can change the active step before CheckedKeys notices
@@ -130,6 +133,7 @@ class SerialPort(PacedPort):
             # PacedPort already waited 10 ms. Leave 100 ms in total per byte.
             time.sleep(0.090)
         elif (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
+                self.last in OWNER_WRITES or
                 self.last in LAYOUT_SEND or self.last in RESTORE_CHECKS or self.last in RESTORE_STEPS):
             # Allow the guest UART the same extra time as the input window test.
             time.sleep(0.020)
@@ -156,6 +160,12 @@ class InstallConsole(Console):
         if self.desktop and label == b"SILENT":
             from hyperv_setup import desktop_login
             return desktop_login(self, command)
+        if self.desktop and label == b"LXQT":
+            # The virtual keyboard has just submitted the owner's password on tty1.
+            # Keep the serial port idle during startup. The normal panel, window
+            # manager, display and prompt checks still have to finish on time.
+            self.stream.enter("LXQT-settle")
+            time.sleep(15)
         super().check(label, command)
 
     def send(self, line):
