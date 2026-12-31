@@ -76,6 +76,12 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "installer",
     "rolled-back", "ack", "guest",
 ))
+# A subsequent write can change the active step before CheckedKeys notices
+# leftover data. Keep only the name of the last public prompt. Never log
+# any part of the guest buffer, including its first byte or its length.
+PENDING = {tag + "-prompt": tag + "-pending"
+           for tag in LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD}
+STEPS |= set(PENDING.values())
 SIGNALS = {("BLASTO_STEP " + boot + " " + step).encode("ascii"): boot + " " + step
            for boot in SEQUENCE for step in STEPS}
 
@@ -101,9 +107,14 @@ class SerialPort(PacedPort):
         self.boot, self.status = boot, status
         self.last = None
         self.received = False
+        self.pending = "setup-pending"
 
     def enter(self, step):
         label = step if step in STEPS else "guest"
+        if label.endswith("-prompt") or label == "guest":
+            self.pending = PENDING.get(label, "setup-pending")
+        elif label == "setup-pending":
+            label = self.pending
         if label != self.last:
             notify(self.status, self.boot, label)
             self.last = label

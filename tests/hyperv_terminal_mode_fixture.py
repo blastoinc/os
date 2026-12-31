@@ -73,9 +73,9 @@ def measure(scenario):
         assert all(b"t.tcgetattr(0)" in s for s in wire.typed)
     else:
         expected = {2: arm + b"-reply", 3: arm + b"-reply-order", 4: arm + b"-reply-order",
-                    5: arm + b"-reply-order", 6: arm + b"-prompt-order", 7: b"setup-pending",
+                    5: arm + b"-reply-order", 6: arm + b"-prompt-order", 7: arm + b"-pending",
                     8: b"setup-echo", 9: start + b"-reply", 10: start + b"-reply-order",
-                    11: start + b"-reply-order", 12: start + b"-prompt-order", 13: b"setup-pending",
+                    11: start + b"-reply-order", 12: start + b"-prompt-order", 13: start + b"-pending",
                     14: stop + b"-reply-order"}
         assert port.last == expected[case].decode(), (scenario, port.last)
     events = log.getvalue().encode()

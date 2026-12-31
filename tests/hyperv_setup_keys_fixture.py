@@ -105,8 +105,8 @@ def measure(scenario):
                     "setup-extended", "setup-bracket", "setup-bracket", "setup-bracket", "setup-send", "setup-pipe",
                     "setup-echo", "KEYS-reply-order", "KEYS-reply-order", "KEYS-prompt-order",
                     "REPORT-reply-order", "REPORT-reply", "REPORT-reply-order", "PRIVATE-reply",
-                    "PRIVATE-reply-order", "PRIVATE-reply-order", "PRIVATE-prompt-order", "setup-pending",
-                    "setup-pending", "setup-closed")[case]
+                    "PRIVATE-reply-order", "PRIVATE-reply-order", "PRIVATE-prompt-order", "PRIVATE-pending",
+                    "KEYS-pending", "setup-closed")[case]
         expected = expected.replace("KEYS", opening.decode()).replace("PRIVATE", closing.decode())
         assert expected and port.last == expected.replace("REPORT", report.decode()), (scenario, port.last)
     if case not in range(15, 25):

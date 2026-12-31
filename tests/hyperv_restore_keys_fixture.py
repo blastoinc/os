@@ -58,7 +58,7 @@ def measure(scenario):
         pos = lines.index(checked(label))
         if variant == 3:
             pending = len(b"\r\n".join(lines[:pos + 2]))
-            expected = "setup-pending"
+            expected = label.decode() + "-pending"
         else:
             # A correct response follows each failure or replay. Do not skip to it.
             lines.insert(pos, (b"HV_FAILURE", checked(LABELS[1 - second][index]), checked(label))[variant])
