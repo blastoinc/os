@@ -14,10 +14,11 @@ on:
           Core-services installs a temporary 4 GiB Core server and checks a diskless client on a private switch.
           Core-reservation reads two copies of Windows test disks in installed Core.
           Core-app installs a package from a second read-only DVD and checks rollback.
+          Core-import tests two separate copies of a private Core VHDX.
         type: choice
         required: true
         default: probe
-        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link, desktop-session, core-services, core-reservation, core-app]
+        options: [probe, core, core-live, core-install, desktop-live, desktop-input, desktop-install, core-link, desktop-session, core-services, core-reservation, core-app, core-import]
 
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
       inputs.stage == 'desktop-live' || inputs.stage == 'desktop-input' ||
       inputs.stage == 'desktop-install' || inputs.stage == 'core-link' || inputs.stage == 'desktop-session' ||
       inputs.stage == 'core-services' || inputs.stage == 'core-reservation' ||
-      inputs.stage == 'core-app')
+      inputs.stage == 'core-app' || inputs.stage == 'core-import')
     runs-on: windows-2025
     timeout-minutes: 325
     env:

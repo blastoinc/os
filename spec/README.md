@@ -152,6 +152,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Private link live checks](live-hyperv-link-checks.blastospec) | Check each Core session | Target kind, installer, report, profile, package and status checks |
 | [Private link serial transfer](live-hyperv-link-transfer.blastospec) | Send one program per guest | Source integrity, ordered replies and private diagnostics |
 | [Private service storage](live-hyperv-service-host.blastospec) | Require distinct disk and DVD locations before installing Core | Missing results, failure markers and cleanup |
+| [Private Core export](build-hyperv-export.blastospec) | Build and inspect a fresh Linux VHDX for Windows | Workflow, WSL selection, media, export and file checks |
+| [Hyper-V VHDX import](live-hyperv-import.blastospec) | Restart two private copies and compare machine identities | Serial replies, isolation, persistence and shutdown order |
 | [Debian app disc](live-app-disc.blastospec) | Build one temporary DVD for offline app tests | Pinned inputs, CPU selection, limits and output safety |
 | [Hyper-V app recovery](live-hyperv-app.blastospec) | Recover the package state on Core | Consent, checkpoint, package persistence and rollback |
 | [Hyper-V app host](build-hyperv-app.blastospec) | Check the second DVD and both clean guests | Explicit selection, matching images and ordered replies |
@@ -435,6 +437,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.hyperv-service-host.v1](live-hyperv-service-host.blastospec) checks [host reports](../tests/hyperv_network_fixture.py). For a failed service job, 1 means the host recognized a complete step name and 0 means it showed the fixed fallback. A recognized failure still stops the job. For whole runs, 1 requires all seven results in order and a successful exit. The [PowerShell tests](../tests/windows/hyperv-service-test.ps1) exercise the disk and DVD checks without Hyper-V.
 
+[os.build.hyperv-export.v1](build-hyperv-export.blastospec) and [os.live.hyperv-import.v1](live-hyperv-import.blastospec) cover the [private export and import](../docs/VM-TRIALS.md#import-a-fresh-core-vhdx-on-hyper-v). Local fixtures check the builder, transfer, disk copies and four starts. Testing the actual conversion and Windows storage driver requires a separate run.
+
 [os.live.app-disc.v1](live-app-disc.blastospec), [os.live.hyperv-app.v1](live-hyperv-app.blastospec), [os.build.hyperv-app.v1](build-hyperv-app.blastospec) cover the [offline app check](../docs/VM-TRIALS.md#install-an-app-on-offline-hyper-v-core). The fixtures use local examples for pinned inputs, the serial menus, package state and the required results on two VMs. Only the separate Windows trial exercises the package operation on Hyper-V.
 
 [os.live.hyperv-reservation.v1](live-hyperv-reservation.blastospec) checks the [offline Windows reservation read](../docs/VM-TRIALS.md#read-windows-reservations-in-installed-core). Match the detached GPT and both NTFS records before and after scanning each copy. Verify the transmitted scanner before disk access. Validate the read boundaries, every progress interval, serial replies, shutdown and cleanup. The examples use simulated inputs. Only the separate Windows job reads actual NTFS test disks.
@@ -489,7 +493,7 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 
 [os.build.hyperv-image.v1](build-hyperv-image.blastospec) revision 3 tests the optional [Core and Desktop builds](../BUILD.md#check-the-windows-build-prerequisites) within WSL. Desktop requests Inkscape and renders the branding as the build user before installing the compilers. Core skips that step. The [fixture](../tests/hyperv_local_build_fixture.py) measures source constraints and the sequence of calls and replies, including filtered failure hints. A 1 accepts the input and a 0 rejects it. A full build on Windows needs the manual job.
 
-[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 14 checks all choices for the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
+[os.build.hyperv-local.v1](build-hyperv-local.blastospec) revision 15 checks all choices for the [Windows prerequisites](../BUILD.md#check-the-windows-build-prerequisites). The [fixture](../tests/hyperv_local_fixture.py) reads the manual job and exercises the archive checks, WSL version, registration and removal, independent tool failures, diagnostic filtering, replies and monitor protocol using synthetic data. A 1 accepts the input and a 0 rejects it. Run the hosted job to exercise WSL itself.
 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 
