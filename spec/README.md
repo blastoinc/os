@@ -146,6 +146,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V installation diagnostics](live-hyperv-progress.blastospec) | Relay a serial command and identify an incomplete step | Byte pacing, short writes, private data and required acknowledgements |
 | [Hyper-V Core disk flush](live-hyperv-flush.blastospec) | Confirm disk writes before the first shutdown | Installer reports, reply boundaries and prompts |
 | [Hyper-V live prompts](live-hyperv-prompt.blastospec) | First and subsequent shell prompts on the serial port | Core and Desktop replies, pacing and wrong accounts |
+| [Private link pacing](live-hyperv-link-pacing.blastospec) | Pace printable keys by the guest echo | Boundaries, delayed notices, read and write failures, and the final newline |
 | [Private link clock messages](live-hyperv-link-clock.blastospec) | Check serial echo during a clock diagnostic | Complete kernel notices, strict byte matching, bounds and private fault labels |
 | [Private link terminal echo](live-hyperv-link-echo.blastospec) | Confirm each input byte | Missing, changed, extra and stale input, independent replies and prompts |
 | [Private link live checks](live-hyperv-link-checks.blastospec) | Check each Core session | Target kind, installer, report, profile, package and status checks |
@@ -403,6 +404,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-input-copy.v1](live-hyperv-input-copy.blastospec) checks readback of small program segments and limits replacement to the current slot. Exercise paced writes, stage-specific failure reports, lost bytes, repeated damage, replies from another attempt and Bash reassembly before running the [Hyper-V Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v).
 
 [os.live.hyperv-input-window.v1](live-hyperv-input-window.blastospec) checks the VM Check program, digest and command replies before the [diskless Desktop input test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Exercise the transfer in Bash and interrupt individual replies. Run the separate Windows check on the reviewed build.
+
+[os.live.hyperv-link-pacing.v1](live-hyperv-link-pacing.blastospec) tests the [two diskless consoles](../tests/hyperv_link.py) with simulated pipes. On each guest, six complete inputs return 1 and fourteen interruptions return 0. A complete line still needs its own command response and shell prompt.
 
 [os.live.hyperv-link-clock.v1](live-hyperv-link-clock.blastospec) tests the [private link echo reader](../tests/hyperv_link.py). Cases 0 through 23 cover clock notices, limits, echoes and replies. Cases 24 through 39 interrupt input on either pipe. Output 1 requires the original echo and the separate command response. Output 0 refuses the exchange. These are simulated streams.
 
