@@ -726,7 +726,7 @@ RUNNERS = {
         "scenario": span("app-disc-case", 18),
     }, span("app-disc-result", 1), lambda run, v: run("app-disc", v["scenario"])),
     "live-hyperv-app": ("os.live.hyperv-app.v1", {
-        "scenario": span("hyperv-app-case", 34),
+        "scenario": span("hyperv-app-case", 48),
     }, span("hyperv-app-result", 1), lambda run, v: run("hyperv-app", v["scenario"])),
     "build-hyperv-app": ("os.build.hyperv-app.v1", {
         "scenario": span("hyperv-app-trial-case", 39),

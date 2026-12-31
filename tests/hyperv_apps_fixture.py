@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import hyperv_app_disc as media
 import hyperv_apps as apps
-from hyperv_console import Console
 from hyperv_console_fixture import Serial, TOKEN
 import hyperv_install as setup
 import hyperv_local_fixture as host
@@ -117,8 +116,8 @@ def picker(n):
     if n in (30, 31):
         setup.trial(None, "install", b"hidden", None, desktop=n == 30, apps=True if n == 30 else 1)
         return
-    changed = n in (1, 26, 28)
-    restored = n in (2, 27, 29)
+    changed = n in (1, 26, 28, 43)
+    restored = n in (2, 27, 29, 44)
     phase = "unchanged" if changed else "restored" if restored else "installed"
     script = check(b"ORIGINAL")
     if changed:
@@ -172,10 +171,56 @@ def picker(n):
     if n in (32, 33, 34):
         endings = {32: b"\n", 33: b"\r\r\n", 34: b"\r\r\r\n"}
         script = script.replace(CHECKPOINT, CHECKPOINT[:-2] + endings[n])
+    # Leave the valid reply in place behind each unexpected message. The
+    # reader must fail at the first conflict without sending another command.
+    stale = b"\r\nHV_CANCELLED_" + b"b" * 32 + b"\r\n"
+    extra = {
+        37: (b"CANCELLED", PROMPT),
+        38: (b"CANCELLED", b"\r\n> "),
+        39: (b"CANCELLED", stale),
+        42: (b"PRESENT", check(b"DETACH")),
+        43: (b"PRESENT", check(b"CANCELLED")),
+        44: (b"RESTORED", stale),
+        46: (b"DISC", check(b"ORIGINAL")),
+        47: (b"CANCELLED", b"\r\n\x1b[?2004hblasto@blasto:~$ "),
+    }
+    conflict = None
+    if n in extra:
+        label, message = extra[n]
+        script = script.replace(check(label), message + check(label))
+        conflict = label.decode() + "-reply-order"
+    if n in (40, 45):
+        label = b"CANCELLED" if n == 40 else b"ORIGINAL"
+        script = script.replace(check(label), check(label).removesuffix(PROMPT) + check(label))
+        conflict = label.decode() + "-prompt-order"
+    if n == 41:
+        end = b"Run blasto-apps any time to choose more apps."
+        script = script.replace(end, end + check(b"PRESENT"), 1)
+        conflict = "apps-prompt-order"
+    if n == 48:
+        script = script.replace(b"\r\n", b"\n")
     wire = Serial(0)
     wire.inbox = BytesIO(script)
-    session = Console(wire, TOKEN)
-    key = apps.verify(session, phase, FIRST if n != 25 else b"bad")
+    if n in (35, 36):
+        wire.read = lambda size: wire.inbox.read(1 if n == 35 else size)
+    status = StringIO()
+    session = setup.InstallConsole(setup.SerialPort(wire, phase, status), TOKEN)
+    session.apps = True
+    delays = []
+    with patch.object(setup.time, "sleep", delays.append):
+        try:
+            key = apps.verify(session, phase, FIRST if n != 25 else b"bad")
+        except ValueError:
+            if conflict:
+                hints = status.getvalue().encode()
+                assert setup.failure_hint(hints) == "Last installation step " + phase + " " + conflict
+                if n in (37, 38, 39, 40, 41, 47):
+                    assert wire.sent.count(b"blasto-apps --cli") == 1 and b"\nyes\n" not in wire.sent
+            raise
+    assert delays == [0.010, 0.090] * len(wire.sent)
+    events = status.getvalue().encode().splitlines()
+    assert events and all(line in setup.SIGNALS for line in events)
+    assert not any(TOKEN in line or b"htop" in line for line in events)
     assert key == (FIRST if changed or restored else SECOND)
     assert not session.buffer and not wire.inbox.read()
     if changed or restored:
