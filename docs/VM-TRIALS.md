@@ -105,6 +105,8 @@ In **Windows build check** on `main`, choose **core-app**. This optional test ne
 4. Verify the new checkpoint, installed package, executable, cache cleanup and restored source list. Save test files in home and under `/var/tmp`. Shut down, detach the DVD and check the package and files on another disk boot.
 5. Start the live ISO, cancel recovery, then restore the checkpoint recorded immediately before package installation. After restarting without a DVD, verify that the app and temporary file are gone and the home file survived. Check the unchanged images and cleanup after each VM.
 
+The app checks and picker send one byte every 100 ms to give the guest time to read each key. A stale result or an unexpected shell prompt stops the check immediately. A fixed step such as `CANCELLED-reply-order` identifies a reply that arrived out of order. A wait ending at `CANCELLED-reply` alone cannot establish whether cancellation succeeded. The worker keeps the terminal text private.
+
 The test exercises the CLI and offline package recovery. It cannot qualify an Internet mirror, a signed Blasto release, the Desktop app picker, Windows dual boot or a physical PC. If Debian replaces any of the three inputs, update the [reviewed pins](../tests/hyperv_app_disc.py) together before another trial.
 
 ## Read Windows reservations in installed Core

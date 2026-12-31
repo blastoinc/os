@@ -69,16 +69,22 @@ RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel"
 OWNER_WRITES = frozenset(("welcome", "welcome-prompt", "browser"))
 SLOW_WRITES = TTY_CHECKS | frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
                         "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
-CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | TTY_CHECKS | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
+# The app trial reuses some Desktop check names. Only its own menu and
+# verification writes need the extra time at the Core prompt.
+APP_CHECKS = frozenset(("ORIGINAL", "DISC", "SELECT", "ABSENT", "CANCELLED", "PRESENT", "DETACH", "RESTORED"))
+APP_MENUS = {"apply", "decline"}
+APP_SEND = {"app-" + tag for tag in APP_CHECKS | APP_MENUS}
+APP_WAIT = {tag + suffix for tag in APP_CHECKS for suffix in ("-reply", "-prompt")} | {"apps-prompt"}
+CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | APP_CHECKS | TTY_CHECKS | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
                     "SESSION", "RECHECK", "DESKTOP",
-                    "DISC", "SELECT", "PRESENT", "DETACH", "ORIGINAL", "RESTORED",
-                    "ABSENT", "CANCELLED", "SHORTCUT", "LXQT", "FINAL"))
+                    "SHORTCUT", "LXQT", "FINAL"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
 STEPS = {"setup-" + kind for kind in ("pending", "closed", "line", "bracket", "escape", "control",
                                       "extended", "echo", "pipe", "send")}
 STEPS |= {tag + "-pending" for tag in TTY_CHECKS}
+STEPS |= APP_SEND | {phase + "-order" for phase in APP_WAIT | APP_MENUS}
 STEPS |= LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
 STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
@@ -134,7 +140,7 @@ class SerialPort(PacedPort):
 
     def write(self, data):
         written = super().write(data)
-        if self.last in SLOW_WRITES:
+        if self.last in SLOW_WRITES or self.last in APP_SEND:
             # PacedPort already waited 10 ms. Leave 100 ms in total per byte.
             time.sleep(0.090)
         elif (self.last in GUI_UPLOAD or self.last in QUIET_STEPS or self.last in DISK_IO or
@@ -160,6 +166,7 @@ class InstallConsole(Console):
     """Label each check before a write or a search of already buffered data."""
 
     desktop = False
+    apps = False
 
     def check(self, label, command):
         if self.desktop and label == b"SILENT":
@@ -175,6 +182,8 @@ class InstallConsole(Console):
 
     def send(self, line):
         step = self.phase + "-send" if self.desktop and self.phase in LAYOUT else self.phase
+        if self.apps and "app-" + self.phase in APP_SEND:
+            step = "app-" + self.phase
         self.stream.enter(step)
         return super().send(line)
 
@@ -184,15 +193,30 @@ class InstallConsole(Console):
         elif self.phase in CHECKS:
             self.phase += "-reply"
         self.stream.enter(self.phase)
-        if self.desktop and self.phase in LAYOUT_WAIT:
+        if self.apps and self.phase in APP_MENUS:
+            # A menu match can begin at byte zero and span several lines.
+            # Check everything consumed, including any text before a match.
+            # Keep the original capture groups and leave later replies alone.
+            conflict = PROMPT + rb"|(?:^|[\r\n])(?:HV_|> )|HV_FAILURE|Kernel panic|UEFI Interactive Shell"
+            result = super().expect(pattern + b"|" + conflict)
+            if re.search(conflict, result.string[:result.end()]):
+                self.stream.enter(self.phase + "-order")
+                raise ValueError("Unexpected app menu response.")
+            return result
+        if (self.desktop and self.phase in LAYOUT_WAIT) or (self.apps and self.phase in APP_WAIT):
             # Stop at the first response or shell prompt. Never skip a stale
             # nonce or a continuation prompt to accept a later valid reply.
             # Start a competing reply at its first byte so HV_FAILURE
             # still wins the generic failure check after a leading newline.
-            other = rb"(?:^|(?<=[\r\n]))(?:HV_[^\r\n]*\r?\n|> )"
+            # A damaged app reply can contain an extra CR. If a read
+            # ends at CR, wait for one more byte before ruling out CRLF.
+            end = rb"(?:\r?\n|\r(?=[^\n]))" if self.apps else rb"\r?\n"
+            other = rb"(?:^|(?<=[\r\n]))(?:HV_[^\r\n]*" + end + rb"|> )"
             result = super().expect(rb"(" + pattern + rb")|" + PROMPT + b"|" + other)
             if result[1] is None:
                 self.stream.enter(self.phase + "-order")
+                if self.apps:
+                    raise ValueError("Unexpected app check response.")
                 raise ValueError("Unexpected Desktop setup response.")
             return result
         return super().expect(pattern)
@@ -407,6 +431,7 @@ def trial(session, phase, password, key, desktop=False, type_keys=None, *, apps=
         session.send(password)
     session.phase = "ready"
     session.desktop = desktop
+    session.apps = apps
     session.ready()
     session.check(b"PLATFORM", PLATFORM)
     if desktop:

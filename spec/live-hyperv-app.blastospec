@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-app.v1",
-  "revision": 1,
-  "purpose": "Check the installed Core app picker, cancellation, package state and recovery on a temporary Hyper-V guest.",
+  "revision": 2,
+  "purpose": "Check the installed Core app picker, cancellation, package state and recovery on a temporary Hyper-V guest. Require paced input and the first matching reply before continuing.",
   "inputs": {
-    "scenario": {"min":0,"max":34,"unit":"hyperv-app-case"}
+    "scenario": {"min":0,"max":48,"unit":"hyperv-app-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-app-result"},
   "examples": [
@@ -42,6 +42,20 @@
     {"id":"boolean","rule":"Refuse an integer instead of the explicit app switch.","inputs":{"scenario":31},"expected":0},
     {"id":"line-feed","rule":"Accept a checkpoint with a single line feed.","inputs":{"scenario":32},"expected":1},
     {"id":"serial","rule":"Accept the extra carriage return from sudo on the serial console.","inputs":{"scenario":33},"expected":1},
-    {"id":"too-many-returns","rule":"Refuse a third carriage return.","inputs":{"scenario":34},"expected":0}
+    {"id":"too-many-returns","rule":"Refuse a third carriage return.","inputs":{"scenario":34},"expected":0},
+    {"id":"single-byte","rule":"Verify the picker and each reply when the pipe returns a single byte.","inputs":{"scenario":35},"expected":1},
+    {"id":"buffered","rule":"Verify the same order with all replies in one read.","inputs":{"scenario":36},"expected":1},
+    {"id":"early-prompt","rule":"Reject an early shell prompt in the menu or before the cancellation result.","inputs":{"scenario":37},"expected":0},
+    {"id":"continuation","rule":"Refuse a continuation prompt during selection or before a later result.","inputs":{"scenario":38},"expected":0},
+    {"id":"old-reply","rule":"Reject a stale cancellation result during selection or before the correct reply.","inputs":{"scenario":39},"expected":0},
+    {"id":"repeat","rule":"Reject a second result while waiting for the cancellation prompt.","inputs":{"scenario":40},"expected":0},
+    {"id":"early-present","rule":"Stop at a premature package result during or immediately after the picker.","inputs":{"scenario":41},"expected":0},
+    {"id":"other-check","rule":"Reject the wrong check before the installed package result.","inputs":{"scenario":42},"expected":0},
+    {"id":"other-reboot","rule":"Reject a previous result before the package check on reboot.","inputs":{"scenario":43},"expected":0},
+    {"id":"wrong-restore","rule":"Reject a stale recovery result even with an extra carriage return.","inputs":{"scenario":44},"expected":0},
+    {"id":"duplicate-source","rule":"Reject a second source result with an extra carriage return before its prompt.","inputs":{"scenario":45},"expected":0},
+    {"id":"old-source","rule":"Refuse an earlier source result before mounting the DVD.","inputs":{"scenario":46},"expected":0},
+    {"id":"prompt-only","rule":"Refuse a bracketed shell prompt before approving an app or checking cancellation.","inputs":{"scenario":47},"expected":0},
+    {"id":"line-only","rule":"Accept a complete exchange using line feed alone.","inputs":{"scenario":48},"expected":1}
   ]
 }
