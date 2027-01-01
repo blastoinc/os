@@ -20,7 +20,7 @@ HASH = b"4" * 64
 REPORT = b"390309888 " + HASH + b"\n"
 
 
-def archive(n=0):
+def archive(n=0, extra="another"):
     source = BytesIO()
     with tarfile.open(fileobj=source, mode="w", pax_headers={"comment": REF}) as stream:
         entries = ["scripts/build-iso", "scripts/check", "tests/hyperv_exchange.py",
@@ -30,7 +30,7 @@ def archive(n=0):
                  11: "a.ISO", 12: "a.deb", 13: "a.exe", 14: "a.zip", 15: "scripts/check"}
         if n == 16:
             entries.remove("scripts/build-iso")
-        for name in entries + [names.get(n, "another")]:
+        for name in entries + [names.get(n, extra)]:
             member = tarfile.TarInfo(name)
             if name.startswith("scripts/") and n != 17:
                 member.mode = 0o755
@@ -43,6 +43,21 @@ def archive(n=0):
                 member.type = tarfile.DIRTYPE
             stream.addfile(member)
     return source.getvalue()
+
+
+def evidence(n):
+    paths = ("evidence/windows/dual-complete.png",
+             "evidence/amd64/product-choices.png",
+             "evidence/Blasto-OS-066-Windows-Screens.zip",
+             "evidence/amd64/Blasto-OS-Product-Setup.zip",
+             "evidence/arm64/Blasto-OS-Product-Setup.zip",
+             "evidence/Blasto-OS-066-Windows-Screens-copy.ZIP")
+    with patch.object(builder.subprocess, "check_output", return_value=archive(extra=paths[n])):
+        try:
+            builder.collect(REF)
+        except ValueError:
+            return 0
+    return 1
 
 
 def sources(n):
@@ -117,8 +132,11 @@ def build(n):
         try:
             size, digest = builder.build(run, "BlastoProbe-example", REF, profile)
         finally:
-            assert git.call_count == 1
-            assert git.call_args.args[0][-5:] == ["--format=tar", REF, "--", ".", ":(exclude)docs/screenshots/**"]
+            git.assert_called_once_with([
+                "git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar",
+                REF, "--", ".", ":(exclude)docs/screenshots/**",
+                ":(exclude,literal)evidence/Blasto-OS-066-Windows-Screens.zip",
+                ":(exclude,literal)evidence/amd64/Blasto-OS-Product-Setup.zip"], timeout=90)
             assert len(calls) == {34: 5, 60: 6, 62: 3}.get(n, n - 34)
     assert size == count and digest == HASH.decode()
 

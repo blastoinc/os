@@ -837,6 +837,9 @@ RUNNERS = {
     "build-hyperv-artwork": ("os.build.hyperv-artwork.v1", {
         "scenario": span("artwork-case", 5),
     }, span("artwork-result", 1), lambda run, v: run("hyperv-artwork", v["scenario"])),
+    "build-hyperv-source": ("os.build.hyperv-source.v1", {
+        "scenario": span("source-evidence-case", 5),
+    }, span("source-evidence-result", 1), lambda run, v: run("hyperv-source", v["scenario"])),
     "build-hyperv-image": ("os.build.hyperv-image.v1", {
         "scenario": span("local-image-case", 62),
     }, span("local-image-result", 1), lambda run, v: run("hyperv-image", v["scenario"])),
@@ -1499,6 +1502,8 @@ def measure(path, target, *, launches=None):
             return hyperv_local_live_fixture.measure(*args)
         if tool == "hyperv-artwork":
             return hyperv_local_build_fixture.render(*args)
+        if tool == "hyperv-source":
+            return hyperv_local_build_fixture.evidence(*args)
         if tool == "hyperv-image":
             return hyperv_local_build_fixture.measure(*args)
         if tool == "hyperv-local":

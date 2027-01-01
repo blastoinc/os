@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.build.hyperv-image.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Build standard Core or Desktop only from the reviewed source and check the two live boots and media report in the same job.",
   "inputs": {
     "scenario": {"min":0,"max":62,"unit":"local-image-case"}
@@ -42,7 +42,7 @@
     {"id":"short-hash","rule":"Require a complete digest.","inputs":{"scenario":31},"expected":0},
     {"id":"bad-hash","rule":"Reject characters outside hexadecimal.","inputs":{"scenario":32},"expected":0},
     {"id":"windows","rule":"Accept a Windows line ending.","inputs":{"scenario":33},"expected":1},
-    {"id":"sequence","rule":"Prepare dependencies then switch to an ordinary user for source, tools, build and inspection.","inputs":{"scenario":34},"expected":1},
+    {"id":"sequence","rule":"Omit the gallery and the two published screenshot ZIPs before preparing dependencies and switching to the build user.","inputs":{"scenario":34},"expected":1},
     {"id":"packages","rule":"Stop on a package error.","inputs":{"scenario":35},"expected":0},
     {"id":"source","rule":"Stop before toolchain setup on a source error.","inputs":{"scenario":36},"expected":0},
     {"id":"compiler","rule":"Stop before building on a toolchain failure.","inputs":{"scenario":37},"expected":0},

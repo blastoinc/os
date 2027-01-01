@@ -100,9 +100,12 @@ def validate(data, commit):
 def collect(commit):
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("Expected a full commit ID")
+    # Keep the public screenshot downloads out of WSL. The validator still rejects every ZIP.
     data = subprocess.check_output(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
                                     "archive", "--format=tar", commit, "--", ".",
-                                    ":(exclude)docs/screenshots/**"], timeout=90)
+                                    ":(exclude)docs/screenshots/**",
+                                    ":(exclude,literal)evidence/Blasto-OS-066-Windows-Screens.zip",
+                                    ":(exclude,literal)evidence/amd64/Blasto-OS-Product-Setup.zip"], timeout=90)
     validate(data, commit)
     return data
 
