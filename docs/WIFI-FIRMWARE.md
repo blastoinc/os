@@ -34,6 +34,23 @@ The [binding tests](../spec/install-radio-bindings.blastospec) and [report tests
 
 </details>
 
+## Record a Wi-Fi observation
+
+On a live Desktop test machine, copy [wifi_observation.py](../tests/wifi_observation.py) from a reviewed checkout. Run it locally with the regular account. No installation or administrator privileges are required.
+
+```sh
+python3 -IB wifi_observation.py
+```
+
+Take a reading before connecting, after joining your test network, after disconnecting and after reconnecting. Use the normal network menu for these changes. Check that local traffic works separately. For an external adapter, record the model from its label. Keep the serial number, network name, addresses, login details and raw logs private.
+
+- **Radio** reads one WLAN switch for this interface. **Carrier** is the kernel link indicator. An interface can be activated as an access point. Look for `manager=station` to identify an activated infrastructure client.
+- **Firmware warning** comes from NetworkManager’s `FirmwareMissing` flag. A `no` means NetworkManager did not flag missing firmware. Check the kernel’s messages separately for a confirmed load or failure. A running service and the Python GIO bindings are optional. Without them the last two fields remain unknown.
+- The tool reports interfaces with a Linux wireless PHY. It hides unrecognized bus and driver names and marks the simulated test module. Multiple interfaces can share a radio. Zero interfaces cannot rule out a missing driver. Run `blasto-hw` to check the laptop switch as well.
+- The result is one reading. It cannot prove physical hardware, a lease, internet access or a supported device. The virtualization label comes from systemd. Confirm the machine separately. If the interface list or a link changes during the check, take a new reading when it settles.
+
+The command reads kernel attributes and queries an existing local NetworkManager over D-Bus. It does not request a scan, contact a network, change settings or store a report. Review any output before sharing it.
+
 ## First identify the file
 
 For the tested kernel versions, compare the [wireless firmware results](../RESULTS.md#wireless-firmware-names-in-two-debian-kernels) with your exact request. For a `link-refused` result, check the [Broadcom instructions](#broadcom-and-cypress-files). Checking a target separately cannot verify the original request. Avoid renaming firmware or substituting a similar board’s file.

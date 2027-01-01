@@ -21,6 +21,7 @@ import cypress_fixture
 import brcm_board_fixture
 import firmware_aliases_fixture
 import guest_display_fixture
+import wifi_observation_fixture
 import guest_physical_fixture
 import guest_pvscsi_fixture
 import guest_report_fixture
@@ -611,6 +612,9 @@ RUNNERS = {
     "hardware-firmware": ("os.hardware.firmware.v1", {
         "scenario": span("firmware-case", 56),
     }, span("firmware-action", 5), lambda run, v: run("firmware", v["scenario"])),
+    "hardware-wifi-observation": ("os.hardware.wifi-observation.v1", {
+        "scenario": span("observation-case", 63),
+    }, span("observation-result", 13), lambda run, v: run("wifi-observation", v["scenario"])),
     "hardware-wifi": ("os.hardware.wifi.v1", {
         "device": span("device-state", 3), "radio": span("radio-state", 3),
         "scan": span("scan-state", 2), "firmware": span("firmware-state", 2),
@@ -1166,6 +1170,8 @@ def measure(path, target, *, launches=None):
         if tool == "radio-bindings":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, None, radio=args)
+        if tool == "wifi-observation":
+            return wifi_observation_fixture.measure(*args, target)
         if tool == "physical-drivers":
             policy = [*TARGETS[target], OUT / f"guest-check-{target}"]
             return guest_physical_fixture.measure(target, policy, *args)
