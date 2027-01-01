@@ -89,6 +89,7 @@ import clean_fixture
 import inventory_fixture
 import binary_review_fixture
 import version_review_fixture
+import package_spdx_fixture
 import notice_review_fixture
 import common_licenses_fixture
 import license_references_fixture
@@ -1033,6 +1034,9 @@ RUNNERS = {
     "release-license-references": ("os.release.license-references.v1", {
         "scenario": span("license-mention-case", 59),
     }, span("license-mention-result", 8), lambda run, v: run("license-references", v["scenario"])),
+    "release-package-spdx": ("os.release.package-spdx.v1", {
+        "scenario": span("package-spdx-case", 48),
+    }, span("package-spdx-report", 1), lambda run, v: run("package-spdx", v["scenario"])),
     "release-notices": ("os.release.notices.v1", {
         "scenario": span("notice-review-case", 63),
     }, span("notice-review-records", 8), lambda run, v: run("notice-review", v["scenario"])),
@@ -1519,6 +1523,8 @@ def measure(path, target, *, launches=None):
             return common_licenses_fixture.measure(target, *args)
         if tool == "license-references":
             return license_references_fixture.measure(target, *args)
+        if tool == "package-spdx":
+            return package_spdx_fixture.measure(target, *args)
         if tool == "notice-review":
             return notice_review_fixture.measure(target, *args)
         if tool == "source-review":

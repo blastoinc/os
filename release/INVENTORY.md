@@ -24,6 +24,32 @@ The result for an amd64 Desktop build is under `out/inventory-desktop-amd64/`. K
 | `source-packages.tsv` | Match each name **and version** with the corresponding source files. Retain epochs and binary rebuild distinctions. |
 | `notices/` | Check the original copyright file contents by SHA-256. Identical files share one copy. Preserve Debian's common license files and all other required notices separately. |
 
+## Export an SPDX package report
+
+Use the completed inventory for one CPU and edition. From the repository root, select the folder that belongs to the image under review. This example refuses to overwrite an earlier report.
+
+```sh
+(
+    set -C
+    umask 077
+    python3 -IB release/package_spdx.py out/inventory-desktop-amd64 > desktop-amd64.spdx.json
+)
+```
+
+Use `out/inventory-cli/arm64` for the ARM64 container. Keep the report with its inventory and original notices. A failed command writes no document. Check its exit status before using a redirected file.
+
+The [exporter](package_spdx.py) reads local records. It checks the source and binary tables, verifies every referenced copyright file by SHA-256 and refuses missing notices. It gives each export a fresh namespace and UTC timestamp. Compare the packages and relationships to check for changes.
+
+| SPDX 2.3 field or relationship | What it records |
+| --- | --- |
+| Image checksum | SHA-256 of the original disk or uncompressed Docker archive. Use the separate ISO checksum when checking a download. |
+| `CONTAINS` | Installed packages on the disk or in the container. The document describes the two extra live boot inputs separately. |
+| `BUILD_DEPENDENCY_OF` | Each linked source and its original `Built-Using` or `Static-Built-Using` field. For the CLI, it also identifies the package that supplied the copied tools. |
+| `GENERATED_FROM` | The source package and exact version recorded for each binary. Distinct source versions stay separate. |
+| `sourceInfo` | Binary scope, architecture and a relative path to the saved notice named by its digest. Only boot inputs and the copied tool package carry an original package archive checksum. |
+
+The report covers package metadata. It does not analyze every file, authenticate the inventory, confirm source availability or infer license terms. The standard `CC0-1.0` data license covers the generated SPDX metadata. The software and original notices retain their own terms. `NOASSERTION` leaves license and copyright decisions with the reviewer. Complete the [signed index checks](#check-binary-versions-against-the-same-signed-release), compare the original notices and follow the [distribution checklist](../LICENSING.md#before-distributing-an-image) before publishing any image.
+
 ## Measured development builds
 
 The December 25, 2026 review used the local Debian 13 images with `blasto-hw` 0.2.0-1 and the matching pinned GRUB and BusyBox inputs. Counts are per image. A package appearing in both Core and Desktop is counted in each report.
