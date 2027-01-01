@@ -186,7 +186,7 @@ if "--fixture-outage" in sys.argv:
     for attempt, message in (("missing", "Download failed"), ("changed", "Product checksum mismatch")):
         submit(attempt)
         again = show("Review setup again", attempt)
-        assert not window.busy and "SETUP PAUSED" in labels() and "Product setup unavailable" in labels()
+        assert not window.busy and "SETUP PAUSED" in labels() and "Setup options unavailable" in labels()
         assert any(message in line and "Disk unchanged." in line for line in labels())
         with open("/sys/block/vda/stat") as counters:
             stats = list(map(int, counters.read().split()))
