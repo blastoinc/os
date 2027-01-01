@@ -57,7 +57,7 @@ def storage_review(arch, root, disk, catalog, gate, case, transfers):
         if docker_enabled:
             engine_setup_fixture.data(arch, root, 0)
         try:
-            order = delivery.review(actions, False, disk, arch, catalog, docker_enabled,
+            order = delivery.review(actions, disk, arch, catalog, docker_enabled,
                                     "preview" if case == 43 else "review" if case == 47 else "owner",
                                     encrypted=1 if case == 48 else True, gate=gate,
                                     policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
@@ -137,19 +137,19 @@ def live(root, arch, case, *, development=False, approval=False):
             available = populate(root / "foreign", "arm64" if arch == "amd64" else "amd64")
         choices = {0: {}, 1: {"vibe": "link"}, 3: {"core": "install"}, 5: {"vibe": "install", "pulse": "install"},
                    6: {"core": "install"}, 7: {}, 8: {"node": "link"}, 14: {p: "install" for p in CLIENTS},
-                   15: {"vibe": "install-link", "bots": "link"}, 16: {"core": "install"},
-                   27: {"core": "link"}, 29: {"/tmp/other.deb": "install"},
+                   15: {"vibe": "install", "bots": "link"}, 16: {"core": "install"},
+                   27: {"core": "link"}, 29: {"/tmp/other.deb": "install"}, 30: {"vibe": "install-link"},
                    32: {"vibe": "install", "core": "install"}, 37: {"bots": "link"}}
         if development:
             assert feed.UNSIGNED in warning
         actions = choices.get(case, {"core" if case == 39 else "vibe": "install"})
         login = "review" if case in (4, 5, 6, 17, 38, 39) else ("preview" if case == 11 else "owner")
-        review = delivery.review(actions, 14 if case == 30 else case == 15, disk, arch, available,
+        review = delivery.review(actions, disk, arch, available,
                                  1 if case == 31 else False, login, gate=gate,
                                  policy=native(arch, "app-choice"), estimator=native(arch, "transaction"))
         assert not transfers
-        selected = {p for p, action in actions.items() if action.startswith("install")}
-        links = {p for p, action in actions.items() if action.endswith("link")}
+        selected = {p for p, action in actions.items() if action == "install"}
+        links = {p for p, action in actions.items() if action == "link"}
         assert review.selection.apps.keys() == selected and review.selection.links.keys() == links
         if review.decision == "review-stack" and case != 17:
             summary = review.summary()
@@ -174,7 +174,7 @@ def live(root, arch, case, *, development=False, approval=False):
                 assert not transfers
         if development and selected:
             assert feed.UNSIGNED in messages[0]
-        assert plan.links == review.selection.links and plan.trial == (case == 15)
+        assert plan.links == review.selection.links
         if not selected:
             assert not (plan.apps or plan.files or plan.followup or transfers or review.summary())
             delivery.install_followup(root, plan)
@@ -223,7 +223,7 @@ def boundary(root, arch, disk, order, case):
     with patch.object(delivery.tempfile, "TemporaryDirectory", staging), \
             patch.object(delivery, "review", return_value=order):
         try:
-            with delivery.confirmed({}, False, disk, arch, False, "owner", lambda msg: None) as plan:
+            with delivery.confirmed({}, disk, arch, False, "owner", lambda msg: None) as plan:
                 assert plan.followup is not None
                 raise OSError("simulated write failure")
         except delivery.BeforeWrite as exc:

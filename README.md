@@ -66,7 +66,7 @@ Count installed firmware, application runtimes, boot files and recovery tools. R
 
 The [Btrfs checkpoint tests](RECOVERY.md) restore the system separately from home, logs and container data. Keep independent backups for a lost or damaged disk.
 
-To run containers in the guest, [build with optional Docker Engine](CONTAINERS.md#choose-docker-in-setup). Select Docker, Compose and Buildx together during setup or skip them. Blasto apps and trials remain separate.
+To run containers in the guest, [build with optional Docker Engine](CONTAINERS.md#choose-docker-in-setup). Select Docker, Compose and Buildx together during setup or skip them. Blasto apps remain separate.
 
 Build the [CLI container](CONTAINERS.md) for amd64 or arm64 to try the native adviser with Docker. A local build can also export offline Docker archives and a combined OCI image.
 
@@ -84,11 +84,11 @@ At the local owner’s first Desktop sign-in, [Common Apps](INSTALL.md#choose-co
 
 ### Optional Blasto products
 
-**The base OS works offline.** The standard Desktop build offers optional product and trial links. On a [build with verified downloads](APPS.md#choose-products-in-setup), pick apps individually. Every product requires Blasto Core. Setup downloads [Stack Installer](https://github.com/blastoinc/stack-installer) on demand. After sign-in, review and approve the full service stack separately. Only then can the selected clients install. Declining leaves the OS usable.
+**The base OS works offline.** The standard Desktop build offers optional links to product pages. On a [build with verified downloads](APPS.md#choose-products-in-setup), pick apps individually. Every product requires Blasto Core. Setup downloads [Stack Installer](https://github.com/blastoinc/stack-installer) on demand. After sign-in, review and approve the full service stack separately. Only then can the selected clients install. Declining leaves the OS usable.
 
 **Unsigned development packages** require [an explicit build option and a separate warning](APPS.md#unsigned-development-only). Use them only in a disposable VM. Previews and product links work without accepting them.
 
-The [trial service](https://blasto.dev/trial/) determines eligibility, duration and expiry. [Product and service qualification](PLAN.md#before-item-1--optional-product-setup) comes before AI item 1.
+Every Blasto product is free. [Product and service qualification](PLAN.md#before-item-1--optional-product-setup) comes before AI item 1.
 
 An [earlier x86-64 test](RESULTS.md#private-amd64-application-startup) installed Vibe, Bots, Command Center and Node from retired test media. It verified startup after recovery. Commercial releases still need verified downloads and service tests on both CPUs.
 

@@ -11,12 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps"))
 import product_feed
 from stack import ARCHES, PRODUCTS, checksum, package_name, regular, require
 
-SITE = "https://downloads.blasto.dev"
+SITE = "https://github.com/blastoinc"
+# GitHub answers a release download with one redirect to its asset host.
+# Follow only that, and never a second one.
+ASSET = re.compile(rb"https://release-assets\.githubusercontent\.com/[A-Za-z0-9._~%!$&'()*+,;=:@/?-]{1,4096}")
 SMALL = 64 * 1024
 VERSION = r"(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}"
 
 
-def fetch(url, dest, limit):
+def get(url, dest, limit, report):
     # Only a build account may use this path. The installer uses its own
     # isolated, digest-addressed downloader. Allow HTTPS proxies on the host.
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
@@ -25,9 +28,16 @@ def fetch(url, dest, limit):
             env[name] = os.environ[name]
     cmd = ["/usr/bin/curl", "-q", "--proto", "=https", "--silent", "--fail",
            "--connect-timeout", "15", "--max-time", "600", "--max-filesize", str(limit),
-           "--output", str(dest), "--write-out", "%{response_code}", "--url", url]
+           "--output", str(dest), "--write-out", report, "--url", url]
     result = subprocess.run(cmd, env=env, capture_output=True, timeout=620, stdin=subprocess.DEVNULL)
-    require(result.returncode == 0 and result.stdout == b"200",
+    return result.stdout if result.returncode == 0 else b""
+
+
+def fetch(url, dest, limit):
+    status, _, address = get(url, os.devnull, SMALL, "%{response_code} %{redirect_url}").partition(b" ")
+    require(status == b"302" and ASSET.fullmatch(address),
+            f"Could not find {dest.name} in the versioned release.")
+    require(get(address.decode("ascii"), dest, limit, "%{response_code}") == b"200",
             f"Could not fetch {dest.name} from the versioned release.")
     require(0 < regular(dest).stat().st_size <= limit, "Unexpected download size.")
 
@@ -58,7 +68,7 @@ def select(body, arch, version):
 def check(arch, product, version, keyring):
     require(arch in ARCHES and product in PRODUCTS and re.fullmatch(VERSION, version),
             "Choose a supported product, CPU and numbered release such as 1.0.0.")
-    directory = f"{SITE}/{package_name(product)}/v{version}/"
+    directory = f"{SITE}/{package_name(product)}/releases/download/v{version}/"
     with TemporaryDirectory() as tmp:
         local = Path(tmp)
         # Supply trust independently. Never download or import a key from the release.

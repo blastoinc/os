@@ -1,4 +1,4 @@
-// Docker is an independent developer option. It never follows an app or trial.
+// Docker is an independent developer option. It never follows a Blasto app.
 function choice(action: string, login: string, packages: u64): string {
     if (action === "skip") {
         return "skip";

@@ -38,7 +38,7 @@
     {"id":"engine-install","rule":"Do not select Docker Engine in the installation.","inputs":{"scenario":27},"expected":0},
     {"id":"mirror","rule":"Reject an attached mirror.","inputs":{"scenario":28},"expected":0},
     {"id":"efi","rule":"Keep firmware repair separate.","inputs":{"scenario":29},"expected":0},
-    {"id":"trial","rule":"No trial link in an offline test.","inputs":{"scenario":30},"expected":0},
+    {"id":"trial","rule":"No product link check in an accelerated test.","inputs":{"scenario":30},"expected":0},
     {"id":"download","rule":"Keep the download test separate.","inputs":{"scenario":31},"expected":0},
     {"id":"upgrade","rule":"Do not request a Debian upgrade.","inputs":{"scenario":32},"expected":0},
     {"id":"home","rule":"Keep the encrypted home fixture separate.","inputs":{"scenario":33},"expected":0},

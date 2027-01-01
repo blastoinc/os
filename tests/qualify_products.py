@@ -9,7 +9,6 @@ import sys
 import time
 
 PRODUCTS = ("vibe", "bots", "pulse", "command-center", "node")
-PLANS = ("vibe", "bots", "pulse")
 
 
 def selection(names, *, profile, gui, fresh, network, other):
@@ -32,7 +31,7 @@ def check(console, arch, names, launch, failure):
 
 
 def installed(arch, names, records, links):
-    """Compare every product and link with the requested choices."""
+    """Compare every product with the requested choices. An installed app adds no web link."""
     expected = {name + "-desktop": arch for name in names}
     packages = {name + "-desktop" for name in PRODUCTS}
     found = {}
@@ -44,13 +43,8 @@ def installed(arch, names, records, links):
             found[package] = cpu
     if found != expected:
         raise ValueError("Installed desktop packages differ from selection")
-    trial = "https://blasto.dev/trial/"
-    urls = {"trial": trial}
-    urls.update({name: trial + "?plan=" + name for name in names if name in PLANS})
-    commands = {f"blasto-{name}-setup.desktop": [f'Exec=/usr/bin/xdg-open "{url}"']
-                for name, url in urls.items()}
-    if links != commands:
-        raise ValueError("Unexpected signup shortcuts")
+    if links:
+        raise ValueError("Unexpected product page shortcuts")
 
 
 def output(*args):

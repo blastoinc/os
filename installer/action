@@ -47,7 +47,7 @@ def main():
 
 def dispatch(request, disk, *, windows=False):
     require(type(request) is dict, "Invalid request.")
-    keys = {"action", "confirmation", "apps", "trial"}
+    keys = {"action", "confirmation", "apps"}
     docker = request.get("docker", False)
     if "docker" in request:
         require(type(docker) is bool and request.get("action") in ("preview", "install"),
@@ -67,9 +67,9 @@ def dispatch(request, disk, *, windows=False):
             keys.add("development")
     require(set(request) == keys and
             type(request["action"]) is str and type(request["confirmation"]) is str and
-            type(request["apps"]) is dict and type(request["trial"]) is bool, "Invalid request.")
-    apps, trial = request["apps"], request["trial"]
-    require(request["action"] in ("preview", "install") or not (apps or trial),
+            type(request["apps"]) is dict, "Invalid request.")
+    apps = request["apps"]
+    require(request["action"] in ("preview", "install") or not apps,
             "Product choices apply only to installation.")
     op = request["action"]
     debian_efi.check_action(op, windows)
@@ -85,7 +85,7 @@ def dispatch(request, disk, *, windows=False):
         target = preview(disk, arch) if windows else {"confirmation": disk.confirmation}
         catalog, warning = delivery.catalogue(disk.profile, arch)
         available = catalog.entries if catalog else {}
-        order = delivery.review(apps, trial, disk, arch, catalog, docker, encrypted=encrypted)
+        order = delivery.review(apps, disk, arch, catalog, docker, encrypted=encrypted)
         emit(disk=disk.name, model=disk.model, profile=disk.profile, size=disk.size,
              **target, products=choices(disk.profile, available), warning=warning,
              docker=engine_setup.offer(arch), downloads=order.summary(),
@@ -115,7 +115,7 @@ def dispatch(request, disk, *, windows=False):
             secure = home_choice.select(disk.size, len(home_setup.NAMES), account.mode,
                                         request["unlock"], account.password)
         confirmation = request["confirmation"] if windows else disk.confirmation
-        args = (confirmation, lambda message: emit(progress=message), apps, trial, account, docker)
+        args = (confirmation, lambda message: emit(progress=message), apps, account, docker)
         dev = request.get("development", False)
         if windows:
             key = install_pair(disk, *args, development=dev)

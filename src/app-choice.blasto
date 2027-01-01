@@ -1,4 +1,4 @@
-// Local installer choices only. Eligibility and trial terms belong to the service.
+// Local installer choices only. A link opens a product page and never installs anything.
 function choose(product: string, action: string, profile: string, cpu: string, bundle: string): string {
     if (product !== "vibe" && product !== "pulse" && product !== "bots" &&
         product !== "node" && product !== "command-center" && product !== "core") {
@@ -14,21 +14,12 @@ function choose(product: string, action: string, profile: string, cpu: string, b
         return "unknown-cpu";
     }
     if (action === "link") {
-        if (product === "node") {
-            return "https://blasto.dev/node/";
-        }
-        if (product === "core") {
-            return "https://blasto.dev/core/";
-        }
         if (product === "command-center") {
             return "https://blasto.dev/#command-center";
         }
-        return `https://blasto.dev/trial/?plan=${product}`;
+        return `https://blasto.dev/${product}/`;
     }
-    if (action === "install-link" && product !== "vibe" && product !== "bots" && product !== "pulse") {
-        return "no-trial-page";
-    }
-    if (action !== "install" && action !== "install-link") {
+    if (action !== "install") {
         return "unknown-action";
     }
     if (bundle === "absent") {
@@ -40,9 +31,6 @@ function choose(product: string, action: string, profile: string, cpu: string, b
     if (product === "core") {
         return "stack-installer";
     }
-    if (action === "install-link") {
-        return `${product}-desktop https://blasto.dev/trial/?plan=${product}`;
-    }
     return `${product}-desktop`;
 }
 
@@ -51,7 +39,10 @@ function main(product: string, action: string, profile: string, cpu: string, bun
 }
 
 test(choose("vibe", "skip", "desktop", "amd64", "amd64") === "skip");
-test(choose("vibe", "link", "desktop", "arm64", "absent") === "https://blasto.dev/trial/?plan=vibe");
+test(choose("vibe", "link", "desktop", "arm64", "absent") === "https://blasto.dev/vibe/");
+test(choose("pulse", "link", "desktop", "amd64", "absent") === "https://blasto.dev/pulse/");
+test(choose("core", "link", "desktop", "amd64", "amd64") === "https://blasto.dev/core/");
+test(choose("command-center", "link", "desktop", "amd64", "absent") === "https://blasto.dev/#command-center");
 test(choose("bots", "install", "desktop", "amd64", "amd64") === "bots-desktop");
 test(choose("node", "install", "desktop", "arm64", "amd64") === "wrong-package-cpu");
 test(choose("core", "install", "desktop", "amd64", "amd64") === "stack-installer");
@@ -60,8 +51,5 @@ test(choose("core", "install", "desktop", "arm64", "absent") === "no-package");
 test(choose("pulse", "install", "desktop", "arm64", "absent") === "no-package");
 test(choose("vibe", "link", "core", "amd64", "absent") === "desktop-required");
 test(choose("unknown", "link", "desktop", "amd64", "absent") === "unknown-product");
-test(choose("vibe", "install-link", "desktop", "amd64", "amd64") === "vibe-desktop https://blasto.dev/trial/?plan=vibe");
-test(choose("pulse", "install-link", "desktop", "arm64", "arm64") === "pulse-desktop https://blasto.dev/trial/?plan=pulse");
-test(choose("bots", "install-link", "desktop", "amd64", "absent") === "no-package");
-test(choose("node", "install-link", "desktop", "amd64", "amd64") === "no-trial-page");
-test(choose("bots", "install-link", "desktop", "amd64", "arm64") === "wrong-package-cpu");
+test(choose("vibe", "install-link", "desktop", "amd64", "amd64") === "unknown-action");
+test(choose("vibe", "trial", "desktop", "amd64", "absent") === "unknown-action");

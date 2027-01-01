@@ -4,7 +4,7 @@ import hashlib
 
 def validate(args):
     if (args.boot_only or args.storage or args.network_test != "offline" or args.efi_repair or
-            args.fixture_apps or args.test_trial_link or args.install_docker or args.apt_recover or
+            args.fixture_apps or args.test_product_link or args.install_docker or args.apt_recover or
             args.kernel_recover or args.docker_recover):
         raise ValueError("Use USB with a fresh offline VM and no additional test devices")
 

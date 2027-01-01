@@ -18,7 +18,7 @@
     {"id":"existing-vm","rule":"Start on a fresh disk.","inputs":{"scenario":7},"expected":0},
     {"id":"usb","rule":"Use the same read-only Desktop USB image with terminal setup and recovery.","inputs":{"scenario":8},"expected":1},
     {"id":"internet","rule":"Do not attach a network adapter.","inputs":{"scenario":9},"expected":0},
-    {"id":"trial-link","rule":"Keep the signup check separate.","inputs":{"scenario":10},"expected":0},
+    {"id":"trial-link","rule":"Keep the product link check separate.","inputs":{"scenario":10},"expected":0},
     {"id":"old-client","rule":"Keep retired product media out of the test.","inputs":{"scenario":11},"expected":0},
     {"id":"app-test","rule":"Do not combine the product fixture with the single ISO.","inputs":{"scenario":12},"expected":0},
     {"id":"download-error","rule":"Keep unavailable-product tests separate.","inputs":{"scenario":13},"expected":0},

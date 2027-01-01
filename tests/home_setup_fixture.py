@@ -100,7 +100,7 @@ def dispatch(case):
     login, unlock = secrets.token_hex(16), secrets.token_hex(20)
     disk = SimpleNamespace(confirmation="INSTALL vda 12345678", name="vda", size=12288 * MIB)
     request = {"action": "install", "confirmation": disk.confirmation + " HOME",
-               "apps": {}, "trial": False, "encrypted": True, "unlock": unlock,
+               "apps": {}, "encrypted": True, "unlock": unlock,
                "account": {"mode": "owner", "password": login}}
     if case == 33:
         request["confirmation"] = disk.confirmation
@@ -127,9 +127,9 @@ def dispatch(case):
         del request["account"], request["unlock"]
     calls = []
 
-    def accepted(confirmation, progress, apps, trial, account, engine, *, secure, development):
+    def accepted(confirmation, progress, apps, account, engine, *, secure, development):
         assert not development
-        assert confirmation == disk.confirmation and not apps and not trial and not engine
+        assert confirmation == disk.confirmation and not apps and not engine
         assert secure.password == unlock and account.password == login
         calls.append(secure.system_mib)
         return "fixture"

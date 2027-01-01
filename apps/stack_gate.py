@@ -3,8 +3,7 @@ import subprocess
 
 from stack import require
 
-SERVICES = ("Blasto Core, Admin, Bots, Pulse, Vibe, "
-            "Command Center and shared billing setup")
+SERVICES = "Blasto Core, Bots, Pulse, Vibe and Command Center"
 
 
 def route(policy, step, count, verified, login, answer="none"):

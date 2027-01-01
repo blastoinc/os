@@ -59,10 +59,10 @@ def describe(catalog, complete):
         print("This will not run service installation again.")
     else:
         print("All these services are set up together, even when you select one desktop app.")
-        print("Stack Installer can deploy locally or to your cloud account. Services may incur costs.")
+        print("Blasto is free. Stack Installer can deploy locally or to your cloud account, "
+              "where your provider may charge.")
         print("Review the destination, sign-in and proposed changes inside Stack Installer.")
-        print("The service controls trial terms. Desktop apps wait until setup succeeds.")
-        print("Opening a signup page alone leaves Core setup pending.")
+        print("Desktop apps wait until setup succeeds. Opening a web page alone leaves Core setup pending.")
         print("If you tried this before, check any prior deployment first to avoid duplicate charges.")
     print("Press Enter to stop and keep using the OS.")
 
@@ -87,7 +87,7 @@ def run_stack(owner):
 
 
 def saved_result(owner):
-    # "install" can return zero after opening a signup page. "show" succeeds
+    # "install" can return zero after opening a web page. "show" succeeds
     # for a saved installation and can print sign-in details. Discard all I/O.
     options = owner_options(owner)
     try:
@@ -177,20 +177,20 @@ def finish(catalog, owner, digest, *, policy=GATE, receipt=RECEIPT):
         return
 
     # Recheck even legacy receipts. They survive rollback and cannot on their
-    # own distinguish an installed stack from a browser signup handoff.
+    # own distinguish an installed stack from a browser handoff.
     ready = saved_result(owner)
     decision = route(policy, "clients", count, True, "owner", "completed" if ready else "none")
     require(ready and decision == "download-clients",
             "Core setup pending. Stack Installer could not confirm a saved installation. "
             "Check your existing services before trying again. No clients downloaded.")
     if not complete:
-        # A retry marker only. Trial access and service health stay external.
+        # A retry marker only. Service health stays external.
         with receipt.open("x") as stream:
             stream.write(digest + "\n")
             stream.flush()
             os.fsync(stream.fileno())
     clients(catalog)
-    print("Blasto setup finished. Signup and trial terms stay with the service.")
+    print("Blasto setup finished.")
 
 
 def main():

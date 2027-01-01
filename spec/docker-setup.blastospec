@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.docker.setup.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Offer Docker separately from Blasto products, require a local owner and prepare only verified offline packages.",
   "inputs": {
     "scenario": {"min":0,"max":41,"unit":"engine-setup-case"}
@@ -40,7 +40,7 @@
     {"id":"core-apt","rule":"Simulate the seven selected packages against Core offline.","inputs":{"scenario":29},"expected":2},
     {"id":"dependency","rule":"Fail on missing dependencies before writes.","inputs":{"scenario":30},"expected":3},
     {"id":"small-disk","rule":"Account for storage when Docker is the only optional installation.","inputs":{"scenario":31},"expected":3},
-    {"id":"link","rule":"Keep the separate trial link optional when installing Docker.","inputs":{"scenario":32},"expected":2},
+    {"id":"link","rule":"Keep a product link optional when installing Docker.","inputs":{"scenario":32},"expected":2},
     {"id":"all-skipped","rule":"A skipped installation needs no bundle.","inputs":{"scenario":33},"expected":0},
     {"id":"mixed","rule":"Simulate Vibe and Docker together while preserving the chosen link.","inputs":{"scenario":34},"expected":2},
     {"id":"oversize","rule":"Bound inventory size before parsing.","inputs":{"scenario":35},"expected":3},
