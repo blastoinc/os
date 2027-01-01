@@ -22,12 +22,13 @@ MOUNT = STAMP + b"BTRFS info (device loop1p2): first mount of filesystem " + DIS
 
 
 class ListingWire(RestoreWire):
-    def __init__(self, batch, case):
+    def __init__(self, batch, case, body):
         sequence = [*exchange(False, 0), CANCEL, PROMPT, *exchange(True, 0), BACKUP, FINISH, DONE, PROMPT]
         super().__init__(sequence, batch)
         raw = self.data.getvalue()
         assert raw.count(PROMPT + CLEAN + PROMPT) == 1
-        body = variants()[case]
+        if body is None:
+            body = variants()[case]
         self.data = io.BytesIO(raw.replace(PROMPT + CLEAN + PROMPT, PROMPT + body + PROMPT))
         # A notice during echo and the subsequent listing share one allowance.
         self.notice = io.BytesIO(CLOCK if case in (9, 12) else b"")
@@ -119,8 +120,8 @@ def variants():
     )
 
 
-def trial(case, size):
-    wire = ListingWire(size, case)
+def trial(case, size, body=None):
+    wire = ListingWire(size, case, body)
     trace = io.StringIO()
     port = setup.SerialPort(wire, "recover", trace)
     session = setup.InstallConsole(port, TOKEN)
@@ -134,7 +135,7 @@ def trial(case, size):
     assert session.stream is port and not wire.notice.read()
     events = trace.getvalue().encode()
     assert events and all(s in setup.SIGNALS for s in events.splitlines())
-    assert not any(s in events for s in (TOKEN, POINT, DISK, ANSWER, b"clocksource", b"HV_", b"/dev/", b"BTRFS", b"loop1"))
+    assert not any(s in events for s in (TOKEN, POINT, DISK, ANSWER, b"clocksource", b"HV_", b"/dev/", b"BTRFS", b"loop1", b"state E", b"crc32c", b"unmount"))
     sent = wire.sent.getvalue().splitlines()
     assert sent[2] == setup.listing_command(TOKEN)
     assert all(b"--restore" not in cmd and ANSWER not in cmd for cmd in wire.typed)
@@ -207,7 +208,73 @@ def check(case, size):
     return passed
 
 
+def rescue_trial(scenario):
+    # Use synthetic IDs throughout. The eight lines in the second case
+    # follow the observed read-only sequence including optional discard.
+    device = DEVICE.replace(b"fsid " + DISK, b"label BLASTO_SYSTEM")
+    info = STAMP + b"BTRFS info (device loop1p2"
+    checksum = info + b"): using crc32c (crc32c-intel) checksum algorithm" + CRLF
+    state = info + b" state E): "
+    replay = state + b"disabling log replay at mount time" + CRLF
+    discard = state + b"turning on async discard" + CRLF
+    tree = state + b"enabling free space tree" + CRLF
+    close = state + b"last unmount of filesystem " + DISK + CRLF
+    rows = (SCAN, device, MOUNT, checksum, replay, discard, tree, close)
+    group = b"".join(rows)
+    other = b"00000000-1111-2222-3333-444444444444"
+    assert DISK != other
+
+    def change(row, value):
+        assert group.count(row) == 1 and row != value
+        return group.replace(row, value)
+
+    cases = {
+        41: (change(device, DEVICE).replace(discard, b""),),
+        42: (group.replace(b"crc32c-intel", b"crc32c-arm64-hw"),),
+        43: (CAPACITY + group,),
+        44: (change(discard, b""),),
+        45: (change(discard, CLOCK + discard + SKIPPED),),
+        46: (group.replace(CRLF, b"\n"),),
+        47: (group.replace(CRLF, DOUBLE),),
+        48: tuple(group.replace(b"loop1", loop) for loop in (b"loop0", b"loop9999")),
+        49: (group.replace(b"crc32c-intel", b"crc32c-generic"),),
+        50: (CLOCK * 8 + group + SKIPPED * 8,),
+        51: tuple(group.replace(b"state E", b"state " + s) for s in (b"M", b"EA", b"ES", b"EE")) +
+            tuple(group.replace(b"BTRFS info", b"BTRFS " + s) for s in (b"error", b"warning")),
+        52: (group.replace(DISK, other),),
+        53: tuple(change(row, b"") for row in rows if row != discard),
+        54: (replay, tree, close, discard),
+        55: (change(replay, discard + replay), change(tree, tree + tree), change(tree, tree + replay),
+             change(tree, tree + discard), group.replace(discard + tree, tree + discard)),
+        56: tuple(change(row, row.replace(b"loop1", b"loop2")) for row in rows) +
+            (CAPACITY.replace(b"loop1", b"loop2") + group,),
+        57: (change(close, close.replace(DISK, other)),),
+        58: (change(device, DEVICE.replace(DISK, other)),),
+        59: (group + SCAN, group * 2, MOUNT + group),
+        60: tuple(change(tree, tree[:-2] + b" " + s + CRLF)
+                  for s in (b"failed", b"warning", START, POINT, HEADER, b"> ", b"extra")) +
+            (group.replace(b"enabling free space tree", b"ignoring data csums"),),
+        61: (group.replace(b"crc32c-intel", b"other"), group.replace(b"using crc32c", b"using other")),
+        62: (CLOCK * 16 + group + SKIPPED,),
+        63: (replay, tree, close),
+    }
+    rejected = {51: "listing-notice", 52: "listing-volume", 60: "listing-notice",
+                62: "listing-clock", 63: "listing-disk"}
+    readings = set()
+    for sample in cases[scenario]:
+        body = CLEAN.replace(HEADER, sample + HEADER) if scenario == 63 else CRLF + sample + CLEAN[len(CRLF):]
+        for size in (1, 4096):
+            readings.add(trial(0, size, body))
+    assert len(readings) == 1, (scenario, readings)
+    value, stage = readings.pop()
+    if not value:
+        assert stage == rejected.get(scenario, "listing-rescue"), (scenario, stage)
+    return value
+
+
 def boundary(scenario):
+    if 41 <= scenario <= 63:
+        return rescue_trial(scenario)
     if 33 <= scenario < 41:
         return capture(scenario - 33)
     assert 0 <= scenario < 33

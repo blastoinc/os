@@ -90,7 +90,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
     "target", "instructions", "confirmation", "cancelled", "cancelled-prompt",
     "password", "repeat", "checkpoint", "finish", "finish-prompt", "sudo",
-    "listing-start", "listing-limit", "listing-notice",
+    "listing-start", "listing-limit", "listing-notice", "listing-rescue", "listing-volume",
     "listing-read", "listing-format", "listing-clock", "listing-disk", "listing-entry",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
     "decline", "apply", "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
@@ -328,6 +328,50 @@ MOUNT_NOTICE = re.compile(
 UNEXPECTED = re.compile(rb"HV_|Offline disk |RESTORE |" + KEY + rb"|\b(?:warning|error|failed)\b", re.I)
 
 
+# On Linux 6.12 rescue=nologreplay prevents all transactions. Btrfs sets
+# fs_error to -EROFS and prints "state E" even for a healthy read-only scan.
+# Never discard the state or accept arbitrary messages carrying it.
+RESCUE_NOTICE = re.compile(
+    LOG_START + rb"BTRFS info \(device " + LOOP + rb"p2 state E\): "
+    rb"(?:disabling log replay at mount time|turning on async discard|"
+    rb"enabling free space tree|last unmount of filesystem " + UUID + rb")"
+)
+
+
+def rescue_volume(notices):
+    """Bind rescue messages to a complete read-only scan of one loop partition."""
+    if not any(RESCUE_NOTICE.fullmatch(line) for line in notices):
+        return None
+    # Every notice already matched one of the two complete formats. Clock
+    # messages have a separate allowance and never count as disk evidence.
+    rows = [line.split(b"] ", 1)[1] for line in notices]
+    capacity = rows.pop(0) if rows[0].startswith(b"loop") else None
+    require(len(rows) in (7, 8), "Incomplete recovery scan.")
+    scan, device, first, checksum, *options = rows
+    match = re.fullmatch(rb" (" + LOOP + rb"): p1 p2", scan)
+    require(match and (not capacity or capacity.startswith(match[1] + b": detected capacity change ")),
+            "Unexpected recovery partitions.")
+    part = match[1] + b"p2"
+    info = b"BTRFS info (device " + part
+    opened = re.fullmatch(re.escape(info + b"): first mount of filesystem ") + rb"(" + UUID + rb")", first)
+    require(opened, "Missing first Btrfs mount.")
+    volume = opened[1]
+    require(device.startswith((b"BTRFS: device label BLASTO_SYSTEM devid 1 ",
+                               b"BTRFS: device fsid " + volume + b" devid 1 ")) and
+            b" /dev/" + part + b" (" in device, "Unexpected Btrfs device.")
+    require(re.fullmatch(re.escape(info + b"): using crc32c ") +
+                         rb"\(crc32c[a-zA-Z0-9_.+-]{0,26}\) checksum algorithm", checksum),
+            "Unexpected Btrfs checksum algorithm.")
+    prefix = info + b" state E): "
+    expected = [prefix + b"disabling log replay at mount time",
+                prefix + b"enabling free space tree",
+                prefix + b"last unmount of filesystem " + volume]
+    if len(options) == 4:
+        expected.insert(1, prefix + b"turning on async discard")
+    require(options == expected, "Unexpected Btrfs rescue sequence.")
+    return volume
+
+
 def listing_command(token):
     # Send one public line with checked echo. Collect only the unprivileged
     # CLI's output, including errors, in a pipe. Close on overflow. Never
@@ -343,16 +387,21 @@ def listing_command(token):
 def listing_start(session):
     session.send(listing_command(session.nonce))
     line = checkpoint_row(session, enter=True)
-    count = 0
+    notices = []
     while line != b"HV_ROWS_" + session.nonce:
-        if not MOUNT_NOTICE.fullmatch(line) or UNEXPECTED.search(line):
+        if UNEXPECTED.search(line) or not (MOUNT_NOTICE.fullmatch(line) or RESCUE_NOTICE.fullmatch(line)):
             session.stream.enter("listing-notice" if line.startswith(b"[") else "listing-start")
             raise ValueError("Expected the checkpoint listing boundary.")
-        count += 1
-        if count > 32:
+        notices.append(line)
+        if len(notices) > 32:
             session.stream.enter("listing-limit")
             raise ValueError("Too many disk notices.")
         line = checkpoint_row(session)
+    try:
+        return rescue_volume(notices)
+    except ValueError:
+        session.stream.enter("listing-rescue")
+        raise
 
 
 def desktop_checkpoint(session, key):
@@ -361,12 +410,15 @@ def desktop_checkpoint(session, key):
 
     with public_checks(session, b"CANCELKEYS", b"CANCELQUIET"):
         session.phase = "checkpoints"
-        listing_start(session)
+        volume = listing_start(session)
         line = checkpoint_row(session)
         disk = re.fullmatch(rb"Offline disk /dev/sda \| (" + UUID + rb")", line)
         if not disk:
             session.stream.enter("listing-disk")
             raise ValueError("Unexpected offline disk.")
+        if volume is not None and volume != disk[1]:
+            session.stream.enter("listing-volume")
+            raise ValueError("Recovery volume changed.")
         session.phase = "match"
         line = checkpoint_row(session)
         match = re.fullmatch(re.escape(key) + rb"  ([0-9][A-Za-z0-9.+_~-]*)", line)

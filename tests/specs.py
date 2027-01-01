@@ -782,7 +782,7 @@ RUNNERS = {
         "scenario": span("hyperv-startup-case", 63),
     }, span("hyperv-startup-result", 1), lambda run, v: run("hyperv-startup", v["scenario"])),
     "live-hyperv-listing-start": ("os.live.hyperv-listing-start.v1", {
-        "scenario": span("hyperv-listing-start-case", 40),
+        "scenario": span("hyperv-listing-start-case", 63),
     }, span("hyperv-listing-start-result", 1), lambda run, v: run("hyperv-listing-start", v["scenario"])),
     "live-hyperv-listing": ("os.live.hyperv-listing.v1", {
         "scenario": span("hyperv-listing-case", 63),
