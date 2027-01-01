@@ -22,6 +22,8 @@ Use the [Debian source review](release/INVENTORY.md#match-debian-sources) to che
 
 [Rebuild the local guest packages](release/INVENTORY.md#reproduce-the-blasto-guest-tools) from committed sources and retain the verified input archive with the inventory. Record the Git revision, compiler versions, build host and package hashes.
 
+Use the [SPDX package report](release/INVENTORY.md#export-an-spdx-package-report) to share exact source versions and notice references for review. Keep the original notices, source archives and separate checks for files outside the package database.
+
 ## Before distributing an image
 
 1. Inventory every binary and source package with its version, architecture and origin. Include static tools, bootloader modules, the initramfs, firmware, installer assets and support files outside the installed package database.
