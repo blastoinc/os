@@ -1,7 +1,7 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-startup.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Pace public Desktop checks during Hyper-V sign-in and stop on a stale response or prompt.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-startup-case"}
@@ -68,9 +68,9 @@
     {"id":"page-short","rule":"For the public Firefox test source, stop on a short second write.","inputs":{"scenario":57},"expected":0},
     {"id":"page-broken","rule":"For the public Firefox test source, stop on a broken pipe without flushing.","inputs":{"scenario":58},"expected":0},
     {"id":"page-empty","rule":"For the public Firefox test source, space even an empty line by 30 ms.","inputs":{"scenario":59},"expected":1},
-    {"id":"file-send","rule":"For the prior shortcut check, wait 10 ms per byte and flush once.","inputs":{"scenario":60},"expected":1},
+    {"id":"file-send","rule":"For the prior shortcut check, wait 100 ms per byte and flush once.","inputs":{"scenario":60},"expected":1},
     {"id":"file-short","rule":"For the prior shortcut check, stop on a short second write.","inputs":{"scenario":61},"expected":0},
     {"id":"file-broken","rule":"For the prior shortcut check, stop on a broken pipe without flushing.","inputs":{"scenario":62},"expected":0},
-    {"id":"file-empty","rule":"For the prior shortcut check, space even an empty line by 10 ms.","inputs":{"scenario":63},"expected":1}
+    {"id":"file-empty","rule":"For the prior shortcut check, space even an empty line by 100 ms.","inputs":{"scenario":63},"expected":1}
   ]
 }

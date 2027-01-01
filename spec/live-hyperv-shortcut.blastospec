@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "operation": "os.live.hyperv-shortcut.v1",
+  "revision": 1,
+  "purpose": "Pace and verify the two Common Apps menus before using the virtual keyboard in an installed Hyper-V Desktop.",
+  "inputs": {
+    "scenario": {"min":0,"max":21,"unit":"hyperv-shortcut-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"hyperv-shortcut-result"},
+  "examples": [
+    {"id":"pin-batch","rule":"Check both menus in one read and pace every command and answer.","inputs":{"scenario":0},"expected":1},
+    {"id":"pin-bytes","rule":"Require the identical selection when the serial port returns one byte at a time.","inputs":{"scenario":1},"expected":1},
+    {"id":"pin-split","rule":"Match prompts and replies split across seven-byte reads.","inputs":{"scenario":2},"expected":1},
+    {"id":"pin-early-shell","rule":"Stop when the shell returns before the absence check.","inputs":{"scenario":3},"expected":0},
+    {"id":"pin-stale-absence","rule":"Do not skip an earlier reply with the wrong challenge.","inputs":{"scenario":4},"expected":0},
+    {"id":"pin-duplicate-absence","rule":"Reject a second absence reply before the shell prompt.","inputs":{"scenario":5},"expected":0},
+    {"id":"pin-no-menu","rule":"Stop when the shell returns before the first menu.","inputs":{"scenario":6},"expected":0},
+    {"id":"pin-activity","rule":"Do not select an activity after an unexpected command reply.","inputs":{"scenario":7},"expected":0},
+    {"id":"pin-packages","rule":"Stop at a continuation prompt before the package choice.","inputs":{"scenario":8},"expected":0},
+    {"id":"pin-shortcut","rule":"Do not choose a shortcut if Bash has already returned.","inputs":{"scenario":9},"expected":0},
+    {"id":"pin-decline","rule":"Stop on a reply before the first confirmation question.","inputs":{"scenario":10},"expected":0},
+    {"id":"pin-exit","rule":"Reject a shell prompt before the cancellation message.","inputs":{"scenario":11},"expected":0},
+    {"id":"pin-stale-cancel","rule":"Require the exact cancellation reply even after a lone carriage return.","inputs":{"scenario":12},"expected":0},
+    {"id":"pin-second-shell","rule":"Stop on a second reply between the cancellation and the next prompt.","inputs":{"scenario":13},"expected":0},
+    {"id":"pin-apply","rule":"Never approve the shortcut after stale output in the confirmation menu.","inputs":{"scenario":14},"expected":0},
+    {"id":"pin-duplicate-title","rule":"Do not approve two Firefox entries with the same name.","inputs":{"scenario":15},"expected":0},
+    {"id":"pin-failed","rule":"Require success before accepting the return to the shell.","inputs":{"scenario":16},"expected":0},
+    {"id":"pin-finish","rule":"Reject an unexpected reply after success and before the exit message.","inputs":{"scenario":17},"expected":0},
+    {"id":"pin-shell","rule":"Reject an extra command reply instead of the last menu prompt.","inputs":{"scenario":18},"expected":0},
+    {"id":"pin-wrong-file","rule":"Do not skip a wrong reply when checking the launcher.","inputs":{"scenario":19},"expected":0},
+    {"id":"pin-repeat","rule":"Do not skip a duplicate launcher reply while waiting for the prompt.","inputs":{"scenario":20},"expected":0},
+    {"id":"pin-short-read","rule":"A partial launcher reply followed by disconnection cannot permit sign-in.","inputs":{"scenario":21},"expected":0}
+  ]
+}

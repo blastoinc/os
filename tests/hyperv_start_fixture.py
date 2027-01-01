@@ -79,7 +79,7 @@ def measure(scenario):
     if scenario < 48:
         return startup(PHASES[scenario // 16], scenario % 16)
     group, fault = divmod(scenario - 48, 4)
-    phase, ms = (("welcome", 30), ("welcome-prompt", 30), ("browser", 30), ("SHORTCUT", 10))[group]
+    phase, ms = (("welcome", 30), ("welcome-prompt", 30), ("browser", 30), ("SHORTCUT", 100))[group]
     stream = Wire(fault)
     log = StringIO()
     guest = flow.InstallConsole(flow.SerialPort(stream, "installed", log), TOKEN)
@@ -97,5 +97,6 @@ def measure(scenario):
     assert stream.sent == [(i * ms, bytes([byte])) for i, byte in enumerate(expected)]
     assert stream.flushed == (fault in (0, 3))
     assert stream.now == (len(expected) if stream.flushed else 1) * ms
-    assert log.getvalue() == "BLASTO_STEP installed " + phase + "\n"
+    tag = "app-SHORTCUT" if phase == "SHORTCUT" else phase
+    assert log.getvalue() == "BLASTO_STEP installed " + tag + "\n"
     return int(stream.flushed)
