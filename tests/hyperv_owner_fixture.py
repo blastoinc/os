@@ -149,8 +149,8 @@ def exchange(second, case):
     assert hint == f"Last reservation step {placement} {received[-1]}"
     if complete:
         assert not guest.buffer and not wire.data.read() and not wire.later
-        assert len(lines) == 17 and lines[13].startswith(b"if blasto_system; then ")
-        assert len(lines[13]) < 128 and reader.setup.OWNER not in lines[13]
+        assert len(lines) == 17 and lines[13] == b"blasto_recheck\n"
+        assert reader.recheck(TOKEN) in wire.typed[-2] and b"HV_OWNER_" not in wire.typed[-2]
         assert b"sudo -k" in lines[14] and lines[15] == PASS + b"\n"
         assert reader.setup.PERSIST[boot] in lines[16]
         assert waits.count(5) == 1

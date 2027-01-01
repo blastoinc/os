@@ -130,6 +130,7 @@ import hyperv_link_transfer_fixture
 import hyperv_import_fixture
 import hyperv_apps_fixture
 import hyperv_owner_fixture
+import hyperv_owner_call_fixture
 import hyperv_reservation_fixture
 import hyperv_network_fixture
 import hyperv_link_fixture
@@ -743,6 +744,9 @@ RUNNERS = {
     "build-hyperv-app": ("os.build.hyperv-app.v1", {
         "scenario": span("hyperv-app-trial-case", 39),
     }, span("hyperv-app-trial-result", 1), lambda run, v: run("hyperv-app-trial", v["scenario"])),
+    "live-hyperv-owner-call": ("os.live.hyperv-owner-call.v1", {
+        "scenario": span("hyperv-owner-call-case", 47),
+    }, span("hyperv-owner-call-result", 2), lambda run, v: run("hyperv-owner-call", v["scenario"])),
     "live-hyperv-owner-stop": ("os.live.hyperv-owner-stop.v1", {
         "scenario": span("hyperv-owner-stop-case", 43),
     }, span("hyperv-owner-stop-code", 10), lambda run, v: run("hyperv-owner-stop", v["scenario"])),
@@ -1442,6 +1446,8 @@ def measure(path, target, *, launches=None):
             return hyperv_apps_fixture.measure(*args)
         if tool == "hyperv-app-trial":
             return hyperv_apps_fixture.trial(*args)
+        if tool == "hyperv-owner-call":
+            return hyperv_owner_call_fixture.measure(*args)
         if tool == "hyperv-owner-stop":
             return hyperv_owner_fixture.stop(*args)
         if tool == "hyperv-owner":

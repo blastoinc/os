@@ -209,6 +209,16 @@ def login(guest, password, placement, *, status=None):
         guest.check(label, test)
 
 
+def recheck(nonce):
+    """Prepare the fixed, unprivileged response on the acknowledged side of the handoff."""
+    require(type(nonce) is bytes and TOKEN.fullmatch(nonce), "Invalid reservation challenge.")
+    # Keep the response out of the echoed definition. Nothing here can
+    # request access, run the reader or accept input from the next line.
+    return (PREFLIGHT + b" && ! type -t blasto_recheck >/dev/null && "
+            b"blasto_recheck() { if blasto_system; then printf '\\nHV_%s_%s\\n' OWNER " + nonce +
+            b"; else printf '\\nHV_%s\\n' FAILURE; fi; } && readonly -f blasto_recheck")
+
+
 def owner_conflict(result, nonce):
     """Classify the first wrong response before the access request. Never return terminal data."""
     from hyperv_link import CLOCK_NOTICE
@@ -251,12 +261,29 @@ class DiskConsole(setup.InstallConsole):
     progress = None
     private = None
 
+    prepared = None
+
     def check(self, label, command):
+        if label == b"PREPARED":
+            self.prepared = None
+            require(self.progress is not None and self.private is None and command == PREFLIGHT,
+                    "Unexpected reservation preflight.")
+            challenge = self.nonce
+            super().check(label, recheck(challenge))
+            self.prepared = self.progress, challenge
+            return
         if label == b"OWNER":
-            # Keep the regular challenge and fresh prompt. With echo off,
-            # invoke the exact check already sent over the checked link.
-            require(self.private is not None and command == setup.OWNER, "Unexpected owner check")
-            command = b"blasto_system"
+            # Send only the function name on the unacknowledged UART. The
+            # same system checks, exact challenge and fresh prompt still
+            # have to succeed before the regular owner request.
+            prepared, self.prepared = self.prepared, None
+            require(self.private is not None and self.progress is None and command == setup.OWNER and
+                    type(self.nonce) is bytes and prepared == (self.private, self.nonce) and
+                    self.phase == "DISKQUIET-prompt" and not self.buffer, "Unexpected owner check.")
+            self.phase = "OWNER"
+            self.send(b"blasto_recheck")
+            self.expect(rb"(?:^|[\r\n])HV_OWNER_" + self.nonce + rb"\r?\n")
+            return self.shell("OWNER")
         return super().check(label, command)
 
     def send(self, line):
