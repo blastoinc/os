@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-listing-start.v1",
-  "revision": 1,
-  "purpose": "Isolate installer output from serial disk notices before verifying the first Hyper-V Desktop checkpoint.",
+  "revision": 2,
+  "purpose": "Isolate installer output from the read-only Btrfs scan before verifying the first Hyper-V Desktop checkpoint.",
   "inputs": {
-    "scenario": {"min":0,"max":40,"unit":"hyperv-listing-start-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-listing-start-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-listing-start-result"},
   "examples": [
@@ -48,6 +48,29 @@
     {"id":"pipe-empty","rule":"Withhold the marker when the command produced no data.","inputs":{"scenario":37},"expected":0},
     {"id":"pipe-failed","rule":"Withhold complete rows if the command failed.","inputs":{"scenario":38},"expected":0},
     {"id":"pipe-partial","rule":"Withhold the marker without a final newline.","inputs":{"scenario":39},"expected":0},
-    {"id":"pipe-over","rule":"Refuse 4097 bytes without releasing any part of the reply.","inputs":{"scenario":40},"expected":0}
+    {"id":"pipe-over","rule":"Refuse 4097 bytes without releasing any part of the reply.","inputs":{"scenario":40},"expected":0},
+    {"id":"rescue-fsid","rule":"Match the filesystem ID, partition scan and read-only log replay setting.","inputs":{"scenario":41},"expected":1},
+    {"id":"rescue-label","rule":"Match all eight messages from the ARM64 trial with a synthetic volume.","inputs":{"scenario":42},"expected":1},
+    {"id":"rescue-capacity","rule":"Accept an initial capacity notice for the same loop.","inputs":{"scenario":43},"expected":1},
+    {"id":"rescue-windows","rule":"Accept the Desktop label and Intel checksum driver without a discard message.","inputs":{"scenario":44},"expected":1},
+    {"id":"rescue-clock","rule":"Handle two recognized clock messages between rescue notices.","inputs":{"scenario":45},"expected":1},
+    {"id":"rescue-lf","rule":"Accept complete rescue messages with newlines.","inputs":{"scenario":46},"expected":1},
+    {"id":"rescue-return","rule":"Allow a second carriage return on recovery messages.","inputs":{"scenario":47},"expected":1},
+    {"id":"rescue-loop","rule":"Keep the same loop at both name-length boundaries.","inputs":{"scenario":48},"expected":1},
+    {"id":"rescue-generic","rule":"Allow the generic CRC32C driver.","inputs":{"scenario":49},"expected":1},
+    {"id":"rescue-clock-limit","rule":"Allow exactly 16 clock messages during the read-only scan.","inputs":{"scenario":50},"expected":1},
+    {"id":"rescue-state","rule":"Reject extra filesystem state flags, other states, errors and warnings.","inputs":{"scenario":51},"expected":0},
+    {"id":"rescue-volume","rule":"Reject a listing for another filesystem before offering a restore.","inputs":{"scenario":52},"expected":0},
+    {"id":"rescue-required","rule":"Require the read-only setting and every other mandatory row.","inputs":{"scenario":53},"expected":0},
+    {"id":"rescue-orphan","rule":"Reject a single isolated rescue message.","inputs":{"scenario":54},"expected":0},
+    {"id":"rescue-options","rule":"Reject unknown, repeated or reordered mount options.","inputs":{"scenario":55},"expected":0},
+    {"id":"rescue-loop-change","rule":"Reject switching loop numbers during discovery or unmount.","inputs":{"scenario":56},"expected":0},
+    {"id":"rescue-last","rule":"Reject a different filesystem ID at unmount.","inputs":{"scenario":57},"expected":0},
+    {"id":"rescue-scan","rule":"Bind the reported device filesystem ID to the mount.","inputs":{"scenario":58},"expected":0},
+    {"id":"rescue-extra","rule":"Reject extra notices and duplicate scans within the rescue group.","inputs":{"scenario":59},"expected":0},
+    {"id":"rescue-injection","rule":"Reject console prompts, checkpoints, errors and extra fields within a rescue line.","inputs":{"scenario":60},"expected":0},
+    {"id":"rescue-checksum","rule":"Require the CRC32C checksum message for the mounted partition.","inputs":{"scenario":61},"expected":0},
+    {"id":"rescue-budget","rule":"Reject a seventeenth clock message across recovery notices.","inputs":{"scenario":62},"expected":0},
+    {"id":"rescue-after","rule":"Keep all rescue messages before the output marker.","inputs":{"scenario":63},"expected":0}
   ]
 }
