@@ -742,7 +742,7 @@ RUNNERS = {
         "scenario": span("hyperv-attach-keys-case", 63),
     }, span("hyperv-attach-keys-result", 1), lambda run, v: run("hyperv-attach-keys", v["scenario"])),
     "live-hyperv-attach": ("os.live.hyperv-attach.v1", {
-        "scenario": span("hyperv-attach-case", 39),
+        "scenario": span("hyperv-attach-case", 47),
     }, span("hyperv-attach-result", 1), lambda run, v: run("hyperv-attach", v["scenario"])),
     "live-hyperv-reservation": ("os.live.hyperv-reservation.v1", {
         "scenario": span("hyperv-reservation-case", 63),
