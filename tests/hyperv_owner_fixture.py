@@ -21,6 +21,16 @@ def private_rows(case):
     if case == 47:
         rows[:0] = [b"unexpected " + PASS, b"HV_FAILURE"]
     before = {
+        48: (0, b"blasto_recheck"),
+        49: (0, b"-bash: blast_recheck: command not found"),
+        50: (0, b"bash: " + PASS),
+        51: (0, b"dpkg: warning: " + TOKEN),
+        52: (0, b" \t "),
+        53: (0, b"\x1b[?2004l"),
+        54: (0, b"[1234567890.000001] driver: message"),
+        55: (0, b"x" + owner),
+        56: (0, b"blasto_recheck extra"),
+        57: (0, b"-bash: unknown: command not found"),
         32: (0, b"unexpected " + PASS), 33: (0, b"> "), 34: (0, auth), 35: (0, state),
         39: (0, b"Kernel panic"), 40: (0, b"UEFI Interactive Shell"), 42: (0, b"HV_OWNER_broken"),
         43: (0, b"[  125.123456] clocksource: wd-tsc-wd read-back delay of 90ns, clock-skew test skipped!"),
@@ -58,7 +68,7 @@ class OwnerWire(RestoreWire):
         public = [b"HV_ARMDISK", PROMPT]
         for label in (b"DISKKEYS", *(tag for _, tag, _ in reader.CHECKS), b"DISKQUIET"):
             public.extend((checked(label), PROMPT))
-        super().__init__(public + rows, batch=1 if case in (0, 41, 45) else 4096)
+        super().__init__(public + rows, batch=1 if case in (0, 41, 45, 57) else 4096)
         self.tail = {7: 14, 20: 15, 25: 16}.get(case)
         self.prompts = 0
         self.lines = 0
@@ -93,10 +103,17 @@ def measure(scenario):
 def stop(scenario):
     """Read the actual failure hint, independent of the worker's marker order."""
     codes = ("owner-failure", "owner-abort", "owner-link", "owner-shell", "owner-more",
-             "owner-challenge", "owner-early", "owner-output", "owner-clock", "owner-ending")
+             "owner-challenge", "owner-early", "owner-output", "owner-clock", "owner-ending",
+             "owner-echo", "owner-command", "owner-bash", "owner-tool",
+             "owner-space", "owner-control", "owner-console", "owner-framing")
     cases = (0, 1, 2, 3, 4, 8, *range(32, 48))
-    second, offset = divmod(scenario, len(cases))
-    complete, step = exchange(second, cases[offset])
+    if scenario < 44:
+        second, offset = divmod(scenario, len(cases))
+        case = cases[offset]
+    else:
+        second, offset = divmod(scenario - 44, 10)
+        case = 48 + offset
+    complete, step = exchange(second, case)
     if complete:
         assert step == "state-prompt"
         return 0

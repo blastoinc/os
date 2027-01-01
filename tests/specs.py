@@ -748,8 +748,8 @@ RUNNERS = {
         "scenario": span("hyperv-owner-call-case", 47),
     }, span("hyperv-owner-call-result", 2), lambda run, v: run("hyperv-owner-call", v["scenario"])),
     "live-hyperv-owner-stop": ("os.live.hyperv-owner-stop.v1", {
-        "scenario": span("hyperv-owner-stop-case", 43),
-    }, span("hyperv-owner-stop-code", 10), lambda run, v: run("hyperv-owner-stop", v["scenario"])),
+        "scenario": span("hyperv-owner-stop-case", 63),
+    }, span("hyperv-owner-stop-code", 18), lambda run, v: run("hyperv-owner-stop", v["scenario"])),
     "live-hyperv-owner": ("os.live.hyperv-owner.v1", {
         "scenario": span("hyperv-owner-case", 63),
     }, span("hyperv-owner-result", 1), lambda run, v: run("hyperv-owner", v["scenario"])),
