@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "operation": "os.build.hyperv-source.v1",
+  "revision": 1,
+  "purpose": "Allow individual screenshot evidence in Windows build inputs while rejecting ZIPs even if an archive exclusion fails.",
+  "inputs": {
+    "scenario": {"min":0,"max":5,"unit":"source-evidence-case"}
+  },
+  "output": {"min":0,"max":1,"unit":"source-evidence-result"},
+  "examples": [
+    {"id":"windows-evidence","rule":"Keep a nearby Windows screenshot in the source.","inputs":{"scenario":0},"expected":1},
+    {"id":"product-evidence","rule":"Keep individual product screenshots in the source.","inputs":{"scenario":1},"expected":1},
+    {"id":"windows-download","rule":"Reject the Windows screenshot ZIP if it reaches the archive.","inputs":{"scenario":2},"expected":0},
+    {"id":"product-download","rule":"Reject the product screenshot ZIP if it reaches the archive.","inputs":{"scenario":3},"expected":0},
+    {"id":"other-folder","rule":"Reject an identically named ZIP in another directory.","inputs":{"scenario":4},"expected":0},
+    {"id":"other-evidence","rule":"Reject another ZIP beside the Windows screenshots even with an uppercase extension.","inputs":{"scenario":5},"expected":0}
+  ]
+}
