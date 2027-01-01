@@ -15,11 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def checks(arch, profile, sample, kernel, mode, controllers=False, ethernet=False, usb=False,
-           kvm=False, cpu_model=None, usb_controller=None, flash=False, secure=False):
+           kvm=False, cpu_model=None, usb_controller=None, flash=False, secure=False, via_hub=False):
     script = "guest-ethernet" if ethernet else "guest-controllers" if controllers else "guest-check"
     source = (ROOT / "tests" / script).read_bytes()
     if secure:
         source = (ROOT / "tests/secure-check").read_bytes() + source
+    if via_hub:
+        from usb_hub import probe
+        source = probe() + source
     if usb_controller is not None:
         from usb_path import PROBE
         source = PROBE + source
@@ -114,7 +117,9 @@ def removable_boot(data):
 
 def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=False,
          probe=None, ethernet=False, usb=False, kvm=False, cpu_model=None, usb_controller=None, flash=None, secure=None,
-         *, enrolled_usb=False):
+         *, enrolled_usb=False, via_hub=False):
+    if type(via_hub) is not bool or (via_hub and flash is None):
+        raise ValueError("Use a hub only for the writable USB copy trial")
     directory = arch if profile == "core" else f"{profile}-{arch}"
     if profile == "recovery":
         directory = f"vm-recovery-{arch}"
@@ -155,7 +160,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                 sample or kernel != "none" or ethernet or usb or kvm or cpu_model is not None or
                 usb_controller is not None or not callable(flash)):
             raise ValueError("Use the writable USB copy only for the offline live exercise")
-        name = "live-usb-copy"
+        name = "live-usb-hub" if via_hub else "live-usb-copy"
     if probe is not None:
         if (mode, profile, sample, kernel, repeat) != ("live", "core", 0, "none", False):
             raise ValueError("Device checks require a Core ISO test")
@@ -210,7 +215,7 @@ def boot(arch, mode, timeout, profile="core", sample=0, kernel="none", repeat=Fa
                         if not sent and b"BLASTO_CONSOLE_READY" in data:
                             proc.stdin.write(checks(arch, profile, sample, kernel, mode, probe is not None,
                                                     ethernet, usb, kvm, cpu_model, usb_controller, writable_stick,
-                                                    secure is not None))
+                                                    secure is not None, via_hub=via_hub))
                             proc.stdin.flush()
                             sent = True
                         if ready is None and b"BLASTO_SESSION_READY" in data:

@@ -15,14 +15,17 @@ EXPECTED = (b"BLASTO_MEDIA /dev/sda", b"BLASTO_LIVE_OVERLAY", b"BLASTO_USB_COPY_
             b"BLASTO_GUEST_REPORT_OK", b"BLASTO_CLEAN_BASE")
 
 
-def observed(data, profile):
+def observed(data, profile, *, via_hub=False):
+    if type(via_hub) is not bool:
+        return False
     if profile not in ("core", "desktop"):
         return False
-    markers = (b"BLASTO_MEDIA", b"BLASTO_LIVE_", b"BLASTO_USB_", b"BLASTO_GUEST_REPORT",
+    markers = (b"BLASTO_HUB", b"BLASTO_MEDIA", b"BLASTO_LIVE_", b"BLASTO_USB_", b"BLASTO_GUEST_REPORT",
                b"BLASTO_CLEAN_", b"BLASTO_OFFLINE_", b"BLASTO_CHECK_FAILED",
                b"BLASTO_VM_CHECK_WINDOW", b"BLASTO_SESSION_READY")
     window = (b"BLASTO_VM_CHECK_WINDOW",) if profile == "desktop" else ()
-    required = EXPECTED + window + (b"BLASTO_SESSION_READY", b"BLASTO_OFFLINE_OK")
+    route = (b"BLASTO_HUB_PATH xhci_hcd hub 1.2 usb-storage 12",) if via_hub else ()
+    required = EXPECTED[:2] + route + EXPECTED[2:] + window + (b"BLASTO_SESSION_READY", b"BLASTO_OFFLINE_OK")
     return tuple(s for s in data.splitlines() if s.startswith(markers)) == required
 
 
@@ -78,18 +81,24 @@ def verify(iso, fingerprint, stick, original):
     require(digest(iso) == fingerprint, "Original media changed")
 
 
-def devices(stick, directory):
+def devices(stick, directory, *, via_hub=False):
+    require(type(via_hub) is bool, "Choose a direct drive or one virtual hub")
     require(stick == directory / "stick.raw" and stick.stat().st_size == CAPACITY, "Missing USB copy")
     path = safe_path(stick)
-    return ["-device", "qemu-xhci,id=controller",
-            "-drive", f"if=none,id=stick,format=raw,readonly=off,file={path}",
-            "-device", "usb-storage,drive=stick,bus=controller.0,removable=on,bootindex=1"]
+    args = ["-device", "qemu-xhci,id=controller",
+            "-drive", f"if=none,id=stick,format=raw,readonly=off,file={path}"]
+    port, priority = "", ",bootindex=1"
+    if via_hub:
+        args.extend(["-device", "usb-hub,id=bridge,bus=controller.0,port=1"])
+        # Leave discovery of downstream devices to the firmware.
+        port, priority = "port=1.2,", ""
+    return args + ["-device", f"usb-storage,drive=stick,bus=controller.0,{port}removable=on{priority}"]
 
 
-def command(arch, profile, stick, work, qmp, share=SHARE):
+def command(arch, profile, stick, work, qmp, share=SHARE, *, via_hub=False):
     require(arch in ("amd64", "arm64") and profile in ("core", "desktop"), "Unknown guest")
     require(type(qmp) is int and qmp >= 3, "Pass the QMP socket")
-    usb = devices(stick, work)
+    usb = devices(stick, work, via_hub=via_hub)
     if arch == "amd64":
         emulator, machine = "qemu-system-x86_64", "q35"
         code, template = "OVMF/OVMF_CODE_4M.fd", "OVMF/OVMF_VARS_4M.fd"
@@ -111,7 +120,7 @@ def command(arch, profile, stick, work, qmp, share=SHARE):
     return args
 
 
-def exercise(arch, profile, directory, timeout):
+def exercise(arch, profile, directory, timeout, *, via_hub=False):
     iso, fingerprint = source(directory, profile, arch)
     with TemporaryDirectory(prefix="usb-copy-", dir=directory) as scratch:
         work = Path(scratch)
@@ -119,12 +128,12 @@ def exercise(arch, profile, directory, timeout):
         original = prepare(iso, fingerprint, stick)
 
         def launch(qmp):
-            return command(arch, profile, stick, work, qmp)
+            return command(arch, profile, stick, work, qmp, via_hub=via_hub)
 
         for repeat in (False, True):
-            path, _ = boot(arch, "live", timeout, profile, repeat=repeat, flash=launch)
+            path, _ = boot(arch, "live", timeout, profile, repeat=repeat, flash=launch, via_hub=via_hub)
             verify(iso, fingerprint, stick, original)
-            require(observed(path.read_bytes(), profile), "Incomplete or conflicting live USB evidence")
+            require(observed(path.read_bytes(), profile, via_hub=via_hub), "Incomplete or conflicting live USB evidence")
             (work / "vars.fd").unlink()
             print(f"{arch} {profile} verified the unchanged 4 GiB USB copy after shutdown", flush=True)
 
@@ -134,6 +143,7 @@ def main():
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("--profile", choices=("core", "desktop"), default="core")
     parser.add_argument("--timeout", type=int, default=1200)
+    parser.add_argument("--via-hub", action="store_true", help="Connect the copy to port 2 of an emulated USB hub")
     args = parser.parse_args()
     require(os.getuid() == os.geteuid() != 0, "Run as an unprivileged build user")
     name = args.arch if args.profile == "core" else f"desktop-{args.arch}"
@@ -141,7 +151,7 @@ def main():
     require(directory.resolve() == directory and directory.is_dir(), "Missing local build directory")
     with (directory / "vm.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        exercise(args.arch, args.profile, directory, args.timeout)
+        exercise(args.arch, args.profile, directory, args.timeout, via_hub=args.via_hub)
 
 
 if __name__ == "__main__":

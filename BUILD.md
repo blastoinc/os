@@ -368,6 +368,28 @@ Choose either CPU and add `--profile desktop` for Desktop. Use a current image w
 
 The test checks QEMU's USB read, write and discard counters before shutdown. It compares the full drive file, including space beyond the image, and rechecks the original ISO after each shutdown. An unchanged final digest alone cannot establish what happened between checks. Keep guest logs and Desktop screen captures private. These tests do not qualify a physical USB stick.
 
+#### Try a downstream USB port
+
+Attach the copy to port 2 on one emulated hub. The host controller is QEMU xHCI. Both connections use the same private 0.6.6-1 previews.
+
+```sh
+python3 tests/usb_copy.py amd64 --via-hub
+python3 tests/usb_copy.py arm64 --profile desktop --via-hub
+```
+
+UEFI discovers the drive behind the hub. The guest resolves the live disk in sysfs and checks the controller, hub and mass storage drivers, port path and 12 Mb/s link. The direct connection remains the default and keeps its explicit boot order.
+
+In short, independent firmware checks of the 0.6.6-1 Core images, UEFI reached Linux on seven of seven starts per CPU with automatic hub discovery. With an explicit boot index on the downstream drive it reached Linux once in two amd64 starts and neither time on arm64. A USB Attached SCSI adapter returned to the firmware shell without reading any image bytes on both architectures. These observations cover this QEMU and firmware combination only.
+
+Each row below records two offline live tests of the [same image revision](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160). All eight starts refused installation from the writable copy. QEMU saw no write or discard attempts at the last sample. Both file digests matched after each shutdown. These times include guest checks and shutdown, and exclude creation and verification of the drive copy.
+
+| Edition and CPU | First start (s) | Second start (s) |
+| --- | ---: | ---: |
+| Desktop amd64 | 294.7 | 262.3 |
+| Desktop arm64 | 477.0 | 453.9 |
+| Core amd64 | 141.2 | 157.2 |
+| Core arm64 | 216.6 | 182.7 |
+
 #### Results on the 0.6.4-1 previews
 
 The [test revision](https://github.com/blastoinc/os/commit/c034e5b847759d17e538a428ad9cdc77877d401b) started each [standard ISO](docs/PREVIEW-064.md#check-the-files) twice with an emulated xHCI controller. On all eight starts the live system ran offline and the installer refused the writable source. QEMU reported reads and no write or discard operations at the last sample. After every shutdown both the 4 GiB drive and its source ISO still matched their original checksums.

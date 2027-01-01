@@ -156,6 +156,7 @@ import secure_stage_fixture
 import secure_install_fixture
 import removable_fixture
 import usb_copy_fixture
+import usb_hub_fixture
 import secure_usb_fixture
 import install_usb_fixture
 import first_use_fixture
@@ -968,6 +969,9 @@ RUNNERS = {
     "live-enrolled-usb": ("os.live.enrolled-usb.v1", {
         "scenario": span("enrolled-usb-case", 63),
     }, span("enrolled-usb-result", 1), lambda run, v: run("enrolled-usb", v["scenario"])),
+    "live-usb-hub": ("os.live.usb-hub.v1", {
+        "scenario": span("usb-hub-case", 56),
+    }, span("usb-hub-result", 1), lambda run, v: run("usb-hub", v["scenario"])),
     "live-usb-copy": ("os.live.usb-copy.v1", {
         "scenario": span("usb-copy-case", 34),
     }, span("usb-copy-result", 1), lambda run, v: run("usb-copy", v["scenario"])),
@@ -1345,6 +1349,8 @@ def measure(path, target, *, launches=None):
             return secure_usb_fixture.measure(target, *args)
         if tool == "usb-proof":
             return usb_copy_fixture.proof(*args)
+        if tool == "usb-hub":
+            return usb_hub_fixture.measure(target, *args)
         if tool == "usb-copy":
             return usb_copy_fixture.measure(target, *args)
         if tool == "removable":
