@@ -5,13 +5,15 @@ import re
 
 import inventory
 from inventory import require
+from version_review import VersionReview
 
 DIGEST = re.compile("[a-f0-9]{64}")
 HEADER = "image\tscope\tpackage\tversion\tarchitecture\tsource\tsource_version\tstatus\tsuites\tsha256\tbytes"
 
 
 class BinaryReview:
-    def __init__(self):
+    def __init__(self, *, check_versions=False):
+        self.versions = VersionReview() if check_versions else None
         self.entries = {}
         self.wanted = defaultdict(set)
         self.matches = defaultdict(list)
@@ -61,7 +63,7 @@ class BinaryReview:
             require(not control.defects, "Malformed binary package record")
             package = inventory.control_package(control, cpu)
             key = package.name, package.version, package.arch
-            if key not in self.wanted[cpu]:
+            if self.versions is None and key not in self.wanted[cpu]:
                 continue
             require(key not in seen, "Duplicate binary package version in a suite")
             seen.add(key)
@@ -71,6 +73,10 @@ class BinaryReview:
             require(DIGEST.fullmatch(checksum) and re.fullmatch("[1-9][0-9]{0,10}", size)
                     and int(size) <= 16 * 1024**3, "Invalid binary archive descriptor")
             value = package, checksum, size
+            if self.versions is not None:
+                self.versions.observe(cpu, suite, key, value)
+                if key not in self.wanted[cpu]:
+                    continue
             require(self.archives.setdefault(key, value) == value, "Conflicting signed binary records")
             self.matches[cpu, key].append(suite)
             self.filenames[cpu, key, suite] = control.get_all("Filename", [])
@@ -92,4 +98,6 @@ class BinaryReview:
             rows.append("\t".join((image, scope, *key, package.source, package.source_version,
                                    status, ",".join(suites), checksum, size)))
         (dest / "binary-matches.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        if self.versions is not None:
+            counts["version_check"] = self.versions.report(dest, self.entries)
         return {**counts, "distinct_indexed": len(self.archives)}

@@ -88,6 +88,7 @@ import manifest_fixture
 import clean_fixture
 import inventory_fixture
 import binary_review_fixture
+import version_review_fixture
 import notice_review_fixture
 import common_licenses_fixture
 import license_references_fixture
@@ -1008,6 +1009,9 @@ RUNNERS = {
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
+    "upstream-versions": ("os.upstream.versions.v1", {
+        "scenario": span("version-review-case", 39),
+    }, span("version-review-result", 6), lambda run, v: run("version-review", v["scenario"])),
     "release-binaries": ("os.release.binaries.v1", {
         "scenario": span("binary-review-case", 50),
     }, span("binary-review-result", 3), lambda run, v: run("binary-review", v["scenario"])),
@@ -1499,6 +1503,8 @@ def measure(path, target, *, launches=None):
             return guest_sources_fixture.measure(target, *args)
         if tool == "source-archive":
             return source_archive_fixture.measure(target, *args)
+        if tool == "version-review":
+            return version_review_fixture.measure(target, *args)
         if tool == "binary-review":
             return binary_review_fixture.measure(target, *args)
         if tool == "dual-installer":
