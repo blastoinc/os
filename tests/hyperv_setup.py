@@ -229,7 +229,8 @@ class CheckedKeys(EchoPort):
 ARM = {(b"KEYS", b"PRIVATE"): b"ARMGUI",
        (b"REKEYS", b"REPRIVATE"): b"ARMRETRY",
        (b"CANCELKEYS", b"CANCELQUIET"): b"ARMCANCEL",
-       (b"CONFIRMKEYS", b"CONFIRMQUIET"): b"ARMCONFIRM"}
+       (b"CONFIRMKEYS", b"CONFIRMQUIET"): b"ARMCONFIRM",
+       (b"DISKKEYS", b"DISKQUIET"): b"ARMDISK"}
 
 
 def enable_echo(session, enable, disable):
