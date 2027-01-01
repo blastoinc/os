@@ -127,6 +127,7 @@ import hyperv_link_checks_fixture
 import hyperv_link_transfer_fixture
 import hyperv_import_fixture
 import hyperv_apps_fixture
+import hyperv_owner_fixture
 import hyperv_reservation_fixture
 import hyperv_network_fixture
 import hyperv_link_fixture
@@ -733,6 +734,9 @@ RUNNERS = {
     "build-hyperv-app": ("os.build.hyperv-app.v1", {
         "scenario": span("hyperv-app-trial-case", 39),
     }, span("hyperv-app-trial-result", 1), lambda run, v: run("hyperv-app-trial", v["scenario"])),
+    "live-hyperv-owner": ("os.live.hyperv-owner.v1", {
+        "scenario": span("hyperv-owner-case", 63),
+    }, span("hyperv-owner-result", 1), lambda run, v: run("hyperv-owner", v["scenario"])),
     "live-hyperv-attach-keys": ("os.live.hyperv-attach-keys.v1", {
         "scenario": span("hyperv-attach-keys-case", 63),
     }, span("hyperv-attach-keys-result", 1), lambda run, v: run("hyperv-attach-keys", v["scenario"])),
@@ -1413,6 +1417,8 @@ def measure(path, target, *, launches=None):
             return hyperv_apps_fixture.measure(*args)
         if tool == "hyperv-app-trial":
             return hyperv_apps_fixture.trial(*args)
+        if tool == "hyperv-owner":
+            return hyperv_owner_fixture.measure(*args)
         if tool == "hyperv-attach-keys":
             return hyperv_reservation_fixture.typing(*args)
         if tool == "hyperv-attach":
