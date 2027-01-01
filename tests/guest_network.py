@@ -9,7 +9,7 @@ def devices(mode, phase, *, owner, apps, fresh, transaction, profile="core"):
     offline = ["-nic", "none"]
     if mode == "offline":
         return offline
-    if (mode not in ("isolated", "internet", "mirror", "virtual-wifi", "wifi-lease", "adapters")
+    if (mode not in ("isolated", "internet", "mirror", "virtual-wifi", "wifi-lease", "wifi-sae", "adapters")
             or not owner or apps or not fresh or transaction):
         raise ValueError("Network tests require a fresh owner install without package or product tests.")
     if mode == "adapters":
@@ -17,7 +17,7 @@ def devices(mode, phase, *, owner, apps, fresh, transaction, profile="core"):
         if profile not in ("desktop", "core"):
             raise ValueError("Use Core or Desktop for the Ethernet trial")
         return installed_ethernet.devices(phase)
-    if mode in ("virtual-wifi", "wifi-lease"):
+    if mode in ("virtual-wifi", "wifi-lease", "wifi-sae"):
         if profile != "desktop" or phase not in ("install", "installed", "recover", "restored"):
             raise ValueError("Simulated Wi-Fi requires a new Desktop VM.")
         return offline
@@ -38,18 +38,23 @@ def check(console, mode, phase, failure):
     if mode == "adapters":
         import installed_ethernet
         return installed_ethernet.check(console, phase, failure)
-    if mode not in ("isolated", "internet", "mirror", "virtual-wifi", "wifi-lease") or phase not in ("installed", "restored"):
+    if (mode not in ("isolated", "internet", "mirror", "virtual-wifi", "wifi-lease", "wifi-sae") or
+            phase not in ("installed", "restored")):
         raise ValueError("Invalid network check")
-    if mode in ("virtual-wifi", "wifi-lease"):
-        option = b" --lease" if mode == "wifi-lease" else b""
+    if mode in ("virtual-wifi", "wifi-lease", "wifi-sae"):
+        option = {"wifi-lease": b" --lease", "wifi-sae": b" --sae"}.get(mode, b"")
         body = Path(__file__).with_name("virtual_wifi.py").read_bytes()
         payload = base64.encodebytes(gzip.compress(body, mtime=0))
         console.send(b"set -o pipefail; base64 -d <<'BLASTOWIFI' | gzip -d | python3 -I -" + option +
                      failure + b"\n" + payload + b"BLASTOWIFI")
         stages = ["RADIOS", "DISABLED", "ENABLED", "AP"]
-        if mode == "wifi-lease":
-            stages += ["SERVER", "LEASE", "CONNECTED", "RELEASED", "LEASE", "RECONNECTED",
-                       "RELEASED", "RULE_REMOVED"]
+        if mode in ("wifi-lease", "wifi-sae"):
+            stages.append("SERVER")
+            for connection in ("CONNECTED", "RECONNECTED"):
+                if mode == "wifi-sae":
+                    stages.append("SAE")
+                stages += ["LEASE", connection, "RELEASED"]
+            stages.append("RULE_REMOVED")
         else:
             stages += ["CONNECTED", "RECONNECTED"]
         for stage in stages + ["CLEAN"]:
