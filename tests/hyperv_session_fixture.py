@@ -45,7 +45,7 @@ def lifecycle(n):
     messages = StringIO()
     phases = dict.fromkeys(range(1, 14), "installed")
     phases.update({14: "unchanged", 15: "unchanged", 16: "restored", 17: "restored",
-                   18: "restored", 19: "restored", 20: "installed"})
+                   18: "restored", 19: "restored", 20: "installed", 62: "installed", 63: "installed"})
 
     def attach(name):
         assert name == GUEST
@@ -62,6 +62,10 @@ def lifecycle(n):
                     extra[2 if n == 2 else 14] = b"  25. Other"
                 elif n == 5:
                     extra.remove(b"Your apps are ready.")
+                elif n == 62:
+                    extra.insert(7, PROMPT)
+                elif n == 63:
+                    extra.insert(16, checked(b"ABSENT"))
                 elif n == 20:
                     extra.insert(2, b"  4. Browse the web")
                 elif n in (11, 17):
@@ -98,11 +102,11 @@ def lifecycle(n):
             install.drive(GUEST, requests, worker, desktop=True, type_keys=keys.append)
         finally:
             assert not messages.getvalue() and PASS.decode() not in worker.getvalue()
-            if n in (1, 2, 3, 4, 5, 6, 7, 20):
+            if n in (1, 2, 3, 4, 5, 6, 7, 20, 62, 63):
                 assert not keys
             if n == 8:
                 assert keys == [b"blasto"]
-            if n in (2, 3, 4, 20):
+            if n in (2, 3, 4, 20, 62, 63):
                 assert b"yes" not in guests[-1].sent.getvalue().splitlines()
     assert keys == [b"blasto", PASS] * 3 and len(guests) == 5
     assert worker.getvalue().splitlines() == ["verified install", "desktop installed", "desktop unchanged",
@@ -216,7 +220,7 @@ def bounds(n):
 
 def measure(scenario):
     try:
-        if scenario <= 20:
+        if scenario <= 20 or scenario in (62, 63):
             lifecycle(scenario)
         elif scenario <= 37:
             keyboard(scenario)
@@ -224,6 +228,84 @@ def measure(scenario):
             results(scenario)
         else:
             bounds(scenario)
+    except ValueError:
+        return 0
+    return 1
+
+
+def shortcut(n):
+    # Keep valid replies after each conflict so scanning ahead would give
+    # a false pass. Never launch a browser or use a real account here.
+    lines = steps("installed")
+    lines = lines[:lines.index(checked(b"SHORTCUT")) + 1]
+    reply = checked(b"SHORTCUT")
+    wrong = b"HV_ABSENT_" + b"0" * 32
+    stale = checked(b"TTYNAME")
+    first, second = checked(b"ABSENT"), checked(b"CANCELLED")
+    faults = {
+        3: (0, PROMPT, "ABSENT-reply-order"),
+        4: (0, wrong, "ABSENT-reply-order"),
+        5: (0, first, "ABSENT-prompt-order"),
+        6: (1, PROMPT, "decline-start-order"),
+        7: (3, stale, "decline-activity-order"),
+        8: (4, b"> ", "decline-apps-order"),
+        9: (6, PROMPT, "decline-shortcut-order"),
+        10: (7, stale, "decline-confirm-order"),
+        11: (8, PROMPT, "decline-exit-order"),
+        12: (9, b"HV_CANCELLED_stale\rincorrect", "CANCELLED-reply-order"),
+        13: (9, second, "CANCELLED-prompt-order"),
+        14: (16, stale, "apply-confirm-order"),
+        15: (15, b"  9. Firefox ESR", "apply-shortcut"),
+        16: (17, PROMPT, "apply-success-order"),
+        17: (18, stale, "apply-exit-order"),
+        18: (18, stale, "apps-prompt-order"),
+        19: (19, wrong, "SHORTCUT-reply-order"),
+        20: (19, reply, "SHORTCUT-prompt-order"),
+    }
+    framed = []
+    for index, line in enumerate(lines):
+        if n in faults and index == faults[n][0]:
+            extra = faults[n][1]
+            if n in (5, 13, 18, 20):
+                framed.extend((line, extra))
+            else:
+                framed.extend((extra, line))
+        else:
+            framed.append(line)
+        if line in (first, second, reply, b"Run blasto-apps any time"):
+            framed.append(PROMPT)
+    raw = b"\r\n".join(framed)
+    if n == 21:
+        raw = raw[:raw.index(reply) + len(reply) - 1]
+    chunk = {0: 4096, 2: 7}.get(n, 1)
+    sent, inbox, progress = BytesIO(), BytesIO(raw), StringIO()
+    wire = SimpleNamespace(write=sent.write, flush=sent.flush, read=lambda size: inbox.read(min(size, chunk)))
+    guest = install.InstallConsole(install.SerialPort(wire, "installed", progress), TOKEN)
+    guest.desktop = True
+    pauses = []
+    with patch.object(install.time, "sleep", pauses.append):
+        try:
+            session.shortcut(guest, "installed")
+        except ValueError:
+            reason = faults[n][2] if n in faults else "SHORTCUT-reply"
+            assert install.failure_hint(progress.getvalue().encode()) == "Last installation step installed " + reason
+            if n <= 15:
+                assert b"yes" not in sent.getvalue().splitlines()
+            if n <= 5:
+                assert b"blasto-apps" not in sent.getvalue()
+            raise
+        finally:
+            assert all(line in install.SIGNALS for line in progress.getvalue().encode().splitlines())
+            assert pauses == [0.010, 0.090] * len(sent.getvalue())
+    assert not guest.buffer and not inbox.read()
+    assert sent.getvalue().count(b"\n3\n\n2\n") == 2 and sent.getvalue().count(b"\nyes\n") == 1
+    assert sent.getvalue().count(b"blasto-apps --cli") == 2
+    assert install.failure_hint(progress.getvalue().encode()) == "Last installation step installed SHORTCUT-prompt"
+
+
+def measure_shortcut(scenario):
+    try:
+        shortcut(scenario)
     except ValueError:
         return 0
     return 1

@@ -184,6 +184,10 @@ The [next run](https://github.com/blastoinc/os/actions/runs/52969564449/job/1640
 
 The test now uses `TTYNAME` for the login prompt and `TTYPASS` for the password prompt. It checks the active console and the text of each prompt on tty1 before sending the corresponding keys. Both serial commands use 100 ms per byte within the same boot limit. A reply for the wrong step, a stale nonce or an early prompt stops the test. The suffix `-pending` means the test could not confirm an empty receive buffer and pipe before the check or after its shell prompt. It checks the Windows pipe without consuming data or waiting for a new byte. The log omits that data and all keyboard input.
 
+The [product menu run](https://github.com/blastoinc/os/actions/runs/53115314841/job/164478145607) installed Desktop. Its final label was `installed ABSENT-prompt`. That label covered the prompt after checking for an existing shortcut and the first Common Apps menu. It does not identify which operation stopped.
+
+The worker now reports the cancellation and approval steps separately. For example, `decline-activity` waits for the first activity list and `apply-confirm` waits for the second confirmation question. It spaces the menu input and shortcut checks by 100 ms per byte, as in the Core package test. A conflicting reply or early shell prompt stops the test. Only fixed step names enter the log.
+
 Each guest must complete the two sign-ins, the offline restore and the restored sign-in. The job discards the disks and local ISO. It does not test an online package download, audio, physical input or VM integration on a Windows PC. Record those in the [host trials](#test-each-installation).
 
 ## Test the graphical installer on Hyper-V

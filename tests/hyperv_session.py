@@ -121,6 +121,29 @@ class Guide:
             self.session.shell("welcome")
 
 
+# Waits in common_guest.choose for Browse the web, no packages and one
+# existing Firefox launcher. Only the second pass may reach the success line.
+QUESTIONS = ("start", "activity", "apps", "shortcut", "confirm")
+PICKER = {"decline": (*QUESTIONS, "exit"), "apply": (*QUESTIONS, "success", "exit")}
+
+
+class ShortcutGuide(Guide):
+    """Give each terminal prompt a fixed public name without logging replies."""
+
+    def choose(self, confirm):
+        self.action = "apply" if confirm else "decline"
+        self.requests = list(PICKER[self.action])
+        self.session.phase = self.action
+        common_guest.choose(self, b"Browse the web", None, b"Firefox ESR", confirm=confirm)
+        require(not self.requests, "Missing shortcut questions.")
+        self.session.shell("apps")
+
+    def wait(self, pattern):
+        require(self.requests, "Unexpected shortcut question.")
+        self.session.phase = self.action + "-" + self.requests.pop(0)
+        return super().wait(pattern)
+
+
 def open_page(session):
     require(TOKEN.fullmatch(session.nonce), "Missing browser check.")
     session.phase = "browser"
@@ -161,18 +184,20 @@ def sign_in(session, password, type_keys):
         type_keys(reply)
 
 
+def shortcut(session, phase):
+    if phase == "installed":
+        session.check(b"ABSENT", ABSENT)
+        picker = ShortcutGuide(session)
+        picker.choose(False)
+        session.check(b"CANCELLED", ABSENT)
+        picker.choose(True)
+    session.check(b"SHORTCUT", SHORTCUT)
+
+
 def verify(session, phase, password, type_keys):
     require(phase in PHASES and re.fullmatch(rb"[a-f0-9]{48}", password), "Invalid owner check.")
     guide = Guide(session)
-    if phase == "installed":
-        session.check(b"ABSENT", ABSENT)
-        existing = (b"Browse the web", None, b"Firefox ESR")
-        common_guest.choose(guide, *existing)
-        session.shell("apps")
-        session.check(b"CANCELLED", ABSENT)
-        common_guest.choose(guide, *existing, confirm=True)
-        session.shell("apps")
-    session.check(b"SHORTCUT", SHORTCUT)
+    shortcut(session, phase)
     sign_in(session, password, type_keys)
     session.check(b"LXQT", SESSION)
     session.phase = "welcome"

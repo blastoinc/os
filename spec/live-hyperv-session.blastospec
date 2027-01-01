@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-session.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Test graphical sign-in, the Common Apps shortcut choice, a local Firefox page and owner data after recovery.",
   "inputs": {
-    "scenario": {"min":0,"max":61,"unit":"hyperv-session-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-session-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-session-result"},
   "examples": [
@@ -69,6 +69,8 @@
     {"id":"invalid","rule":"Reject an invalid guest test value before using any input device.","inputs":{"scenario":58},"expected":0},
     {"id":"menu","rule":"Only call Common Apps with the reviewed arguments.","inputs":{"scenario":59},"expected":0},
     {"id":"browser","rule":"Require a fresh browser test identifier.","inputs":{"scenario":60},"expected":0},
-    {"id":"mixed","rule":"Refuse mixed workflow choices.","inputs":{"scenario":61},"expected":0}
+    {"id":"mixed","rule":"Refuse mixed workflow choices.","inputs":{"scenario":61},"expected":0},
+    {"id":"pin-decline-conflict","rule":"Stop before keyboard sign-in on a shell prompt in the cancellation menu.","inputs":{"scenario":62},"expected":0},
+    {"id":"pin-approval-conflict","rule":"Never send approval or sign in after a stale reply before the second confirmation.","inputs":{"scenario":63},"expected":0}
   ]
 }

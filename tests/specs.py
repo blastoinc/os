@@ -798,8 +798,11 @@ RUNNERS = {
     "live-hyperv-tty": ("os.live.hyperv-tty.v1", {
         "scenario": span("hyperv-tty-case", 63),
     }, span("hyperv-tty-result", 1), lambda run, v: run("hyperv-tty", v["scenario"])),
+    "live-hyperv-shortcut": ("os.live.hyperv-shortcut.v1", {
+        "scenario": span("hyperv-shortcut-case", 21),
+    }, span("hyperv-shortcut-result", 1), lambda run, v: run("hyperv-shortcut", v["scenario"])),
     "live-hyperv-session": ("os.live.hyperv-session.v1", {
-        "scenario": span("hyperv-session-case", 61),
+        "scenario": span("hyperv-session-case", 63),
     }, span("hyperv-session-result", 1), lambda run, v: run("hyperv-session", v["scenario"])),
     "live-hyperv-setup-products": ("os.live.hyperv-setup-products.v1", {
         "scenario": span("hyperv-setup-products-case", 33),
@@ -1467,6 +1470,8 @@ def measure(path, target, *, launches=None):
             return hyperv_checkpoint_fixture.measure(*args)
         if tool == "hyperv-tty":
             return hyperv_tty_fixture.measure(*args)
+        if tool == "hyperv-shortcut":
+            return hyperv_session_fixture.measure_shortcut(*args)
         if tool == "hyperv-session":
             return hyperv_session_fixture.measure(*args)
         if tool == "hyperv-setup-products":

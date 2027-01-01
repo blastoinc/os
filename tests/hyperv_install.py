@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hyperv_console import Console, LIVE, NAME, OPTICAL, PLATFORM, PROMPT, PacedPort, connect
 from hyperv_exchange import require
 from hyperv_local_live import selection
+from hyperv_session import PICKER
 
 SEQUENCE = ("install", "installed", "unchanged", "recover", "restored")
 KEY = rb"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
@@ -69,22 +70,22 @@ RESTORE_STEPS = frozenset("restore-" + attempt + suffix for attempt in ("cancel"
 OWNER_WRITES = frozenset(("welcome", "welcome-prompt", "browser"))
 SLOW_WRITES = TTY_CHECKS | frozenset(("LXQT", "ARMGUI-send", "ARMRETRY-send", "ARMCANCEL-send", "ARMCONFIRM-send",
                         "restore-cancel", "restore-confirm", "restore-cancel-challenge", "restore-confirm-challenge"))
-# The app trial reuses some Desktop check names. Only its own menu and
-# verification writes need the extra time at the Core prompt.
-APP_CHECKS = frozenset(("ORIGINAL", "DISC", "SELECT", "ABSENT", "CANCELLED", "PRESENT", "DETACH", "RESTORED"))
-APP_MENUS = {"apply", "decline"}
+# Both the Core package test and the Desktop shortcut test drive Common Apps.
+# Pace their verification commands, choices and confirmation keys alike.
+APP_CHECKS = frozenset(("ORIGINAL", "DISC", "SELECT", "ABSENT", "CANCELLED", "PRESENT",
+                        "DETACH", "RESTORED", "SHORTCUT", "FINAL"))
+APP_MENUS = set(PICKER) | {action + "-" + step for action, steps in PICKER.items() for step in steps}
 APP_SEND = {"app-" + tag for tag in APP_CHECKS | APP_MENUS}
 APP_WAIT = {tag + suffix for tag in APP_CHECKS for suffix in ("-reply", "-prompt")} | {"apps-prompt"}
 CHECKS = LAYOUT | RESTORE_CHECKS | DISK_IO | GUI_UPLOAD | APP_CHECKS | TTY_CHECKS | frozenset(("PLATFORM", "DISK", "DRIVER", "DVD", "SOURCE", "OPTICAL", "LIVE",
                     "PREVIEW", "BLANK", "NOCHANGE", "OWNER", "STATE", "SYNC",
-                    "SESSION", "RECHECK", "DESKTOP",
-                    "SHORTCUT", "LXQT", "FINAL"))
+                    "SESSION", "RECHECK", "DESKTOP", "LXQT"))
 QUIET_STEPS = frozenset(action + "-" + step for action in ("mute", "term", "silent")
                         for step in ("send", "read", "prompt"))
 STEPS = {"setup-" + kind for kind in ("pending", "closed", "line", "bracket", "escape", "control",
                                       "extended", "echo", "pipe", "send")}
 STEPS |= {tag + "-pending" for tag in TTY_CHECKS}
-STEPS |= APP_SEND | {phase + "-order" for phase in APP_WAIT | APP_MENUS}
+STEPS |= APP_SEND | APP_MENUS | {phase + "-order" for phase in APP_WAIT | APP_MENUS}
 STEPS |= LAYOUT_SEND | LAYOUT_ORDER | RESTORE_STEPS | DISK_RESULTS | QUIET_STEPS | {"settle"} | CHECKS
 STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")} | frozenset((
     "connect", "login", "serial", "passphrase", "ready", "prompt", "SILENT", "quiet-reply", "SILENT-prompt",
@@ -93,7 +94,7 @@ STEPS |= {label + suffix for label in CHECKS for suffix in ("-reply", "-prompt")
     "listing-start", "listing-limit", "listing-notice", "listing-rescue", "listing-volume",
     "listing-read", "listing-format", "listing-clock", "listing-disk", "listing-entry",
     "privilege", "privilege-prompt", "checkpoints", "match", "match-prompt", "restore", "challenge",
-    "decline", "apply", "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
+    "installer", "LXQT-settle", "browser", "browser-prompt", "welcome", "welcome-prompt", "apps-prompt",
     "rolled-back", "ack", "guest",
 ))
 # A subsequent write can change the active step before CheckedKeys notices
@@ -183,7 +184,7 @@ class InstallConsole(Console):
 
     def send(self, line):
         step = self.phase + "-send" if self.desktop and self.phase in LAYOUT else self.phase
-        if self.apps and "app-" + self.phase in APP_SEND:
+        if (self.apps or self.desktop) and "app-" + self.phase in APP_SEND:
             step = "app-" + self.phase
         self.stream.enter(step)
         return super().send(line)
@@ -194,7 +195,7 @@ class InstallConsole(Console):
         elif self.phase in CHECKS:
             self.phase += "-reply"
         self.stream.enter(self.phase)
-        if self.apps and self.phase in APP_MENUS:
+        if (self.apps or self.desktop) and self.phase in APP_MENUS:
             # A menu match can begin at byte zero and span several lines.
             # Check everything consumed, including any text before a match.
             # Keep the original capture groups and leave later replies alone.
@@ -204,19 +205,20 @@ class InstallConsole(Console):
                 self.stream.enter(self.phase + "-order")
                 raise ValueError("Unexpected app menu response.")
             return result
-        if (self.desktop and self.phase in LAYOUT_WAIT) or (self.apps and self.phase in APP_WAIT):
+        app_wait = (self.apps or self.desktop) and self.phase in APP_WAIT
+        if (self.desktop and self.phase in LAYOUT_WAIT) or app_wait:
             # Stop at the first response or shell prompt. Never skip a stale
             # nonce or a continuation prompt to accept a later valid reply.
             # Start a competing reply at its first byte so HV_FAILURE
             # still wins the generic failure check after a leading newline.
             # A damaged app reply can contain an extra CR. If a read
             # ends at CR, wait for one more byte before ruling out CRLF.
-            end = rb"(?:\r?\n|\r(?=[^\n]))" if self.apps else rb"\r?\n"
+            end = rb"(?:\r?\n|\r(?=[^\n]))" if app_wait else rb"\r?\n"
             other = rb"(?:^|(?<=[\r\n]))(?:HV_[^\r\n]*" + end + rb"|> )"
             result = super().expect(rb"(" + pattern + rb")|" + PROMPT + b"|" + other)
             if result[1] is None:
                 self.stream.enter(self.phase + "-order")
-                if self.apps:
+                if app_wait:
                     raise ValueError("Unexpected app check response.")
                 raise ValueError("Unexpected Desktop setup response.")
             return result
