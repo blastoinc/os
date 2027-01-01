@@ -39,7 +39,7 @@ def progress():
             for invalid in (value[:-1], b"x" + value, value[:-1] + b"x\n", value[:-1] + b"\r\r\n",
                             value[:-1] + b"\0\n", value[:-1] + b"\xff\n"):
                 assert reader.failure_hint(invalid) == "No reservation step received"
-    assert len(names) == 112
+    assert len(names) == 192
     for slot, step in (("unknown", "owner"), ("aligned", "install"), ("setup", "owner"),
                        ("shared", "chunk-Q"), ("shared", "scan\n")):
         out = StringIO()
@@ -344,44 +344,114 @@ def order(n):
         "verified install", "ready aligned", "verified aligned", "ready shared", "verified shared"]
 
 
-def pairing(n):
-    # Record both sides of the attachment barrier. Exercise the actual
-    # terminal checks without granting this fixture a disk or privileges.
-    layout = "shared" if n == 1 else "aligned"
-    rows = [b"blasto login: ", b"Password: ", b"BLASTO_CONSOLE_READY"]
-    prompt = b"blasto@blasto:~$ "
-    rows.append(prompt)
-    before = ["SILENT", "PLATFORM", "PRIMARY", "FIRST", "SYSTEM"]
-    after = ["DISCOVER", "SECOND", "SECTOR", "ACCESS", "PARTITIONS", "MOUNTS", "DISK", "DRIVER", "BLANK"]
-    for pos, name in enumerate(before + after):
-        marker = b"HV_" + name.encode() + b"_" + TOKEN
-        if n == pos + 2:
-            marker = b"HV_FAILURE"
-        rows.extend((marker, prompt))
-    port, status = Serial(0), StringIO()
-    port.inbox = BytesIO(b"\r\n".join(rows))
-    session = Console(port, TOKEN)
-    secret = b"local-fake"
-    with patch.object(reader.setup, "owner") as owner:
+def pairing(n=-1, *, case=-1):
+    # FaultWire cuts a reply off at the next prompt. Echoes travel separately.
+    from unittest.mock import call
+    from hyperv_restore_keys_fixture import FaultWire
+    from hyperv_setup_fixture import PASS, PROMPT, TOKEN, checked
+
+    layout = "shared" if n == 1 or case == 1 or case >= 28 else "aligned"
+    boot = "installed" if layout == "aligned" else "unchanged"
+    before = b"SILENT PLATFORM PRIMARY FIRST SYSTEM".split()
+    after = b"DISCOVER SECOND SECTOR ACCESS PARTITIONS MOUNTS DISK DRIVER BLANK".split()
+    rows = [b"blasto login: ", b"Password: ", b"BLASTO_CONSOLE_READY", PROMPT]
+    for label in before + [b"ARMDISK", b"DISKKEYS"] + after + [b"DISKQUIET"]:
+        rows.extend((b"HV_ARMDISK" if label == b"ARMDISK" else checked(label), PROMPT))
+    stale = b"f" * len(TOKEN)
+    assert stale != TOKEN
+    poll = checked(b"DISCOVER")
+    quiet = checked(b"DISKQUIET")
+    pending = -1
+    if 2 <= n < 16:
+        rows[rows.index(checked((before + after)[n - 2]))] = b"HV_FAILURE"
+    elif case in (5, 8, 16, 23):
+        label = {5: b"HV_ARMDISK", 8: checked(b"DISKKEYS"), 16: poll, 23: quiet}[case]
+        pending = len(b"\r\n".join(rows[:rows.index(label) + 2]))
+    elif case == 22:
+        rows[-1] = b""  # Keep the last marker's line ending.
+    injections = {
+        2: (b"HV_ARMDISK", PROMPT), 3: (b"HV_ARMDISK", b"HV_ARMGUI"),
+        4: (b"HV_ARMDISK", b"HV_ARMDISK"), 7: (checked(b"DISKKEYS"), checked(b"DISKKEYS").replace(TOKEN, stale)),
+        11: (poll, poll.replace(TOKEN, stale)), 12: (poll, PROMPT), 13: (poll, b"> "),
+        14: (poll, poll + b"\r"), 15: (poll, poll), 17: (checked(b"SECOND"), poll),
+        19: (checked(b"BLANK"), checked(b"BLANK").replace(TOKEN, stale)),
+        21: (quiet, quiet.replace(TOKEN, stale)), 24: (quiet, quiet), 25: (quiet, b"HV_FAILURE"),
+    }
+    shared_step = None
+    if case >= 28:
+        index, kind = divmod(case - 28, 4)
+        label = checked(after[index])
+        shared_step = reader.CHECKS[index][0]
+        if kind:
+            injections[case] = label, (label.replace(TOKEN, stale), label, b"> ")[kind - 1]
+            shared_step += "-order"
+    if case in injections:
+        label, reply = injections[case]
+        rows.insert(rows.index(label), reply)  # A correct reply must not rescue the exchange.
+    fault, batch = {6: (5, 0), 9: (5, 1), 10: (2, 1), 18: (5, 8),
+                    20: (5, 10), 26: (2, 10), 27: (1, 1)}.get(case, (None, -1))
+    if case >= 28 and kind == 0:
+        fault, batch = 5, 1 + index
+    wire = FaultWire(rows, batch, fault, pending)
+    wire.batch = 1 if case in (0, 14) else 4096
+    status = StringIO()
+    with patch.object(reader.secrets, "token_hex", return_value=TOKEN.decode()):
+        session = reader.console(wire, boot)
+    port = session.stream
+    with patch.object(reader.time, "sleep") as delay, patch.object(reader.setup, "owner") as owner:
         try:
-            reader.login(session, secret, layout, status=status)
-            assert b"/dev/sdb" not in port.sent and b"/block/sdb" not in port.sent
-            assert b"/dev/sda2[/@root]" in port.sent and b"sda 4294967296" in port.sent
-            assert b"hv_storvsc" in port.sent and b"/dev/sr0" in port.sent
-            reader.attached(session, secret, layout, status=status)
+            reader.login(session, PASS, layout, status=status)
+            sent = wire.sent.getvalue()
+            assert b"/dev/sdb" not in sent and b"/block/sdb" not in sent
+            assert b"/dev/sda2[/@root]" in sent and b"sda 4294967296" in sent
+            assert b"hv_storvsc" in sent and b"/dev/sr0" in sent
+            reader.attached(session, PASS, layout, status=status)
         except ValueError:
             owner.assert_not_called()
             if 2 <= n < 16:
-                expect = ["ready", "platform", "primary", "controller", "system", "discovery", "sizes",
-                          "sector", "access", "entries", "mounts", "disks", "driver", "writes"][n - 2]
-                assert reader.failure_hint(status.getvalue().encode()) == "Last reservation step " + layout + " " + expect
+                step = ["ready", "platform", "primary", "controller", "system", "discovery-reply", "sizes-reply",
+                        "sector-reply", "access-reply", "entries-reply", "mounts-reply", "disks-reply",
+                        "driver-reply", "writes-reply"][n - 2]
+            elif shared_step:
+                step = shared_step
+            else:
+                step = {
+                    2: "opening-order", 3: "opening-order", 4: "opening-order", 5: "keys",
+                    6: "keys", 7: "keys-order", 8: "keys-prompt", 9: "discovery", 10: "discovery",
+                    11: "discovery-order", 12: "discovery-order", 13: "discovery-order",
+                    14: "discovery-order", 15: "discovery-order", 16: "sizes", 17: "sizes-order",
+                    18: "driver", 19: "writes-order", 20: "quiet", 21: "quiet-order",
+                    22: "quiet-prompt", 23: "quiet-prompt", 24: "quiet-order", 25: "quiet-reply", 26: "quiet",
+                }[case]
+            assert reader.failure_hint(status.getvalue().encode()) == "Last reservation step " + layout + " " + step, (n, case, step, reader.failure_hint(status.getvalue().encode()))
             raise
-        owner.assert_called_once_with(session, secret, "installed" if n == 0 else "unchanged")
-    assert not session.buffer and not port.inbox.read()
-    assert all(s in port.sent for s in (reader.DISCOVER, reader.DISKS, reader.DRIVERS, reader.NO_WRITES))
-    assert secret not in status.getvalue().encode()
-    assert b"sudo " not in port.sent
-    subprocess.run(["bash", "-n"], input=port.sent, timeout=5, check=True)
+        finally:
+            assert session.stream is port and session.progress is None
+            assert wire.injected == bool(fault) and wire.sent.getvalue().splitlines().count(PASS) <= 1
+            assert all(PASS not in s for s in wire.typed)
+            log = status.getvalue().encode()
+            assert all(line in reader.MARKERS for line in log.splitlines())
+            assert not any(s in log for s in (TOKEN, PASS, stale, poll, b"HV_FAILURE", b"lsblk"))
+        owner.assert_called_once_with(session, PASS, boot)
+    assert not session.buffer and not wire.data.read() and not wire.visible and not wire.pending
+    sent = wire.sent.getvalue()
+    opening, = [s for s in sent.splitlines() if b"stty icanon echo" in s]
+    assert len(opening) <= 75 and TOKEN not in opening and b"HV_ARMDISK" not in opening
+    assert delay.call_args_list.count(call(5)) == 1
+    assert delay.call_args_list.count(call(0.090)) == len(opening) + 1
+    assert len(wire.typed) == 11 and sent.splitlines()[-11:] == wire.typed
+    assert b"t.ICANON|t.ECHO" in wire.typed[0] and b"stty -echo -echonl" in wire.typed[-1]
+    assert all(s in sent for s in (reader.DISCOVER, reader.DISKS, reader.DRIVERS, reader.NO_WRITES))
+    assert b"sudo " not in sent and sent.splitlines().count(PASS) == 1
+    subprocess.run(["bash", "-n"], input=sent, timeout=5, check=True)
+
+
+def typing(scenario):
+    try:
+        pairing(case=scenario)
+    except ValueError:
+        return 0
+    return 1
 
 
 def discovery(case):

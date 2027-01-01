@@ -49,7 +49,7 @@ class SetupWire(Wire):
             if self.visible:
                 self.typed.append(bytes(self.line))
                 if any(label + TOKEN in self.line for label in
-                       (b" PRIVATE ", b" REPRIVATE ", b" CANCELQUIET ", b" CONFIRMQUIET ")):
+                       (b" PRIVATE ", b" REPRIVATE ", b" CANCELQUIET ", b" CONFIRMQUIET ", b" DISKQUIET ")):
                     self.visible = False
             elif b"stty icanon echo" in self.line:
                 self.visible = True

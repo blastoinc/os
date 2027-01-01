@@ -159,6 +159,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V app recovery](live-hyperv-app.blastospec) | Recover the package state on Core | Consent, checkpoint, package persistence and rollback |
 | [Hyper-V app host](build-hyperv-app.blastospec) | Check the second DVD and both clean guests | Explicit selection, matching images and ordered replies |
 | [Windows reservation identity](windows-reserved-identity.blastospec) | Match the detached copy before and after a read | GPT and NTFS records, CPU confirmation and reservation boundaries |
+| [Serial checks after attachment](live-hyperv-attach-keys.blastospec) | Check public device commands before administrator access | Echo errors, stale replies, missing prompts and extra bytes |
 | [Attach the Windows test copy](live-hyperv-attach.blastospec) | Confirm Core before attaching a second disk | Missing replies, late partitions, reversed disks and mount state |
 | [Windows reservation reads](live-hyperv-reservation.blastospec) | Scan two detached NTFS test disk copies on installed Core | GPT and NTFS identity, full range, zero writes and independent replies |
 | [Private Hyper-V services](live-hyperv-network.blastospec) | Check a live guest DHCP lease, system resolver and HTTPS | Offline installation, scoped replies, certificate refusal and verified response |
@@ -448,7 +449,9 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 
 [os.live.app-disc.v1](live-app-disc.blastospec), [os.live.hyperv-app.v1](live-hyperv-app.blastospec), [os.build.hyperv-app.v1](build-hyperv-app.blastospec) cover the [offline app check](../docs/VM-TRIALS.md#install-an-app-on-offline-hyper-v-core). The fixtures use local examples for pinned inputs, the serial menus, package state and the required results on two VMs. Revision 2 of the app check paces the picker and verification commands and stops at the first unexpected reply or prompt. Only the separate Windows trial exercises the package operation on Hyper-V.
 
-[os.live.hyperv-attach.v1](live-hyperv-attach.blastospec) tests the two-stage attachment in revision 3 of the reservation check. The owner boots the installed system before the host connects the test copy. Validate both messages and the sequence of disk checks. The examples simulate device discovery in Bash without opening devices.
+[os.live.hyperv-attach.v1](live-hyperv-attach.blastospec) tests the two-stage attachment in revision 3 of the reservation check. The owner boots the installed system before the host connects the test copy. Revision 2 verifies both messages and checks every public command on the second disk. The examples simulate device discovery in Bash without opening devices.
+
+[os.live.hyperv-attach-keys.v1](live-hyperv-attach-keys.blastospec) checks each public keystroke, the order of the replies and the private handoff before administrator access. The examples replay damaged and delayed messages.
 
 [os.live.hyperv-reservation.v1](live-hyperv-reservation.blastospec) checks the [offline Windows reservation read](../docs/VM-TRIALS.md#read-windows-reservations-in-installed-core). Match the detached GPT and both NTFS records before and after scanning each copy. Verify the transmitted scanner before disk access. Validate the read boundaries, every progress interval, serial replies, shutdown and cleanup. The examples use simulated inputs. Only the separate Windows job reads actual NTFS test disks.
 

@@ -1,21 +1,21 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-attach.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Verify installed Core first, then attach one disposable reservation copy and confirm both disks before reading.",
   "inputs": {
     "scenario": {"min":0,"max":39,"unit":"hyperv-attach-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-attach-result"},
   "examples": [
-    {"id":"aligned","rule":"Verify the installed system before the aligned copy and match both drivers.","inputs":{"scenario":0},"expected":1},
-    {"id":"shared","rule":"Verify the system again on the next boot before the shifted copy.","inputs":{"scenario":1},"expected":1},
+    {"id":"aligned","rule":"Verify the installed system before the aligned copy and check every public disk command before authentication.","inputs":{"scenario":0},"expected":1},
+    {"id":"shared","rule":"Verify the system again and repeat the terminal checks on the shifted copy.","inputs":{"scenario":1},"expected":1},
     {"id":"terminal","rule":"Require the guest terminal setup.","inputs":{"scenario":2},"expected":0},
     {"id":"platform","rule":"Require the expected offline VM platform.","inputs":{"scenario":3},"expected":0},
     {"id":"primary","rule":"Require the 4 GiB system disk alone.","inputs":{"scenario":4},"expected":0},
     {"id":"controller","rule":"Require the Microsoft SCSI driver for the first disk.","inputs":{"scenario":5},"expected":0},
     {"id":"system","rule":"Require the installed owner system on the first disk.","inputs":{"scenario":6},"expected":0},
-    {"id":"discovery","rule":"Stop when discovery does not finish.","inputs":{"scenario":7},"expected":0},
+    {"id":"discovery","rule":"Require a successful discovery reply and its prompt in the checked terminal.","inputs":{"scenario":7},"expected":0},
     {"id":"sizes","rule":"Require both disk capacities.","inputs":{"scenario":8},"expected":0},
     {"id":"sector","rule":"Require 512-byte logical sectors.","inputs":{"scenario":9},"expected":0},
     {"id":"access","rule":"Require a nonremovable test copy with the expected device flags.","inputs":{"scenario":10},"expected":0},
