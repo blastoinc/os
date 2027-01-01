@@ -1,0 +1,120 @@
+"""Replay private reservation checks on a simulated serial port. No VM or disk access."""
+import io
+from unittest.mock import patch
+
+import hyperv_reservation as reader
+from hyperv_setup_fixture import PASS, PROMPT, TOKEN, checked
+from hyperv_setup_restore_fixture import RestoreWire
+
+
+def private_rows(case):
+    owner, admin, state = map(checked, (b"OWNER", b"ADMIN", b"STATE"))
+    auth = b"HV_AUTH "
+    prompt = b"\x1b[?2004h" + PROMPT if case == 2 else PROMPT
+    rows = [owner, prompt, auth, admin, prompt, state, prompt]
+    stale = lambda row: row.replace(TOKEN, b"f" * len(TOKEN))
+    # An out-of-order line is followed by a valid one wherever possible.
+    before = {
+        3: (0, stale(owner)), 4: (0, PROMPT), 5: (1, owner), 8: (0, b"HV_FAILURE"),
+        9: (2, admin), 10: (2, PROMPT), 15: (2, b"HV_FAILURE"),
+        16: (3, auth), 17: (3, stale(admin)), 18: (3, PROMPT), 19: (3, b"HV_FAILURE"),
+        22: (5, stale(state)), 23: (5, b"> "), 24: (6, state), 27: (5, b"HV_FAILURE"),
+    }
+    if case in before:
+        index, value = before[case]
+        rows.insert(index, value)
+    if case in (6, 11, 21, 26):
+        i = {6: 1, 11: 2, 21: 4, 26: 6}[case]
+        rows = rows[:i] + [rows[i][:-1]]
+        if i <= 2:
+            return rows, []
+    if case == 12:
+        rows[2] += b"x"
+    if case == 13:
+        rows[2] = b"sudo -p '" + auth + b"'"
+    if case == 14:
+        rows[2] += auth
+    index = rows.index(auth) if auth in rows else 2
+    return rows[:index + 1], rows[index + 1:]
+
+
+class OwnerWire(RestoreWire):
+    """Release the access result only after a single private answer."""
+
+    def __init__(self, case):
+        self.case = case
+        rows, self.later = private_rows(case)
+        public = [b"HV_ARMDISK", PROMPT]
+        for label in (b"DISKKEYS", *(tag for _, tag, _ in reader.CHECKS), b"DISKQUIET"):
+            public.extend((checked(label), PROMPT))
+        super().__init__(public + rows, batch=1 if case == 0 else 4096)
+        self.tail = {7: 13, 20: 14, 25: 15}.get(case)
+        self.prompts = 0
+        self.lines = 0
+
+    def read(self, size):
+        data = super().read(size)
+        if data.endswith(PROMPT):
+            self.prompts += 1
+            if self.prompts == self.tail:
+                assert len(data) < size
+                return data + b"x"
+        return data
+
+    def write(self, data):
+        if self.lines == self.case - 16 and self.case >= 28 and len(self.line) == 2:
+            return 0
+        if data == b"\n":
+            self.lines += 1
+            if self.line == PASS:
+                assert not self.visible and self.later and not self.data.read()
+                self.data = io.BytesIO(b"\r\n" + b"\r\n".join(self.later))
+                self.later = []
+        return super().write(data)
+
+
+def measure(scenario):
+    second, case = divmod(scenario, 32)
+    placement, boot = ("shared", "unchanged") if second else ("aligned", "installed")
+    wire = OwnerWire(case)
+    status = io.StringIO()
+    guest = reader.DiskConsole(reader.DiskPort(wire, boot, None), TOKEN)
+    waits = []
+    try:
+        with patch.object(reader.time, "sleep", waits.append):
+            reader.attached(guest, PASS, placement, status=status)
+    except ValueError:
+        complete = False
+    else:
+        complete = True
+    assert guest.private is None and guest.progress is None and not wire.visible
+    assert len(wire.typed) == 11 and all(PASS not in line for line in wire.typed)
+    sent = wire.sent.getvalue()
+    lines = sent.splitlines(keepends=True)
+    assert len(lines) >= 13 and b"".join(lines[1:12]).splitlines() == wire.typed
+    assert sent.count(PASS) == int(16 <= case <= 27 or case in (0, 1, 2, 31))
+    assert b"sudo -p " not in sent or case not in (3, 4, 5, 6, 7, 8, 28)
+    assert b"hv-test" not in sent or case in (0, 1, 2, 22, 23, 24, 25, 26, 27)
+    assert b"blasto_read" not in sent and b"timeout " not in sent
+    log = status.getvalue().encode()
+    assert all(line in reader.MARKERS for line in log.splitlines())
+    assert not any(word in log for word in (TOKEN, PASS, b"HV_", b"sudo", b"/dev/", b"hv-test"))
+    steps = ("owner", "owner-reply", "owner-prompt", "request", "request-prompt", "answer",
+             "privilege-reply", "privilege-prompt", "state", "state-reply", "state-prompt")
+    end = (10, 10, 10, 1, 1, 2, 2, 2, 1, 4, 4, 4, 4, 4, 4, 4,
+           6, 6, 6, 6, 7, 7, 9, 9, 10, 10, 10, 9, 0, 3, 5, 8)[case]
+    progress = log.decode().splitlines()
+    assert [line.split()[-1] for line in progress[progress.index(
+        f"BLASTO_RESERVATION {placement} owner"):]] == list(steps[:end + 1])
+    assert reader.failure_hint(log) == f"Last reservation step {placement} {steps[end]}"
+    if complete:
+        assert not guest.buffer and not wire.data.read() and not wire.later
+        assert len(lines) == 16 and reader.setup.OWNER in lines[12]
+        assert b"sudo -k" in lines[13] and lines[14] == PASS + b"\n"
+        assert reader.setup.PERSIST[boot] in lines[15]
+        assert waits.count(5) == 1
+        slow = len(lines[0]) + sum(map(len, lines[12:]))
+        assert waits.count(0.090) == slow
+        assert waits.count(0.010) == slow + len(wire.typed)
+        assert waits.count(0.020) == len(wire.typed)
+    return int(complete)
