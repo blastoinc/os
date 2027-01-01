@@ -208,6 +208,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Read-only commands](tools-read-only.blastospec) | Run the installation preview and recovery reports | Malformed, cancelled, unknown profile, unknown disk or complete recovery report |
 | [Native ARM64 run](native-arm.blastospec) | Check native compiler output, executable headers and manual software boot choices | Refusal or readiness for native ARM64 tests |
 | [Guest package sources](release-guest-sources.blastospec) | Rebuild guest packages and native tools from committed inputs | Exact program, package and source archive comparisons |
+| [Debian source descriptions](release-source-description.blastospec) | Compare the selected .dsc files with their index records | Full versions, SHA-256 lists and component sizes |
 | [Debian source archive](release-source-archive.blastospec) | Verify and preserve the selected source files | Local temporary cache, synthetic Debian files and exact archive checks |
 | [Distribution inventory](release-inventory.blastospec) | Tie binaries to exact sources, linked components and notices | Collected metadata, explicit gaps or refusal |
 | [BlastoSpec processes](spec-jobs.blastospec) | Run all operations on both architectures | Job count and completeness checks |
@@ -839,6 +840,8 @@ Revision 3 adds cases 26–30. Require separate lines for the refusal, retry and
 [os.release.guest-sources.v1](release-guest-sources.blastospec) revision 4 adds the Rust notice copier and pinned checksums to the required guest sources. It retains the firmware collector and its native policy. It exercises the [guest source checker](../release/guest_sources.py) with synthetic Git entries, small archives and both native packages. Outcome 0 refuses a mismatch, 1 verifies the deterministic source archive, and 2 verifies both packages, generated Rust and each native executable for both CPUs. The [full clean rebuild](../release/INVENTORY.md#reproduce-the-blasto-guest-tools) requires a trusted checkout with the host compilers.
 
 ### Debian source archive
+
+[os.release.source-description.v1](release-source-description.blastospec) tests the [optional description comparison](../release/INVENTORY.md#compare-source-descriptions). Its [fixture](../tests/source_description_fixture.py) uses temporary files, simulated indexes and local transfers to check collection and offline verification. Result 1 means the requested checks passed. Result 0 means the archive tool refused the input. No signing credentials or network are needed.
 
 [os.release.source-archive.v1](release-source-archive.blastospec) tests [source selection, collection and verification](../release/source_archive.py). The [fixture](../tests/source_archive_fixture.py) substitutes small reports and memory-backed transfers for authenticated index reads and network requests. Cases 0–12 check source names, versions, a shared file and archive paths. Cases 13–21 and 30 cover failed transfers, publication and cache state. The other cases verify exact file contents, manifests, offline replay, selection and cache reuse. Output is the number of distinct verified files. A refusal returns 0. The [real file exercise](../release/INVENTORY.md#preserve-debian-source-files) checks signed records and mirror availability separately.
 

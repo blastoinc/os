@@ -81,7 +81,7 @@ def preserve(dest, paths, cache):
                 print(f"Checked {number}/{len(paths)} source files", flush=True)
 
 
-def verify(folder, paths, table, checksums):
+def verify(folder, paths, table, checksums, *, descriptions=False):
     require(folder.resolve() == folder and folder.is_dir(), "Use a local source archive directory")
     expected = set(paths) | {"source-files.tsv", "SHA256SUMS"}
     parents = {parent for name in paths for parent in Path(name).parents}
@@ -102,6 +102,11 @@ def verify(folder, paths, table, checksums):
         require(ordinary(folder / file, len(body)).read_bytes() == body, "Unexpected source file manifest")
     for path, (sha, size) in paths.items():
         checked(folder / path, sha, size)
+    if descriptions:
+        from source_description import check
+        total = check(folder, table)
+        suffix = '' if total == 1 else 's'
+        print(f"Matched {total} Debian source description{suffix} to the indexed components.", flush=True)
 
 
 def publish(candidate, output):
@@ -115,7 +120,7 @@ def publish(candidate, output):
         raise OSError(error, os.strerror(error))
 
 
-def archive(folders, indexes, output, selection, fetch, cache):
+def archive(folders, indexes, output, selection, fetch, cache, *, descriptions=False):
     # Never read download locations from the caller's TSV file or a previous
     # archive. Re-run Debian verification and regenerate the file list first.
     require(output.parent.resolve() == output.parent and output.name not in ("", ".", ".."),
@@ -137,10 +142,10 @@ def archive(folders, indexes, output, selection, fetch, cache):
             preserve(candidate, paths, cache)
             (candidate / "source-files.tsv").write_bytes(table)
             (candidate / "SHA256SUMS").write_bytes(checksums)
-            verify(candidate, paths, table, checksums)
+            verify(candidate, paths, table, checksums, descriptions=descriptions)
             publish(candidate, output)
     else:
-        verify(output, paths, table, checksums)
+        verify(output, paths, table, checksums, descriptions=descriptions)
     return len(paths), sum(size for _, size in paths.values())
 
 
@@ -155,13 +160,15 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--fetch", action="store_true", help="Download and check the selected source files")
     action.add_argument("--verify", action="store_true", help="Recheck the archive without downloading")
+    parser.add_argument("--check-descriptions", action="store_true",
+                        help="Compare each .dsc with the exact indexed source version and components")
     args = parser.parse_args()
     if not os.geteuid():
         parser.error("Use an unprivileged build account")
     os.umask(0o077)
     (ROOT / "out").mkdir(exist_ok=True)
     total, size = archive(args.inventory, args.indexes, args.archive.absolute(), args.package,
-                          args.fetch, ROOT / "out/source-cache")
+                          args.fetch, ROOT / "out/source-cache", descriptions=args.check_descriptions)
     print(f"Verified {total} files, {size} bytes. Debian sources only. Distribution review still required.")
 
 
