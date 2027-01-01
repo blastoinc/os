@@ -45,6 +45,14 @@ def desktop_login(session, command):
         require(session.expect(result)[1] is None, "Missing setup prompt.")
 
 
+def products_skipped(choices, checks):
+    """Only proceed through the current offline page with all six products skipped."""
+    expected = {"Vibe", "Pulse", "Bots", "Node", "Command Center", "Core"}
+    return (not checks and len(choices) == len(expected)
+            and {item.get_accessible().get_name() for item in choices} == expected
+            and all(item.get_active_id() == "skip" for item in choices))
+
+
 def guest_setup():
     """Runs in the live system. All owner and confirmation replies use the private console."""
     import os
@@ -118,10 +126,7 @@ def guest_setup():
     demand(not any(c.get_active() for c in widgets(gtk.CheckButton)))
     review.clicked()
     skip = show("Skip all")
-    choices = widgets(gtk.ComboBoxText)
-    demand(len(choices) == 6 and all(w.get_active_id() == "skip" for w in choices))
-    signup, = widgets(gtk.CheckButton)
-    demand(not signup.get_active())
+    demand(products_skipped(widgets(gtk.ComboBoxText), widgets(gtk.CheckButton)))
     skip.clicked()
     login = show("Review setup")
     automatic, = widgets(gtk.CheckButton)
@@ -168,7 +173,7 @@ START = b'python3 -I - <<<"$blasto_setup"'
 
 
 def program():
-    return inspect.getsource(guest_setup).encode("ascii") + b"guest_setup()\n"
+    return (inspect.getsource(products_skipped) + "\n" + inspect.getsource(guest_setup) + "guest_setup()\n").encode("ascii")
 
 
 def blocks(source):

@@ -19,6 +19,8 @@ from gi.repository import Gdk, Gtk
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 sys.path.insert(0, str(ROOT / "apps"))
+sys.path.insert(0, str(ROOT / "tests"))
+from hyperv_setup import products_skipped
 from stack_gate import SERVICES
 from product_feed import UNSIGNED, WARNING
 ui = runpy.run_path(str(ROOT / "installer/blasto-installer"), run_name="blasto_ui")
@@ -193,12 +195,14 @@ def menus():
 fields = menus()
 assert len(fields) == 6 and all(f.get_active_id() == "skip" for f in fields.values())
 assert not any(isinstance(w, Gtk.CheckButton) for w in widgets(window))
+assert products_skipped(list(fields.values()), [w for w in widgets(window) if isinstance(w, Gtk.CheckButton)])
 tab_through(window, [*fields.values(), skip, button(window, "Back"), button(window, "Continue")])
 assert all(f.get_active_id() == "skip" for f in fields.values())
 assert not fields["Command Center"].set_active_id("install")
 assert not any(field.set_active_id("install-link") for field in fields.values())
 assert fields["Node"].set_active_id("install")
 assert fields["Core"].get_active_id() == "required" and not fields["Core"].get_sensitive()
+assert not products_skipped(list(fields.values()), [])
 assert fields["Node"].set_active_id("skip")
 assert fields["Core"].get_sensitive() and fields["Core"].get_active_id() == "skip"
 assert fields["Core"].set_active_id("link")

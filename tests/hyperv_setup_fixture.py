@@ -257,7 +257,8 @@ def program_trial(case):
     assert [key for key, _ in received[-3:]] == [b"GUICOPY", b"GUIHASH", b"GUIRECHECK"]
     assert all(key.decode() in setup.GUI_UPLOAD for key, _ in received)
     assert 3 <= len(blocks) <= 8
-    source = inspect.getsource(gui.guest_setup).encode("ascii") + b"guest_setup()\n"
+    source = (inspect.getsource(gui.products_skipped) + "\n" + inspect.getsource(gui.guest_setup)
+              + "guest_setup()\n").encode("ascii")
     digest = hashlib.sha256(source).hexdigest().encode()
     assert all(digest in command for _, command in received[-2:])
     if case == 50:

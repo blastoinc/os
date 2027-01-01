@@ -1,14 +1,14 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-setup.v1",
-  "revision": 3,
+  "revision": 4,
   "purpose": "Test the graphical installer and the serial owner checks independently of optional keyboard sign-in.",
   "inputs": {
     "scenario": {"min":0,"max":63,"unit":"hyperv-setup-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-setup-result"},
   "examples": [
-    {"id":"full","rule":"Run all five Desktop phases with fragmented messages.","inputs":{"scenario":0},"expected":1},
+    {"id":"full","rule":"Run all five Desktop phases with fragmented messages and transfer the product page check with the installer driver.","inputs":{"scenario":0},"expected":1},
     {"id":"platform","rule":"Stop before setup on an unexpected host.","inputs":{"scenario":1},"expected":0},
     {"id":"disk","rule":"Require the single 24 GiB virtual disk.","inputs":{"scenario":2},"expected":0},
     {"id":"driver","rule":"Require the Hyper-V storage driver.","inputs":{"scenario":3},"expected":0},
