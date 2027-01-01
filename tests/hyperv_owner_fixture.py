@@ -48,7 +48,7 @@ class OwnerWire(RestoreWire):
         for label in (b"DISKKEYS", *(tag for _, tag, _ in reader.CHECKS), b"DISKQUIET"):
             public.extend((checked(label), PROMPT))
         super().__init__(public + rows, batch=1 if case == 0 else 4096)
-        self.tail = {7: 13, 20: 14, 25: 15}.get(case)
+        self.tail = {7: 14, 20: 15, 25: 16}.get(case)
         self.prompts = 0
         self.lines = 0
 
@@ -62,7 +62,7 @@ class OwnerWire(RestoreWire):
         return data
 
     def write(self, data):
-        if self.lines == self.case - 16 and self.case >= 28 and len(self.line) == 2:
+        if self.lines == self.case - 15 and self.case >= 28 and len(self.line) == 2:
             return 0
         if data == b"\n":
             self.lines += 1
@@ -88,10 +88,14 @@ def measure(scenario):
     else:
         complete = True
     assert guest.private is None and guest.progress is None and not wire.visible
-    assert len(wire.typed) == 11 and all(PASS not in line for line in wire.typed)
+    assert len(wire.typed) == 12 and all(PASS not in line for line in wire.typed)
     sent = wire.sent.getvalue()
     lines = sent.splitlines(keepends=True)
-    assert len(lines) >= 13 and b"".join(lines[1:12]).splitlines() == wire.typed
+    assert len(lines) >= 14 and b"".join(lines[1:13]).splitlines() == wire.typed
+    assert reader.PREFLIGHT in wire.typed[-2]
+    assert b"readonly -f blasto_system" in wire.typed[-2] and reader.setup.OWNER in wire.typed[-2]
+    assert b"stty -echo -echonl" in wire.typed[-1]
+    assert not any(key in line for line in wire.typed for key in (b"sudo ", b"hv-test"))
     assert sent.count(PASS) == int(16 <= case <= 27 or case in (0, 1, 2, 31))
     assert b"sudo -p " not in sent or case not in (3, 4, 5, 6, 7, 8, 28)
     assert b"hv-test" not in sent or case in (0, 1, 2, 22, 23, 24, 25, 26, 27)
@@ -109,11 +113,12 @@ def measure(scenario):
     assert reader.failure_hint(log) == f"Last reservation step {placement} {steps[end]}"
     if complete:
         assert not guest.buffer and not wire.data.read() and not wire.later
-        assert len(lines) == 16 and reader.setup.OWNER in lines[12]
-        assert b"sudo -k" in lines[13] and lines[14] == PASS + b"\n"
-        assert reader.setup.PERSIST[boot] in lines[15]
+        assert len(lines) == 17 and lines[13].startswith(b"if blasto_system; then ")
+        assert len(lines[13]) < 128 and reader.setup.OWNER not in lines[13]
+        assert b"sudo -k" in lines[14] and lines[15] == PASS + b"\n"
+        assert reader.setup.PERSIST[boot] in lines[16]
         assert waits.count(5) == 1
-        slow = len(lines[0]) + sum(map(len, lines[12:]))
+        slow = len(lines[0]) + sum(map(len, lines[13:]))
         assert waits.count(0.090) == slow
         assert waits.count(0.010) == slow + len(wire.typed)
         assert waits.count(0.020) == len(wire.typed)

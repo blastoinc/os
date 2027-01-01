@@ -37,6 +37,13 @@ NO_WRITES = (b"awk 'NF>=15 && $5+$6+$7+$12+$13+$14==0 { ok=1 } END { exit !ok }'
              b"/sys/block/sdb/stat")
 
 
+# Send the long, fixed filesystem check while each key is acknowledged.
+# Confirm it works after attachment and seal it in this guest shell. No
+# password, access request or persistence command belongs in this function.
+PREFLIGHT = (b'! type -t blasto_system >/dev/null && blasto_system() { ' + setup.OWNER +
+             b'; } && readonly -f blasto_system && blasto_system')
+
+
 CHECKS = (
     ("discovery", b"DISCOVER", DISCOVER),
     ("sizes", b"SECOND", SIZES),
@@ -47,6 +54,7 @@ CHECKS = (
     ("disks", b"DISK", DISKS),
     ("driver", b"DRIVER", DRIVERS),
     ("writes", b"BLANK", NO_WRITES),
+    ("preflight", b"PREPARED", PREFLIGHT),
 )
 PUBLIC = {"ARMDISK": "opening", "DISKKEYS": "keys", "DISKQUIET": "quiet"}
 PUBLIC.update({label.decode("ascii"): step for step, label, command in CHECKS})
@@ -217,6 +225,14 @@ class DiskPort(setup.SerialPort):
 class DiskConsole(setup.InstallConsole):
     progress = None
     private = None
+
+    def check(self, label, command):
+        if label == b"OWNER":
+            # Keep the regular challenge and fresh prompt. With echo off,
+            # invoke the exact check already sent over the checked link.
+            require(self.private is not None and command == setup.OWNER, "Unexpected owner check")
+            command = b"blasto_system"
+        return super().check(label, command)
 
     def send(self, line):
         if self.progress is not None:

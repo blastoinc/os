@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-attach.v1",
-  "revision": 2,
+  "revision": 3,
   "purpose": "Verify installed Core first, then attach one disposable reservation copy and confirm both disks before reading.",
   "inputs": {
-    "scenario": {"min":0,"max":39,"unit":"hyperv-attach-case"}
+    "scenario": {"min":0,"max":47,"unit":"hyperv-attach-case"}
   },
   "output": {"min":0,"max":1,"unit":"hyperv-attach-result"},
   "examples": [
@@ -47,6 +47,14 @@
     {"id":"last","rule":"Allow the copy to appear at the final poll.","inputs":{"scenario":36},"expected":1},
     {"id":"late","rule":"Reject a copy that first appears beyond the poll limit.","inputs":{"scenario":37},"expected":0},
     {"id":"settle","rule":"Wait while Linux discovers the last partition.","inputs":{"scenario":38},"expected":1},
-    {"id":"unknown","rule":"Require a successful mount query even when it prints nothing.","inputs":{"scenario":39},"expected":0}
+    {"id":"unknown","rule":"Require a successful mount query even when it prints nothing.","inputs":{"scenario":39},"expected":0},
+    {"id":"shared-preflight-key","rule":"Stop shared setup before the private check on an incorrect key echo.","inputs":{"scenario":40},"expected":0},
+    {"id":"shared-preflight-nonce","rule":"Stop shared setup before the private check on a stale challenge.","inputs":{"scenario":41},"expected":0},
+    {"id":"shared-preflight-repeat","rule":"Stop shared setup before the private check on a duplicate reply.","inputs":{"scenario":42},"expected":0},
+    {"id":"shared-preflight-line","rule":"Stop shared setup before the private check on a continuation prompt.","inputs":{"scenario":43},"expected":0},
+    {"id":"aligned-preflight-key","rule":"Stop aligned setup before the private check on an incorrect key echo.","inputs":{"scenario":44},"expected":0},
+    {"id":"aligned-preflight-nonce","rule":"Stop aligned setup before the private check on a stale challenge.","inputs":{"scenario":45},"expected":0},
+    {"id":"aligned-preflight-repeat","rule":"Stop aligned setup before the private check on a duplicate reply.","inputs":{"scenario":46},"expected":0},
+    {"id":"aligned-preflight-line","rule":"Stop aligned setup before the private check on a continuation prompt.","inputs":{"scenario":47},"expected":0}
   ]
 }

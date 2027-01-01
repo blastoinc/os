@@ -39,7 +39,7 @@ def progress():
             for invalid in (value[:-1], b"x" + value, value[:-1] + b"x\n", value[:-1] + b"\r\r\n",
                             value[:-1] + b"\0\n", value[:-1] + b"\xff\n"):
                 assert reader.failure_hint(invalid) == "No reservation step received"
-    assert len(names) == 212 == sum(map(len, reader.STEPS.values()))
+    assert len(names) == 220 == sum(map(len, reader.STEPS.values()))
     for slot, step in (("unknown", "owner"), ("aligned", "install"), ("setup", "owner"),
                        ("shared", "chunk-Q"), ("shared", "scan\n")):
         out = StringIO()
@@ -350,10 +350,10 @@ def pairing(n=-1, *, case=-1):
     from hyperv_restore_keys_fixture import FaultWire
     from hyperv_setup_fixture import PASS, PROMPT, TOKEN, checked
 
-    layout = "shared" if n == 1 or case == 1 or case >= 28 else "aligned"
+    layout = "shared" if n == 1 or case == 1 or case >= 28 or 40 <= n < 44 else "aligned"
     boot = "installed" if layout == "aligned" else "unchanged"
     before = b"SILENT PLATFORM PRIMARY FIRST SYSTEM".split()
-    after = b"DISCOVER SECOND SECTOR ACCESS PARTITIONS MOUNTS DISK DRIVER BLANK".split()
+    after = b"DISCOVER SECOND SECTOR ACCESS PARTITIONS MOUNTS DISK DRIVER BLANK PREPARED".split()
     rows = [b"blasto login: ", b"Password: ", b"BLASTO_CONSOLE_READY", PROMPT]
     for label in before + [b"ARMDISK", b"DISKKEYS"] + after + [b"DISKQUIET"]:
         rows.extend((b"HV_ARMDISK" if label == b"ARMDISK" else checked(label), PROMPT))
@@ -377,6 +377,9 @@ def pairing(n=-1, *, case=-1):
         19: (checked(b"BLANK"), checked(b"BLANK").replace(TOKEN, stale)),
         21: (quiet, quiet.replace(TOKEN, stale)), 24: (quiet, quiet), 25: (quiet, b"HV_FAILURE"),
     }
+    if 40 <= n < 48:
+        # Reuse the four existing transport faults on both layouts.
+        case = 28 + 4 * after.index(b"PREPARED") + (n - 40) % 4
     shared_step = None
     if case >= 28:
         index, kind = divmod(case - 28, 4)
@@ -389,7 +392,7 @@ def pairing(n=-1, *, case=-1):
         label, reply = injections[case]
         rows.insert(rows.index(label), reply)  # A correct reply must not rescue the exchange.
     fault, batch = {6: (5, 0), 9: (5, 1), 10: (2, 1), 18: (5, 8),
-                    20: (5, 10), 26: (2, 10), 27: (1, 1)}.get(case, (None, -1))
+                    20: (5, 11), 26: (2, 11), 27: (1, 1)}.get(case, (None, -1))
     if case >= 28 and kind == 0:
         fault, batch = 5, 1 + index
     wire = FaultWire(rows, batch, fault, pending)
@@ -439,9 +442,10 @@ def pairing(n=-1, *, case=-1):
     assert len(opening) <= 75 and TOKEN not in opening and b"HV_ARMDISK" not in opening
     assert delay.call_args_list.count(call(5)) == 1
     assert delay.call_args_list.count(call(0.090)) == len(opening) + 1
-    assert len(wire.typed) == 11 and sent.splitlines()[-11:] == wire.typed
+    assert len(wire.typed) == 12 and sent.splitlines()[-12:] == wire.typed
     assert b"t.ICANON|t.ECHO" in wire.typed[0] and b"stty -echo -echonl" in wire.typed[-1]
     assert all(s in sent for s in (reader.DISCOVER, reader.DISKS, reader.DRIVERS, reader.NO_WRITES))
+    assert reader.PREFLIGHT in wire.typed[-2] and reader.setup.OWNER in wire.typed[-2]
     assert b"sudo " not in sent and sent.splitlines().count(PASS) == 1
     subprocess.run(["bash", "-n"], input=sent, timeout=5, check=True)
 
@@ -516,8 +520,10 @@ def attachment(scenario):
             pairing(scenario)
         elif scenario < 22:
             order(scenario - 16 + 64)
-        else:
+        elif scenario < 40:
             return discovery(scenario - 22)
+        else:
+            pairing(scenario)
     except ValueError:
         return 0
     return 1
