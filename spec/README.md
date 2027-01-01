@@ -161,6 +161,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Hyper-V app recovery](live-hyperv-app.blastospec) | Recover the package state on Core | Consent, checkpoint, package persistence and rollback |
 | [Hyper-V app host](build-hyperv-app.blastospec) | Check the second DVD and both clean guests | Explicit selection, matching images and ordered replies |
 | [Windows reservation identity](windows-reserved-identity.blastospec) | Match the detached copy before and after a read | GPT and NTFS records, CPU confirmation and reservation boundaries |
+| [Owner check on the quiet terminal](live-hyperv-owner-call.blastospec) | Repeat the same installed-system check with one short line | Ordered replies, stale setup and Bash execution |
 | [Owner stop labels](live-hyperv-owner-stop.blastospec) | Report the first failed system reply without logging console data | Both layouts, stream faults, conflicting replies and prompts |
 | [Owner checks after attachment](live-hyperv-owner.blastospec) | Confirm private access and persistence before the reservation read | Ordered replies, private writes, short reads and prompt boundaries |
 | [Serial checks after attachment](live-hyperv-attach-keys.blastospec) | Check public device commands before administrator access | Echo errors, stale replies, missing prompts and extra bytes |
@@ -460,6 +461,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 [os.live.hyperv-attach.v1](live-hyperv-attach.blastospec) tests the two-stage attachment in revision 3 of the reservation check. The owner boots the installed system before the host connects the test copy. Revision 2 verifies both messages and checks every public command on the second disk. Revision 3 also checks the read-only system test on both layouts. A bad echo or conflicting reply must stop the test before the private request. The examples simulate device discovery in Bash without opening devices.
 
 [os.live.hyperv-owner.v1](live-hyperv-owner.blastospec) exercises the private checks before the scanner transfer. The [fixture](../tests/hyperv_owner_fixture.py) simulates each layout, including the access request and state check. Result 1 requires the complete exchange. Result 0 stops the test before any scanner transfer.
+
+[os.live.hyperv-owner-call.v1](live-hyperv-owner-call.blastospec) revision 1 covers the [command after attachment](../docs/VM-TRIALS.md#read-windows-reservations-in-installed-core). The [fixture](../tests/hyperv_owner_call_fixture.py) uses a simulated serial stream and a local Bash counter. The result is 0 for a stop, 1 for a completed exchange and 2 for two confirmed counter runs. Neither exercise qualifies a real host.
 
 [os.live.hyperv-owner-stop.v1](live-hyperv-owner-stop.blastospec) measures the last allowed [diagnostic](../docs/VM-TRIALS.md) from that fixture. A complete exchange returns 0. Failed system replies must stop before any access request. Codes 1 through 10 identify `owner-failure`, `owner-abort`, `owner-link`, `owner-shell`, `owner-more`, `owner-challenge`, `owner-early`, `owner-output`, `owner-clock` and `owner-ending`, in that order. These are simulated checks only.
 
