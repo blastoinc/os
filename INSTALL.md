@@ -432,7 +432,20 @@ The [test guest](tests/virtual_wifi.py) starts offline. NetworkManager runs the 
 
 On each connection the test reads the lease options from NetworkManager and the active address from Linux. It requires the correct server, a 600-second offer and a finite lifetime for `192.0.2.2/30`. It checks for a different or missing access point, unexpected addresses and default routes. After each disconnect, the station must lose the address. The guest removes the temporary rule and both connection profiles and unloads the simulated radios.
 
-A clean run exercises two connections before recovery and two after it. This measures simulated DHCP and reconnect behavior. It does not wait for expiration or test a physical radio, firmware, DNS or internet access. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
+A clean run exercises two connections before recovery and two after it. This measures simulated DHCP and reconnect behavior. It does not wait for expiration or test a physical radio, firmware, DNS or internet access.
+
+### Check WPA3 Personal on the simulated radios
+
+Run this check on two fresh Desktop guests. Keep the corresponding Core images in the same build directory for recovery.
+
+```sh
+python3 tests/install-vm.py amd64 --profile desktop --network-test wifi-sae --recover
+python3 tests/install-vm.py arm64 --profile desktop --network-test wifi-sae --recover
+```
+
+Each guest runs without a host network adapter. NetworkManager creates a temporary access point and a station using SAE, the authentication method for WPA3 Personal. Both require protected management frames and explicitly select CCMP for pairwise and group traffic. The [test](tests/virtual_wifi.py) checks that the access point advertises SAE and CCMP without a WPA or PSK fallback. It reads the active connection from `wpa_cli` to verify the access point address and name, negotiated ciphers and mandatory frame protection. The guest keeps the passphrase and status details private.
+
+The station must obtain and release a DHCP lease twice before recovery and twice after it. The [WPA2 test](#check-dhcp-on-the-simulated-radios) remains available separately. A pass measures the Debian software on simulated radios. Physical adapter, firmware, roaming and internet tests remain separate. The `blasto-hw` report remains a read-only inventory. It never starts a wireless connection.
 
 ### Run the internet test on GitHub
 

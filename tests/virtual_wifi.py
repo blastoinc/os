@@ -106,13 +106,42 @@ def cycle_power(names):
     print("BLASTO_WIFI_ENABLED", flush=True)
 
 
-def verify_peer(active, ssid, address, props):
+def security_options(sae):
+    if sae:
+        # NetworkManager assigns 3 to its "required" PMF setting.
+        # Restrict the pairwise list too. The AP derives its group cipher from it.
+        return ("wifi-sec.key-mgmt", "sae", "wifi-sec.pmf", "3",
+                "wifi-sec.pairwise", "ccmp", "wifi-sec.group", "ccmp")
+    return ("wifi-sec.key-mgmt", "wpa-psk")
+
+
+def verify_sae(status, ssid, address):
+    # wpa_cli status describes the actual association. Require the AP to
+    # mandate protected management frames. Do not print the status or profile.
+    expected = {"key_mgmt": "SAE", "pmf": "2", "wpa_state": "COMPLETED", "ssid": ssid,
+                "mgmt_group_cipher": "BIP", "bssid": address.lower(),
+                "pairwise_cipher": "CCMP", "group_cipher": "CCMP"}
+    observed = {}
+    for line in status.splitlines():
+        key, separator, value = line.partition("=")
+        if key in expected:
+            require(separator and key not in observed, "Ambiguous Wi-Fi status")
+            observed[key] = value.lower() if key == "bssid" else value
+    require(observed == expected, "Expected WPA3 Personal with required management frame protection")
+
+
+def verify_peer(active, ssid, address, props, *, sae=False):
     require(active and re.fullmatch(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}", address) and
             props.get("HwAddress", "").upper() == address.upper() and
             bytes(props.get("Ssid", [])).decode("ascii", "replace") == ssid and props.get("Mode") == 2,
             "The active access point must be the other test radio")
-    # NetworkManager's RSN flags for pairwise CCMP and key management with PSK.
-    require(props.get("RsnFlags", 0) & 0x108 == 0x108, "Missing WPA2 test capabilities")
+    # NetworkManager uses 0x400 for SAE, 0x100 for PSK and 0x088 for pairwise and group CCMP.
+    flags = props.get("RsnFlags", 0)
+    if sae:
+        require(flags == 0x488 and props.get("WpaFlags") == 0,
+                "Expected only SAE with CCMP and no WPA fallback")
+    else:
+        require(flags & 0x108 == 0x108, "Missing WPA2 test capabilities")
 
 
 def wireless_properties(station, *, lease=False):
@@ -275,7 +304,8 @@ def check_disconnected(station):
     raise RuntimeError("Disconnect did not remove the simulated lease address")
 
 
-def exercise(dynamic=False):
+def exercise(dynamic=False, *, sae=False):
+    require(not sae or dynamic, "The WPA3 trial requires DHCP")
     check_guest(command("id", "-un"), command("systemd-detect-virt", "--vm"),
                 command("findmnt", "-nro", "FSTYPE,FSROOT", "-M", "/"),
                 command("lsblk", "-dno", "SERIAL", "/dev/vda"), {p.name for p in NET.iterdir()},
@@ -304,7 +334,7 @@ def exercise(dynamic=False):
     for dev, mode, suffix in ((ap, "ap", "1"), (station, "infrastructure", "2")):
         manage("add", "save", "no", "type", "wifi", "ifname", dev, "con-name", ssid + suffix, "ssid", ssid,
                "autoconnect", "no", "wifi.mode", mode, "wifi.band", "bg", "wifi.channel", "1",
-               "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.proto", "rsn", "wifi-sec.psk", key,
+               *security_options(sae), "wifi-sec.proto", "rsn", "wifi-sec.psk", key,
                *address_options(dynamic, suffix),
                "ipv4.never-default", "yes", "ipv6.method", "disabled")
     manage("up", "id", ssid + "1")
@@ -313,7 +343,13 @@ def exercise(dynamic=False):
         for marker in ("CONNECTED", "RECONNECTED"):
             manage("up", "id", ssid + "2")
             active = command("nmcli", "-g", "GENERAL.STATE", "device", "show", station).startswith("100 ")
-            verify_peer(active, ssid, (NET / ap / "address").read_text().strip(), wireless_properties(station))
+            address = (NET / ap / "address").read_text().strip()
+            verify_peer(active, ssid, address, wireless_properties(station), sae=sae)
+            if sae:
+                switches(names)
+                status = command("sudo", "-n", "/usr/sbin/wpa_cli", "-i", station, "status")
+                verify_sae(status, ssid, address)
+                print("BLASTO_WIFI_SAE", flush=True)
             require(not command("ip", "-4", "route", "show", "default") and
                     not command("ip", "-6", "route", "show", "default"), "Unexpected default route")
             if dynamic:
@@ -335,5 +371,5 @@ def exercise(dynamic=False):
 
 
 if __name__ == "__main__":
-    require(sys.argv[1:] in ([], ["--lease"]), "Unexpected test option")
-    exercise(dynamic=bool(sys.argv[1:]))
+    require(sys.argv[1:] in ([], ["--lease"], ["--sae"]), "Unexpected test option")
+    exercise(dynamic=bool(sys.argv[1:]), sae=sys.argv[1:] == ["--sae"])

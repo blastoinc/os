@@ -35,6 +35,7 @@ import online_upgrade_fixture
 import tool_upgrade_fixture
 import virtual_wifi_fixture
 import wifi_lease_fixture
+import wifi_sae_fixture
 import arm_host
 import arm_host_fixture
 import arm_dispatch_fixture
@@ -518,6 +519,9 @@ RUNNERS = {
     "native-arm": ("os.build.native-arm.v1", {
         "scenario": span("native-arm-case", 58),
     }, span("native-arm-result", 1), lambda run, v: run("native-arm", v["scenario"])),
+    "wifi-sae": ("os.vm.wifi-sae.v1", {
+        "scenario": span("wifi-sae-case", 47),
+    }, span("wifi-sae-result", 1), lambda run, v: run("wifi-sae", v["scenario"])),
     "wifi-lease": ("os.vm.wifi-lease.v1", {
         "scenario": span("wifi-lease-case", 61),
     }, span("wifi-lease-result", 1), lambda run, v: run("wifi-lease", v["scenario"])),
@@ -1282,6 +1286,8 @@ def measure(path, target, *, launches=None):
             return arm_dispatch_fixture.measure_hosts(*args)
         if tool == "native-arm":
             return arm_host_fixture.measure(*args, target)
+        if tool == "wifi-sae":
+            return wifi_sae_fixture.measure(*args)
         if tool == "wifi-lease":
             return wifi_lease_fixture.measure(*args)
         if tool == "virtual-wifi":
