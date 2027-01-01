@@ -8,6 +8,7 @@ import subprocess
 import installer_fixture
 import installed_metrics_fixture
 import host_samples_fixture
+import paired_starts_fixture
 import qemu_samples_fixture
 import reduced_memory_fixture
 import core_pressure_fixture
@@ -1068,6 +1069,9 @@ RUNNERS = {
     "resources-workload": ("os.resources.workload.v1", {
         "scenario": span("workload-case", 46),
     }, span("workload-result", 7), lambda run, v: run("workload", v["scenario"])),
+    "resources-paired-starts": ("os.resources.paired-starts.v1", {
+        "scenario": span("paired-start-case", 47),
+    }, span("paired-start-report", 1), lambda run, v: run("paired-starts", v["scenario"])),
     "resources-host-samples": ("os.resources.host-samples.v1", {
         "scenario": span("host-sample-case", 63),
     }, span("host-sample-result", 2), lambda run, v: run("host-samples", v["scenario"])),
@@ -1210,6 +1214,8 @@ def measure(path, target, *, launches=None):
             return reduced_memory_fixture.exercise(target, *args)
         if tool == "qemu-samples":
             return qemu_samples_fixture.measure(target, run, *args)
+        if tool == "paired-starts":
+            return paired_starts_fixture.measure(target, run, *args)
         if tool == "host-samples":
             return host_samples_fixture.measure(target, run, *args)
         if tool == "installed-metrics":

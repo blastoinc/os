@@ -695,6 +695,20 @@ python3 tests/host_samples.py arm64 desktop blasto --host parallels \
 
 The JSON includes all readings, medians, minima and maxima. For Blasto it also rechecks each memory and disk decision using the local native budget tool. Keep individual misses. Confirm that all five starts used the same hardware, edition and configuration. Numbers and labels alone cannot establish that. Share the measurements and relevant configuration after review. Keep raw records, device identifiers and login information private.
 
+#### Compare ten starts on one machine
+
+Use [the paired report](tests/compare_starts.py) on the trusted Linux build host when you have both five-start series for one CPU and edition. Use the same physical test machine or the same VM product and configuration. Keep power settings, display, networking and timing method consistent. Record kernel and package differences separately.
+
+Put the ten short reports in a new private folder. Use the names `blasto-1.txt` through `blasto-5.txt` and `debian-1.txt` through `debian-5.txt`. For each system supply the five measured times in boot order. These times are examples. Choose the label that systemd reported on both systems.
+
+```sh
+python3 -B tests/compare_starts.py amd64 core readings --host none \
+    --blasto 21.15 22.17 21.26 21.06 21.82 \
+    --debian 22.03 23.08 21.72 20.46 21.15
+```
+
+The Markdown table shows all ten readings and subtracts the Debian median from the Blasto median for each metric. A negative memory difference means Blasto used less memory. CPU differences use percentage points. The Blasto target count includes only starts that met both limits. Check the reported RAM totals and the machine configuration before comparing results. The label `none` means systemd detected no VM. The report cannot verify the machine or establish physical support.
+
 #### Compare the Desktop package lists
 
 Before timing the Debian guest, record its package-list digest and installed package sizes. Run the first command unchanged to match the [input hashes](evidence/input-digests.csv). It includes every entry returned by dpkg. The second command keeps only installed packages. Keep its output off the measured filesystems.
