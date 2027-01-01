@@ -324,6 +324,28 @@ python3 tests/early_scsi.py arm64
 
 Direct kernel loading isolates Linux driver support. Guest firmware must also recognize a controller to start from it. Check the [firmware and storage results](RESULTS.md#guest-storage-controllers) separately. Keep using the standard optical setup for VM trials. Passing this test grants no additional installer write permissions.
 
+### Check a USB Attached SCSI drive after kernel loading
+
+Build the standard Core ISO and keep its checksum beside it. Run as an ordinary user. The [UAS test](tests/usb_uas.py) extracts the kernel and initramfs from that image. It passes the matching volume ID to Linux and exposes just the original read-only ISO through QEMU's xHCI controller and USB Attached SCSI adapter.
+
+```sh
+python3 tests/usb_uas.py amd64
+python3 tests/usb_uas.py arm64
+```
+
+The test checks the non-root live console, the overlay, the read-only ISO mount, the driver path and link speed. It checks the QEMU block counters before requesting shutdown and verifies the ISO digest again after each run.
+
+The [0.6.6-1 Core builds](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160) started twice per architecture. All four guests reported `xhci_hcd` and `uas` at 5,000 Mb/s. At the last sample QEMU recorded reads and zero writes or discards.
+
+| CPU | First run (s) | Second run (s) | First read (bytes) | Second read (bytes) |
+| --- | ---: | ---: | ---: | ---: |
+| amd64 | 112.6 | 115.9 | 60229632 | 59979776 |
+| arm64 | 134.5 | 145.0 | 56291328 | 56967168 |
+
+The times include guest checks and poweroff. Both read-only loop devices remained busy during shutdown in all four runs. Four comparison runs with ordinary USB mass storage produced the same warning. The guests powered off in each case.
+
+Direct kernel loading bypasses firmware. In [separate firmware trials](BUILD.md#try-a-downstream-usb-port), UEFI could not read this emulated UAS drive. Keep using the ordinary virtual optical drive for installation. No physical controller or external drive was tested.
+
 ### Check firmware and installed disks
 
 On a Linux build host, install `gdisk` for `sgdisk` alongside the [ISO build tools](BUILD.md#host-prerequisites). Build the matching Core ISO first and keep its verified GRUB package in the cache. For Desktop, build the matching Desktop ISO too. Leave each `.iso.sha256` file alongside its ISO. Run the firmware check once per CPU. For each installation exercise, use a fresh output directory as above.

@@ -75,6 +75,7 @@ import container_fixture
 import docker_recovery_fixture
 import controller_fixture
 import early_scsi_fixture
+import usb_uas_fixture
 import vm_power_fixture
 import desktop_session_fixture
 import ethernet_fixture
@@ -636,6 +637,9 @@ RUNNERS = {
     "vm-ethernet": ("os.vm.ethernet.v1", {
         "scenario": span("ethernet-case", 20),
     }, span("ethernet-check", 2), lambda run, v: run("ethernet", v["scenario"])),
+    "live-usb-uas": ("os.live.usb-uas.v1", {
+        "scenario": span("usb-uas-case", 61),
+    }, span("usb-uas-result", 1), lambda run, v: run("usb-uas", v["scenario"])),
     "live-scsi": ("os.live.scsi.v1", {
         "scenario": span("early-scsi-case", 45),
     }, span("early-scsi-result", 1), lambda run, v: run("early-scsi", v["scenario"])),
@@ -1257,6 +1261,8 @@ def measure(path, target, *, launches=None):
             return ethernet_fixture.measure(target, *args)
         if tool == "docker-recovery":
             return docker_recovery_fixture.measure(target, *args)
+        if tool == "usb-uas":
+            return usb_uas_fixture.measure(target, *args)
         if tool == "early-scsi":
             return early_scsi_fixture.measure(target, *args)
         if tool == "controllers":
