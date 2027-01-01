@@ -426,6 +426,20 @@ Each package selection includes **all** inventoried versions of that source name
 
 Collection checks the length and SHA-256 of every object, writes the exact selected records in `source-files.tsv` and saves a sorted `SHA256SUMS` with relative archive paths. Only a complete checked tree appears at the requested location. Use a new destination for each collection. A failed download may leave verified cache objects that the next attempt rechecks. The output and cache share files through hard links. Keep them read-only and make an independent verified copy for retention. Run `--verify` offline against the original inputs and flags to check the entire file set, including both manifests. The standalone checksum command checks only the listed files.
 
+### Compare source descriptions
+
+Add `--check-descriptions` to either archive command. For example, to check the eight-package archive again without a download, run the following command in the same shell.
+
+```bash
+scripts/source-archive "${common[@]}" "${packages[@]}" --verify --check-descriptions "${inputs[@]}"
+```
+
+The command first checks every selected file against the authenticated Debian indexes. It then compares each `.dsc` with its own set of index records. The source name, full version including any epoch, component names, lengths and SHA-256 values must agree. The legacy `Files` list must name the same components with the same lengths. The tool reads paths from the verified index. It never opens a path supplied by a description. Two revisions can share an upstream tarball.
+
+This additional check covers Debian source formats 1.0, 3.0 (native) and 3.0 (quilt), with a 16 MiB limit per description. During collection, a disagreement stops the new archive from appearing. Cached objects can remain available for another run. During verification, the existing archive stays in place. Stop and check the matching signed index and source version before trying again.
+
+The signed Debian indexes authenticate the description bytes. This check does not verify individual developer signatures, certify build reproducibility or grant redistribution rights.
+
 ### Local Debian archive checks
 
 On December 25, 2026 UTC, all three local sets passed online collection, offline verification from the signed indexes and a separate checksum pass. Rebuilding the eight-package set entirely from cache also produced an identical directory.

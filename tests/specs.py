@@ -98,6 +98,7 @@ import uefi_rebuild_fixture
 import installer_files_fixture
 import dual_installer_fixture
 import source_review_fixture
+import source_description_fixture
 import source_archive_fixture
 import guest_sources_fixture
 import cli_inventory_fixture
@@ -1007,6 +1008,9 @@ RUNNERS = {
     "release-guest-sources": ("os.release.guest-sources.v1", {
         "scenario": span("guest-source-case", 53),
     }, span("guest-source-result", 2), lambda run, v: run("guest-sources", v["scenario"])),
+    "release-source-description": ("os.release.source-description.v1", {
+        "scenario": span("source-description-case", 63),
+    }, span("source-description-result", 1), lambda run, v: run("source-description", v["scenario"])),
     "release-source-archive": ("os.release.source-archive.v1", {
         "scenario": span("source-archive-case", 35),
     }, span("source-archive-files", 5), lambda run, v: run("source-archive", v["scenario"])),
@@ -1505,6 +1509,8 @@ def measure(path, target, *, launches=None):
             return cli_inventory_fixture.measure(target, *args)
         if tool == "guest-sources":
             return guest_sources_fixture.measure(target, *args)
+        if tool == "source-description":
+            return source_description_fixture.measure(target, *args)
         if tool == "source-archive":
             return source_archive_fixture.measure(target, *args)
         if tool == "version-review":
