@@ -103,6 +103,22 @@ The [device checks](https://github.com/blastoinc/os/actions/runs/52297395222) at
 
 **The retry stopped before the first of seven accelerated starts.** These results cover the machines allocated to these jobs. To complete the Core trial, use a native ARM64 Linux host with KVM access for [two live boots](VM-HOST.md#verify-a-native-kvm-boot) and [five installation and recovery stages](VM-HOST.md#install-and-recover-core-with-kvm). QEMU must report KVM present and enabled on every start. Check the restored home file, temporary disk and unchanged ISO before recording a pass.
 
+#### ARM64 device checks on January 1
+
+On January 1, 2027 UTC, the [device-only workflow](https://github.com/blastoinc/os/actions/runs/53100074438) repeated the December 28 check at [`e0eacdf`](https://github.com/blastoinc/os/commit/e0eacdf3354360e888a6a6ac6fab8f43c5153398). Each job ran `python3 -IS tests/live_kvm.py --hosted arm64 preflight` on a GitHub-hosted Linux runner. All three reported `aarch64` and stopped because `/dev/kvm` was absent.
+
+| Runner and job log | Linux kernel | Accelerated boots |
+| --- | --- | ---: |
+| [`ubuntu-22.04-arm`](https://github.com/blastoinc/os/actions/runs/53100074438/job/164430879897) | `6.8.0-1077-azure` | 0 |
+| [`ubuntu-24.04-arm`](https://github.com/blastoinc/os/actions/runs/53100074438/job/164430879639) | `7.0.0-1020-azure` | 0 |
+| [`ubuntu-26.04-arm`](https://github.com/blastoinc/os/actions/runs/53100074438/job/164430879846) | `7.0.0-1024-azure` | 0 |
+
+A [separate ARM64 job](https://github.com/blastoinc/os/actions/runs/53100977724/job/164438404519) matched the reference compiler output and ran 1,172 BlastoSpec examples directly on ARM64. All 35 operations across 23 programs passed, including 35 app selection cases and 38 stack action cases.
+
+The same job provisioned a fresh ARM64 Core image and checked offline startup. QEMU with software emulation (TCG) booted the live ISO twice. The boots took 158.9 and 158.0 seconds on that runner. Both file checks matched SHA-256 `ade7a51f4af7762b85c4ca028c542acb2d9dca245c1ad30f0ad938fa1be3062d`. This verifies Core startup under emulation. Native KVM acceleration remains unverified.
+
+The device results apply only to the allocated hosts. The [native Core trial](VM-HOST.md#record-a-native-arm64-core-trial) still requires an ARM64 machine that exposes KVM for two live starts and five installation and recovery stages. The [nested results under emulation](#arm64-core-recovery-under-software-emulation) are separate.
+
 #### Installing Core and restoring a checkpoint with KVM
 
 On December 26, 2026 UTC, an [amd64 Linux runner](https://github.com/blastoinc/os/actions/runs/51934614475/job/160571228599) built Core from [0b89ada](https://github.com/blastoinc/os/commit/0b89ada125878e322f3f3685561e73fb649323df). The two live starts under software emulation took 40.2 and 42.7 seconds. With KVM, each live start took 9.8 seconds. The [installation and restore test](VM-HOST.md#install-and-recover-core-with-kvm) used the same ISO, a local owner, a temporary 4 GiB QCOW2 disk, UEFI, two virtual CPUs and 2,560 MiB of RAM. The guest had no network adapter. QEMU reported active KVM on both accelerated live starts and on all five stages below.
@@ -1173,6 +1189,23 @@ On December 25, 2026 UTC, the [EFI recovery exercise](RECOVERY.md#repair-a-missi
 These runs used unsigned development media and the current generated kernel menu. They cover a missing file in an intact directory on a healthy filesystem. They do not address file corruption, damaged FAT, Secure Boot or a physical firmware failure.
 
 ## Optional products
+
+### Product pages and signed GitHub downloads
+
+On January 1, 2027 UTC, we checked [`e0eacdf`](https://github.com/blastoinc/os/commit/e0eacdf3354360e888a6a6ac6fab8f43c5153398) after [the product links changed](https://github.com/blastoinc/os/pull/290). The [setup screen](tests/installer-ui.py) passed all 32 subsets of the five desktop clients on each of four virtual displays, at both standard and large text sizes. That gives 256 selection checks on the amd64 build host. The displays were 640 × 448, 800 × 568, 814 × 648 and 1280 × 800. With a signed test catalog for each CPU, all 32 choices including Core passed and all 32 requests without Core were refused. A user can still skip products and install the base OS offline.
+
+The build host fetched the [six public destinations](APPS.md#optional-blasto-products) without following redirects. Vibe, Bots, Pulse, Node and Core returned HTTP 200 with the intended product in the page title. The home page returned HTTP 200 and had one `command-center` anchor. These checks leave the installed Firefox address, reboot and rollback to the [VM trials](PLAN.md#before-item-1--optional-product-setup).
+
+**Two signed Node packages passed on the build host.** The [release checker](APPS.md#verify-a-published-debian-package) used a separately obtained [public certificate](https://blasto.dev/blasto-release-key.asc) with file SHA-256 `ef58504b3a527fec2fa33319d2707207308b9b23ac3d3614a3e9133163a17f8f`. It verified each signed checksum list, both listed file digests, the package signature and the Debian package identity, version and CPU. The same lists failed with an unrelated test certificate. Neither list contained an ARM64 Debian package.
+
+| GitHub release | CPU | Bytes | Debian package SHA-256 |
+| --- | --- | ---: | --- |
+| [Node 1.0.0](https://github.com/blastoinc/node-desktop/releases/tag/v1.0.0) | amd64 | 118,377,000 | `72ed964ab4a093d1b6021428052e8d25aa435b9763f3ba8949c2e3ffa5cbab64` |
+| [Node 1.0.3](https://github.com/blastoinc/node-desktop/releases/tag/v1.0.3) | amd64 | 118,500,400 | `b8ee993a10005d36dd423650b5fce61d2e56f8b8b94c99be476bafde87e0fc85` |
+
+We inspected the archives without installing or running them. The [Stack Installer](https://github.com/blastoinc/stack-installer/releases), [Vibe](https://github.com/blastoinc/vibe-desktop/releases), [Bots](https://github.com/blastoinc/bots-desktop/releases), [Pulse](https://github.com/blastoinc/pulse-desktop/releases) and [Command Center](https://github.com/blastoinc/command-center-desktop/releases) repositories returned empty public release lists. The [Stack Installer source](https://github.com/blastoinc/stack-installer/blob/b7f93605cf247a833280ed78978584ec92fafc57/src/cli/index.js#L339-L343) supports checking for a saved result. Live setup still needs authorized packages on each CPU, separate service consent and a successful Core installation before the selected clients download.
+
+The December tests below record earlier builds. Their trial links predate the current product pages.
 
 ### On-demand setup and separate consent
 
