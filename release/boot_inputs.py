@@ -64,11 +64,15 @@ def package_files(stream, kernel, files):
 
 
 @contextmanager
-def verified_archive(binaries, cache, identity):
+def verified_archive(binaries, cache, identity, *, independent=False):
     require(identity in binaries.entries, "Missing boot package record")
     cpu, pkg, pin = binaries.entries[identity]
     indexed, sha, size = binaries.archives[pkg.name, pkg.version, pkg.arch]
-    require(pkg == indexed and cpu == pkg.arch == identity[0].split("-")[1] and pkg.name == identity[2] and
+    # Only the architecture-independent lsinitramfs script uses an all package.
+    if independent:
+        require(identity[1:] == ("disk", "initramfs-tools-core"), "Unexpected independent package")
+    require(pkg == indexed and cpu == identity[0].split("-")[1] and pkg.name == identity[2] and
+            pkg.arch == ("all" if independent else cpu) and
             (pin == sha or (not pin and identity[1] == "disk")) and
             review.SHA.fullmatch(sha) and 0 < int(size) <= 256 * MIB, "Unexpected boot package record")
     with tempfile.TemporaryDirectory() as tmp:

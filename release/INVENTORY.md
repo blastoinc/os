@@ -241,6 +241,32 @@ Read `license-references.tsv` alongside `common-licenses.tsv`. Each row gives an
 
 The [scanner](license_references.py) looks for the ASCII word `common-licenses` anywhere, ignoring case. It matches a file only for a complete, case-sensitive `/usr/share/common-licenses/` path with a simple name and recognized boundaries. It treats a single trailing period as punctuation when the full spelling is absent. It never follows a path from a notice or replaces the original text. This search can miss other references, including a word split across lines. A name match cannot establish redistribution rights. An unlisted path alone cannot establish missing terms.
 
+### Check Debian programs on the live root
+
+Use the [offline program check](installer_tools.py) after reviewing the [signed binary indexes](#check-binary-versions-against-the-same-signed-release). Keep the original installer sources and compiled `out/common-app-{amd64,arm64}` files for the previews you check. Keep the package cache from the [notice comparison](#compare-package-notices-with-debian-archives). For each standard installer, supply its inventory, ISO and an independently verified SHA-256. Run as an ordinary build user with room for a copy of the ISO and its unpacked root.
+
+```sh
+python3 -I release/installer_tools.py out/inventory-core-amd64 \
+  --indexes out/release-check/indexes --cache out/deb-cache \
+  --iso out/blasto-core-amd64.iso "$CORE_AMD64_ISO_SHA256" \
+  --output out/installer-tools-core-amd64
+```
+
+The check verifies the Debian indexes again, compares the live package database with the inventory and inspects 30 files in 18 packages. These include the Btrfs, partitioning, mount, account and boot utilities, two shells and the Python interpreter. The check compares each regular file's bytes, owner, group and mode against the authenticated archive. It also checks the three program directories. No guest programs run. A failure stops the check before it publishes a report.
+
+Keep `summary.json` with the ISO checksums. It includes each image, selected path, size, SHA-256, numeric mode, package, version and archive digest. The comparison excludes links, search paths, runtime libraries and files outside the fixed program list. It cannot establish which command ran during setup, cover every installed file or grant redistribution rights. Check the [Blasto installer](#compare-the-staged-installer) separately.
+
+#### Selected Debian programs in 0.6.6-1
+
+Each of the [four private ISO builds](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160) matched the 30 selected files. On each CPU the selected bytes also agreed between Core and Desktop.
+
+| Guest CPU | Core bytes | Desktop bytes |
+| --- | ---: | ---: |
+| amd64 | 14,521,423 | 14,521,423 |
+| arm64 | 15,433,863 | 15,433,863 |
+
+The comparison used 35 distinct Debian archives across the two CPUs. One script package served both. Each run refused a separate cache copy with the final byte of the Btrfs package changed. A separate test refused a wrong ISO digest. None of those refusals produced a report.
+
 ### Check the live kernel and early drivers
 
 Run [the boot file check](../scripts/boot-inputs) after [comparing package notices](#compare-package-notices-with-debian-archives). The default mode checks standard [Core and Desktop media](../DOWNLOADS.md). Use [the dedicated mode](#check-dedicated-dual-boot-media) for Windows kits. Supply the original inventories, the matching checkout and its compiled owner tools in `out/`. Keep the builder's ISO hashes separate. Use the same Bash `common` array, signed indexes and offline package cache as above. Leave room in `TMPDIR` for a copy of the largest ISO and its expanded filesystem.
