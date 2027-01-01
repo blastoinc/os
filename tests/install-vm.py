@@ -29,7 +29,7 @@ import common_guest
 import desktop_frame
 import desktop_poweroff
 import desktop_restore
-import trial_browser
+import link_browser
 import storage
 import docker_recovery
 import reduced_memory
@@ -331,10 +331,9 @@ def product_checks(arch, apps, link=None):
         if present:
             command.append(f'dpkg-query -W {name}-desktop | grep -qw 1')
     if apps and not link:
-        for name, path in (("vibe", "trial/?plan=vibe"), ("bots", "trial/?plan=bots"), ("command-center", "#command-center"),
-                           ("trial", "trial/")):
+        for name, path in (("bots", "bots/"), ("command-center", "#command-center")):
             command.append(f'grep -Fq "https://blasto.dev/{path}" {directory}blasto-{name}-setup.desktop')
-    count = 1 if link else 4 if apps else 0
+    count = 1 if link else 2 if apps else 0
     command.append(f'test "$(find {directory} -name \'blasto-*-setup.desktop\' 2>/dev/null | wc -l)" = {count}')
     return (" && ".join(command) + " && ").encode()
 
@@ -368,7 +367,7 @@ def desktop_login(console, execute, password, failure, capture, link, common_pha
     if common_phase:
         common_guest.welcome(console, common_phase, failure)
     if link:
-        trial_browser.check(console, link, failure, execute)
+        link_browser.check(console, link, failure, execute)
     desktop_frame.capture(execute, capture)
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
@@ -650,10 +649,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
             elif phase == "install":
                 options = b""
                 if link:
-                    options = trial_browser.selection(link, profile=profile, fresh=fresh, gui=gui,
+                    options = link_browser.selection(link, profile=profile, fresh=fresh, gui=gui,
                                                       apps=apps, network=network)
                 elif apps:
-                    options = b" --app-and-trial-link vibe --link bots --link command-center --trial"
+                    options = b" --app vibe --link bots --link command-center"
                     if arch == "arm64":
                         options += b" --app pulse"
                 if engine:
@@ -846,8 +845,8 @@ def main():
                         help="Select htop on Core or Calculator on Desktop, verify a checkpoint and restore")
     parser.add_argument("--test-debian-upgrade", action="store_true",
                         help="Install iotop-c, upgrade from backports and restore the pre-upgrade Core snapshot")
-    parser.add_argument("--test-trial-link", choices=trial_browser.PLANS,
-                        help="Check a signup shortcut in Firefox after offline installation and rollback")
+    parser.add_argument("--test-product-link", choices=link_browser.PAGES,
+                        help="Check a product page shortcut in Firefox after offline installation and rollback")
     parser.add_argument("--test-product", action="append", default=[],
                         help="Retired private media test. Use --fixture-apps for the isolated download path.")
     parser.add_argument("--test-first-use", action="store_true",
@@ -878,14 +877,14 @@ def main():
             parser.error("Run the offline USB test separately from product downloads.")
         if args.fixture_outage and args.install_docker:
             parser.error("Test fallback with the base OS only.")
-        if args.profile != "desktop" or args.test_trial_link or args.boot_only or args.network_test != "offline":
+        if args.profile != "desktop" or args.test_product_link or args.boot_only or args.network_test != "offline":
             parser.error("Use an isolated product fixture on a fresh Desktop target.")
         args.owner = args.recover = True
     if args.test_product:
         parser.error("Private package media are retired. Use --fixture-apps. Never automate service consent.")
-    if args.test_trial_link:
+    if args.test_product_link:
         try:
-            trial_browser.selection(args.test_trial_link, profile=args.profile, fresh=not args.boot_only,
+            link_browser.selection(args.test_product_link, profile=args.profile, fresh=not args.boot_only,
                                     gui=args.gui, apps=args.fixture_apps, network=args.network_test)
         except ValueError as error:
             parser.error(str(error))
@@ -900,12 +899,12 @@ def main():
     if args.encrypt_home:
         try:
             encrypted_home.validate(not args.boot_only, transaction, args.storage, args.efi_repair,
-                                    args.test_trial_link, args.network_test)
+                                    args.test_product_link, args.network_test)
         except ValueError as error:
             parser.error(str(error))
         args.owner = args.recover = True
     if args.install_docker:
-        if transaction or args.efi_repair or args.test_trial_link or args.storage:
+        if transaction or args.efi_repair or args.test_product_link or args.storage:
             parser.error("Run the Docker setup test separately from recovery drills and storage or browser checks")
         args.owner = True
     if args.usb_media or args.storage or args.desktop_recovery:
@@ -956,7 +955,7 @@ def main():
                  unlock=secrets.token_hex(16).encode() if args.encrypt_home else None,
                  docker=args.docker_recover, network=args.network_test,
                  fresh=not args.boot_only, engine=args.install_docker, controller=args.storage, efi=args.efi_repair,
-                 link=args.test_trial_link, debian_upgrade=args.test_debian_upgrade,
+                 link=args.test_product_link, debian_upgrade=args.test_debian_upgrade,
                  usb=args.usb_media, common_apps=args.test_common_apps)
     if args.fixture_apps and args.profile != "desktop":
         parser.error("The test products require Desktop")

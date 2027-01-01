@@ -85,24 +85,24 @@ blasto-install --preview
 blasto-install
 ```
 
-On Desktop, the next page offers [optional Blasto products](APPS.md). Every item starts on **Skip**. The base OS and menu links work without a product download or signup. A trial shortcut opens the service only when you choose it after login. No edition carries product installers.
+On Desktop, the next page offers [optional Blasto products](APPS.md). Every item starts on **Skip**. The base OS and menu links work without a product download or an account. A shortcut opens a product page only when you choose it after login. No edition carries product installers.
 
 **UNSIGNED DEVELOPMENT BUILD** means these optional packages have no authenticated publisher. Use only a disposable VM without personal data or real credentials. Select **Back** to skip products or check the risk acknowledgment and choose **Allow unsigned build** for [development testing](APPS.md#unsigned-development-only). The CLI requires `DEV` before the disk phrase. Press Enter to cancel.
 
 On a [build with approved downloads](APPS.md#choose-products-in-setup), choose desktop apps individually. Selecting an app requires **Blasto Core** and a password-protected local owner. Review the service list before confirming the disk. After reboot, open **Finish Blasto setup** or run `blasto-products`. Approving the full service stack is a separate choice. Press Enter at that prompt to stop. No desktop app installs until service setup succeeds.
 
-To add a Vibe signup link, Command Center information and a general trial link from the terminal, preview the choices first. Omit all options to skip.
+To add links to the Vibe and Command Center pages from the terminal, preview the choices first. Omit all options to skip.
 
 ```sh
-blasto-install --preview --link vibe --link command-center --trial
-blasto-install --link vibe --link command-center --trial
+blasto-install --preview --link vibe --link command-center
+blasto-install --link vibe --link command-center
 ```
 
 ### Optional Docker Engine
 
 ![Docker starts unchecked in the graphical installer test on developer media](evidence/amd64/optional-docker.png)
 
-On [developer media](CONTAINERS.md#choose-docker-in-setup) the first page offers **Install Docker Engine, Compose and Buildx**. Leave it unchecked to keep the system small. This choice is independent of Blasto apps, signup links and subscriptions. If you skip the Blasto apps step, the installer still reviews your Docker choice. Go back to the virtual disk page to change it.
+On [developer media](CONTAINERS.md#choose-docker-in-setup) the first page offers **Install Docker Engine, Compose and Buildx**. Leave it unchecked to keep the system small. This choice is independent of Blasto apps and product links. If you skip the Blasto apps step, the installer still reviews your Docker choice. Go back to the virtual disk page to change it.
 
 ```sh
 blasto-install --preview --docker
@@ -198,7 +198,7 @@ Allow extra space for package indexes, temporary downloads, application data and
 
 ### Downloads and recovery
 
-The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and trial links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and a temporary Btrfs subvolume for the APT cache. The checkpoint leaves out downloaded archives and indexes. An empty cache directory may remain after a restore. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg.
+The guide uses a [fixed list](src/common-app.blasto) of Debian 13 packages and their required dependencies. The catalog does not enroll you in a service or change your default browser. [Blasto products and links](APPS.md) have their own setup. Debian downloads use [signed main, updates and security indexes](installer/common.list) and a temporary Btrfs subvolume for the APT cache. The checkpoint leaves out downloaded archives and indexes. An empty cache directory may remain after a restore. APT must be able to create a verified [Btrfs checkpoint](RECOVERY.md#apt-transaction-checkpoints) before handing packages to dpkg.
 
 If a download fails, check the connection and free space, then reopen Common Apps. If installation stopped partway through, run `dpkg --audit` and check the current list before trying again. The tool only adds shortcuts after it verifies that the requested apps are installed. Existing files are preserved. Shortcuts use your configured desktop folder and can survive a system restore because home is separate. Remove any unwanted shortcut there or reinstall its app.
 
@@ -231,7 +231,7 @@ BLASTO_UI_DARK=1 BLASTO_UI_LARGE_TEXT=1 xvfb-run -a -s '-screen 0 640x448x24 -no
 python3 tests/install-vm.py arm64 --profile desktop --gui --recover
 ```
 
-The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the trial notice, account fields and confirmation. It cannot install an OS or start a trial. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. It also selects all 16 optional apps and checks that the buttons fit with a two-digit count. On narrow displays **All apps** moves to the top of the list. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
+The small display commands reserve 32 pixels for a desktop panel. The [GTK check](tests/installer-ui.py) uses a simulated disk service. It verifies the window bounds, keyboard access to all six choices, the product notice, account fields and confirmation. It cannot install an OS or a product. The [Common Apps check](tests/common-ui.py) uses a simulated package manager to exercise activity selection, keyboard navigation, individual shortcuts, cancellation and retry. It also selects all 16 optional apps and checks that the buttons fit with a two-digit count. On narrow displays **All apps** moves to the top of the list. The [GitHub workflow](.github/workflows/ci.yml) runs both on virtual displays.
 
 Repeat the VM commands with the other architecture. The installer smoke tests choose the explicit disposable account. Use a separate fresh output directory for each owner test.
 

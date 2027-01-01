@@ -9,7 +9,6 @@ import tempfile
 
 PRODUCTS = {"vibe": "Vibe", "pulse": "Pulse", "bots": "Bots", "node": "Node",
             "command-center": "Command Center", "core": "Core"}
-TRIAL_PAGES = ("vibe", "pulse", "bots")
 ARCHES = ("amd64", "arm64")
 POLICY = "/usr/lib/blasto/app-choice"
 
@@ -148,7 +147,7 @@ def stage(source, arch, keyring, dest):
 def decide(selection, profile, arch, available, policy=(POLICY,)):
     """Compute exactly what to install. No networking or service calls."""
     require(type(selection) is dict and selection.keys() <= PRODUCTS.keys() and
-            all(type(action) is str and action in ("link", "install", "install-link") for action in selection.values()),
+            all(type(action) is str and action in ("link", "install") for action in selection.values()),
             "Unknown app or action")
     chosen, links = {}, {}
     for name, action in selection.items():
@@ -156,17 +155,10 @@ def decide(selection, profile, arch, available, policy=(POLICY,)):
         cpu = package.arch if package else "absent"
         result = subprocess.check_output([*policy, name, action, profile, arch, cpu],
                                          text=True, timeout=15).strip()
-        if action in ("install", "install-link"):
-            expected = package_name(name)
-            if action == "install-link":
-                require(name in TRIAL_PAGES, f"No individual trial page for {PRODUCTS[name]}")
-                url = f"https://blasto.dev/trial/?plan={name}"
-                expected += " " + url
-            require(result == expected and package and package.arch == arch,
+        if action == "install":
+            require(result == package_name(name) and package and package.arch == arch,
                     f"No verified {PRODUCTS[name]} package for this edition and CPU")
             chosen[name] = package
-            if action == "install-link":
-                links[name] = url
         else:
             require(re.fullmatch(r"https://blasto\.dev/[a-zA-Z0-9/?=#-]+", result),
                     "An app link requires the Desktop edition")
@@ -180,14 +172,9 @@ def write_links(root, links):
         directory = root / "usr/local/share/applications"
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f"blasto-{name}-setup.desktop"
-        if name == "trial":
-            title = "Blasto trial signup"
-        else:
-            label = "trial signup" if name in TRIAL_PAGES else "information"
-            title = f"Blasto {PRODUCTS[name]} {label}"
         with path.open("x") as dest:
             dest.write("[Desktop Entry]\nType=Application\n"
-                       f"Name={title}\n"
+                       f"Name=Blasto {PRODUCTS[name]} information\n"
                        "Comment=Open blasto.dev in your browser\n"
                        f'Exec=/usr/bin/xdg-open "{url}"\n'
                        "Icon=blasto-os\nCategories=Network;\nTerminal=false\n")

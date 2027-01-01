@@ -34,7 +34,7 @@
     {"id":"apt","rule":"Forbid a second package transaction.","inputs":{"scenario":15},"expected":0},
     {"id":"repair","rule":"Keep EFI repair independent.","inputs":{"scenario":16},"expected":0},
     {"id":"restore-docker","rule":"Docker recovery has a separate checkpoint.","inputs":{"scenario":17},"expected":0},
-    {"id":"trial","rule":"Exclude browser signup from kernel testing.","inputs":{"scenario":18},"expected":0},
+    {"id":"trial","rule":"Exclude product link checks from kernel testing.","inputs":{"scenario":18},"expected":0},
     {"id":"common","rule":"Do not combine Common Apps with package changes.","inputs":{"scenario":19},"expected":0},
     {"id":"debian","rule":"Keep the connected Debian upgrade separate.","inputs":{"scenario":20},"expected":0},
     {"id":"private","rule":"Refuse product media.","inputs":{"scenario":21},"expected":0},

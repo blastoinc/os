@@ -102,7 +102,7 @@ def measure(arch, case):
             if case < 22:
                 install_usb.validate(SimpleNamespace(boot_only=case == 16, storage=None, efi_repair=case == 18,
                                      network_test="isolated" if case == 17 else "offline", fixture_apps=case == 19,
-                                     test_trial_link=None, install_docker=case == 20, apt_recover=case == 21,
+                                     test_product_link=None, install_docker=case == 20, apt_recover=case == 21,
                                      kernel_recover=False, docker_recover=False))
                 return 1
             return select(root, case)

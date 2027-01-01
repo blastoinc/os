@@ -9,7 +9,7 @@ import install_usb
 def prepare(args):
     if (args.arch not in ("amd64", "arm64") or args.profile not in ("core", "desktop") or
             args.storage not in (None, "nvme") or args.network_test != "offline" or args.boot_only or
-            args.fixture_apps or args.fixture_outage or args.test_product or args.test_trial_link or
+            args.fixture_apps or args.fixture_outage or args.test_product or args.test_product_link or
             args.test_common_apps or args.test_debian_upgrade or args.install_docker or args.encrypt_home or
             args.efi_repair or args.usb_media or args.apt_recover or args.kernel_recover or args.docker_recover or
             (args.profile == "core" and (args.gui or args.desktop_recovery))):

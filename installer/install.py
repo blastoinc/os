@@ -203,12 +203,12 @@ def preflight():
     return kernel, arch
 
 
-def install(confirmation, progress, actions, trial, account, docker=False, secure=None, *, development=False):
+def install(confirmation, progress, actions, account, docker=False, secure=None, *, development=False):
     kernel, arch = preflight()
     pair = debian_efi.prepare(arch)
     disk = detect()
     require(confirmation == disk.confirmation, "The disk selection changed.")
-    with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress,
+    with delivery.confirmed(actions, disk, arch, docker, account.mode, progress,
                             encrypted=secure is not None, development=development) as plan:
         if secure:
             require(secure.system_mib == plan.system_mib and secure.password and account.mode == "owner",

@@ -14,7 +14,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
 import product_release as release
 
 VERSION = "1.0.0"
-SITE = "https://downloads.blasto.dev/"
+SITE = "https://github.com/blastoinc/"
+ASSET = "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=a%2Bb%3D&jwt=c.d-e_f"
+# The first answer from GitHub. Anything except one redirect to the asset host must stop.
+ANSWERS = {48: "200 ", 49: "302 ", 50: "302 " + ASSET.replace("https:", "http:"),
+           51: "302 https://example.invalid/file", 52: "302 https://objects.githubusercontent.com/file",
+           53: "302 " + ASSET.replace(".com/", ".com.example.invalid/"),
+           54: "302 " + ASSET.replace("//", "//release-assets.githubusercontent.com@example.invalid/", 1),
+           55: "302 " + ASSET.replace(".com/", ".com:8443/"), 56: "302 " + ASSET + "\nhttps://example.invalid/",
+           57: "301 " + ASSET, 58: "302 " + ASSET + "a" * 4096}
 PRODUCTS = ("vibe", "core", "bots", "pulse", "command-center", "node")
 
 
@@ -106,14 +114,23 @@ def release_files(tmp, product, cpu, case, key):
 
 
 def transport(tmp, case):
-    url = SITE + "node-desktop/v1.0.0/SHA256SUMS"
+    url = SITE + "node-desktop/releases/download/v1.0.0/SHA256SUMS"
     dest = tmp / "sums"
+    calls = []
 
     def request(cmd, **options):
         assert cmd[:2] == ["/usr/bin/curl", "-q"] and "--location" not in cmd and "-L" not in cmd
-        assert cmd[cmd.index("--proto") + 1] == "=https" and cmd[cmd.index("--url") + 1] == url
-        assert cmd[cmd.index("--max-filesize") + 1] == "16"
-        assert cmd[cmd.index("--output") + 1] == str(dest)
+        assert cmd[cmd.index("--proto") + 1] == "=https" and cmd[cmd.index("--max-time") + 1] == "600"
+        address, output = cmd[cmd.index("--url") + 1], cmd[cmd.index("--output") + 1]
+        limit, report = cmd[cmd.index("--max-filesize") + 1], cmd[cmd.index("--write-out") + 1]
+        calls.append(address)
+        if len(calls) == 1:
+            assert (address, output, limit) == (url, "/dev/null", "65536")
+            assert report == "%{response_code} %{redirect_url}"
+            return subprocess.CompletedProcess(cmd, 22 if case == 59 else 0,
+                                               ANSWERS.get(case, "302 " + ASSET).encode())
+        assert calls == [url, ASSET]
+        assert (output, limit, report) == (str(dest), "16", "%{response_code}")
         if case == 41:
             raise subprocess.TimeoutExpired(cmd, 620)
         if case == 40:
@@ -124,18 +141,22 @@ def transport(tmp, case):
         return subprocess.CompletedProcess(cmd, 22 if case == 33 else 0, b"302" if case == 32 else b"200")
 
     with patch.object(subprocess, "run", request):
-        release.fetch(url, dest, 16)
+        try:
+            release.fetch(url, dest, 16)
+        finally:
+            assert len(calls) == (1 if case >= 48 else 2)
+            assert case < 48 or not dest.exists()
 
 
 def exercise(cpu, case):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        if 32 <= case <= 37 or case in (40, 41):
+        if 32 <= case <= 37 or case in (40, 41) or case >= 48:
             return transport(tmp, case)
         key = tmp / "release.pgp"
         product = PRODUCTS[case] if case < 6 else "core" if case in (24, 46) else "node"
         directory = "stack-installer" if product == "core" else product + "-desktop"
-        base = SITE + directory + "/v1.0.0/"
+        base = SITE + directory + "/releases/download/v1.0.0/"
         files = {}
         if case in (6, 39):
             files = release_files(tmp, product, cpu, case, key)

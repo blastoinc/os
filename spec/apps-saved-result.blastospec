@@ -1,14 +1,14 @@
 {
   "version": 2,
   "operation": "os.apps.saved-result.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Protect the owner from duplicate setup and require a saved installation before client downloads.",
   "inputs": {
     "scenario": {"min":0,"max":19,"unit":"saved-result-case"}
   },
   "output": {"min":0,"max":22,"unit":"services-result"},
   "examples": [
-    {"id":"browser-handoff","rule":"A zero exit after opening a signup page cannot authorize a client.","inputs":{"scenario":0},"expected":13},
+    {"id":"browser-handoff","rule":"A zero exit after opening a web page cannot authorize a client.","inputs":{"scenario":0},"expected":13},
     {"id":"core-handoff","rule":"A Core-only selection also needs a saved install result.","inputs":{"scenario":1},"expected":13},
     {"id":"legacy-receipt","rule":"Keep earlier records pending without a saved result. Never repeat services on a client retry.","inputs":{"scenario":2},"expected":14},
     {"id":"core-receipt","rule":"Recheck a Core-only record before reporting completion.","inputs":{"scenario":3},"expected":14},

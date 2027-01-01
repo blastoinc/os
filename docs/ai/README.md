@@ -2,7 +2,7 @@
 
 **Planned, waiting for the non-AI work to finish.** The [ordered checklist](../../PLAN.md#7-ordered-ai-checklist) tracks all 20 features. None is included in the OS today. The first priority is a dependable [Debian desktop and CLI](../../GOALS.md) with reliable installation, [Btrfs recovery](../../RECOVERY.md), signed updates and [tested VM downloads](../../DOWNLOADS.md). The OS must remain usable offline and without a Blasto account.
 
-Complete [optional product setup and trial signup](../../PLAN.md#before-item-1--optional-product-setup) before item 1. The installer must offer direct choices without AI. Item 16 covers later project-specific recommendations.
+Complete [optional product setup](../../PLAN.md#before-item-1--optional-product-setup) before item 1. The installer must offer direct choices without AI. Item 16 covers later project-specific recommendations.
 
 ## Required Blasto Core integration
 
@@ -19,7 +19,7 @@ For each feature, record the Core interface used and show the following in its P
 | Core denies access | Explain the refusal and stop. Do not try another route. |
 | Core is offline or unavailable | Leave the user's work intact and keep ordinary OS controls available. |
 
-These requirements govern future implementation. Choosing optional products, signing up for a trial and using the base OS remain independent of AI.
+These requirements govern future implementation. Choosing optional products and using the base OS remain independent of AI.
 
 ## A possible first experience
 
@@ -59,7 +59,7 @@ A laptop fails to connect after an update. The user opens **Blasto System Report
 
 | # | Feature | What a person could do | How to test it |
 | --- | --- | --- | --- |
-| 16 | Vibe setup | Get optional Blasto app recommendations for a project. | Explain dependencies and leave selection, installation and trial activation to the user and service. |
+| 16 | Vibe setup | Get optional Blasto app recommendations for a project. | Explain dependencies and leave selection and installation to the user. |
 | 17 | Project setup | Identify Debian dependencies from an approved project folder. | Suggest packages from a manifest without running project scripts. |
 | 18 | Docker doctor | Explain a container failure from selected logs. | Diagnose a port conflict without requesting privileged daemon access. |
 | 19 | Build comparison | Understand why a build works on x86-64 and fails on ARM64. | Identify an architecture mismatch from two build reports and cite the relevant lines. |

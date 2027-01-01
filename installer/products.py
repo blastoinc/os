@@ -11,21 +11,19 @@ from checkpoints import require
 import engine_setup
 import home_setup
 from product_feed import checked_steps
-from stack import (POLICY, PRODUCTS, TRIAL_PAGES, Package, checksum, control,
+from stack import (POLICY, PRODUCTS, Package, checksum, control,
                    decide, package_name, packages, regular, write_links)
 from target import LIVE, MIB
 
 BASE = LIVE / "base"
 LIBRARIES = {"libnotify4", "libnss3"}
 ESTIMATOR = "/usr/lib/blasto-live/installed/usr/lib/blasto/transaction"
-TRIAL = "https://blasto.dev/trial/"
 
 
 @dataclass(frozen=True)
 class Plan:
     apps: dict
     links: dict
-    trial: bool
     files: dict = field(default_factory=dict)
     steps: tuple = ()
     docker: bool = False
@@ -50,16 +48,14 @@ def catalogue(profile, arch, *, verified_download=None):
 def choices(profile, inventory):
     if profile != "desktop":
         return {}
-    return {name: {"label": label, "trial": name in TRIAL_PAGES,
+    return {name: {"label": label,
                    "version": inventory[name].version if name in inventory else None}
             for name, label in PRODUCTS.items()}
 
 
-def select(actions, trial, profile, arch, inventory, policy):
-    require(type(trial) is bool and (not trial or profile == "desktop"),
-            "The trial signup link requires Desktop.")
+def select(actions, profile, arch, inventory, policy):
     apps, links = decide(actions, profile, arch, inventory, policy)
-    return Plan(apps, links, trial)
+    return Plan(apps, links)
 
 
 def dependencies(apps, arch, base, runtime):
@@ -132,9 +128,9 @@ def batches(plan):
             yield ["--configure", *names]
 
 
-def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
+def prepare(actions, disk, arch, inventory, *, policy=(POLICY,), estimator=(ESTIMATOR,),
             docker=False, login="review", runtime=None, encrypted=False):
-    plan = select(actions, trial, disk.profile, arch, inventory, policy)
+    plan = select(actions, disk.profile, arch, inventory, policy)
     require(type(docker) is bool, "Invalid Docker choice.")
     require(type(encrypted) is bool and (not encrypted or login in ("owner", "review")),
             "Encrypted home requires a password-protected owner.")
@@ -150,7 +146,7 @@ def prepare(actions, trial, disk, arch, inventory, *, policy=(POLICY,), estimato
         system_mib = home_setup.select(disk.size, len(storage)).system_mib
         files.update(storage)
     space(disk, files, estimator, system_mib=system_mib)
-    return Plan(plan.apps, plan.links, plan.trial, files, simulate(files, arch, BASE), docker,
+    return Plan(plan.apps, plan.links, files, simulate(files, arch, BASE), docker,
                 system_mib=system_mib)
 
 
@@ -208,5 +204,3 @@ def apply(root, plan, progress):
     if plan.docker:
         engine_setup.finish(root)
     write_links(root, plan.links)
-    if plan.trial:
-        write_links(root, {"trial": TRIAL})

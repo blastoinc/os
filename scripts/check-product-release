@@ -24,4 +24,4 @@ except (OSError, ValueError, subprocess.SubprocessError) as error:
     sys.exit(f"Product release check failed. {error}")
 print(f"Verified {release.package_name(args.product)} {result.version} {result.arch} ({result.size} bytes)")
 print(f"SHA-256 {result.digest}")
-print("Build host only. No installation, account or trial.")
+print("Build host only. No installation or account.")

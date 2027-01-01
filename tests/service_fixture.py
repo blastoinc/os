@@ -28,7 +28,7 @@ def completion(program, catalog, root, case):
 
     def approve(prompt):
         assert "Full service stack" in output.getvalue()
-        for label in ("Core", "Admin", "Bots", "Pulse", "Vibe", "Command Center", "billing"):
+        for label in ("Core", "Bots", "Pulse", "Vibe", "Command Center"):
             assert label in output.getvalue()
         if "USE SAVED SETUP" in prompt:
             assert not receipt.exists() and events == ["lookup"]

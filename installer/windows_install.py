@@ -103,13 +103,13 @@ class Pair:
                 "The disk layout changed during setup.")
 
 
-def install(disk, confirmation, progress, actions, trial, account, docker, **options):
+def install(disk, confirmation, progress, actions, account, docker, **options):
     require(account.mode == "owner", "Dual boot requires a password-protected owner.")
     kernel, arch = preflight()
     with exclusive(disk, write=False) as fd:
         plan = review(disk, fd, arch)
         plan.guard(disk, "reserved", confirmation, "inspect-both-partitions")
-    with delivery.confirmed(actions, trial, disk, arch, docker, account.mode, progress, **options) as products:
+    with delivery.confirmed(actions, disk, arch, docker, account.mode, progress, **options) as products:
         require(target.detect(windows=True) == disk, "The Windows disk changed.")
         with exclusive(disk, write=True) as fd:
             require(review(disk, fd, arch) == plan, "Check the Windows disk and firmware again.")

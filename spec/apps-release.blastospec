@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.apps.release.v1",
-  "revision": 1,
-  "purpose": "Verify a fixed Linux product release with an independent publisher key before using it in Blasto OS.",
+  "revision": 2,
+  "purpose": "Verify a fixed Linux product release from GitHub with an independent publisher key before using it in Blasto OS.",
   "inputs": {
-    "scenario": {"min":0,"max":47,"unit":"product-release-case"}
+    "scenario": {"min":0,"max":59,"unit":"product-release-case"}
   },
   "output": {"min":0,"max":1,"unit":"product-release-result"},
   "examples": [
@@ -40,7 +40,7 @@
     {"id":"invalid-version","rule":"Refuse paths in a requested version.","inputs":{"scenario":29},"expected":0},
     {"id":"unknown-id","rule":"Only allow supported product names.","inputs":{"scenario":30},"expected":0},
     {"id":"unknown-target","rule":"Do not guess an unsupported CPU.","inputs":{"scenario":31},"expected":0},
-    {"id":"redirect","rule":"Reject an HTTP redirect even when the transport exits successfully.","inputs":{"scenario":32},"expected":0},
+    {"id":"redirect","rule":"Reject a second redirect from the asset host even when the transport exits successfully.","inputs":{"scenario":32},"expected":0},
     {"id":"failed","rule":"Reject a failed transfer reporting status 200.","inputs":{"scenario":33},"expected":0},
     {"id":"empty","rule":"Reject an empty response.","inputs":{"scenario":34},"expected":0},
     {"id":"oversized","rule":"Reject more bytes than the download limit.","inputs":{"scenario":35},"expected":0},
@@ -55,6 +55,18 @@
     {"id":"missing-publisher","rule":"Fail before download when the independent key is missing.","inputs":{"scenario":44},"expected":0},
     {"id":"half-pair","rule":"A different package signature cannot complete the requested pair.","inputs":{"scenario":45},"expected":0},
     {"id":"permission","rule":"Require execute permission on the Stack Installer command.","inputs":{"scenario":46},"expected":0},
-    {"id":"only-cpu","rule":"Refuse a version directory whose only Debian package lacks a CPU suffix.","inputs":{"scenario":47},"expected":0}
+    {"id":"only-cpu","rule":"Refuse a version directory whose only Debian package lacks a CPU suffix.","inputs":{"scenario":47},"expected":0},
+    {"id":"direct","rule":"Reject file bytes served in place of the redirect.","inputs":{"scenario":48},"expected":0},
+    {"id":"no-address","rule":"Reject a redirect without an address.","inputs":{"scenario":49},"expected":0},
+    {"id":"plain-http","rule":"Reject an unencrypted redirect.","inputs":{"scenario":50},"expected":0},
+    {"id":"other-host","rule":"Reject a redirect to an unrelated host.","inputs":{"scenario":51},"expected":0},
+    {"id":"other-storage","rule":"Allow only the asset host that serves GitHub releases, not another GitHub storage host.","inputs":{"scenario":52},"expected":0},
+    {"id":"lookalike","rule":"Reject a host that only starts with the asset host.","inputs":{"scenario":53},"expected":0},
+    {"id":"credentials","rule":"Reject a redirect that hides its host behind a user name.","inputs":{"scenario":54},"expected":0},
+    {"id":"port","rule":"Reject a redirect to another port.","inputs":{"scenario":55},"expected":0},
+    {"id":"second-line","rule":"Reject an address followed by more output.","inputs":{"scenario":56},"expected":0},
+    {"id":"permanent","rule":"Accept only the temporary redirect GitHub uses.","inputs":{"scenario":57},"expected":0},
+    {"id":"long","rule":"Bound the length of the address.","inputs":{"scenario":58},"expected":0},
+    {"id":"missing-file","rule":"Stop when GitHub reports no such file.","inputs":{"scenario":59},"expected":0}
   ]
 }

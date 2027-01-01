@@ -1,4 +1,4 @@
-"""Open one opt-in trial link with no network interface in the installed test VM."""
+"""Open one opt-in product link with no network interface in the installed test VM."""
 import base64
 import gzip
 import os
@@ -8,36 +8,32 @@ import subprocess
 import sys
 import time
 
-PLANS = ("vibe", "bots", "pulse", "trial")
+PAGES = ("vibe", "bots", "pulse", "node")
 BROWSER = Path("/usr/lib/firefox-esr/firefox-esr")
 
 
-def url(plan):
-    if plan not in PLANS:
-        raise ValueError("Pick a trial signup page")
-    return "https://blasto.dev/trial/" + ("" if plan == "trial" else "?plan=" + plan)
+def url(page):
+    if page not in PAGES:
+        raise ValueError("Pick a product page")
+    return f"https://blasto.dev/{page}/"
 
 
-def selection(plan, *, profile, fresh, gui, apps, network):
-    url(plan)
-    if profile != "desktop" or not fresh or gui or network != "offline":
-        raise ValueError("The trial link test requires a new offline CLI Desktop installation")
-    if apps:
-        if plan not in ("vibe", "pulse"):
-            raise ValueError("The test bundle only contains Vibe and Pulse")
-        return b" --app-and-trial-link " + plan.encode()
-    return b" --trial" if plan == "trial" else b" --link " + plan.encode()
+def selection(page, *, profile, fresh, gui, apps, network):
+    url(page)
+    if profile != "desktop" or not fresh or gui or apps or network != "offline":
+        raise ValueError("The product link test requires a new offline CLI Desktop installation without apps")
+    return b" --link " + page.encode()
 
 
-def check(console, plan, failure, execute):
-    url(plan)
+def check(console, page, failure, execute):
+    url(page)
     payload = base64.encodebytes(gzip.compress(Path(__file__).read_bytes(), mtime=0))
     console.send(b"set -o pipefail; base64 -d <<'BLASTOWEB' | gzip -d | python3 -I - " +
-                 plan.encode() + failure + b"\n" + payload + b"BLASTOWEB")
+                 page.encode() + failure + b"\n" + payload + b"BLASTOWEB")
     # The keyboard belongs only to the disconnected VM. Do not type the URL.
     # Have Firefox select and copy the current address within the guest.
     while True:
-        step = console.wait(rb"BLASTO_(BAR_READY|BROWSER_OK) " + plan.encode())
+        step = console.wait(rb"BLASTO_(BAR_READY|BROWSER_OK) " + page.encode())
         if step.group(1) == b"BROWSER_OK":
             execute({"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": "esc"}]}})
             time.sleep(2)
@@ -48,11 +44,11 @@ def check(console, plan, failure, execute):
             time.sleep(0.5)
 
 
-def validate(plan, command, interfaces, files):
-    name = "blasto-" + plan + "-setup.desktop"
+def validate(page, command, interfaces, files):
+    name = "blasto-" + page + "-setup.desktop"
     if set(interfaces) != {"lo"} or list(files) != [name]:
         raise ValueError("Expected only loopback and one selected menu entry")
-    if command != f'/usr/bin/xdg-open "{url(plan)}"':
+    if command != f'/usr/bin/xdg-open "{url(page)}"':
         raise ValueError("Unexpected browser command")
 
 
@@ -80,11 +76,11 @@ def foreground(ident):
     return current is not None and current.group() == ident
 
 
-def matches(plan, text, active):
-    return active and text == url(plan)
+def matches(page, text, active):
+    return active and text == url(page)
 
 
-def address_bar(plan, ident):
+def address_bar(page, ident):
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
@@ -96,26 +92,26 @@ def address_bar(plan, ident):
         # Only on a new, offline test desktop. Never send clipboard contents
         # back to the host or compare with a previous attempt.
         clipboard.set_text("", -1)
-        print("BLASTO_BAR_READY", plan, flush=True)
+        print("BLASTO_BAR_READY", page, flush=True)
         for _ in range(12):
             time.sleep(0.5)
             while Gtk.events_pending():
                 Gtk.main_iteration_do(False)
             if not foreground(ident):
                 return False
-            if matches(plan, clipboard.wait_for_text(), foreground(ident)):
+            if matches(page, clipboard.wait_for_text(), foreground(ident)):
                 return True
-    raise RuntimeError("The active address bar did not show the selected signup page")
+    raise RuntimeError("The active address bar did not show the selected product page")
 
 
-def guest(plan):
-    address = url(plan).encode()
+def guest(page):
+    address = url(page).encode()
     if os.getuid() == 0 or subprocess.check_output(["id", "-un"]).strip() != b"blasto":
         raise ValueError("Use the ordinary test owner")
     if subprocess.check_output(["systemd-detect-virt", "--vm"]).strip() != b"qemu":
         raise ValueError("Use the disposable QEMU guest")
     folder = Path("/usr/local/share/applications")
-    entry = folder / ("blasto-" + plan + "-setup.desktop")
+    entry = folder / ("blasto-" + page + "-setup.desktop")
     if entry.is_symlink() or not entry.is_file() or entry.stat().st_uid != 0:
         raise ValueError("Missing installed menu entry")
     subprocess.run(["desktop-file-validate", entry], check=True)
@@ -124,12 +120,12 @@ def guest(plan):
     info = Gio.DesktopAppInfo.new_from_filename(str(entry))
     if info is None:
         raise ValueError("Desktop handler could not read the installed shortcut")
-    validate(plan, info.get_commandline(), os.listdir("/sys/class/net"),
+    validate(page, info.get_commandline(), os.listdir("/sys/class/net"),
              [p.name for p in folder.glob("blasto-*-setup.desktop")])
     if list(windows()):
         raise ValueError("Expected a fresh test desktop with no browser window")
     # Use the installed desktop entry and default browser. Never provide a
-    # substitute URL, browser command, profile or entitlement to the application.
+    # substitute URL, browser command or profile to the application.
     if not info.launch([], None):
         raise RuntimeError("The desktop could not open the selected link")
     for _ in range(240):
@@ -137,12 +133,12 @@ def guest(plan):
             if address in args:
                 time.sleep(3)
                 if (any(key == ident and address in cmd for key, cmd in windows())
-                        and address_bar(plan, ident)
+                        and address_bar(page, ident)
                         and any(key == ident and address in cmd for key, cmd in windows())):
-                    print("BLASTO_BROWSER_OK", plan, flush=True)
+                    print("BLASTO_BROWSER_OK", page, flush=True)
                     return
         time.sleep(1)
-    raise RuntimeError("No Firefox window with the selected signup URL")
+    raise RuntimeError("No Firefox window with the selected product URL")
 
 
 if __name__ == "__main__":

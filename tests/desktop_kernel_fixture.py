@@ -17,7 +17,7 @@ EXTRA = {
     9: ["--network-test", "internet"], 10: ["--network-test", "isolated"],
     11: ["--fixture-apps"], 12: ["--fixture-outage"], 13: ["--install-docker"],
     14: ["--encrypt-home"], 15: ["--apt-recover"], 16: ["--efi-repair"],
-    17: ["--docker-recover"], 18: ["--test-trial-link", "vibe"],
+    17: ["--docker-recover"], 18: ["--test-product-link", "vibe"],
     19: ["--test-common-apps"], 20: ["--test-debian-upgrade"], 21: ["--test-product", "vibe"],
 }
 STAGES = ("install", "installed", "previous", "current", "recover", "restored")

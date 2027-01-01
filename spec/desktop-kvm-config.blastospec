@@ -42,7 +42,7 @@
     {"id":"engine","rule":"Reject the optional engine.","inputs":{"scenario":31},"expected":0},
     {"id":"mirror","rule":"Reject the network mirror.","inputs":{"scenario":32},"expected":0},
     {"id":"efi","rule":"Do not combine EFI repair with this test.","inputs":{"scenario":33},"expected":0},
-    {"id":"link","rule":"Reject trial pages.","inputs":{"scenario":34},"expected":0},
+    {"id":"link","rule":"Reject product link checks.","inputs":{"scenario":34},"expected":0},
     {"id":"feed","rule":"Reject the download fixture.","inputs":{"scenario":35},"expected":0},
     {"id":"upgrade","rule":"Reject a connected Debian upgrade.","inputs":{"scenario":36},"expected":0},
     {"id":"home","rule":"Keep encrypted home as a separate trial.","inputs":{"scenario":37},"expected":0},

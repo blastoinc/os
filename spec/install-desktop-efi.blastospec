@@ -26,7 +26,7 @@
     {"id":"apt","rule":"Keep package interruption separate.","inputs":{"scenario":15},"expected":0},
     {"id":"kernel","rule":"Do not combine kernel fallback with loader repair.","inputs":{"scenario":16},"expected":0},
     {"id":"volumes","rule":"Keep Docker recovery separate.","inputs":{"scenario":17},"expected":0},
-    {"id":"trial","rule":"Do not open signup links during the repair test.","inputs":{"scenario":18},"expected":0},
+    {"id":"trial","rule":"Do not open product links during the repair test.","inputs":{"scenario":18},"expected":0},
     {"id":"common","rule":"Do not request an online app installation.","inputs":{"scenario":19},"expected":0},
     {"id":"debian","rule":"Keep package upgrades separate.","inputs":{"scenario":20},"expected":0},
     {"id":"retired","rule":"Do not accept the retired product media option.","inputs":{"scenario":21},"expected":0},

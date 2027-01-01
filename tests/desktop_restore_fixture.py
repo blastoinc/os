@@ -19,7 +19,7 @@ EXTRA = {
     0: ["--gui"], 1: ["--recover", "--owner"], 2: ["--gui", "--storage", "nvme"],
     3: ["--storage", "nvme"], 4: ["--storage", "nvme"], 5: ["--recover"],
     7: ["--boot-only"], 8: ["--usb-media"], 9: ["--network-test", "internet"],
-    10: ["--test-trial-link", "vibe"], 11: ["--test-product", "vibe"],
+    10: ["--test-product-link", "vibe"], 11: ["--test-product", "vibe"],
     12: ["--fixture-apps"], 13: ["--fixture-outage"], 14: ["--install-docker"],
     15: ["--efi-repair"], 16: ["--encrypt-home"], 17: ["--apt-recover"],
     18: ["--kernel-recover"], 19: ["--docker-recover"], 20: ["--test-common-apps"],

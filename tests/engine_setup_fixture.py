@@ -76,7 +76,7 @@ def data(arch, base, case):
 def exercise(arch, case, *, prefix):
     if 37 <= case <= 41:
         options = {37: ["--storage", "nvme"], 38: ["--kernel-recover"],
-                   39: ["--profile", "desktop", "--test-trial-link", "vibe"],
+                   39: ["--profile", "desktop", "--test-product-link", "vibe"],
                    40: ["--network-test", "isolated"],
                    41: ["--profile", "desktop", "--test-product", "vibe"]}
         main = runpy.run_path(str(ROOT / "tests/install-vm.py"))["main"]
@@ -110,7 +110,7 @@ def exercise(arch, case, *, prefix):
             return 0
         if case in (27, 28):
             request = dict(action="restore" if case == 27 else "preview", apps={}, confirmation="",
-                           trial=False, docker=True if case == 27 else 1)
+                           docker=True if case == 27 else 1)
             service = runpy.run_path(str(ROOT / "installer/action"))
             try:
                 service["dispatch"](request, object())
@@ -135,6 +135,8 @@ def exercise(arch, case, *, prefix):
         disk = SimpleNamespace(profile="desktop" if case in (32, 34) else "core",
                                size=(1 if case == 31 else 16) * 1024**3)
         inventory, actions = {}, {}
+        if case == 32:
+            actions = {"bots": "link"}
         if case == 34:
             fixture(root / "input", arch)
             stack.stage(root / "input", arch, FIXTURES / "publisher.asc", root / "bundle")
@@ -143,7 +145,7 @@ def exercise(arch, case, *, prefix):
         with patch.object(products, "BASE", root), patch.object(products.os, "statvfs",
                 return_value=SimpleNamespace(f_blocks=4096, f_bfree=2048, f_frsize=1024**2)):
             try:
-                plan = products.prepare(actions, case == 32, disk, arch, inventory, docker=case != 33,
+                plan = products.prepare(actions, disk, arch, inventory, docker=case != 33,
                                         login="owner", policy=(*prefix, tools / f"app-choice-{arch}"),
                                         estimator=(*prefix, tools / f"transaction-{arch}"))
             except (Refused, ValueError):
@@ -152,6 +154,6 @@ def exercise(arch, case, *, prefix):
             assert not plan.files
             return 0
         assert plan.files.keys() == engine.NAMES | ({"vibe-desktop"} if case == 34 else set())
-        assert plan.steps and plan.trial == (case == 32)
-        assert bool(plan.links) == (case == 34)
+        assert plan.steps
+        assert bool(plan.links) == (case in (32, 34))
         return 2
