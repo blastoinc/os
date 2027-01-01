@@ -426,7 +426,7 @@ RUNNERS = {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
     "apps-release": ("os.apps.release.v1", {
-        "scenario": span("product-release-case", 59),
+        "scenario": span("product-release-case", 63),
     }, span("product-release-result", 1), lambda run, v: run("product-release", v["scenario"])),
     "apps-product-matrix": ("os.apps.product-matrix.v1", {
         "scenario": span("matrix-case", 30),
