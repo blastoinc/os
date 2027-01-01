@@ -14,7 +14,18 @@ def private_rows(case):
     rows = [owner, prompt, auth, admin, prompt, state, prompt]
     stale = lambda row: row.replace(TOKEN, b"f" * len(TOKEN))
     # An out-of-order line is followed by a valid one wherever possible.
+    if case in (36, 37):
+        return ([owner[:-1]] if case == 36 else []), []
+    if case == 41:
+        rows[0] += b"\r"
+    if case == 47:
+        rows[:0] = [b"unexpected " + PASS, b"HV_FAILURE"]
     before = {
+        32: (0, b"unexpected " + PASS), 33: (0, b"> "), 34: (0, auth), 35: (0, state),
+        39: (0, b"Kernel panic"), 40: (0, b"UEFI Interactive Shell"), 42: (0, b"HV_OWNER_broken"),
+        43: (0, b"[  125.123456] clocksource: wd-tsc-wd read-back delay of 90ns, clock-skew test skipped!"),
+        44: (0, b"[  125.123456] clocksource: unstable"), 45: (0, b"HV_FAILURE"),
+        46: (0, b"\x1b[?2004h" + PROMPT),
         3: (0, stale(owner)), 4: (0, PROMPT), 5: (1, owner), 8: (0, b"HV_FAILURE"),
         9: (2, admin), 10: (2, PROMPT), 15: (2, b"HV_FAILURE"),
         16: (3, auth), 17: (3, stale(admin)), 18: (3, PROMPT), 19: (3, b"HV_FAILURE"),
@@ -47,12 +58,14 @@ class OwnerWire(RestoreWire):
         public = [b"HV_ARMDISK", PROMPT]
         for label in (b"DISKKEYS", *(tag for _, tag, _ in reader.CHECKS), b"DISKQUIET"):
             public.extend((checked(label), PROMPT))
-        super().__init__(public + rows, batch=1 if case == 0 else 4096)
+        super().__init__(public + rows, batch=1 if case in (0, 41, 45) else 4096)
         self.tail = {7: 14, 20: 15, 25: 16}.get(case)
         self.prompts = 0
         self.lines = 0
 
     def read(self, size):
+        if self.case == 38 and self.lines == 14:
+            raise OSError("Synthetic console fault")
         data = super().read(size)
         if data.endswith(PROMPT):
             self.prompts += 1
@@ -62,7 +75,7 @@ class OwnerWire(RestoreWire):
         return data
 
     def write(self, data):
-        if self.lines == self.case - 15 and self.case >= 28 and len(self.line) == 2:
+        if self.lines == self.case - 15 and 28 <= self.case <= 31 and len(self.line) == 2:
             return 0
         if data == b"\n":
             self.lines += 1
@@ -74,7 +87,23 @@ class OwnerWire(RestoreWire):
 
 
 def measure(scenario):
-    second, case = divmod(scenario, 32)
+    return exchange(*divmod(scenario, 32))[0]
+
+
+def stop(scenario):
+    """Read the actual failure hint, independent of the worker's marker order."""
+    codes = ("owner-failure", "owner-abort", "owner-link", "owner-shell", "owner-more",
+             "owner-challenge", "owner-early", "owner-output", "owner-clock", "owner-ending")
+    cases = (0, 1, 2, 3, 4, 8, *range(32, 48))
+    second, offset = divmod(scenario, len(cases))
+    complete, step = exchange(second, cases[offset])
+    if complete:
+        assert step == "state-prompt"
+        return 0
+    return codes.index(step) + 1
+
+
+def exchange(second, case):
     placement, boot = ("shared", "unchanged") if second else ("aligned", "installed")
     wire = OwnerWire(case)
     status = io.StringIO()
@@ -83,7 +112,7 @@ def measure(scenario):
     try:
         with patch.object(reader.time, "sleep", waits.append):
             reader.attached(guest, PASS, placement, status=status)
-    except ValueError:
+    except (ValueError, OSError):
         complete = False
     else:
         complete = True
@@ -105,12 +134,19 @@ def measure(scenario):
     assert not any(word in log for word in (TOKEN, PASS, b"HV_", b"sudo", b"/dev/", b"hv-test"))
     steps = ("owner", "owner-reply", "owner-prompt", "request", "request-prompt", "answer",
              "privilege-reply", "privilege-prompt", "state", "state-reply", "state-prompt")
-    end = (10, 10, 10, 1, 1, 2, 2, 2, 1, 4, 4, 4, 4, 4, 4, 4,
+    end = 1 if case >= 32 else (10, 10, 10, 1, 1, 2, 2, 2, 1, 4, 4, 4, 4, 4, 4, 4,
            6, 6, 6, 6, 7, 7, 9, 9, 10, 10, 10, 9, 0, 3, 5, 8)[case]
     progress = log.decode().splitlines()
-    assert [line.split()[-1] for line in progress[progress.index(
-        f"BLASTO_RESERVATION {placement} owner"):]] == list(steps[:end + 1])
-    assert reader.failure_hint(log) == f"Last reservation step {placement} {steps[end]}"
+    received = [line.split()[-1] for line in progress[progress.index(
+        f"BLASTO_RESERVATION {placement} owner"):]]
+    assert received[:end + 1] == list(steps[:end + 1])
+    if end == 1:
+        assert len(lines) == 14 and b"sudo " not in sent
+        assert len(received) == 3 and received[-1] in reader.OWNER_ERRORS
+    else:
+        assert len(received) == end + 1
+    hint = reader.failure_hint(log)
+    assert hint == f"Last reservation step {placement} {received[-1]}"
     if complete:
         assert not guest.buffer and not wire.data.read() and not wire.later
         assert len(lines) == 17 and lines[13].startswith(b"if blasto_system; then ")
@@ -122,4 +158,4 @@ def measure(scenario):
         assert waits.count(0.090) == slow
         assert waits.count(0.010) == slow + len(wire.typed)
         assert waits.count(0.020) == len(wire.typed)
-    return int(complete)
+    return int(complete), hint.split()[-1]

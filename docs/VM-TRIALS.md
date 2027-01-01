@@ -123,6 +123,18 @@ The `preflight` step sends the full installed-system check with each key acknowl
 
 The worker sends private commands at 100 ms per byte, requests administrator access once and verifies persistence before sending the reader. The last step name identifies the system check (`owner`), access question (`request`), private response (`answer`), confirmation (`privilege`) or persistence check (`state`). The suffix `-reply` or `-prompt` identifies the response still required. The worker stops on an unexpected reply or data buffered after a prompt. It never publishes terminal text.
 
+If the installed-system check stops at `owner-reply`, look for a more specific label before the access request. The first conflict ends the run even when the expected reply arrives later. These labels describe the serial exchange only. None proves the Windows space is safe to use.
+
+| Last step | What the worker observed |
+| --- | --- |
+| `owner-failure` | The guest reported a failed check. |
+| `owner-abort` | The console signaled a kernel panic or a return to firmware. |
+| `owner-link` | The stream ended, a read failed or the console limit was reached. |
+| `owner-shell`, `owner-more` | A shell prompt or continuation prompt arrived too soon. |
+| `owner-challenge`, `owner-ending` | The owner reply was wrong, or the correct challenge had a broken line ending. |
+| `owner-early` | An unexpected protocol message arrived. |
+| `owner-clock`, `owner-output` | A clock notice or other unexpected text interrupted the check. |
+
 Open only the second disk for reading. The guest acknowledges each block of the test program and compares its SHA-256 digest to the reviewed source before running it. The reader drops administrator privileges after opening it. It checks the GPT and NTFS records against the detached image before and after running the [installer's scan](../installer/target.py) across the 128 MiB boot area and the remaining 32,640 MiB. Require every progress interval, sufficient read traffic, no writes or discards, a clean shutdown and an unchanged original. Stop on any nonzero data. A different volume can leave old data after a shrink.
 
 This trial checks access to the reserved space. It has no Windows operating system, boot manager or user data. It does not install on the second disk. Keep [dual boot](../WINDOWS.md) open until both systems start and Windows survives interrupted setup in a backed-up disposable guest. The job uploads no disks, installer kits or credentials.

@@ -735,6 +735,9 @@ RUNNERS = {
     "build-hyperv-app": ("os.build.hyperv-app.v1", {
         "scenario": span("hyperv-app-trial-case", 39),
     }, span("hyperv-app-trial-result", 1), lambda run, v: run("hyperv-app-trial", v["scenario"])),
+    "live-hyperv-owner-stop": ("os.live.hyperv-owner-stop.v1", {
+        "scenario": span("hyperv-owner-stop-case", 43),
+    }, span("hyperv-owner-stop-code", 10), lambda run, v: run("hyperv-owner-stop", v["scenario"])),
     "live-hyperv-owner": ("os.live.hyperv-owner.v1", {
         "scenario": span("hyperv-owner-case", 63),
     }, span("hyperv-owner-result", 1), lambda run, v: run("hyperv-owner", v["scenario"])),
@@ -1424,6 +1427,8 @@ def measure(path, target, *, launches=None):
             return hyperv_apps_fixture.measure(*args)
         if tool == "hyperv-app-trial":
             return hyperv_apps_fixture.trial(*args)
+        if tool == "hyperv-owner-stop":
+            return hyperv_owner_fixture.stop(*args)
         if tool == "hyperv-owner":
             return hyperv_owner_fixture.measure(*args)
         if tool == "hyperv-attach-keys":
