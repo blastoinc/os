@@ -154,6 +154,7 @@ import secure_live_fixture
 import live_volume_fixture
 import secure_stage_fixture
 import secure_install_fixture
+import usb_observation_fixture
 import removable_fixture
 import usb_copy_fixture
 import usb_hub_fixture
@@ -978,6 +979,9 @@ RUNNERS = {
     "live-usb-proof": ("os.live.usb-proof.v1", {
         "scenario": span("usb-proof-case", 45),
     }, span("usb-proof-result", 1), lambda run, v: run("usb-proof", v["scenario"])),
+    "live-usb-observation": ("os.live.usb-observation.v1", {
+        "scenario": span("usb-observation-case", 63),
+    }, span("usb-observation-result", 2), lambda run, v: run("usb-observation", v["scenario"])),
     "live-removable": ("os.live.removable.v1", {
         "scenario": span("removable-case", 63),
     }, span("removable-result", 2), lambda run, v: run("removable", v["scenario"])),
@@ -1353,6 +1357,8 @@ def measure(path, target, *, launches=None):
             return usb_hub_fixture.measure(target, *args)
         if tool == "usb-copy":
             return usb_copy_fixture.measure(target, *args)
+        if tool == "usb-observation":
+            return usb_observation_fixture.measure(target, *args)
         if tool == "removable":
             return removable_fixture.measure(target, *args)
         if tool == "hyperv-serial":
