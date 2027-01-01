@@ -150,6 +150,15 @@ This trial checks access to the reserved space. It has no Windows operating syst
 
 ### Reading Windows test disks
 
+**Both 32 GiB scans passed on January 1, 2027.** The [Hyper-V run](https://github.com/blastoinc/os/actions/runs/53173360557/job/164660328619) used [amd64 Core ca25e6ab8](https://github.com/blastoinc/os/commit/ca25e6ab80d0a5c1998a5eca9fc04d60073922c2). Core installed on a separate 4 GiB disk before the host attached either test disk. For each of two subsequent starts, Windows supplied a copy of a disposable 96 GiB VHDX after shrinking its NTFS volume.
+
+- On the aligned copy, the boot area started at a VHDX payload block boundary.
+- On the shared copy, the boot area shared a payload block with the last NTFS sector.
+
+Core read all 32 GiB on each copy, including the 128 MiB boot area. Both scans found only zeroes. Neither second disk recorded writes or discards. The original files retained their SHA-256 hashes. Shutdown and cleanup passed.
+
+Neither disk contained a Windows installation. This result leaves dual boot and Windows recovery after interrupted setup unverified. The new diagnostic labels distinguish more kinds of unexpected replies. The successful run does not explain the two earlier stops below.
+
 The [January 1 reservation run](https://github.com/blastoinc/os/actions/runs/53144853421/job/164570611160) installed [Core from 0f85d5079](https://github.com/blastoinc/os/commit/0f85d507927482a66dc41f90c5fb1f2e8ce44a1b) before attaching a Windows fixture. It stopped at `aligned owner-output` after attachment, before the access request. The first response contained unexpected output. The label alone cannot identify the cause. That run completed neither layout.
 
 The [follow-up run](https://github.com/blastoinc/os/actions/runs/53156620678/job/164607575289) tested [Core from 922645a9f](https://github.com/blastoinc/os/commit/922645a9f4c3090d40d961bd7b5bae687106ff2f). Core installed on the separate disk. The run stopped at `aligned owner-output`. Unexpected output interrupted the repeat installed-system check before the worker requested administrator access. The cause is still unknown. The run confirmed neither reservation scan. The runner removed the temporary Core VM.
