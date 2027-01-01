@@ -419,18 +419,18 @@ A complete observation has ten fields separated by `|`.
 | Controller, storage driver, intermediate hubs and link speed | The speed in Mbit/s is the USB connection rate, independent of filesystem throughput. |
 | Live volume ID | Compare with the label from the verified build. This is a shortened digest of the initrd, compressed root and kernel. Verify the full ISO checksum separately. |
 
-The observer checks the mount, removable device, kernel write and discard counters and network flags both before and after hashing. These are two samples. They cannot prove that networking stayed off throughout startup or authenticate a release. Record the physical machine type, port, successful offline startup and shutdown separately. Repeat from power off and keep failed attempts. Exclude device numbers, serial numbers, addresses, account names and raw logs from shared reports.
+The observer traces the root overlay to `/run/live/base`. It verifies that `loop1` uses the root image on `loop0` and that `loop0` uses `system.squashfs` on the observed USB drive. A second mount over the boot medium, even an identical release, stops the check. It reads the mount IDs, loop settings, removable device, kernel write and discard counters and network flags before and after hashing. These are two samples. They cannot prove that networking stayed off throughout startup or authenticate a release. Record the physical machine type, port, successful offline startup and shutdown separately. Repeat from power off and keep failed attempts. Exclude device numbers, serial numbers, addresses, account names and raw logs from shared reports.
 
 #### USB observer rehearsal in QEMU
 
-We checked the [private 0.6.6-1 builds](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160) with the regular live account. Each guest used a fresh 4 GiB writable copy on the emulated xHCI controller with networking disabled. The observer classified all four starts as virtual, identified a direct usb-storage connection at 5,000 Mbit/s and matched all three live payloads to the expected volume ID. Use the labels below only for the corresponding build.
+We checked the [private 0.6.6-1 builds](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160) with the regular live account. Each guest used a fresh 4 GiB writable copy on the emulated xHCI controller with networking disabled. Revision 2 verified the loop backing files and overlay on every boot. The observer classified all four starts as virtual, identified a direct usb-storage connection at 5,000 Mbit/s and matched all three live payloads to the expected volume ID. Use the labels below only for the corresponding build.
 
 | Edition | CPU | Live volume ID | Whole test in seconds | USB bytes read |
 | --- | --- | --- | ---: | ---: |
-| Core | amd64 | `BLASTO_LIVE_44FAE99502D955083D7F` | 132.4 | 398,703,104 |
-| Core | arm64 | `BLASTO_LIVE_64E040B5FCAD9D7840B2` | 189.8 | 442,939,904 |
-| Desktop | amd64 | `BLASTO_LIVE_5E4CDB0ACE6C1249981B` | 473.6 | 804,084,224 |
-| Desktop | arm64 | `BLASTO_LIVE_7279A27D47E33A79E606` | 619.5 | 834,931,200 |
+| Core | amd64 | `BLASTO_LIVE_44FAE99502D955083D7F` | 230.2 | 398,703,104 |
+| Core | arm64 | `BLASTO_LIVE_64E040B5FCAD9D7840B2` | 315.8 | 442,939,904 |
+| Desktop | amd64 | `BLASTO_LIVE_5E4CDB0ACE6C1249981B` | 367.4 | 804,084,224 |
+| Desktop | arm64 | `BLASTO_LIVE_7279A27D47E33A79E606` | 506.5 | 834,931,200 |
 
 Each observation ran before the ordinary guest checks. The installer declined the writable USB drive. QEMU reported no writes or discards before shutdown, and the entire padded drive matched its original checksum after shutdown. These boot tests leave physical startup and controller compatibility open.
 

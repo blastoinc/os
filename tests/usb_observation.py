@@ -86,20 +86,59 @@ def device(sysfs, source, pair):
     return (disk, sequence), (mode, host, storage, str(hubs), speed)
 
 
+def live_mounts(root):
+    # live/init moves /run into the new root. Read the whole mount table so a
+    # second disc at the same path cannot hide the original backing mount.
+    points = {"/", "/run", "/run/live/media", "/run/live/files", "/run/live/base"}
+    mounts = {}
+    ids = {}
+    parents = {}
+    for line in (root / "proc/self/mountinfo").read_bytes().splitlines():
+        left, sep, right = line.partition(b" - ")
+        parts = left.split()
+        require(sep and len(parts) >= 6)
+        point = os.fsdecode(parts[4])
+        if point not in points:
+            require(point != "/run/live" and not point.startswith("/run/live/"))
+            continue
+        require(point not in mounts and parts[3] == b"/")
+        ids[point], parents[point] = parts[:2]
+        require(ids[point].isdigit() and parents[point].isdigit())
+        kind, source, options = right.decode("ascii").split()
+        mounts[point] = (kind, source, parts[2].decode("ascii"), options.split(","))
+        if point.startswith("/run/live/"):
+            flags = parts[5].split(b",")
+            require(flags[0] == b"ro" and b"rw" not in flags)
+
+    require(mounts.keys() == points and len(set(ids.values())) == len(points))
+    require(parents["/run"] == ids["/"] and mounts["/run"][0] == "tmpfs")
+    require(all(parents[p] == ids["/run"] for p in points if p.startswith("/run/live/")))
+    kind, source, _, options = mounts["/"]
+    require((kind, source) == ("overlay", "overlay"))
+    for name, directory in (("lowerdir", "base"), ("upperdir", "upper"), ("workdir", "work")):
+        require([s for s in options if s.partition("=")[0] == name] == [name + "=/run/live/" + directory])
+
+    for point, kind, loop, backing in (("files", "squashfs", "loop0", "media/blasto/system.squashfs"),
+                                       ("base", "ext4", "loop1", "files/root.img")):
+        disk = root / "sys/block" / loop
+        fs, source, pair, _ = mounts["/run/live/" + point]
+        require((fs, source, pair) == (kind, "/dev/" + loop, text(disk / "dev")))
+        require(text(disk / "ro") == "1")
+        require(text(disk / "loop/backing_file") == "/run/live/" + backing)
+        require(text(disk / "loop/offset") == text(disk / "loop/sizelimit") == "0")
+        file = root / "run/live" / backing
+        require(file.resolve(strict=True) == file and file.is_file())
+    kind, source, pair, _ = mounts["/run/live/media"]
+    require(kind == "iso9660")
+    return ids, source, pair
+
+
 def snapshot(root, ask):
     live = root / "run/live"
     sysfs = root / "sys"
     require((sysfs / "firmware/efi").is_dir())
     require((root / "usr/lib/blasto-live/target-kind").read_bytes() == b"blank\n")
-    require(ask("findmnt", "-nro", "FSTYPE", "-M", "/") == "overlay")
-    for point, expected, loop in (("files", "squashfs", "loop0"), ("base", "ext4", "loop1")):
-        fs, source, opts = ask("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS", "-M", "/run/live/" + point).split()
-        require((fs, source) == (expected, "/dev/" + loop) and opts.split(",")[0] == "ro"
-                and "rw" not in opts.split(",") and text(sysfs / "block" / loop / "ro") == "1")
-    mount = ask("findmnt", "-nro", "FSTYPE,SOURCE,OPTIONS,MAJ:MIN", "-M", "/run/live/media")
-    kind, source, options, pair = mount.split()
-    flags = options.split(",")
-    require(kind == "iso9660" and flags[0] == "ro" and "rw" not in flags)
+    mounts, source, pair = live_mounts(root)
     identity, path = device(sysfs, source, pair)
     net = sysfs / "class/net"
     require((net / "lo").is_dir())
@@ -118,7 +157,7 @@ def snapshot(root, ask):
     require((binaries / "dpkg").is_file())
     desktop = "startlxqt" in os.listdir(binaries)
     detected = "no-vm-detected" if ask("systemd-detect-virt") == "none" else "virtual"
-    return identity, ("desktop" if desktop else "core", cpu, detected, *path, volume.decode("ascii"))
+    return (identity, mounts), ("desktop" if desktop else "core", cpu, detected, *path, volume.decode("ascii"))
 
 
 def observe(root=Path("/"), ask=query):
