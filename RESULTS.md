@@ -1194,7 +1194,7 @@ These runs used unsigned development media and the current generated kernel menu
 
 On January 1, 2027 UTC, we checked [`e0eacdf`](https://github.com/blastoinc/os/commit/e0eacdf3354360e888a6a6ac6fab8f43c5153398) after [the product links changed](https://github.com/blastoinc/os/pull/290). The [setup screen](tests/installer-ui.py) passed all 32 subsets of the five desktop clients on each of four virtual displays, at both standard and large text sizes. That gives 256 selection checks on the amd64 build host. The displays were 640 × 448, 800 × 568, 814 × 648 and 1280 × 800. With a signed test catalog for each CPU, all 32 choices including Core passed and all 32 requests without Core were refused. A user can still skip products and install the base OS offline.
 
-The build host fetched the [six public destinations](APPS.md#optional-blasto-products) without following redirects. Vibe, Bots, Pulse, Node and Core returned HTTP 200 with the intended product in the page title. The home page returned HTTP 200 and had one `command-center` anchor. These checks leave the installed Firefox address, reboot and rollback to the [VM trials](PLAN.md#before-item-1--optional-product-setup).
+The build host fetched the [six public destinations](APPS.md#optional-blasto-products) without following redirects. Vibe, Bots, Pulse, Node and Core returned HTTP 200 with the intended product in the page title. The home page returned HTTP 200 and had one `command-center` anchor. The [installed sessions](#installed-product-checks-after-the-link-change) checked Firefox and recovery separately.
 
 **Three signed Node packages passed on the build host.** The [release checker](APPS.md#verify-a-published-debian-package) used a separately obtained [public certificate](https://blasto.dev/blasto-release-key.asc) with file SHA-256 `ef58504b3a527fec2fa33319d2707207308b9b23ac3d3614a3e9133163a17f8f`. It verified each signed checksum list, both listed file digests, the package signature and the Debian package identity, version and CPU. The same lists failed with an unrelated test certificate. None of the three lists contained an ARM64 Debian package.
 
@@ -1207,6 +1207,44 @@ The build host fetched the [six public destinations](APPS.md#optional-blasto-pro
 The [download name check](APPS.md#verify-a-published-debian-package) selected the signed versioned file for Node 1.0.5. We also ran APT simulations for all three packages using the 692-package amd64 Desktop inventory from [the product page change](https://github.com/blastoinc/os/pull/290). We modeled the service step with test Stack Installer metadata, `libnotify4` and `libnss3`. After that step each client simulation proposed only installing and configuring `node-desktop`.
 
 We inspected the archives without installing or running them. The [Stack Installer](https://github.com/blastoinc/stack-installer/releases), [Vibe](https://github.com/blastoinc/vibe-desktop/releases), [Bots](https://github.com/blastoinc/bots-desktop/releases), [Pulse](https://github.com/blastoinc/pulse-desktop/releases) and [Command Center](https://github.com/blastoinc/command-center-desktop/releases) repositories returned empty public release lists. The [Stack Installer source](https://github.com/blastoinc/stack-installer/blob/b7f93605cf247a833280ed78978584ec92fafc57/src/cli/index.js#L339-L343) supports checking for a saved result. Live setup still needs authorized packages on each CPU, separate service consent and a successful Core installation before the selected clients download.
+
+### Installed product checks after the link change
+
+By 2027-01-01 UTC, **all six Desktop installations and recoveries passed in QEMU** at [`e0eacdf`](https://github.com/blastoinc/os/commit/e0eacdf3354360e888a6a6ac6fab8f43c5153398). We used a new disk for each row and inspected the installed and restored displays. Each test started from firmware four times. The times below are elapsed seconds on the build host.
+
+| CPU | Test | Setup | Install | First login | Recovery | Restored login |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Vibe shortcut | CLI | 2171.3 | 869.0 | 432.9 | 810.3 |
+| amd64 | Vibe test client | GUI | 6832.7 | 995.8 | 548.2 | 878.6 |
+| amd64 | Unavailable and altered installer | CLI | 2396.8 | 586.4 | 349.8 | 436.9 |
+| arm64 | Bots shortcut | CLI | 3745.3 | 1682.4 | 551.2 | 791.1 |
+| arm64 | Vibe and Pulse test clients | CLI | 3185.1 | 851.3 | 510.1 | 681.0 |
+| arm64 | Unavailable and altered installer | GUI | 4091.7 | 564.4 | 507.3 | 534.2 |
+
+**Graphical test timing.** The first amd64 app selection run reached the disk check and stopped while waiting for the completion screen. The cause remains unknown. On the second attempt the first serial console never signaled readiness within two hours. The third amd64 selection run installed Desktop and completed its first sign-in, then timed out waiting for the recovery console. The first ARM64 browser test timed out waiting for the installer console. For the amd64 graphical selection test and all three ARM64 tests, we used QEMU’s instruction clock (`-icount shift=3,align=off,sleep=off`) during installation, first sign-in, recovery and the second sign-in. These passes do not explain the earlier timeouts or verify ordinary clock behavior. The successful graphical tests recorded fixed startup events before console readiness. From the second amd64 attempt onward we adjusted the test observer in `tests/install-gui-guest.py` to follow visible progress and allow one longer wait during the copy. We kept the same software, installer and two-hour limit per boot. Both graphical tests finished within the original wait. Two ARM64 outage tests stopped before installation finished. The first cause is unknown. On the repeat, the guest failed the assertion for a missing download. The test expected `Product setup unavailable` on a page titled `Setup options unavailable`. We [corrected the assertion](https://github.com/blastoinc/os/pull/313) and kept the checks for zero writes, zero discards and no new partition.
+
+**Firefox.** Both installed and restored sessions opened the [selected product address](APPS.md#verify-the-installed-browser) in the active tab. The x86-64 check used `https://blasto.dev/vibe/` and ARM64 used `https://blasto.dev/bots/`. The guests had no network adapter. These checks establish where the shortcut points. They cannot verify page contents, TLS or service availability.
+
+**App choices.** The [isolated service](APPS.md#exercise-the-whole-flow-in-an-isolated-vm) supplied signed test packages. Declining the service stack, cancelling in Stack Installer and handing off to a browser without a completion record all kept client downloads blocked. When a client download failed, retry kept the record of completed services. Reopening setup preserved the selected clients without repeating service setup.
+
+**Offline fallback.** The [test service](APPS.md#test-an-unavailable-installer) first withheld Stack Installer, then supplied an altered copy. Setup refused each attempt before changing the disk. The owner could skip products and install the base OS on that disk. We disconnected the guest and checked for leftover tools before and after recovery.
+
+**Build checks.** Both editions also completed two live starts per CPU. The table counts installed Debian packages and changed files in the recorded installer inventory relative to [the earlier build](https://github.com/blastoinc/os/commit/f510495159d5ea081313e930d03862b896469160). Start times are in seconds.
+
+| CPU | Edition | Packages | Changed files | Start 1 | Start 2 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| amd64 | Desktop | 692 | 11 of 62 | 474.2 | 522.9 |
+| amd64 | Core | 325 | 9 of 53 | 213.5 | 205.7 |
+| arm64 | Desktop | 690 | 11 of 62 | 723.1 | 669.8 |
+| arm64 | Core | 324 | 9 of 53 | 475.4 | 398.3 |
+
+The first Core live boot on each architecture reached the overlay, then timed out waiting for the serial device. Serial login failed before the device manager reported startup. A second ARM64 attempt timed out after the device manager started. A third ARM64 attempt at normal scheduling priority also timed out before the device manager reported startup. The first ARM64 Desktop boot also timed out waiting for the serial device. Its serial login failed before the device manager reported startup. We stopped all five stalled test guests and kept the logs. We repeated each affected test with its original ISO. For both ARM64 live images, we set QEMU to advance its clock with emulated instructions (`-icount shift=3,align=off,sleep=off`). Each passed two fresh live boots. The ordinary clock remains unverified for both ARM64 live images. The cause remains unknown.
+
+
+
+Both ARM64 Desktop repeats reached LXQt and passed the offline checks. At shutdown, each reported that `/run/live/files` and `/run/live/media` were busy. Both guests powered down. These results leave clean release of the read-only live mounts unverified.
+
+The capture tool moved the pointer on 3 of the 12 screens to wake the display. It did not click. The first amd64 outage screenshot shows the wallpaper before the panel was visible. Both first selection captures show the panel against a black background. Both restored captures show the wallpaper and home folder without a visible panel. The restored images are identical. The two guests have separate boot and console records. The first ARM64 outage capture also shows a panel against black. Its restored frame matches both restored selection images byte for byte. Each run has a separate record. The captures show early desktop startup and cannot confirm a fully drawn desktop. The guest confirmed that LXQt Panel, PCManFM-Qt and Openbox were running at both sign-ins. These captures alone cannot establish that the panel controls worked. These Desktop images include a test certificate and must stay private. Live installation of released software on both CPUs remains [a separate check](PLAN.md#before-item-1--optional-product-setup).
 
 The December tests below record earlier builds. Their trial links predate the current product pages.
 
