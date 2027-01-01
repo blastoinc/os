@@ -135,7 +135,14 @@ If the installed-system check stops at `owner-reply`, look for a more specific l
 | `owner-shell`, `owner-more` | A shell prompt or continuation prompt arrived too soon. |
 | `owner-challenge`, `owner-ending` | The owner reply was wrong, or the correct challenge had a broken line ending. |
 | `owner-early` | An unexpected protocol message arrived. |
-| `owner-clock`, `owner-output` | A clock notice or other unexpected text interrupted the check. |
+| `owner-clock`, `owner-output` | A known clock notice or unclassified text interrupted the check. |
+| `owner-echo` | The terminal returned the short function name. Check the echo setting. |
+| `owner-command`, `owner-bash` | Bash reported an unknown command or another shell error. |
+| `owner-tool` | A message started with the name of a package, mount or terminal tool. |
+| `owner-space`, `owner-control` | A line contained only spaces or tabs, or included a control character. |
+| `owner-console`, `owner-framing` | A timestamped console line appeared or the reply had extra text before its label. |
+
+These labels describe the first rejected response. They cannot establish its cause. The worker stops before asking for access and keeps the response private.
 
 Open only the second disk for reading. The guest acknowledges each block of the test program and compares its SHA-256 digest to the reviewed source before running it. The reader drops administrator privileges after opening it. It checks the GPT and NTFS records against the detached image before and after running the [installer's scan](../installer/target.py) across the 128 MiB boot area and the remaining 32,640 MiB. Require every progress interval, sufficient read traffic, no writes or discards, a clean shutdown and an unchanged original. Stop on any nonzero data. A different volume can leave old data after a shrink.
 

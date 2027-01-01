@@ -1,12 +1,12 @@
 {
   "version": 2,
   "operation": "os.live.hyperv-owner-stop.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Identify why the installed-system reply was rejected before requesting access. Never publish console data.",
   "inputs": {
-    "scenario": {"min":0,"max":43,"unit":"hyperv-owner-stop-case"}
+    "scenario": {"min":0,"max":63,"unit":"hyperv-owner-stop-case"}
   },
-  "output": {"min":0,"max":10,"unit":"hyperv-owner-stop-code"},
+  "output": {"min":0,"max":18,"unit":"hyperv-owner-stop-code"},
   "examples": [
     {"id":"aligned-ordered","rule":"Aligned layout. Complete the exchange byte by byte without a stop label.","inputs":{"scenario":0},"expected":0},
     {"id":"aligned-batched","rule":"Aligned layout. Complete the exchange with batched replies without a stop label.","inputs":{"scenario":1},"expected":0},
@@ -51,6 +51,26 @@
     {"id":"shared-warning","rule":"Shared layout. Stop on an unrecognized clock warning and report owner-output.","inputs":{"scenario":40},"expected":8},
     {"id":"shared-split-error","rule":"Shared layout. Stop on a failed command split across successive reads and report owner-failure.","inputs":{"scenario":41},"expected":1},
     {"id":"shared-bracket-early","rule":"Shared layout. Stop on an early shell prompt with bracketed paste enabled and report owner-shell.","inputs":{"scenario":42},"expected":4},
-    {"id":"shared-mixed","rule":"Shared layout. Stop on an unrelated line preceding a later failure in the same read and report owner-output.","inputs":{"scenario":43},"expected":8}
+    {"id":"shared-mixed","rule":"Shared layout. Stop on an unrelated line preceding a later failure in the same read and report owner-output.","inputs":{"scenario":43},"expected":8},
+    {"id":"aligned-echo","rule":"Aligned layout. Report an exact echo of the short public function name.","inputs":{"scenario":44},"expected":11},
+    {"id":"aligned-typo","rule":"Aligned layout. A shortened unknown command reaches the login shell.","inputs":{"scenario":45},"expected":12},
+    {"id":"aligned-message","rule":"Aligned layout. The shell reports an error containing test data.","inputs":{"scenario":46},"expected":13},
+    {"id":"aligned-audit","rule":"Aligned layout. The package audit emits a warning.","inputs":{"scenario":47},"expected":14},
+    {"id":"aligned-tab","rule":"Aligned layout. Stop on a line of spaces and tabs.","inputs":{"scenario":48},"expected":15},
+    {"id":"aligned-escape","rule":"Aligned layout. Stop on a terminal control sequence.","inputs":{"scenario":49},"expected":16},
+    {"id":"aligned-long-clock","rule":"Aligned layout. Recognize a timestamp with ten digits before the decimal.","inputs":{"scenario":50},"expected":17},
+    {"id":"aligned-framing","rule":"Aligned layout. An unexpected printable prefix precedes the exact reply.","inputs":{"scenario":51},"expected":18},
+    {"id":"aligned-echo-tail","rule":"Aligned layout. Extra text after the fixed echo is unrelated output.","inputs":{"scenario":52},"expected":8},
+    {"id":"aligned-split-command","rule":"Aligned layout. Report a line of shell output one byte at a time.","inputs":{"scenario":53},"expected":12},
+    {"id":"shared-echo","rule":"Shared layout. Report an exact echo of the short public function name.","inputs":{"scenario":54},"expected":11},
+    {"id":"shared-typo","rule":"Shared layout. A shortened unknown command reaches the login shell.","inputs":{"scenario":55},"expected":12},
+    {"id":"shared-message","rule":"Shared layout. The shell reports an error containing test data.","inputs":{"scenario":56},"expected":13},
+    {"id":"shared-audit","rule":"Shared layout. The package audit emits a warning.","inputs":{"scenario":57},"expected":14},
+    {"id":"shared-tab","rule":"Shared layout. Stop on a line of spaces and tabs.","inputs":{"scenario":58},"expected":15},
+    {"id":"shared-escape","rule":"Shared layout. Stop on a terminal control sequence.","inputs":{"scenario":59},"expected":16},
+    {"id":"shared-long-clock","rule":"Shared layout. Recognize a timestamp with ten digits before the decimal.","inputs":{"scenario":60},"expected":17},
+    {"id":"shared-framing","rule":"Shared layout. An unexpected printable prefix precedes the exact reply.","inputs":{"scenario":61},"expected":18},
+    {"id":"shared-echo-tail","rule":"Shared layout. Extra text after the fixed echo is unrelated output.","inputs":{"scenario":62},"expected":8},
+    {"id":"shared-split-command","rule":"Shared layout. Report a line of shell output one byte at a time.","inputs":{"scenario":63},"expected":12}
   ]
 }

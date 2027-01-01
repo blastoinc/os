@@ -39,7 +39,7 @@ def progress():
             for invalid in (value[:-1], b"x" + value, value[:-1] + b"x\n", value[:-1] + b"\r\r\n",
                             value[:-1] + b"\0\n", value[:-1] + b"\xff\n"):
                 assert reader.failure_hint(invalid) == "No reservation step received"
-    assert len(names) == 240 == sum(map(len, reader.STEPS.values()))
+    assert len(names) == 256 == sum(map(len, reader.STEPS.values()))
     for slot, step in (("unknown", "owner"), ("aligned", "install"), ("setup", "owner"),
                        ("shared", "chunk-Q"), ("shared", "scan\n")):
         out = StringIO()
