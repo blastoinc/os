@@ -181,6 +181,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Owner keyboard checks](live-hyperv-tty.blastospec) | Check tty1 before entering the name or password | Separate replies, timing and pending data |
 | [Desktop startup](live-hyperv-startup.blastospec) | Check serial timing during Hyper-V sign-in | Initial delay, byte spacing, nonce, prompt and disconnects |
 | [Hyper-V Desktop sign-in](live-hyperv-session.blastospec) | Verify the installed graphical session | Virtual keyboard, Common Apps, local Firefox page and recovery |
+| [Hyper-V Desktop products](live-hyperv-setup-products.blastospec) | Check the product page before Skip all | Six named menus, default choices, extra controls and unexpected selections |
 | [Hyper-V graphical setup](live-hyperv-setup.blastospec) | Test two new Desktop guests | GTK cancellation, installation, owner sign-in and recovery |
 | [Hyper-V input](live-hyperv-input.blastospec) | Check the virtual mouse and keyboard | VM identity, pointer bounds and guest events |
 | [Hyper-V Desktop](live-hyperv-desktop.blastospec) | Check a diskless graphical guest | Selected DVD, LXQt, graphics and VM Check |
@@ -495,7 +496,9 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 
 [os.live.hyperv-session.v1](live-hyperv-session.blastospec) checks [installed graphical sign-in](../docs/VM-TRIALS.md#test-installed-desktop-sign-in-on-hyper-v). The [fixture](../tests/hyperv_session_fixture.py) replays five guest boots, checks the selected menu responses and browser, and tests input and result boundaries. A result of 1 accepts the evidence and 0 rejects it. Only the manual job exercises the real Hyper-V virtual keyboard.
 
-[os.live.hyperv-setup.v1](live-hyperv-setup.blastospec) revision 3 checks the [graphical installation trial](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). Its [runner](../tests/hyperv_setup_fixture.py) checks the transfer and digest in Bash, simulated guest replies, installation guards and host selection. Result 1 accepts a selection, input or conversation. Result 0 refuses it. Run the real installer separately.
+[os.live.hyperv-setup-products.v1](live-hyperv-setup-products.blastospec) checks the default product page on both the cancel and install passes. The [runner](../tests/hyperv_setup_products_fixture.py) supplies menu names, choices and checkbox lists. Result 1 requires exactly the six current product menus, all set to Skip, with no checkbox. Result 0 stops before owner input. The [GTK test](../tests/installer-ui.py) also checks the decision against real controls. The separate automatic login checkbox on the next page must stay off.
+
+[os.live.hyperv-setup.v1](live-hyperv-setup.blastospec) revision 4 checks the [graphical installation trial](../docs/VM-TRIALS.md#test-the-graphical-installer-on-hyper-v). Its [runner](../tests/hyperv_setup_fixture.py) checks the transfer and digest in Bash, simulated guest replies, installation guards and host selection. Result 1 accepts a selection, input or conversation. Result 0 refuses it. Run the real installer separately.
 
 [os.live.hyperv-input.v1](live-hyperv-input.blastospec) checks program transfer, restricted failure messages and the virtual mouse and keyboard sequence in [the Desktop test](../docs/VM-TRIALS.md#check-the-desktop-dvd-on-hyper-v). Its [fixture](../tests/hyperv_input_fixture.py) measures the command, identity rules, coordinate bounds, event sequence and PowerShell call arguments with simulated replies. A fresh interpreter repeats the event sequence with the Linux account modules and GTK unavailable on the host. Result 1 accepts the test input. Result 0 refuses it. A real Hyper-V run is still needed to test the host devices.
 
