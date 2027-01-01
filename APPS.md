@@ -22,9 +22,9 @@ Setup never collects product passwords or payment details and sends nothing to B
 
 In [Desktop setup](INSTALL.md), review the virtual disk and open **Optional Blasto products**. Choose each app or link individually, or skip the page. Choosing any installation requires a local administrator with a password. Core becomes required automatically and returns to your previous choice if you remove all the apps.
 
-![GTK test with Vibe selected, links for Bots and Command Center and Blasto Core required](evidence/amd64/required-core.png)
+![GTK test with Vibe selected, links for Bots and Command Center and Blasto Core required](evidence/amd64/product-choices.png)
 
-This screenshot uses a test catalog and an earlier build that still offered trial links. Availability depends on approved releases for your CPU.
+The [illustrated setup guide](https://raw.githubusercontent.com/blastoinc/os/main/evidence/amd64/Blasto-OS-Product-Setup.zip) includes 20 screens and a PDF in one ZIP. The examples use a test catalog and simulated service records. Standard media offer product links. App installation depends on approved releases for your CPU.
 
 | Product | CLI ID | Available link |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ blasto-install --app vibe --app pulse --link command-center
 
 ### Confirm services separately
 
-![Test installation review with the full service list, an example transfer size and a separate decision after reboot](evidence/amd64/service-review.png)
+![Test installation review with the full service list, an example transfer size and a separate decision after reboot](evidence/amd64/product-review.png)
 
 1. **Review the disk and products.** The preview works offline. The installer shows the required service list and initial transfer size. You can cancel, change the selection or skip it. Choose `--app core` for Core alone.
 2. **Confirm the OS installation.** Setup downloads only the pinned Stack Installer package and its required Debian libraries, checks the files and simulates the package plan before partitioning. If this fails, retry or skip products. There is no unattended service deployment during OS setup.
