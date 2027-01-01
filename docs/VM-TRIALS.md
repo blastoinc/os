@@ -21,6 +21,8 @@ For each product, time a first run of both editions. Track hands-on minutes sepa
 
 On the Linux build host you can [rehearse cancellation, two sign-ins and rollback in QEMU](../INSTALL.md#check-cancellation-and-two-sign-ins) before testing the same ISO on a Mac or PC. Keep those results separate from this table.
 
+On a hosted Windows runner, [two graphical Desktop installations](#desktop-results-on-hosted-windows) passed the sign-in and recovery checks. The [separate disk reservation test](#reading-windows-test-disks) covers a different stage of Windows setup. Neither result fills a cell in the physical host table.
+
 ## Check the host before moving the ISO
 
 From a reviewed source checkout with Python 3.10 or later, run the command for the product you want to try. Use a regular account. The checker does not launch the app, change any settings, list VMs or start a guest.
@@ -139,6 +141,12 @@ Open only the second disk for reading. The guest acknowledges each block of the 
 
 This trial checks access to the reserved space. It has no Windows operating system, boot manager or user data. It does not install on the second disk. Keep [dual boot](../WINDOWS.md) open until both systems start and Windows survives interrupted setup in a backed-up disposable guest. The job uploads no disks, installer kits or credentials.
 
+### Reading Windows test disks
+
+The [January 1 reservation run](https://github.com/blastoinc/os/actions/runs/53144853421/job/164570611160) installed [Core from 0f85d5079](https://github.com/blastoinc/os/commit/0f85d507927482a66dc41f90c5fb1f2e8ce44a1b) before attaching a Windows fixture. It stopped at `aligned owner-output` after attachment, before the access request. The first response contained unexpected output. The label alone cannot identify the cause. That run completed neither layout.
+
+The [follow-up run](https://github.com/blastoinc/os/actions/runs/53156620678/job/164607575289) tested [Core from 922645a9f](https://github.com/blastoinc/os/commit/922645a9f4c3090d40d961bd7b5bae687106ff2f). Core installed on the separate disk. The run stopped at `aligned owner-output`. Unexpected output interrupted the repeat installed-system check before the worker requested administrator access. The cause is still unknown. The run confirmed neither reservation scan. The runner removed the temporary Core VM.
+
 ## Test DHCP, DNS and HTTPS on a private Hyper-V switch
 
 Choose **core-services** in **Windows build check** on `main`. This trial installs Core once on a new 4 GiB VHDX. For a transfer test without disks, choose [core-link](#check-ethernet-between-two-private-hyper-v-guests).
@@ -201,6 +209,22 @@ The [product menu run](https://github.com/blastoinc/os/actions/runs/53115314841/
 The worker now reports the cancellation and approval steps separately. For example, `decline-activity` waits for the first activity list and `apply-confirm` waits for the second confirmation question. It spaces the menu input and shortcut checks by 100 ms per byte, as in the Core package test. A conflicting reply or early shell prompt stops the test. Only fixed step names enter the log.
 
 Each guest must complete the two sign-ins, the offline restore and the restored sign-in. The job discards the disks and local ISO. It does not test an online package download, audio, physical input or VM integration on a Windows PC. Record those in the [host trials](#test-each-installation).
+
+### Desktop results on hosted Windows
+
+The [January 1 Desktop run](https://github.com/blastoinc/os/actions/runs/53139597036/job/164554106485) built [amd64 Desktop from 08a09d308](https://github.com/blastoinc/os/commit/08a09d308b8fbb71998597ec675032c05c94bf48) in WSL 2. It passed both offline boots and both graphical installations on Hyper-V. All six LXQt sessions retained the Firefox ESR shortcut. Firefox opened the local test page on the first and restored desktops. Both VMs passed the disk check after recovery and were removed.
+
+The [host measurements](https://github.com/blastoinc/os/blob/08a09d308b8fbb71998597ec675032c05c94bf48/tests/windows/hyperv-install.ps1#L55-L84) include preparation, checks and shutdown for each phase. The ISO build and initial offline boots are outside these times. The two VMs took 23.7 and 23.6 minutes respectively. These are elapsed times. They do not measure operator time.
+
+| Phase | First VM (s) | Second VM (s) |
+| --- | ---: | ---: |
+| Install | 150.9 | 143.7 |
+| First sign-in | 444.9 | 443.7 |
+| Second sign-in | 296.2 | 296.7 |
+| Restore | 129.8 | 132.9 |
+| Sign in after restore | 398.7 | 398.4 |
+
+The private image was 795,277,312 bytes with SHA-256 `ff19d73753bf4a05e847b15339ef1ce4c06b431af2dc2efa4593200f1b8bf94a`. This result applies to GitHub’s hosted Windows runner. The [physical host checks](#estimate-the-work) remain open.
 
 ## Test the graphical installer on Hyper-V
 
