@@ -4,7 +4,7 @@
   "revision": 2,
   "purpose": "Verify a fixed Linux product release from GitHub with an independent publisher key before using it in Blasto OS.",
   "inputs": {
-    "scenario": {"min":0,"max":59,"unit":"product-release-case"}
+    "scenario": {"min":0,"max":63,"unit":"product-release-case"}
   },
   "output": {"min":0,"max":1,"unit":"product-release-result"},
   "examples": [
@@ -67,6 +67,10 @@
     {"id":"second-line","rule":"Reject an address followed by more output.","inputs":{"scenario":56},"expected":0},
     {"id":"permanent","rule":"Accept only the temporary redirect GitHub uses.","inputs":{"scenario":57},"expected":0},
     {"id":"long","rule":"Bound the length of the address.","inputs":{"scenario":58},"expected":0},
-    {"id":"missing-file","rule":"Stop when GitHub reports no such file.","inputs":{"scenario":59},"expected":0}
+    {"id":"missing-file","rule":"Stop when GitHub reports no such file.","inputs":{"scenario":59},"expected":0},
+    {"id":"generic-alias","rule":"With an extra x64 alias in the list, fetch only the versioned package and its own signature for the chosen CPU.","inputs":{"scenario":60},"expected":1},
+    {"id":"alias-alone","rule":"Stop after the signed list if only a generic x64 filename and its signature exist.","inputs":{"scenario":61},"expected":0},
+    {"id":"alias-proof","rule":"Never substitute a signature named for an alias when the versioned file lacks its own.","inputs":{"scenario":62},"expected":0},
+    {"id":"ambiguous-alias","rule":"Reject a second matching CPU suffix before fetching either package, even with equal digests.","inputs":{"scenario":63},"expected":0}
   ]
 }

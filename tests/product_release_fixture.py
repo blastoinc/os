@@ -91,6 +91,17 @@ def release_files(tmp, product, cpu, case, key):
             files["blasto-release-key.asc"] = key.read_bytes()
         if case == 45:
             files["Other-" + name + ".asc"] = files.pop(name + ".asc")
+        if 60 <= case <= 63:
+            # Node 1.0.5 also lists an x64 alias without its own detached signature.
+            alias = "Sample-linux-x64.deb"
+            if case == 60:
+                files[alias] = archive if cpu == "amd64" else b"other"
+            elif case == 61:
+                files = {alias: archive, alias + ".asc": proof}
+            elif case == 62:
+                files[alias + ".asc"] = files.pop(name + ".asc")
+            else:
+                files[f"Sample-linux-{cpu}.deb"] = archive
         index = b"".join(f"{sha256(data).hexdigest()}  {n}\n".encode() for n, data in files.items())
         if case == 11:
             index += index.splitlines(keepends=True)[0]
@@ -151,7 +162,7 @@ def transport(tmp, case):
 def exercise(cpu, case):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        if 32 <= case <= 37 or case in (40, 41) or case >= 48:
+        if 32 <= case <= 37 or case in (40, 41) or 48 <= case <= 59:
             return transport(tmp, case)
         key = tmp / "release.pgp"
         product = PRODUCTS[case] if case < 6 else "core" if case in (24, 46) else "node"
@@ -186,10 +197,13 @@ def exercise(cpu, case):
                 result = release.check("i386" if case == 31 else cpu,
                                        "other" if case == 30 else product, version, key)
             finally:
-                if 6 <= case <= 17 or case in (39, 42, 43, 45, 47):
+                if 6 <= case <= 17 or case in (39, 42, 43, 45, 47, 61, 62, 63):
                     assert requests == ["SHA256SUMS", "SHA256SUMS.asc"]
                 if case == 18:
                     assert len(requests) == 3 and requests[2].endswith(".deb.asc")
+        if case == 60:
+            chosen = f"Sample-{VERSION}-{cpu}.deb"
+            assert requests == ["SHA256SUMS", "SHA256SUMS.asc", chosen + ".asc", chosen]
         assert len(requests) == 4 and result.arch == cpu and result.version == VERSION
         assert result.digest == sha256(files[requests[-1]]).hexdigest()
 
