@@ -95,6 +95,7 @@ import notice_review_fixture
 import common_licenses_fixture
 import license_references_fixture
 import boot_inputs_fixture
+import installer_tools_fixture
 import uefi_rebuild_fixture
 import installer_files_fixture
 import dual_installer_fixture
@@ -1030,6 +1031,9 @@ RUNNERS = {
     "release-uefi-rebuild": ("os.release.uefi-rebuild.v1", {
         "scenario": span("uefi-rebuild-case", 25),
     }, span("uefi-reproduced", 1), lambda run, v: run("uefi-rebuild", v["scenario"])),
+    "release-installer-tools": ("os.release.installer-tools.v1", {
+        "scenario": span("installer-program-case", 45),
+    }, span("checked-programs", 30), lambda run, v: run("installer-tools", v["scenario"])),
     "release-boot-inputs": ("os.release.boot-inputs.v1", {
         "scenario": span("startup-file-case", 49),
     }, span("startup-file-count", 5), lambda run, v: run("boot-inputs", v["scenario"])),
@@ -1529,6 +1533,8 @@ def measure(path, target, *, launches=None):
             return installer_files_fixture.measure(target, *args)
         if tool == "uefi-rebuild":
             return uefi_rebuild_fixture.measure(target, *args)
+        if tool == "installer-tools":
+            return installer_tools_fixture.measure(target, *args)
         if tool == "boot-inputs":
             return boot_inputs_fixture.measure(target, *args)
         if tool == "common-licenses":
