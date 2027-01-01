@@ -1,10 +1,20 @@
 # Blasto OS screenshots
 
-[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 484 pages · 62.3 MiB
+[**Read the full PDF**](https://media.githubusercontent.com/media/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.pdf) · 506 pages · 64.2 MiB
 
-On page 2, select a section to open its first screen. In the bookmarks panel, expand any of the 26 named sections to choose an individual screenshot. The navigation at the bottom of each screen lets you return to the contents or move one image at a time. Screen 001 is on page 3. Add two to any screen number to find its PDF page.
+Select a title on the first page or expand the PDF bookmarks. The three sections share six images, giving **500 distinct screenshots**. The product guide shows the current choices. Some archived screens show earlier trial and signup options that have since been removed.
 
-[**Download all 482 screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 57.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
+**[Product setup](https://raw.githubusercontent.com/blastoinc/os/main/evidence/amd64/Blasto-OS-Product-Setup.zip)** · 2.5 MiB · 20 PNGs and a 17-page guide
+
+The guide begins on PDF page 2. Start at P01 to install offline, P05 to choose apps, P10 to review services or P14 to see the unsigned development warnings. The [setup examples](../../APPS.md#choose-products-in-setup) use the GTK installer and terminal with a test catalog and simulated service records. No product was downloaded or deployed. Four screens also appear in the archive.
+
+**[Windows setup in 0.6.6-1](https://raw.githubusercontent.com/blastoinc/os/main/evidence/Blasto-OS-066-Windows-Screens.zip)** · 518 KiB · Four PNGs and a four-page guide
+
+The Windows walkthrough begins on PDF page 19. W1 shows the space warning and W2 shows how a disk can be one sector short. W3 and W4 also appear as archive screens 003 and 004. These examples use simulated disks in Mono. See [Windows testing](../../WINDOWS.md) for the remaining startup checks.
+
+The archive begins on PDF page 23. Its page numbers restart at 1. Open any of the 26 earlier sections from the first page, or use the archive contents on page 2 of that section. Archive screen 001 is on archive page 3.
+
+[**Download the 482 archive screenshots as a ZIP**](https://raw.githubusercontent.com/blastoinc/os/main/docs/screenshots/Blasto-OS-Screenshots.zip) · 57.2 MiB · [File list and SHA-256 hashes](screenshots.csv)
 
 Extract the [ZIP](Blasto-OS-Screenshots.zip) and open `index.html` to browse offline. To see one image at full size on GitHub, choose a preview or a folder below.
 
@@ -105,9 +115,11 @@ This collection from December 25–27, 2026 includes development builds, interfa
 
 The [PDF](Blasto-OS-Screenshots.pdf) uses Git LFS. The direct link above works without a checkout. For a local clone with Git LFS installed, run `git lfs pull --include="docs/screenshots/Blasto-OS-Screenshots.pdf"` from the repository root.
 
-The PDF and ZIP contain the same 482 images in the same order. Each image retains its original pixel dimensions. The [CSV](screenshots.csv) lists the size and SHA-256 of each PNG.
+The archive ZIP follows the order of the earlier screens in the PDF. The [CSV](screenshots.csv) gives the size and SHA-256 of each archive PNG. The product and Windows ZIPs include checksums for their screenshots and guides. None of these downloads contain an installer.
 
 ```text
-a330a67c8af546f73e4e5a5ae8910afee3bfcf85c474b72d4c637dd487c7c451  Blasto-OS-Screenshots.pdf
+40e8ee782b9be98030ba84f6c7eead26ac3fc0acf2148ec4fc140730041c2ba7  Blasto-OS-Screenshots.pdf
+b6c4d70bdbe6a53453c9ec46c0e40a11cfea4b5a14244625b3ac1481b2191f84  Blasto-OS-Product-Setup.zip
+b0e0dec9f6b5df85b71e9f2b6f57ca2c7ff9088431b74723afae29df8651400a  Blasto-OS-066-Windows-Screens.zip
 571f3b3ac2656623c617b4da0d8a1b220d4cd58e109f070af25de03ad9b38098  Blasto-OS-Screenshots.zip
 ```
