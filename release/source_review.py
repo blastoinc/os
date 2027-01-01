@@ -266,8 +266,9 @@ def report(dest, coverage, identities, groups, binaries=None):
     return result
 
 
-def build(folders, previous, dest, *, with_binaries=False):
-    return collect(folders, previous, dest, BinaryReview() if with_binaries else None)
+def build(folders, previous, dest, *, with_binaries=False, check_versions=False):
+    binaries = BinaryReview(check_versions=check_versions) if with_binaries or check_versions else None
+    return collect(folders, previous, dest, binaries)
 
 
 def collect(folders, previous, dest, binaries):
@@ -293,7 +294,10 @@ def collect(folders, previous, dest, binaries):
 
 def exit_code(result):
     """Keep the report for missing versions in either optional or required checks."""
-    return 3 if result["unresolved"] or result.get("binary_records", {}).get("unresolved") else 0
+    binaries = result.get("binary_records", {})
+    if result["unresolved"] or binaries.get("unresolved"):
+        return 3
+    return 4 if binaries.get("version_check", {}).get("higher") else 0
 
 
 def main():
@@ -304,13 +308,16 @@ def main():
     mode.add_argument("--indexes", type=Path, help="Recheck a saved indexes directory offline")
     parser.add_argument("--with-binaries", action="store_true",
                         help="Also match binary versions and their source fields using the same signed releases")
+    parser.add_argument("--check-versions", action="store_true",
+                        help="Include binary matching and flag higher versions in the signed indexes")
     parser.add_argument("--output", default=ROOT / "out/source-review", type=Path, help="New report directory")
     args = parser.parse_args()
     if not os.geteuid():
         parser.error("Use a regular build account")
     os.umask(0o077)
     (ROOT / "out").mkdir(exist_ok=True)
-    result = build(args.inventory, args.indexes, args.output, with_binaries=args.with_binaries)
+    result = build(args.inventory, args.indexes, args.output, with_binaries=args.with_binaries,
+                   check_versions=args.check_versions)
     print(json.dumps(result, sort_keys=True))
     return exit_code(result)
 

@@ -115,6 +115,10 @@ def binary_index(arch, tables, suite, case, second):
         data += sample
     if case == 47:
         data = data[:-1]
+    write_index(arch, root, data, case)
+
+
+def write_index(arch, root, data, case):
     packed = lzma.compress(data, preset=0)
     path = f"main/binary-{arch}/Packages"
     lines = []

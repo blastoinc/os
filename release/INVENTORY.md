@@ -108,6 +108,27 @@ A missing exact binary or source version preserves an unresolved report with exi
 
 This checks inventory metadata against Debian. It does not download binary packages, verify the installed files or grant permission to distribute an image.
 
+### Look for newer Debian builds
+
+Run the [version check](version_review.py) before refreshing the image pins. Use fresh metadata for current results. The example reuses the signed indexes saved by the preceding binary review. To fetch all three suites in one pass instead, replace `--indexes out/release-check/indexes` with `--online`.
+
+```bash
+scripts/source-review --indexes out/release-check/indexes --check-versions \
+  --output out/version-review "${inputs[@]}"
+```
+
+This includes the exact binary and source checks. Read `binary-matches.tsv` for the build you have and `binary-versions.tsv` for the highest indexed build. Each row is one package in one image and scope. The highest build can have a different source or architecture. Its suites, SHA-256, size and source fields describe that build. The comparison uses Debian's `dpkg` ordering across stable, updates and security for the image CPU. Architecture-independent builds count only where that CPU's index lists them.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Each Debian entry matches the highest indexed build and exact coverage passed. |
+| 3 | An exact source or binary is missing. Check the saved report even if newer builds also exist. |
+| 4 | Exact coverage passed and one or more higher versions are available. Review those rows before rebuilding. |
+
+The counts under `binary_records.version_check` in `summary.json` use the same status names as the table. `same` means the version string and architecture both match. `higher` and `lower` compare the highest indexed version with the image. `equivalent` means equal ordering with different text or architecture. An `absent` package has no entry for this CPU. Local Blasto tools stay `local`. Tied highest builds with different identities or conflicting records stop the check before publication.
+
+This check downloads no packages and changes no pins. Dependencies, holds and pin priorities can affect the version APT would install. Simulate the upgrade on a matching guest, review the new sources and notices and repeat boot and recovery tests after a change.
+
 ### Compare package notices with Debian archives
 
 After the binary review passes, use the [notice checker](notice_review.py) to check the actual packages. Run this in Bash as an ordinary user. Keep the inventories with their original builds and use a private local cache. The six preview inventories below need about 890 MB of cache and space for one more package plus the signed indexes.
