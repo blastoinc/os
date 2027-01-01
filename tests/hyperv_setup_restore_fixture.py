@@ -123,7 +123,7 @@ def exchange(second, case):
     arm = b"HV_ARMCONFIRM" if second else b"HV_ARMCANCEL"
     result = [arm, PROMPT, checked(opening), PROMPT]
     if not second:
-        result.extend((HEADER, ENTRY, PROMPT))
+        result.extend((b"HV_ROWS_" + TOKEN, HEADER, ENTRY, PROMPT))
     result.extend((checked(waiting), PROMPT, *challenge[:2]))
     if len(challenge) > 2:
         result.extend((checked(quiet), PROMPT, *challenge[2:]))
@@ -157,7 +157,7 @@ def exercise(second, case):
                 assert setup.failure_hint(report).startswith("Last installation step recover " + step)
             return 0
     cmds = wire.sent.getvalue().splitlines()
-    assert len(cmds) == 15 and cmds[2] == b"blasto-install --checkpoints" + setup.FAIL
+    assert len(cmds) == 15 and cmds[2] == setup.listing_command(TOKEN)
     assert b"readonly restore_key=" + POINT in cmds[4]
     assert b"readonly" not in cmds[11]
     for i, label, arm in ((4, b"HOLDKEY", 0), (11, b"VERIFYKEY", 8)):

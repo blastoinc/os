@@ -11,7 +11,14 @@ DOUBLE = b"\r\r\n"
 CLOCK = (b"[   32.420001] clocksource: timekeeping watchdog on CPU1: "
          b"hyperv_clocksource_tsc_page wd-wd read-back delay of 140000ns\r\n")
 SKIPPED = b"[   32.420002] clocksource: wd-tsc-wd read-back delay of 140000ns, clock-skew test skipped!\n"
-CLEAN = CRLF + HEADER + CRLF + ENTRY + CRLF
+START = b"HV_ROWS_" + TOKEN
+CLEAN = CRLF + START + CRLF + HEADER + CRLF + ENTRY + CRLF
+STAMP = b"[   18.112788] "
+CAPACITY = STAMP + b"loop1: detected capacity change from 0 to 50331648" + CRLF
+SCAN = STAMP + b" loop1: p1 p2" + CRLF
+DEVICE = (STAMP + b"BTRFS: device fsid " + DISK +
+          b" devid 1 transid 41 /dev/loop1p2 (259:2) scanned by mount (768)" + CRLF)
+MOUNT = STAMP + b"BTRFS info (device loop1p2): first mount of filesystem " + DISK + CRLF
 
 
 class ListingWire(RestoreWire):
@@ -36,15 +43,16 @@ class ListingWire(RestoreWire):
 def variants():
     header = HEADER + CRLF
     record = ENTRY + CRLF
-    between = CRLF + header
-    before = CRLF
+    before = CRLF + START + CRLF
+    between = before + header
     last = header + record
+    full = START + CRLF + last
     # Either terminal layer can add a carriage return to a clock notice.
     delay = CLOCK.removesuffix(CRLF) + DOUBLE
     skipped = SKIPPED.removesuffix(b"\n") + DOUBLE
     return (
         CLEAN,
-        last,
+        full,
         CLEAN.replace(CRLF, b"\n"),
         CLEAN.replace(CRLF, DOUBLE),
         before + HEADER + DOUBLE + record,
@@ -59,12 +67,12 @@ def variants():
         before + delay * 8 + header + skipped * 9 + record,
         before + CRLF + last,
         between + CRLF + record,
-        before + b"\r" + DOUBLE + last,
+        b"\r" + DOUBLE + full,
         before + HEADER + b"\r" + DOUBLE + record,
         between + ENTRY + b"\r" + DOUBLE,
         before + HEADER[:7] + b"\r" + HEADER[7:] + CRLF + record,
         between + ENTRY[:-2] + b"\r" + ENTRY[-2:] + CRLF,
-        CLOCK.replace(b"CPU1", b"CPU-1") + last,
+        before + CLOCK.replace(b"CPU1", b"CPU-1") + last,
         between + SKIPPED.replace(b"skipped!", b"failed!") + record,
         before + CLOCK[:-2] + last,
         before + CLOCK + b"HV_FAILURE\n" + last,
@@ -75,6 +83,39 @@ def variants():
         between + CLOCK + record + record,
         before + b"x" * 257 + last,
         before + b"x" * 65537 + CRLF + last,
+        CRLF + CAPACITY + full,
+        CRLF + SCAN + full,
+        CRLF + DEVICE + full,
+        CRLF + DEVICE.replace(b"fsid " + DISK, b"label BLASTO_SYSTEM") + full,
+        CRLF + MOUNT + full,
+        CRLF + CAPACITY + SCAN + DEVICE + MOUNT + full,
+        CRLF + CLOCK + CAPACITY + delay + SCAN + MOUNT + full,
+        CRLF + MOUNT * 32 + full,
+        CRLF + MOUNT * 33 + full,
+        CRLF + b"unexpected" + CRLF + full,
+        CRLF + START.replace(TOKEN, b"1" * 32) + CRLF + full,
+        before + full,
+        CRLF + last,
+        CRLF + header + full,
+        CRLF + record + full,
+        CRLF + CRLF + full,
+        CRLF + b"HV_ARMCONFIRM" + CRLF + full,
+        CRLF + PROMPT + full,
+        CRLF + b"> " + full,
+        CRLF + b"HV_FAILURE" + CRLF + full,
+        CRLF + MOUNT.replace(b"info", b"warning") + full,
+        CRLF + MOUNT.replace(b"info", b"error") + full,
+        CRLF + DEVICE.replace(b"loop1p2", b"loop1p1") + full,
+        CRLF + CAPACITY[:-2] + b"x" + CRLF + full,
+        CRLF + MOUNT[:-2] + b" " + HEADER + CRLF + full,
+        CRLF + MOUNT[:-2] + b" " + POINT + CRLF + full,
+        CRLF + MOUNT[:-2] + b" failed" + CRLF + full,
+        CRLF + SCAN[:-2] + b" p3" + CRLF + full,
+        before + MOUNT + last,
+        between + CAPACITY + record,
+        before + last + MOUNT,
+        CRLF + MOUNT[:-2] + b"x" * 257 + CRLF + full,
+        CRLF + DEVICE.replace(b"fsid " + DISK, b"label BLASTO-SYSTEM") + full,
     )
 
 
@@ -93,9 +134,9 @@ def trial(case, size):
     assert session.stream is port and not wire.notice.read()
     events = trace.getvalue().encode()
     assert events and all(s in setup.SIGNALS for s in events.splitlines())
-    assert not any(s in events for s in (TOKEN, POINT, DISK, ANSWER, b"clocksource", b"HV_", b"/dev/"))
+    assert not any(s in events for s in (TOKEN, POINT, DISK, ANSWER, b"clocksource", b"HV_", b"/dev/", b"BTRFS", b"loop1"))
     sent = wire.sent.getvalue().splitlines()
-    assert sent[2] == b"blasto-install --checkpoints" + setup.FAIL
+    assert sent[2] == setup.listing_command(TOKEN)
     assert all(b"--restore" not in cmd and ANSWER not in cmd for cmd in wire.typed)
     if passed:
         assert port.last == "SYNC-prompt" and not wire.visible and not wire.pending
@@ -106,21 +147,70 @@ def trial(case, size):
     return int(passed), port.last
 
 
+def capture(case):
+    # Exercise the public command itself. Replace only its final two arguments
+    # with a harmless data producer. Do not run an installer or use sudo.
+    import shlex
+    import subprocess
+    import sys
+
+    line = setup.listing_command(TOKEN)
+    assert line.endswith(setup.FAIL) and b"\n" not in line
+    args = shlex.split(line.removesuffix(setup.FAIL).decode("ascii"))
+    assert args[:3] == ["python3", "-IS", "-c"]
+    assert args[4:] == [TOKEN.decode(), "blasto-install", "--checkpoints"]
+    valid = HEADER + b"\n" + ENTRY + b"\n"
+    data, rc = ((valid, 0), (b"x" * 4095 + b"\n", 0), (valid + ENTRY + b"\n", 0),
+                (MOUNT + valid, 0), (b"", 0), (valid, 1), (valid[:-1], 0),
+                (b"x" * 4096 + b"\n", 0))[case]
+    producer = "import sys;sys.stdout.buffer.write(" + repr(data) + ");sys.exit(" + str(rc) + ")"
+    cmd = [sys.executable, *args[1:5], sys.executable, "-IS", "-c", producer]
+    result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    assert not result.stderr
+    if case < 4:
+        # Extra records and notices produced by the command remain visible to
+        # the strict row parser. They cannot become preamble notices.
+        assert result.returncode == 0 and result.stdout == START + b"\n" + data
+    else:
+        assert result.returncode == 1 and not result.stdout
+    return int(result.returncode == 0)
+
+
 def measure(scenario):
     batch, case = divmod(scenario, 32)
-    assert batch in (0, 1) and len(variants()) == 32
-    passed, last = trial(case, (1, 4096)[batch])
-    assert passed == (case < 12)
-    if case in (12, 13):
+    assert batch in (0, 1)
+    return check(case, (1, 4096)[batch])
+
+
+def check(case, size):
+    assert len(variants()) == 65
+    passed, last = trial(case, size)
+    assert passed == (case < 12 or 32 <= case < 40), (case, last)
+    if case == 40:
+        assert last == "listing-limit"
+    elif case in (41, 42, 44, 45, 46, 47, 48):
+        assert last == "listing-start"
+    elif case in range(52, 60) or case == 64:
+        assert last == "listing-notice"
+    elif case in (12, 13):
         assert last == "listing-clock"
-    elif case in (14, 21, 23, 27):
+    elif case in (14, 21, 23, 27, 43, 60):
         assert last == "listing-disk"
-    elif case in (15, 22, 28):
+    elif case in (15, 22, 28, 61):
         assert last == "listing-entry"
-    elif case == 24:
+    elif case in (24, 51):
         assert last == "listing-read"
-    elif case == 29:
+    elif case in (29, 62):
         assert last == "match-prompt"
     elif not passed:
         assert last == "listing-format"
     return passed
+
+
+def boundary(scenario):
+    if 33 <= scenario < 41:
+        return capture(scenario - 33)
+    assert 0 <= scenario < 33
+    one, batch = (check(32 + scenario, size) for size in (1, 4096))
+    assert one == batch
+    return one
