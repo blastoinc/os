@@ -57,6 +57,11 @@ def build(cache, folder, cpu):
         return digest(iso)
 
 
+def browser_phase(phase, calculator):
+    require(phase == "restored" and isinstance(calculator, str) and re.fullmatch("[a-f0-9]{64}", calculator),
+            "Use the offline Calculator restore trial")
+
+
 def choose(profile, phase, fresh, owner, common, network, other):
     require(profile == "desktop" and phase in ("installed", "restored") and fresh and owner and common
             and network == "offline" and not other, "Use an offline Desktop sign-in")

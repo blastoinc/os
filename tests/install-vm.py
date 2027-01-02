@@ -368,7 +368,8 @@ def type_owner(console, execute, password, failure):
         keyboard_reply(execute, reply)
 
 
-def desktop_login(console, execute, password, failure, capture, link, common_phase=None, *, calculator=False):
+def desktop_login(console, execute, password, failure, capture, link, common_phase=None, *, calculator=False,
+                  restored_firefox=False):
     type_owner(console, execute, password, failure)
     desktop_ready(console, failure)
     if common_phase:
@@ -379,6 +380,9 @@ def desktop_login(console, execute, password, failure, capture, link, common_pha
     if link:
         link_browser.check(console, link, failure, execute)
     desktop_frame.capture(execute, capture)
+    if restored_firefox:
+        import firefox_restored
+        firefox_restored.check(console, execute, failure)
     console.send(b"DISPLAY=:0 lxqt-leave --shutdown")
 
 
@@ -475,7 +479,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
         kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
-        cancel_setup=False, enrolled=False, calculator=None, radio_kit=None):
+        cancel_setup=False, enrolled=False, calculator=None, radio_kit=None, restored_firefox=False):
+    if restored_firefox:
+        import calculator_disc
+        calculator_disc.browser_phase(phase, calculator)
     if radio_kit is not None:
         if tools is not None or calculator is not None or enrolled or cancel_setup:
             raise ValueError("Use the offline firmware trial by itself")
@@ -804,7 +811,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                     desktop_kvm and phase in ("installed", "restored"))
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
                               phase if check_welcome else None,
-                              calculator=calculator is not None and phase == "installed")
+                              calculator=calculator is not None and phase == "installed",
+                              restored_firefox=restored_firefox)
             elif profile == "desktop":
                 if not desktop_iso:
                     desktop_ready(console, failure)

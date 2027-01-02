@@ -399,6 +399,18 @@ The test uses graphical setup, then skips, cancels and approves choices in the t
 
 An app shortcut is a personal file. If a restore removes an app, reinstall it from Common Apps to use the existing shortcut or delete the shortcut yourself. The test opens the desktop file through GIO. Use the manual check below for a graphical package approval and a pointer launch.
 
+### Open the restored Firefox shortcut
+
+Add `--restored-firefox` to the [offline Calculator test](#use-calculator-after-a-desktop-install). For example, use the matching ARM64 build and package cache.
+
+```sh
+python3 tests/desktop_calculator.py arm64 --sha256 "$ISO_SHA256" --cache /path/to/debian-files --restored-firefox
+```
+
+After Btrfs recovery the test signs back in, verifies the owner's Firefox shortcut and opens a unique local HTML page through that desktop file. Firefox runs with a temporary home in the disconnected guest. The host waits for two matching foreground checks before sending Alt+F4 to the VM. Success requires the browser to exit, the shortcut to remain intact and the guest to shut down.
+
+The check covers desktop file activation through GIO. Mouse handling, network access and any user browser profile are outside this check. The expected launcher digest comes from the Debian Firefox ESR 153.9.0esr packages for both architectures. If it changes, inspect the new packages and review the launch command and digest in [the probe](tests/firefox_restored.py) before updating the reference.
+
 ### Check the graphical browser install
 
 Use a disposable Desktop VM with a fresh owner, internet access for Debian and enough space for [Chromium and its dependencies](#how-much-space-to-allow). The automated test above installs a small package through the terminal. This separate check exercises desktop approval and launching a browser.
