@@ -1,0 +1,22 @@
+#!/usr/bin/python3 -I
+"""Check every Blasto product listed in a trusted local products.json against its signed public release."""
+import argparse
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+import product_catalog_check as catalog
+
+parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+parser.add_argument("arch", choices=catalog.release.ARCHES)
+parser.add_argument("catalog", type=Path, help="products.json from the signed feed build")
+parser.add_argument("--keyring", type=Path, required=True, help="Independently authorized publisher certificates")
+parser.add_argument("--require-all", action="store_true", help="Require Stack Installer and all five clients")
+args = parser.parse_args()
+os.umask(0o077)
+try:
+    matches = catalog.check(args.arch, args.catalog, args.keyring, require_all=args.require_all)
+except (ValueError, OSError) as error:
+    sys.exit(f"Product catalog check failed. {error}")
+catalog.report(matches)

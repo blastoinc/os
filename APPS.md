@@ -89,6 +89,21 @@ Choose the versioned file even when the release also advertises a generic downlo
 
 Record the product, version, CPU, date and SHA-256 for each pass. A missing file leaves that product and CPU unverified. The build host can use an HTTPS proxy. Check the installer separately against the approved [download feed](#prepare-a-download-feed) in a fresh VM. A build host pass cannot establish guest connectivity. The command never executes a product.
 
+### Compare the installer catalog with published releases
+
+Run this check as an unprivileged build user before distributing a [download feed](#prepare-a-download-feed). Use a trusted local `products.json` and a separate public keyring. Confirm that every key in it is authorized to sign every product you plan to check.
+
+```sh
+scripts/check-product-catalog amd64 out/delivery-amd64/products.json \
+  --keyring /path/to/authorized-publishers.pgp --require-all
+```
+
+Repeat with `arm64` and its own catalog. Use `--require-all` for Stack Installer and all five clients. Omit the flag for a smaller feed. The [checker](release/product_catalog_check.py) requires Stack Installer in every catalog. It refuses unsigned development catalogs and unsupported release numbers before downloading anything.
+
+The command checks Stack Installer first, then each listed client at the exact version specified in the catalog. For each package it follows the [GitHub Releases verification procedure](#verify-a-published-debian-package) and discards the temporary downloads. A change in CPU, version, SHA-256 digest, download size, installed size or tracked library dependencies stops the check. Results appear only when all listed products match. Record the date, CPU, versions and digests with the private build results.
+
+This comparison leaves the catalog’s delivery URL and Debian libraries untested. Use the [isolated guest procedure](#exercise-the-whole-flow-in-an-isolated-vm) to test downloads, separate service consent, setup and recovery from an outage. The checker never installs or runs the products.
+
 ## Check private product installers
 
 The following procedure verifies a proposed desktop client delivery on the build host. It never adds software to an OS build. Keep private input, keys and staging output outside Git. Obtain the trusted public certificate independently of the packages.
