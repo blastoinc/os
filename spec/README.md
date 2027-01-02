@@ -54,6 +54,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Offline sudo update](upstream-sudo.blastospec) | Select, cache, stage and apply the reviewed Debian security package | Accepted input (0), refused before install (1), upgrade (2), already current (3) or failed transaction or postcheck (4) |
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
+| [Calculator desktop shortcut](apps-calculator-vm.blastospec) | Install, use and restore a common app in an offline Desktop VM | Signed package source, private launcher, window identity, keystrokes and retained files |
 | [Common app installation in a VM](apps-common-vm.blastospec) | Run the real picker in a connected owner VM and restore the checkpoint | Workflow, exact menu choices and one new checkpoint |
 | [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Simulated WPA3 Personal](wifi-sae.blastospec) | Require SAE, CCMP and protected management frames on every connection | Offline test environment and association accepted or refused |
@@ -625,6 +626,10 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 The final three [upstream input cases](upstream-inputs.blastospec) run the refresh program with real `sqv` checks and miniature [synthetic package indexes](../tests/fixtures/inputs/). The fixture uses a disposable signing key. Only its public certificate and signed test files are included. A clean release under that test key must produce an exact candidate. A changed label or use of the Debian production keyring must leave no candidate. The normal command always uses Debian's keyring.
 
 The [sudo update cases](upstream-sudo.blastospec) exercise the Debian version comparison and staging code with inert packages for each architecture. The guest script runs with a simulated package state and a recorder in place of APT. The last group checks both downloads before saving, rejects a real signature under an unrelated test key and covers malformed and held packages. Verify provisioning on disposable disks with the [two-boot test](../BUILD.md#two-boots-from-disk).
+
+### Calculator in an installed Desktop
+
+[os.apps.calculator-vm.v1](apps-calculator-vm.blastospec) revision 1 checks [how the test attaches the signed app source](../tests/calculator_disc.py) and [when the guest can request virtual input](../tests/calculator_guest.py). A one means the selected check accepts the input. Zero means refusal. The [fixture](../tests/calculator_fixture.py) uses temporary files and simulated messages. Use the [four boot test](../INSTALL.md#use-calculator-after-a-desktop-install) for real APT, LXQt and restore coverage.
 
 ### Optional app setup
 

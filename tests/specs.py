@@ -44,6 +44,7 @@ import readonly_reports
 import common_catalog_fixture
 import outage_fixture
 import common_fixture
+import calculator_fixture
 import common_guest_fixture
 import mirror_fixture
 import efi_fixture
@@ -633,6 +634,9 @@ RUNNERS = {
     "apps-common-shortcuts": ("os.apps.common-shortcuts.v1", {
         "scenario": span("app-shortcuts-case", 28),
     }, span("app-shortcuts-result", 1), lambda run, v: run("common", "shortcuts", v["scenario"])),
+    "apps-calculator-vm": ("os.apps.calculator-vm.v1", {
+        "scenario": span("calculator-vm-case", 63),
+    }, span("calculator-vm-check", 1), lambda run, v: run("calculator-vm", v["scenario"])),
     "apps-common-vm": ("os.apps.common-vm.v1", {
         "scenario": span("common-vm-case", 44),
     }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
@@ -1286,6 +1290,8 @@ def measure(path, target, *, launches=None):
         if tool == "common":
             policy = [*TARGETS[target], OUT / f"common-app-{target}"]
             return common_fixture.measure(target, policy, *args)
+        if tool == "calculator-vm":
+            return calculator_fixture.measure(target, *args)
         if tool == "common-vm":
             return common_guest_fixture.measure(target, *args)
         if tool == "native-execution":
