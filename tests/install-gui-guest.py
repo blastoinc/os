@@ -46,26 +46,39 @@ def labels():
 
 
 def show(button, stage):
-    start = time.monotonic()
+    # The meter checks the target. The following image copy has only a
+    # spinner. Give it one fixed interval, inside the host's boot deadline.
+    idle_limit = 2850
+    started = last_progress = time.monotonic()
+    high = 0
+    copy_deadline = 0
     ready = None
     previous = ""
     captured = False
-    while time.monotonic() - start < 2850:
+    while time.monotonic() < max(last_progress + idle_limit, copy_deadline):
         while Gtk.events_pending():
             Gtk.main_iteration_do(False)
         now = labels()
         if "SETUP STOPPED" in now or ("SETUP PAUSED" in now and stage not in ("missing", "changed")):
-            raise RuntimeError(now)
+            raise RuntimeError("Unexpected installer stop or pause")
         if window.busy and window.activity.get_text() != previous:
             previous = window.activity.get_text()
             if getattr(window, "meter", None) and window.meter.get_visible():
                 percent = int(previous.rsplit(" ", 1)[1].removesuffix("%"))
                 assert 0 <= percent <= 100 and window.meter.get_fraction() == percent / 100
                 assert window.explanation.get_visible() and not window.spinner.get_visible()
+                if stage == "complete" and percent > high and window.meter.get_mapped():
+                    high = percent
+                    last_progress = time.monotonic()
                 if (stage == "complete" and not captured and window.meter.get_mapped() and 30 <= percent < 90
                         and (not windows or "Blasto system partition" in previous)):
                     print("BLASTO_GUI_METER", flush=True)
                     captured = True
+            elif (stage == "complete" and not copy_deadline and not cancelling
+                  and previous == "Copying Debian and the Blasto tools from the read-only image"
+                  and window.spinner.get_visible() and window.spinner.get_mapped()):
+                copy_deadline = time.monotonic() + 2 * idle_limit
+                print("BLASTO_GUI_COPY_STARTED", flush=True)
             print("BLASTO_GUI_PROGRESS", previous, flush=True)
         for candidate in widgets(window):
             if (isinstance(candidate, Gtk.Button) and candidate.get_label() == button and
@@ -74,13 +87,15 @@ def show(button, stage):
                 if time.monotonic() - ready > 2:
                     if cancelling:
                         return candidate
+                    if stage == "complete" and time.monotonic() - started >= idle_limit:
+                        print("BLASTO_GUI_EXTENDED", flush=True)
                     print("BLASTO_GUI_SHOW", stage, flush=True)
                     with open("/dev/tty") as tty:
                         if tty.readline().strip() != stage:
                             raise RuntimeError("Host did not verify the displayed stage")
                     return candidate
         time.sleep(0.1)
-    raise RuntimeError("No install button", button, labels())
+    raise TimeoutError("Installer stopped advancing")
 
 
 def submit(attempt):
