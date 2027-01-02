@@ -375,6 +375,26 @@ A [native ZIP transfer check](../DOWNLOADS.md#test-mac-and-windows-zip-handling)
 7. **Restore offline.** Boot the same verified ISO used for the standard installation. On Desktop, open a terminal in the live session. Follow [Restore a checkpoint](../INSTALL.md#restore-a-checkpoint) and use only the verified checkpoint immediately before the app installation. Stop on any ambiguity. Eject the ISO and restart. The package should be absent and the new text file should still open. Shortcuts in home can survive their applications.
 8. **Repeat steps 1–7 on B.** Use a fresh VM with its own new disk. A clone of an installed VM skips the part of setup being tested. Use the [release checklist](../PLAN.md#5-release-and-recovery-checks) for signing, Secure Boot and separate failure drills.
 
+## Optional checks inside the installed VM
+
+For a standard VM with one new writable disk and the default unencrypted home, copy [preview_installed.py](../tests/preview_installed.py) from the tested revision into the guest. You can bring it on a separate read-only data disc. Run it from the local owner's terminal, without sudo. For example, on Apple silicon using Parallels Desktop and the ARM64 Desktop image, run this after step 3.
+
+```sh
+python3 -IB preview_installed.py arm64 desktop parallels fresh
+```
+
+Use the CPU and edition you installed. Choose `parallels` for Parallels Desktop, `vmware` for VMware Fusion or Workstation and `microsoft` for Hyper-V. QEMU trials use the VM family reported by the guest, `qemu` or `kvm`. The family alone cannot confirm acceleration.
+
+| When to run | Last argument | Expected guest state |
+| --- | --- | --- |
+| After installation, before adding an app | `fresh` | htop on Core or Calculator on Desktop is absent |
+| After step 6 | `app` | The package for this CPU is installed and its command is executable |
+| After step 7, back on the installed system | `restored` | The package and command are absent again |
+
+Copy the four lines into the private trial record and compare them with the host settings. A failed check prints a short reason and exits without a report. This check reads the guest's system information, package database and mounts. It ignores read-only devices when counting installation disks. It installs nothing and sends nothing over the network.
+
+The two absent states look identical to this tool. Keep the original sequence of observations, check your home file yourself and complete the boot, app, input and networking steps above. Only the full trial on each required host counts toward compatibility.
+
 ## Private record for one cell
 
 | Field | Observation |

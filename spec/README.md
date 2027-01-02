@@ -206,6 +206,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows build probe](build-hyperv-local.blastospec) | Check Linux prerequisites on a single Windows runner | Debian archive, temporary distribution, user emulation and QEMU control |
 | [Generation 2 job](build-hyperv-dvd.blastospec) | Select the Windows DVD check explicitly | Job and input selection on main and review branches |
 | [Hyper-V DVD](live-hyperv-dvd.blastospec) | Check the test media and a fresh serial report | Debian inputs, layout and boot markers |
+| [Installed VM](vm-installed-observation.blastospec) | Record the observed guest state | VM identity, controller, UEFI mounts and app presence |
 | [VM host tools](vm-host-tools.blastospec) | Choose a guest CPU and check local prerequisites for VM trials | Simulated native calls and temporary file markers |
 | [Preview transfers](release-preview-transfer.blastospec) | Check archive bytes, extracted files and host CPU selection | Standard ZIP writer with small samples and simulated host checks |
 | [Transfer hosts](preview-hosts.blastospec) | Opt in to transfer and VM prerequisite tests on two Mac hosts and Windows | Job selection and the link to the Linux sample producer |
@@ -543,6 +544,8 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 [os.build.hyperv-dvd.v1](build-hyperv-dvd.blastospec) measures both [workflow](../.github/workflows/ci.yml) conditions, the refusal step and the handoff to Windows. Results are 0 for skip, 1 for preparation, 2 for boot and 3 for refusal. A review branch can only prepare the test DVD.
 
 [os.live.hyperv-dvd.v1](live-hyperv-dvd.blastospec) checks the [assembler and serial verifier](../tests/hyperv_media.py) with [small in-memory records](../tests/hyperv_dvd_fixture.py). A 1 accepts the input. A 0 refuses it. Run the [Generation 2 check](../docs/VM-TRIALS.md#try-a-generation-2-dvd-on-the-windows-runner) separately for host evidence. Keep the desktop, installation and rollback trials open until tested on Windows PCs.
+
+[os.vm.installed-observation.v1](vm-installed-observation.blastospec) checks the [optional guest report](../tests/preview_installed.py) with simulated replies and a temporary filesystem. Cases 0–11 cover both editions, five VM families and three stages. Cases 12–30 check arguments, identity and installation. Cases 31–46 cover disk, mounts and storage drivers. Cases 47–63 cover app files, package state, live remnants, driver bindings and query failures. These examples do not qualify a VM product.
 
 [os.vm.host-tools.v1](vm-host-tools.blastospec) tests the [host checker](../tests/preview_host.py) using [simulated native calls and local markers](../tests/preview_host_fixture.py). Results 0–3 cover bad input or a runner mismatch, wrong OS, uncertain CPU and Windows on ARM. In each pair the first value is amd64 and the second is arm64. Results 4/5 mean the default app path is unconfirmed, 6/7 mean virtualization is unavailable or unconfirmed and 8/9 mean continue with manual checks. Hyper-V results 10–12 mean tools or service unconfirmed, host unreadable and local host readable. Marker checks give 13 for a file and 14 for refusal. A matching two-product observation gives 15/16. None of these values qualifies an installation.
 
