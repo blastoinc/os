@@ -1611,7 +1611,45 @@ We ran a [three-setting comparison](BUILD.md#compare-anonymous-page-sizes) on ea
 
 The kernel minimum free setting affects the available memory estimate. Counters cover the entire guest during the allocation. The workload held 1,792 MiB, verified 32 MiB of compressed package metadata and checked its memory after a failed package installation. All six Btrfs restores and subsequent logins passed. The package time excludes the restore.
 
-The mixed setting applied only to the test boot. With one reading per setting and CPU, these results do not justify a new default. Repeat the comparison with native acceleration and on physical machines before using it to tune performance.
+The mixed setting applied only to the test boot. With one reading per setting and CPU, these results do not justify a new default. See the [x86-64 KVM follow-up](#core-page-sizes-with-x86-64-kvm) for two accelerated comparisons.
+
+#### Core page sizes with x86-64 KVM
+
+Four of the six idle readings met the 256 MiB goal across two x86-64 KVM runs. Each run built Core on a GitHub-hosted Linux runner and installed it in a VM with 2,560 MiB of RAM. Each setting used a separate copy of that installation and applied to one boot.
+
+**Memory in MiB.** Minimum free is the kernel setting `vm.min_free_kbytes` converted to MiB. The last two columns show `MemAvailable` after filling the buffer and after the interrupted upgrade, before recovery.
+
+| Run | Anonymous huge pages | Idle used | 256 MiB goal | Minimum free | Available with buffer | After package test |
+| ---: | --- | ---: | --- | ---: | ---: | ---: |
+| 1 | Debian default | 267.4 | Above | 44.0 | 418.0 | 306.6 |
+| 1 | 64 and 512 KiB | 136.3 | Within | 6.1 | 528.9 | 489.6 |
+| 1 | Disabled | 134.9 | Within | 6.1 | 526.3 | 492.5 |
+| 2 | Debian default | 275.8 | Above | 44.0 | 407.1 | 304.4 |
+| 2 | 64 and 512 KiB | 137.0 | Within | 6.1 | 528.6 | 494.5 |
+| 2 | Disabled | 136.2 | Within | 6.1 | 522.7 | 479.7 |
+
+With the 1,792 MiB buffer in use, Linux reported 110.9 MiB more available memory in run 1 and 121.5 MiB more in run 2 with the two smaller page sizes than with the default. The guest kept the buffer allocated through the package test.
+
+**Timings in milliseconds and page fault counts.** The test touched the buffer every 4 KiB, compressed 32 MiB of package metadata and read it back. Package timings exclude recovery. Fault counts cover the whole guest during allocation.
+
+| Run | Anonymous huge pages | Allocate | Compress and read | Package test | 64 KiB faults | 512 KiB faults | 2 MiB faults |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Debian default | 275 | 588 | 1435 | 0 | 0 | 896 |
+| 1 | 64 and 512 KiB | 286 | 571 | 1419 | 0 | 3584 | 0 |
+| 1 | Disabled | 1120 | 611 | 1462 | 0 | 0 | 0 |
+| 2 | Debian default | 186 | 514 | 2349 | 0 | 0 | 896 |
+| 2 | 64 and 512 KiB | 198 | 500 | 1218 | 0 | 3584 | 0 |
+| 2 | Disabled | 1004 | 535 | 1452 | 0 | 0 | 0 |
+
+[Run 1](https://github.com/blastoinc/os/actions/runs/52831798991/job/163543134689) used [`148f32dcf`](https://github.com/blastoinc/os/commit/148f32dcf44717c99b7bc9e8e0cf8a215940a271). Two samples met the 256 MiB idle target. The default used 267.4 MiB at idle. With the two smaller page sizes, idle use was 131.1 MiB lower and the buffer allocation took 1.04 times as long. With huge pages disabled, idle use was 134.9 MiB. [Raw measurements for run 1](evidence/amd64/core-page-sizes-kvm.csv).
+
+[Run 2](https://github.com/blastoinc/os/actions/runs/52839874282/job/163570521523) used [`606f2724b`](https://github.com/blastoinc/os/commit/606f2724b1d1d3df4b1bfdf675933a14ba442a19). Two samples met the 256 MiB idle target. The default used 275.8 MiB at idle. With the two smaller page sizes, idle use was 138.8 MiB lower and the buffer allocation took 1.06 times as long. With huge pages disabled, idle use was 136.2 MiB. [Raw measurements for run 2](evidence/amd64/core-page-sizes-kvm-repeat.csv).
+
+QEMU confirmed active KVM on all 20 starts, including the two installations. All six interrupted package upgrades passed Btrfs recovery and the following login.
+
+The [manual test](BUILD.md#compare-page-sizes-with-hardware-acceleration) checks the ISO three times per run. Both runs used the same measurement code and setting order. The second commit added a separate Wi-Fi test. Each CSV includes the ISO checksum. Compare settings within each run because the runner and freshly built image can vary.
+
+Kernel reserves affect the estimate of available RAM. The idle reading and the reading just before allocation were taken at different times. Two samples per setting give little information about variability. Debian’s default remains in place. Physical tests and native ARM64 KVM are still open.
 
 ### A short workload with less memory
 
