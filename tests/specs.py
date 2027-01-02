@@ -60,6 +60,7 @@ import setup_fixture
 import engine_setup_fixture
 import app_media_fixture
 import feed_fixture
+import release_catalog_fixture
 import product_release_fixture
 import product_matrix_fixture
 import metadata_fixture
@@ -430,6 +431,9 @@ RUNNERS = {
     "apps-metadata": ("os.apps.metadata.v1", {
         "scenario": span("product-metadata-case", 29),
     }, span("product-metadata-result", 5), lambda run, v: run("product-metadata", v["scenario"])),
+    "apps-release-catalog": ("os.apps.release-catalog.v1", {
+        "scenario": span("release-catalog-case", 63),
+    }, span("matched-products", 6), lambda run, v: run("release-catalog", v["scenario"])),
     "apps-release": ("os.apps.release.v1", {
         "scenario": span("product-release-case", 63),
     }, span("product-release-result", 1), lambda run, v: run("product-release", v["scenario"])),
@@ -1207,6 +1211,8 @@ def measure(path, target, *, launches=None):
             return service_fixture.exercise(target, *args)
         if tool == "product-metadata":
             return metadata_fixture.exercise(target, *args)
+        if tool == "release-catalog":
+            return release_catalog_fixture.measure(target, *args)
         if tool == "product-release":
             return product_release_fixture.measure(target, *args)
         if tool == "product-matrix":
