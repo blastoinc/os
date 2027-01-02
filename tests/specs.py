@@ -47,6 +47,7 @@ import common_catalog_fixture
 import outage_fixture
 import common_fixture
 import calculator_fixture
+import firefox_restored_fixture
 import common_guest_fixture
 import mirror_fixture
 import efi_fixture
@@ -669,6 +670,12 @@ RUNNERS = {
     "apps-calculator-vm": ("os.apps.calculator-vm.v1", {
         "scenario": span("calculator-vm-case", 63),
     }, span("calculator-vm-check", 1), lambda run, v: run("calculator-vm", v["scenario"])),
+    "apps-browser-session": ("os.apps.browser-session.v1", {
+        "scenario": span("browser-session-case", 36),
+    }, span("browser-session-check", 1), lambda run, v: run("browser-session", v["scenario"])),
+    "apps-restored-browser": ("os.apps.restored-browser.v1", {
+        "scenario": span("restored-browser-case", 42),
+    }, span("restored-browser-check", 1), lambda run, v: run("restored-browser", v["scenario"])),
     "apps-common-vm": ("os.apps.common-vm.v1", {
         "scenario": span("common-vm-case", 44),
     }, span("common-vm-result", 23), lambda run, v: run("common-vm", v["scenario"])),
@@ -1337,6 +1344,10 @@ def measure(path, target, *, launches=None):
             return common_fixture.measure(target, policy, *args)
         if tool == "calculator-vm":
             return calculator_fixture.measure(target, *args)
+        if tool == "browser-session":
+            return firefox_restored_fixture.measure_exchange(target, *args)
+        if tool == "restored-browser":
+            return firefox_restored_fixture.measure(target, *args)
         if tool == "common-vm":
             return common_guest_fixture.measure(target, *args)
         if tool == "native-execution":

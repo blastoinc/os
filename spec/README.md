@@ -62,6 +62,8 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Debian inputs](upstream-inputs.blastospec) | Select reviewed images and package versions for a seed | Accepted (0) or refused (1) by the host readers for each CPU |
 | [Debian mirror](debian-mirror.blastospec) | Assemble verified Debian inputs for a private VM test | Exact metadata, package delivery or refusal |
 | [Calculator desktop shortcut](apps-calculator-vm.blastospec) | Install, use and restore a common app in an offline Desktop VM | Signed package source, private launcher, window identity, keystrokes and retained files |
+| [Restored browser session](apps-browser-session.blastospec) | Send one close command to a verified browser | Six terminal messages, ordering, completion and keyboard timing |
+| [Restored Firefox shortcut](apps-restored-browser.blastospec) | Open a page from the retained launcher after offline recovery | Launcher trust, window identity and isolation |
 | [Common app installation in a VM](apps-common-vm.blastospec) | Run the real picker in a connected owner VM and restore the checkpoint | Workflow, exact menu choices and one new checkpoint |
 | [Online upgrade](online-upgrade.blastospec) | Limit the opt-in Core upgrade test to one Debian utility | Guest plan, checkpoint and manual dispatch validated |
 | [Simulated WPA3 Personal](wifi-sae.blastospec) | Require SAE, CCMP and protected management frames on every connection | Offline test environment and association accepted or refused |
@@ -644,6 +646,8 @@ The [sudo update cases](upstream-sudo.blastospec) exercise the Debian version co
 ### Calculator in an installed Desktop
 
 [os.apps.calculator-vm.v1](apps-calculator-vm.blastospec) revision 1 checks [how the test attaches the signed app source](../tests/calculator_disc.py) and [when the guest can request virtual input](../tests/calculator_guest.py). A one means the selected check accepts the input. Zero means refusal. The [fixture](../tests/calculator_fixture.py) uses temporary files and simulated messages. Use the [four boot test](../INSTALL.md#use-calculator-after-a-desktop-install) for real APT, LXQt and restore coverage.
+
+[os.apps.browser-session.v1](apps-browser-session.blastospec) and [os.apps.restored-browser.v1](apps-restored-browser.blastospec) revision 1 check [the optional guest probe](../tests/firefox_restored.py) with [synthetic desktop and terminal responses](../tests/firefox_restored_fixture.py). A one means that the individual input or sequence passed. Run the [offline browser trial](../INSTALL.md#open-the-restored-firefox-shortcut) to exercise the real shortcut.
 
 ### Optional app setup
 

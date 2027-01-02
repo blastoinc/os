@@ -31,7 +31,7 @@ def prepare(cache, arch):
         disc.checked(cache / Path(relative).name, size, fingerprint)
 
 
-def exercise(directory, arch, expected, timeout, cache):
+def exercise(directory, arch, expected, timeout, cache, *, restored_firefox=False):
     media, original = source(directory, "desktop", arch)
     require(original == expected, "Compare the ISO with its original build record")
     run = runpy.run_path(str(ROOT / "tests/install-vm.py"))["run"]
@@ -50,7 +50,8 @@ def exercise(directory, arch, expected, timeout, cache):
             require(digest(media) == original and digest(work / "calculator.iso") == package, "Media changed")
             run(arch, "desktop", work, phase, timeout, password=password, gui=phase == "install",
                 desktop_iso=phase == "recover", common_apps=True,
-                calculator=package if phase in ("installed", "restored") else None)
+                calculator=package if phase in ("installed", "restored") else None,
+                restored_firefox=restored_firefox and phase == "restored")
             require(digest(media) == original and digest(work / "calculator.iso") == package, "Media changed")
             print("Calculator trial", phase, round(time.monotonic() - start, 1), flush=True)
         subprocess.run(["qemu-img", "check", "-q", "-f", "qcow2", disk],
@@ -63,6 +64,8 @@ def main():
     parser.add_argument("arch", choices=("amd64", "arm64"))
     parser.add_argument("--sha256", required=True, help="Expected SHA-256 of the standard Desktop ISO")
     parser.add_argument("--timeout", default=4800, type=int, help="Seconds per guest phase")
+    parser.add_argument("--restored-firefox", action="store_true",
+                        help="Open a local page from the retained Firefox shortcut after recovery")
     method = parser.add_mutually_exclusive_group(required=True)
     method.add_argument("--cache", type=Path, help="Directory of original pinned Debian files")
     method.add_argument("--fetch", action="store_true", help="Download just the pinned files on the build host")
@@ -75,7 +78,8 @@ def main():
     lock = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        exercise(directory, args.arch, args.sha256, args.timeout, args.cache.absolute() if args.cache else None)
+        exercise(directory, args.arch, args.sha256, args.timeout, args.cache.absolute() if args.cache else None,
+                 restored_firefox=args.restored_firefox)
     finally:
         os.close(lock)
 
