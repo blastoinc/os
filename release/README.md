@@ -53,6 +53,27 @@ tests/apt-vm arm64 --channel
 
 The [local test](../tests/check-channel.py) creates a temporary signing identity, uses isolated APT directories and a local file source, and compares the downloaded packages byte for byte. It checks a damaged package, untrusted publisher, edited metadata, expired release, unexpected origin, changed build and repeat assembly. It installs no packages on the host. The [guest test](../tests/apt-guest) receives only the public test certificate and verified repository, installs the tool inside an isolated Btrfs system and verifies it again after a separate failed upgrade and restore. Keep test media private.
 
+## Test offline firmware on a disposable Core guest
+
+Build the [Core live ISO](../BUILD.md#live-iso) for the test CPU and retain its verified SHA-256 file beside it. Use a regular user account, QEMU software emulation, UEFI firmware, xorriso and enough temporary storage for a new 6 GiB virtual disk. Do not attach hardware. The test uses only freshly created virtual disks.
+
+Start with a separate [Atheros USB kit](../docs/WIFI-FIRMWARE.md#atheros-usb-adapters) for each CPU. This repeatable test is pinned to the signed Debian 13.8 index from 21 November 2026 and `firmware-ath9k-htc` version `1.4.0-110-ge888634+dfsg1-0.1` from Debian main. Each folder must contain exactly these three regular files.
+
+- `InRelease` from `dists/trixie/`
+- `Packages.xz` from `dists/trixie/main/binary-amd64/` or `dists/trixie/main/binary-arm64/`
+- `firmware-ath9k-htc_1.4.0-110-ge888634+dfsg1-0.1_all.deb`
+
+A newer mirror may already differ. Use the retained signed inputs that match the [test hashes](../tests/firmware_trial.py). Keep the checks enabled. The CPU names refer to the guests.
+
+```sh
+python3 -EB tests/firmware_trial.py amd64 "$PWD/kit-amd64"
+python3 -EB tests/firmware_trial.py arm64 "$PWD/kit-arm64"
+```
+
+The five starts cover installation, first login, reboot without the kit, recovery and login after recovery. Only the first login has the second, read-only drive. The [guest](../tests/firmware_trial_guest.py) checks that a damaged copy is refused and verifies both AR7010 and AR9271 names. The offline VM uses empty APT sources to simulate and install just this package. Debian 13 also prevents local staging when `--no-download` is set. After reboot it checks all seven files and the package database. Recovery must use the new pre-installation checkpoint, leave the home marker intact and restore the original package state.
+
+This exercise cannot demonstrate that an adapter loads firmware, finds an access point or associates with it. Record that separately on physical machines.
+
 ## Upgrade a previous Core installation
 
 Use a trusted earlier **Core** ISO for each CPU and keep its original SHA-256 record. Build the newer guest tools on the [Linux build host](../BUILD.md#host-prerequisites) with `scripts/check`. The new `blasto-hw` version must sort after the installed version according to dpkg. Run this test as an ordinary user. It needs QEMU with software emulation, UEFI firmware, xorriso and the local channel test prerequisites.

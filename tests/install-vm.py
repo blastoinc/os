@@ -475,7 +475,11 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
         kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
-        cancel_setup=False, enrolled=False, calculator=None):
+        cancel_setup=False, enrolled=False, calculator=None, radio_kit=None):
+    if radio_kit is not None:
+        if tools is not None or calculator is not None or enrolled or cancel_setup:
+            raise ValueError("Use the offline firmware trial by itself")
+        tools = radio_kit
     if calculator is not None:
         import calculator_disc
         other = any((gui, apps, apt, kernel, docker, engine, efi, debian_upgrade, usb, kvm, desktop_iso,
@@ -496,7 +500,10 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                          or not password or gui != (profile == "desktop")):
         raise ValueError("Cancellation needs a fresh offline NVMe owner installation")
     if tools is not None:
-        import tool_upgrade
+        if radio_kit is None:
+            import tool_upgrade
+        else:
+            import firmware_trial as tool_upgrade
         other = controller is not None or nested is not None or any((
             gui, apps, apt, kernel, docker, engine, mirror, efi, link, download_test, debian_upgrade, unlock,
             usb, common_apps, kvm, desktop_iso, desktop_kvm, pressure_restore))
