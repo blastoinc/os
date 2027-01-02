@@ -161,6 +161,7 @@ import hyperv_local_live_fixture
 import hyperv_local_build_fixture
 import hyperv_local_fixture
 import hyperv_dvd_fixture
+import preview_installed_fixture
 import preview_host_fixture
 import preview_transfer_fixture
 import secure_live_fixture
@@ -901,6 +902,9 @@ RUNNERS = {
     "live-hyperv-dvd": ("os.live.hyperv-dvd.v1", {
         "scenario": span("dvd-case", 44),
     }, span("dvd-result", 1), lambda run, v: run("hyperv-dvd", v["scenario"])),
+    "vm-installed-observation": ("os.vm.installed-observation.v1", {
+        "scenario": span("installed-vm-case", 63),
+    }, span("installed-vm-result", 1), lambda run, v: run("installed-vm", v["scenario"])),
     "vm-host-tools": ("os.vm.host-tools.v1", {
         "scenario": span("host-tools-case", 59),
     }, span("host-tools-result", 16), lambda run, v: run("preview-host", v["scenario"])),
@@ -1583,6 +1587,8 @@ def measure(path, target, *, launches=None):
             return hyperv_local_fixture.measure(*args)
         if tool == "hyperv-dvd":
             return hyperv_dvd_fixture.measure(*args)
+        if tool == "installed-vm":
+            return preview_installed_fixture.measure(*args)
         if tool == "preview-host":
             return preview_host_fixture.measure(*args)
         if tool == "preview-transfer":
