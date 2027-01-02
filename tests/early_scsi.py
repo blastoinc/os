@@ -33,8 +33,8 @@ def volume_id(iso):
     return label.decode("ascii")
 
 
-def command(arch, model, iso, folder, share):
-    require(arch in ("amd64", "arm64") and model in MODELS, "Unexpected CPU or controller")
+def direct_kernel(arch, iso, folder, share):
+    require(arch in ("amd64", "arm64"), "Unexpected CPU")
     kernel, initrd = folder / "vmlinuz", folder / "initrd"
     for path in (iso, kernel, initrd):
         require(path.resolve() == path and path.is_file() and path.stat().st_size > 0,
@@ -50,6 +50,12 @@ def command(arch, model, iso, folder, share):
         args += ["-bios", str(share / "seabios/bios-256k.bin")]
     args += ["-kernel", str(kernel), "-initrd", str(initrd),
              "-append", f"console=tty0 console={console},115200 systemd.gpt_auto=0 blasto.volume={volume_id(iso)}"]
+    return args
+
+
+def command(arch, model, iso, folder, share):
+    require(model in MODELS, "Unexpected controller")
+    args = direct_kernel(arch, iso, folder, share)
     controller = "lsi53c895a,id=optical"
     device = "scsi-cd,bus=optical.0,drive=cd,bootindex=1"
     if model == "sas1068":

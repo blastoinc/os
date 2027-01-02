@@ -62,6 +62,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Installed Ethernet adapters](installed-ethernet.blastospec) | Verify five restricted networks across a Btrfs restore | Device identity, link, drivers, leases and changed subnets |
 | [Installed VM network](installed-network.blastospec) | Limit opt-in network tests to a fresh installed VM | Isolated or outbound settings, disconnected VM or refusal |
 | [Ethernet adapter tests](vm-ethernet.blastospec) | Verify isolated leases and observed drivers | Diskless QEMU arguments and guest report validator |
+| [USB Attached SCSI](live-usb-uas.blastospec) | Read a live Core image after direct kernel loading | USB driver, volume identity, monitored storage and serial evidence |
 | [Early SCSI media](live-scsi.blastospec) | Load LSI drivers for optical startup and check media discovery | Verified Linux live overlay or refusal |
 | [Storage controller tests](vm-controllers.blastospec) | Select verified media and seven disposable virtual disks | QEMU arguments or refusal |
 | [Guest inventory](vm-manifest.blastospec) | Check an offline guest disk, seed, CPU and package state | Verified package list and local hashes or refusal |
@@ -351,6 +352,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Controller tests
 
 [os.vm.ethernet.v1](vm-ethernet.blastospec) revision 1 measures the [Ethernet probe](../tests/ethernet_probe.py). Cases 0–6 require a local ISO, firmware, five restricted networks and no disk. Cases 7–20 check the completeness of a five-adapter report and the driver for each model. Outputs 0, 1 and 2 mean refusal, isolated launch and verified report. Run the separate [live tests](../DOWNLOADS.md#virtual-ethernet-tests) to check actual DHCP.
+
+[os.live.usb-uas.v1](live-usb-uas.blastospec) checks the [direct Linux UAS test](../tests/usb_uas.py). Its [fixture](../tests/usb_uas_fixture.py) exercises kernel options, the read-only drive, the guest script and serial records. Start the guest separately to exercise the actual driver. This skips the firmware boot path.
 
 [os.live.scsi.v1](live-scsi.blastospec) checks early media support. Cases 0–8 run [module assembly](../live/modules.py) with simulated Debian metadata and compressed fixtures. Cases 9–22 check direct Linux startup with an isolated read-only SCSI disc. Cases 23–35 check the device and live overlay markers. Cases 36–45 check the selected volume and reject invalid primary descriptors during direct kernel loading. Output 1 accepts a check and 0 refuses it. The [media test](../INSTALL.md#check-early-scsi-media-discovery) requires a real Core ISO.
 
