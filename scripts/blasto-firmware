@@ -115,6 +115,172 @@ ALIASES.update({
         ("../hw2.0/" + name, "ath11k/WCN6855/hw2.0/" + name)
     for name in ("amss.bin", "board-2.bin", "m3.bin", "regdb.bin")
 })
+# The signed package can list several models for one firmware file. These
+# names and link targets are literals. Never use the link from the archive
+# to build a path, follow a link or pick a different hardware revision.
+PACKAGE_LINKS = {
+    (pkg, folder + name): (target, folder + target)
+    for pkg, folder, siblings in (
+        ("firmware-iwlwifi", "intel/", {
+            "ibt-0040-0041.ddc": (
+                "ibt-0040-1020.ddc", "ibt-0040-1050.ddc", "ibt-0040-2120.ddc",
+                "ibt-0040-4150.ddc", "ibt-0041-0041.ddc", "ibt-0180-0041.ddc",
+                "ibt-0180-1050.ddc", "ibt-0180-4150.ddc", "ibt-0190-0041.ddc",
+                "ibt-0190-0291.ddc", "ibt-1040-0041.ddc", "ibt-1040-1020.ddc",
+                "ibt-1040-1050.ddc", "ibt-1040-2120.ddc", "ibt-1040-4150.ddc", "ibt-17-16-1.ddc",
+                "ibt-18-16-1.ddc", "ibt-19-0-0.ddc", "ibt-19-0-1.ddc", "ibt-19-0-3.ddc",
+                "ibt-19-0-4.ddc", "ibt-19-16-4.ddc", "ibt-19-240-1.ddc", "ibt-19-240-4.ddc",
+                "ibt-19-32-0.ddc", "ibt-19-32-1.ddc", "ibt-19-32-4.ddc", "ibt-20-0-3.ddc",
+                "ibt-20-1-3.ddc", "ibt-20-1-4.ddc",
+            ),
+            "ibt-0040-0041.sfi": (
+                "ibt-0040-1050.sfi", "ibt-0040-4150.sfi", "ibt-1040-0041.sfi",
+                "ibt-1040-1050.sfi", "ibt-1040-4150.sfi",
+            ),
+            "ibt-0040-1020.sfi": ("ibt-0040-2120.sfi", "ibt-1040-1020.sfi", "ibt-1040-2120.sfi",),
+            "ibt-0093-0041.ddc": (
+                "ibt-0093-0291.ddc", "ibt-0093-1050.ddc", "ibt-0093-4150.ddc",
+                "ibt-0190-0041-pci.ddc", "ibt-0190-0041-usb.ddc", "ibt-0190-0291-pci.ddc",
+                "ibt-0190-0291-usb.ddc", "ibt-0291-0291.ddc",
+            ),
+            "ibt-0093-0041.sfi": ("ibt-0093-1050.sfi", "ibt-0093-4150.sfi",),
+            "ibt-0180-0041.sfi": ("ibt-0180-1050.sfi", "ibt-0180-4150.sfi",),
+            "ibt-0190-0041-iml.sfi": ("ibt-0190-0291-iml.sfi",),
+            "ibt-0093-0291.sfi": ("ibt-0291-0291.sfi",),
+            "ibt-17-0-1.ddc": ("ibt-18-0-1.ddc",),
+            "ibt-17-0-1.sfi": ("ibt-18-0-1.sfi",),
+            "ibt-17-16-1.sfi": ("ibt-18-16-1.sfi",),
+            "ibt-19-0-0.sfi": (
+                "ibt-19-0-1.sfi", "ibt-19-0-4.sfi", "ibt-19-16-4.sfi", "ibt-19-240-1.sfi",
+                "ibt-19-240-4.sfi", "ibt-19-32-0.sfi", "ibt-19-32-1.sfi", "ibt-19-32-4.sfi",
+            ),
+        }),
+        ("firmware-atheros", "ar3k/", {
+            "ramps_0x01020201_26.dfu": ("ramps_0x01020201_40.dfu",),
+        }),
+        ("firmware-atheros", "ath6k/AR6003.1/hw2.1.1/", {
+            "bdata.SD31.bin": ("bdata.WB31.bin",),
+        }),
+        ("firmware-atheros", "ath6k/AR6003/hw1.0/", {
+            "bdata.SD31.bin": ("bdata.WB31.bin",),
+        }),
+        ("firmware-atheros", "qca/QCA6698/", {
+            "hpnv21.b206": ("hpnv21.bin",),
+        }),
+        ("firmware-atheros", "qca/", {
+            "cmnv13.bin": ("cmnv13t.bin",),
+            "hmtnv20.b10f": ("hmtnv20.b112",),
+            "hpnv21.301": ("hpnv21.302",),
+            "hpnv21.b10c": ("hpnv21.b111",),
+            "hpnv21.b9f": ("hpnv21.ba0", "hpnv21.bin",),
+            "hpnv21.ba1": ("hpnv21.ba2",),
+            "hpnv21.ba3": ("hpnv21.ba4",),
+            "hpnv21g.301": ("hpnv21g.302",),
+            "hpnv21g.b10c": ("hpnv21g.b111",),
+            "hpnv21g.b9f": ("hpnv21g.ba0", "hpnv21g.bin",),
+            "hpnv21g.ba1": ("hpnv21g.ba2",),
+            "hpnv21g.ba3": ("hpnv21g.ba4",),
+            "nvm_usb_00000200.bin": ("nvm_usb_00000201.bin",),
+            "nvm_usb_00130200_0104.bin": (
+                "nvm_usb_00130200_0105.bin", "nvm_usb_00130200_0110.bin",
+            ),
+            "nvm_usb_00130200.bin": ("nvm_usb_00130200_0106.bin", "nvm_usb_00130200_0109.bin",),
+            "nvm_usb_00130201.bin": (
+                "nvm_usb_00130201_010a.bin", "nvm_usb_00130201_010b.bin",
+                "nvm_usb_00130201_0303.bin",
+            ),
+            "nvm_usb_00130201_gf.bin": (
+                "nvm_usb_00130201_gf_010a.bin", "nvm_usb_00130201_gf_010b.bin",
+                "nvm_usb_00130201_gf_0303.bin",
+            ),
+            "nvm_usb_00190200_0104.bin": (
+                "nvm_usb_00190200_0106.bin", "nvm_usb_00190200_0109.bin",
+                "nvm_usb_00190200_010a.bin", "nvm_usb_00190200_010c.bin",
+            ),
+            "nvm_usb_00190200.bin": (
+                "nvm_usb_00190200_010e.bin", "nvm_usb_00190200_0110.bin",
+                "nvm_usb_00190200_0112.bin",
+            ),
+            "rampatch_usb_00000200.bin": ("rampatch_usb_00000201.bin",),
+        }),
+        ("firmware-mediatek", "mediatek/mt7996/", {
+            "mt7996_eeprom_233.bin": ("mt7996_eeprom_233_2i5i6i.bin",),
+        }),
+        ("firmware-mediatek", "mediatek/sof-tplg/", {
+            "sof-mt8188.tplg": ("sof-mt8195.tplg",),
+        }),
+        ("firmware-mediatek", "", {
+            "rt2870.bin": ("rt3070.bin",),
+            "rt2860.bin": ("rt3090.bin",),
+        }),
+        ("firmware-realtek", "rtl_bt/", {
+            "rtl8723bs_config.bin": (
+                "rtl8723bs_config-OBDA0623.bin", "rtl8723bs_config-OBDA8723.bin",
+            ),
+            "rtl8821c_config.bin": ("rtl8723d_config.bin", "rtl8821a_config.bin",),
+            "rtl8761b_config.bin": ("rtl8821cs_config.bin",),
+            "rtl8761bu_config.bin": (
+                "rtl8822cu_config.bin", "rtl8851bu_config.bin", "rtl8852au_config.bin",
+                "rtl8852btu_config.bin", "rtl8852bu_config.bin", "rtl8852cu_config.bin",
+                "rtl8922au_config.bin",
+            ),
+        }),
+        ("firmware-realtek", "rtlwifi/", {
+            "rtl8192eu_nic.bin": ("rtl8192eefw.bin",),
+            "rtl8723bu_ap_wowlan.bin": ("rtl8723bs_ap_wowlan.bin",),
+            "rtl8723bu_nic.bin": ("rtl8723bs_nic.bin",),
+            "rtl8723bu_wowlan.bin": ("rtl8723bs_wowlan.bin",),
+        }),
+    )
+    for target, names in siblings.items()
+    for name in names
+}
+PACKAGE_LINKS.update({
+    ("firmware-atheros", "ath10k/WCN3990/hw1.0/qrb4210/firmware-5.bin"):
+        ("../qcm2290/firmware-5.bin", "ath10k/WCN3990/hw1.0/qcm2290/firmware-5.bin"),
+    ("firmware-atheros", "ath10k/WCN3990/hw1.0/qrb4210/wlanmdsp.mbn"):
+        ("../qcm2290/wlanmdsp.mbn", "ath10k/WCN3990/hw1.0/qcm2290/wlanmdsp.mbn"),
+    ("firmware-atheros", "ath11k/WCN6750/hw1.0/wpss.mdt"):
+        ("sc7280/wpss.mbn", "ath11k/WCN6750/hw1.0/sc7280/wpss.mbn"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.0/bdata.SD31.bin"):
+        ("../../AR6003.1/hw2.1.1/bdata.SD31.bin", "ath6k/AR6003.1/hw2.1.1/bdata.SD31.bin"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.0/bdata.WB31.bin"):
+        ("../../AR6003.1/hw2.1.1/bdata.SD31.bin", "ath6k/AR6003.1/hw2.1.1/bdata.SD31.bin"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.1.1/bdata.SD31.bin"):
+        ("../../AR6003.1/hw2.1.1/bdata.SD31.bin", "ath6k/AR6003.1/hw2.1.1/bdata.SD31.bin"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.1.1/bdata.SD32.bin"):
+        ("../hw2.0/bdata.SD32.bin", "ath6k/AR6003/hw2.0/bdata.SD32.bin"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.1.1/bdata.WB31.bin"):
+        ("../../AR6003.1/hw2.1.1/bdata.SD31.bin", "ath6k/AR6003.1/hw2.1.1/bdata.SD31.bin"),
+    ("firmware-atheros", "ath6k/AR6003/hw2.1.1/data.patch.bin"):
+        ("../../AR6003.1/hw2.1.1/data.patch.bin", "ath6k/AR6003.1/hw2.1.1/data.patch.bin"),
+    ("firmware-atheros", "qca/QCA2066/nvm_usb_00130201_030a.bin"):
+        ("../hpnv21.30a", "qca/hpnv21.30a"),
+    ("firmware-atheros", "qca/QCA2066/nvm_usb_00130201_gf_030a.bin"):
+        ("../hpnv21g.30a", "qca/hpnv21g.30a"),
+    ("firmware-atheros", "qca/QCA2066/rampatch_usb_00130201.bin"):
+        ("../hpbtfw21.tlv", "qca/hpbtfw21.tlv"),
+    ("firmware-brcm80211", "brcm/brcmfmac54591-pcie.bin"):
+        ("../cypress/cyfmac54591-pcie.bin", "cypress/cyfmac54591-pcie.bin"),
+    ("firmware-brcm80211", "brcm/brcmfmac54591-pcie.clm_blob"):
+        ("../cypress/cyfmac54591-pcie.clm_blob", "cypress/cyfmac54591-pcie.clm_blob"),
+    ("firmware-mediatek", "mediatek/mt7988_wo_0.bin"):
+        ("mt7988/mt7988_wo_0.bin", "mediatek/mt7988/mt7988_wo_0.bin"),
+    ("firmware-mediatek", "mediatek/mt7988_wo_1.bin"):
+        ("mt7988/mt7988_wo_1.bin", "mediatek/mt7988/mt7988_wo_1.bin"),
+    ("firmware-mediatek", "mt7601u.bin"):
+        ("mediatek/mt7601u.bin", "mediatek/mt7601u.bin"),
+    ("firmware-mediatek", "mt7650.bin"):
+        ("mediatek/mt7650.bin", "mediatek/mt7650.bin"),
+    ("firmware-mediatek", "mt7662.bin"):
+        ("mediatek/mt7662.bin", "mediatek/mt7662.bin"),
+    ("firmware-mediatek", "mt7662_rom_patch.bin"):
+        ("mediatek/mt7662_rom_patch.bin", "mediatek/mt7662_rom_patch.bin"),
+    ("firmware-mediatek", "vpu_d.bin"):
+        ("mediatek/mt8173/vpu_d.bin", "mediatek/mt8173/vpu_d.bin"),
+    ("firmware-mediatek", "vpu_p.bin"):
+        ("mediatek/mt8173/vpu_p.bin", "mediatek/mt8173/vpu_p.bin"),
+})
 KEYS = "/usr/share/keyrings/debian-archive-keyring.pgp"
 MIB = 1 << 20
 HERE = Path(__file__).resolve()
@@ -265,7 +431,7 @@ def inspect(package, pkg, wanted):
     pair = BRCM_PAIRS.get(wanted) if pkg == BRCM else None
     name = wanted.removeprefix("usr/lib/firmware/")
     board = BRCM_BOARDS.get(name) if pkg == BRCM else None
-    alias = ALIASES.get((pkg, name))
+    alias = ALIASES.get((pkg, name)) or PACKAGE_LINKS.get((pkg, name))
     if board:
         link_text, target = board, request("brcm/" + board)
     elif pair:
@@ -379,9 +545,13 @@ def resolve(cpu, name, mode, folder=None):
             target = inspect(package, pkg, wanted)
             payload = "checked"
             if target is not None:
-                require(pkg in (BRCM, ATHEROS) and owners(contents, target) == matches,
+                require(owners(contents, target) == matches,
                         "The signed index must assign both firmware names to the same package.")
-                payload = "brcm-pair" if pkg == BRCM else "ath11k-pair"
+                if (pkg, name) in PACKAGE_LINKS:
+                    payload = pkg.removeprefix("firmware-") + "-pair"
+                else:
+                    require(pkg in (BRCM, ATHEROS), "Unexpected firmware link owner.")
+                    payload = "brcm-pair" if pkg == BRCM else "ath11k-pair"
             final = decision(cpu, mode, count, pkg, payload)
             if mode == "prepare":
                 require(final == "save", "The download was not approved for offline use.")

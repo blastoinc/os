@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "operation": "os.hardware.links-brcm80211.v1",
+  "revision": 1,
+  "purpose": "Check every listed firmware-brcm80211 firmware link in the signed Debian package fixture and refuse an unlisted variation.",
+  "inputs": {
+    "scenario": {"min":0,"max":2,"unit":"links-brcm80211-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"firmware-action"},
+  "examples": [
+    {"id":"brcm-brcmfmac54591-pcie-bin","rule":"Verify brcm/brcmfmac54591-pcie.bin with the exact link text and its regular target.","inputs":{"scenario":0},"expected":5},
+    {"id":"brcm-brcmfmac54591-pcie-clm-blob","rule":"Verify brcm/brcmfmac54591-pcie.clm_blob with the exact link text and its regular target.","inputs":{"scenario":1},"expected":5},
+    {"id":"unlisted","rule":"Do not guess another name from a similar model.","inputs":{"scenario":2},"expected":0}
+  ]
+}

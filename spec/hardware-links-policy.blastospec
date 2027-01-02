@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "operation": "os.hardware.links-policy.v1",
+  "revision": 1,
+  "purpose": "Check each Blasto pair decision against the package, match count and requested operation.",
+  "inputs": {
+    "scenario": {"min":0,"max":29,"unit":"links-policy-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"firmware-action"},
+  "examples": [
+    {"id":"iwlwifi-prepare","rule":"Allow saving the checked pair for firmware-iwlwifi.","inputs":{"scenario":0},"expected":4},
+    {"id":"iwlwifi-verify","rule":"Verify the checked pair offline for firmware-iwlwifi.","inputs":{"scenario":1},"expected":5},
+    {"id":"iwlwifi-lookup","rule":"Never take a verified pair as a lookup request for firmware-iwlwifi.","inputs":{"scenario":2},"expected":0},
+    {"id":"iwlwifi-count","rule":"Refuse two matches for firmware-iwlwifi.","inputs":{"scenario":3},"expected":0},
+    {"id":"iwlwifi-wrong","rule":"Refuse a firmware-iwlwifi result for any other supported package.","inputs":{"scenario":4},"expected":0},
+    {"id":"iwlwifi-install","rule":"Never install a firmware-iwlwifi pair.","inputs":{"scenario":5},"expected":0},
+    {"id":"atheros-prepare","rule":"Allow saving the checked pair for firmware-atheros.","inputs":{"scenario":6},"expected":4},
+    {"id":"atheros-verify","rule":"Verify the checked pair offline for firmware-atheros.","inputs":{"scenario":7},"expected":5},
+    {"id":"atheros-lookup","rule":"Never take a verified pair as a lookup request for firmware-atheros.","inputs":{"scenario":8},"expected":0},
+    {"id":"atheros-count","rule":"Refuse two matches for firmware-atheros.","inputs":{"scenario":9},"expected":0},
+    {"id":"atheros-wrong","rule":"Refuse a firmware-atheros result for any other supported package.","inputs":{"scenario":10},"expected":0},
+    {"id":"atheros-install","rule":"Never install a firmware-atheros pair.","inputs":{"scenario":11},"expected":0},
+    {"id":"brcm80211-prepare","rule":"Allow saving the checked pair for firmware-brcm80211.","inputs":{"scenario":12},"expected":4},
+    {"id":"brcm80211-verify","rule":"Verify the checked pair offline for firmware-brcm80211.","inputs":{"scenario":13},"expected":5},
+    {"id":"brcm80211-lookup","rule":"Never take a verified pair as a lookup request for firmware-brcm80211.","inputs":{"scenario":14},"expected":0},
+    {"id":"brcm80211-count","rule":"Refuse two matches for firmware-brcm80211.","inputs":{"scenario":15},"expected":0},
+    {"id":"brcm80211-wrong","rule":"Refuse a firmware-brcm80211 result for any other supported package.","inputs":{"scenario":16},"expected":0},
+    {"id":"brcm80211-install","rule":"Never install a firmware-brcm80211 pair.","inputs":{"scenario":17},"expected":0},
+    {"id":"mediatek-prepare","rule":"Allow saving the checked pair for firmware-mediatek.","inputs":{"scenario":18},"expected":4},
+    {"id":"mediatek-verify","rule":"Verify the checked pair offline for firmware-mediatek.","inputs":{"scenario":19},"expected":5},
+    {"id":"mediatek-lookup","rule":"Never take a verified pair as a lookup request for firmware-mediatek.","inputs":{"scenario":20},"expected":0},
+    {"id":"mediatek-count","rule":"Refuse two matches for firmware-mediatek.","inputs":{"scenario":21},"expected":0},
+    {"id":"mediatek-wrong","rule":"Refuse a firmware-mediatek result for any other supported package.","inputs":{"scenario":22},"expected":0},
+    {"id":"mediatek-install","rule":"Never install a firmware-mediatek pair.","inputs":{"scenario":23},"expected":0},
+    {"id":"realtek-prepare","rule":"Allow saving the checked pair for firmware-realtek.","inputs":{"scenario":24},"expected":4},
+    {"id":"realtek-verify","rule":"Verify the checked pair offline for firmware-realtek.","inputs":{"scenario":25},"expected":5},
+    {"id":"realtek-lookup","rule":"Never take a verified pair as a lookup request for firmware-realtek.","inputs":{"scenario":26},"expected":0},
+    {"id":"realtek-count","rule":"Refuse two matches for firmware-realtek.","inputs":{"scenario":27},"expected":0},
+    {"id":"realtek-wrong","rule":"Refuse a firmware-realtek result for any other supported package.","inputs":{"scenario":28},"expected":0},
+    {"id":"realtek-install","rule":"Never install a firmware-realtek pair.","inputs":{"scenario":29},"expected":0}
+  ]
+}
