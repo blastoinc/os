@@ -107,6 +107,10 @@ A pass demonstrates reservation and handoff on two temporary data disks with dif
 
 ### Reproduce the offline VM exercise
 
+For a slow Desktop guest, set the maximum seconds per boot with `--timeout`. The host keeps that limit throughout the boot. The GUI test tracks the boot and system scans separately. It stops after 2,850 seconds without a new high percentage on the visible scan. Once the system meter appears, earlier boot readings cannot extend the wait.
+
+The image copy has no percentage. Its first visible spinner and matching copy message allow up to 5,700 seconds for completion. Repeated messages cannot restart the clock. The test still requires the completion screen, host acknowledgment and the original Windows boot entry.
+
 Build the [ordinary guest disk and live tools](BUILD.md#live-iso) for the selected CPU and profile. Install `ntfs-3g` and `python3-virt-firmware` on the Debian 13 build host. Set up a temporary directory on a filesystem with sparse-file support. This example uses Core on amd64. Use `arm64` for ARM or `desktop` to run the GTK path.
 
 ```sh
@@ -121,6 +125,7 @@ tests/windows-vm amd64 core --ntfs-error missing
 
 # For the graphical interruption test, build the matching Desktop guest first.
 scripts/iso amd64 desktop --windows
+tests/windows-vm amd64 desktop --timeout 7200
 tests/windows-vm amd64 desktop --interrupt
 ```
 

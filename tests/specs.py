@@ -169,6 +169,7 @@ import usb_copy_fixture
 import usb_hub_fixture
 import secure_usb_fixture
 import install_usb_fixture
+import gui_wait_fixture
 import first_use_fixture
 import kvm_fixture
 import install_kvm_fixture
@@ -953,6 +954,9 @@ RUNNERS = {
     "install-desktop-recovery": ("os.install.desktop-recovery.v1", {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
+    "install-gui-wait": ("os.install.gui-wait.v1", {
+        "scenario": span("gui-wait-case", 63),
+    }, span("gui-wait-result", 4), lambda run, v: run("gui-wait", v["scenario"])),
     "install-first-use": ("os.install.first-use.v1", {
         "scenario": span("first-use-case", 63),
     }, span("first-use-path", 2), lambda run, v: run("first-use", v["scenario"])),
@@ -1370,6 +1374,8 @@ def measure(path, target, *, launches=None):
             return desktop_usb_fixture.measure(target, *args)
         if tool == "desktop-recovery":
             return desktop_restore_fixture.measure(target, *args)
+        if tool == "gui-wait":
+            return gui_wait_fixture.measure(target, *args)
         if tool == "first-use":
             return first_use_fixture.measure(target, *args)
         if tool == "install-usb":
