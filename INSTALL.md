@@ -384,6 +384,21 @@ The [test](tests/common_guest.py) uses the real terminal guide, first skips and 
 
 To run the Core test on GitHub, select **apps** in the [manual workflow](#run-the-internet-test-on-github).
 
+### Use Calculator after a Desktop install
+
+Build the Desktop ISO and keep its SHA-256 from a trusted build record. Run the [offline Calculator test](tests/desktop_calculator.py) as an ordinary user on a Linux test host with the Desktop QEMU prerequisites and xorriso. Leave space for a temporary 8 GiB virtual disk. Use the same architecture as the image. For example, with the expected hash in `ISO_SHA256`, run one of these commands.
+
+```sh
+python3 tests/desktop_calculator.py amd64 --sha256 "$ISO_SHA256" --fetch
+python3 tests/desktop_calculator.py arm64 --sha256 "$ISO_SHA256" --cache /path/to/debian-files
+```
+
+With `--fetch`, only the host contacts Debian. For an offline host, place the original signed `InRelease`, the architecture's `Packages.xz`, the matching galculator package and, on AMD64, libquadmath0 directly in the cache. See the [exact filenames, sizes and SHA-256 values](tests/calculator_disc.py). If the mirror changes, use the verified originals or review new pins against Debian's signed release and package index. The VM has no network adapter. Its regular APT keyring and checkpoint hook remain active. A read-only disc supplies the selected package during one boot.
+
+The test uses graphical setup, then skips, cancels and approves choices in the terminal guide. It signs in to LXQt, checks the welcome window, launches the user's Calculator desktop file and types `12 + 30` and `7 × 8` on the virtual keyboard. The guest checks both answers locally and closes Calculator. It boots the Desktop ISO for recovery, restores the pre-install checkpoint and signs in again. The program should be gone and personal files should remain. The temporary VM and owner password are discarded.
+
+An app shortcut is a personal file. If a restore removes an app, reinstall it from Common Apps to use the existing shortcut or delete the shortcut yourself. The test opens the desktop file through GIO. Use the manual check below for a graphical package approval and a pointer launch.
+
 ### Check the graphical browser install
 
 Use a disposable Desktop VM with a fresh owner, internet access for Debian and enough space for [Chromium and its dependencies](#how-much-space-to-allow). The automated test above installs a small package through the terminal. This separate check exercises desktop approval and launching a browser.

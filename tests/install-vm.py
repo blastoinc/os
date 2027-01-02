@@ -41,7 +41,7 @@ SHARE = Path(os.getenv("QEMU_SHARE", "/usr/share"))
 def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kernel_media=False, network=None,
            docker_media=False, controller=None, product_server=None, restore_disk=None, windows=False, usb=False,
            desktop_disk=False, reduced=False, desktop_kvm=False, nested_boot=False, tool_digest=None,
-           firmware_keyboard=False, enrolled=False):
+           firmware_keyboard=False, enrolled=False, calculator=None):
     if enrolled and (arch not in ("amd64", "arm64") or profile not in ("core", "desktop")
                      or controller != "nvme" or network != ["-nic", "none"]
                      or desktop_disk != (profile == "desktop") or product_server is not None
@@ -153,6 +153,13 @@ def launch(arch, profile, folder, live, channel, *, kvm=False, swap=False, kerne
     if tool_digest is not None:
         import tool_upgrade
         command += tool_upgrade.drive(folder, tool_digest)
+    if calculator is not None:
+        import calculator_disc
+        other = any((kvm, swap, kernel_media, docker_media, windows, usb, reduced, desktop_kvm,
+                     nested_boot, firmware_keyboard, enrolled, desktop_disk)) or any(
+                         v is not None for v in (controller, product_server, restore_disk, tool_digest))
+        command += calculator_disc.attach(folder, calculator, profile=profile, live=live,
+                                          network=network, other=other)
     if docker_media:
         command += docker_recovery.command(ROOT, arch)
     if kernel_media:
@@ -361,11 +368,14 @@ def type_owner(console, execute, password, failure):
         keyboard_reply(execute, reply)
 
 
-def desktop_login(console, execute, password, failure, capture, link, common_phase=None):
+def desktop_login(console, execute, password, failure, capture, link, common_phase=None, *, calculator=False):
     type_owner(console, execute, password, failure)
     desktop_ready(console, failure)
     if common_phase:
         common_guest.welcome(console, common_phase, failure)
+    if calculator:
+        import calculator_guest
+        calculator_guest.check(console, execute, failure)
     if link:
         link_browser.check(console, link, failure, execute)
     desktop_frame.capture(execute, capture)
@@ -465,7 +475,13 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
         network="offline", fresh=True, docker=False, engine=False, controller=None, mirror=None, efi=False, link=None,
         download_test=None, debian_upgrade=False, unlock=None, usb=False, common_apps=False, *,
         kvm=False, desktop_iso=False, desktop_kvm=False, nested=None, pressure_restore=False, tools=None,
-        cancel_setup=False, enrolled=False):
+        cancel_setup=False, enrolled=False, calculator=None):
+    if calculator is not None:
+        import calculator_disc
+        other = any((gui, apps, apt, kernel, docker, engine, efi, debian_upgrade, usb, kvm, desktop_iso,
+                     desktop_kvm, pressure_restore, cancel_setup, enrolled)) or any(
+                         v is not None for v in (controller, mirror, link, download_test, unlock, nested, tools))
+        calculator_disc.choose(profile, phase, fresh, bool(password), common_apps, network, other)
     if enrolled:
         import secure_install
         if (phase not in secure_install.PHASES or controller != "nvme" or not password or not fresh
@@ -551,6 +567,7 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                       firmware_keyboard=(kernel and phase == "previous" and
                                          profile == "desktop" and arch == "arm64"),
                       tool_digest=tools[2] if tools is not None and phase == "installed" else None,
+                      calculator=calculator if phase == "installed" else None,
                       network=options, controller=controller, enrolled=enrolled,
                       docker_media=docker and phase == "installed", usb=usb and live,
                       desktop_disk=controller is not None and requested_profile == "desktop")
@@ -756,7 +773,13 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 if nested is not None:
                     nested_kvm.check(console, arch, nested, failure)
                 if common_apps:
+                    if calculator is not None and phase == "installed":
+                        calculator_disc.connect(console, failure)
                     common_guest.check(console, profile, phase, failure, folder)
+                    if calculator is not None:
+                        if phase == "installed":
+                            calculator_disc.disconnect(console, failure)
+                        calculator_disc.marker(console, failure, phase)
                 if tools is not None:
                     tool_upgrade.check(console, phase, failure, folder, tools)
                 if debian_upgrade:
@@ -773,7 +796,8 @@ def run(arch, profile, folder, phase, timeout, gui=False, apps=False, password=N
                 check_welcome = common_apps or nested == "packages" or controller is not None or (
                     desktop_kvm and phase in ("installed", "restored"))
                 desktop_login(console, execute, password, failure, path.with_suffix(".ppm"), link,
-                              phase if check_welcome else None)
+                              phase if check_welcome else None,
+                              calculator=calculator is not None and phase == "installed")
             elif profile == "desktop":
                 if not desktop_iso:
                     desktop_ready(console, failure)
