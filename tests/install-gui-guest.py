@@ -50,7 +50,7 @@ def show(button, stage):
     # spinner. Give it one fixed interval, inside the host's boot deadline.
     idle_limit = 2850
     started = last_progress = time.monotonic()
-    high = 0
+    high = {"boot": 0, "system": 0} if windows else {"disk": 0}
     copy_deadline = 0
     ready = None
     previous = ""
@@ -61,25 +61,33 @@ def show(button, stage):
         now = labels()
         if "SETUP STOPPED" in now or ("SETUP PAUSED" in now and stage not in ("missing", "changed")):
             raise RuntimeError("Unexpected installer stop or pause")
-        if window.busy and window.activity.get_text() != previous:
-            previous = window.activity.get_text()
+        if window.busy:
+            activity = window.activity.get_text()
             if getattr(window, "meter", None) and window.meter.get_visible():
-                percent = int(previous.rsplit(" ", 1)[1].removesuffix("%"))
+                percent = int(activity.rsplit(" ", 1)[1].removesuffix("%"))
                 assert 0 <= percent <= 100 and window.meter.get_fraction() == percent / 100
                 assert window.explanation.get_visible() and not window.spinner.get_visible()
-                if stage == "complete" and percent > high and window.meter.get_mapped():
-                    high = percent
-                    last_progress = time.monotonic()
-                if (stage == "complete" and not captured and window.meter.get_mapped() and 30 <= percent < 90
-                        and (not windows or "Blasto system partition" in previous)):
-                    print("BLASTO_GUI_METER", flush=True)
-                    captured = True
+                if stage == "complete" and not copy_deadline and window.meter.get_mapped():
+                    # Each partition has a separate scan. A boot frame cannot
+                    # resume the first scan once the system meter appears.
+                    region = next((name for name in high if activity == ui["progress_details"](
+                        {"region": name, "percent": percent})[0]), None)
+                    if region == "system":
+                        high.pop("boot", None)
+                    if region and percent > high[region]:
+                        high[region] = percent
+                        last_progress = time.monotonic()
+                    if not captured and region in ("disk", "system") and 30 <= percent < 90:
+                        print("BLASTO_GUI_METER", flush=True)
+                        captured = True
             elif (stage == "complete" and not copy_deadline and not cancelling
-                  and previous == "Copying Debian and the Blasto tools from the read-only image"
+                  and activity == "Copying Debian and the Blasto tools from the read-only image"
                   and window.spinner.get_visible() and window.spinner.get_mapped()):
                 copy_deadline = time.monotonic() + 2 * idle_limit
                 print("BLASTO_GUI_COPY_STARTED", flush=True)
-            print("BLASTO_GUI_PROGRESS", previous, flush=True)
+            if activity != previous:
+                print("BLASTO_GUI_PROGRESS", activity, flush=True)
+                previous = activity
         for candidate in widgets(window):
             if (isinstance(candidate, Gtk.Button) and candidate.get_label() == button and
                     candidate.get_mapped()):

@@ -81,7 +81,7 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Desktop kernel fallback](install-desktop-kernel.blastospec) | Select the previous kernel once and restore both menu entries on Desktop | Refused, Desktop or separate Core path |
 | [Desktop USB](install-desktop-usb.blastospec) | Restore from the same virtual USB image used for setup | Media changes, disk starts, boot sources and guest checks |
 | [Desktop recovery](install-desktop-recovery.blastospec) | Install and restore from a single Desktop ISO | Media choice, checksums, controller and optical or USB boot checks |
-| [Graphical install wait](install-gui-wait.blastospec) | Check forward progress, stalls, inconsistent meters and host acknowledgment. |
+| [Graphical install wait](install-gui-wait.blastospec) | Track disk or partition progress and the copy interval | Completion, stall, inconsistent meter or refusal |
 | [First use](install-first-use.blastospec) | Cancel, recheck the preview, install offline, sign in twice and restore the original checkpoint | Refusal, terminal or shared check, or graphical check |
 | [USB installation](install-usb.blastospec) | Distinguish a verified USB boot device from the target disk | QEMU arguments, ISO digests and candidate count |
 | [Desktop startup](desktop-session.blastospec) | Stop automatic login from repeating after an X failure | Launcher result, private terminal input, unchanged owner logout and session log |
@@ -564,7 +564,7 @@ Service transfer cases 11–26 check the installed server and 27–42 check the 
 
 [os.install.desktop-recovery.v1](install-desktop-recovery.blastospec) uses the [test runner](../tests/install-vm.py) with a [disposable fixture](../tests/desktop_restore_fixture.py). Cases 0–32 exercise options, fresh disks, media hashes and stage selection. Cases 33–41 inspect the launch arguments and 42–45 check the [guest media probe](../tests/desktop_restore.py) and controller reports. Case 46 rejects combining this test with the separate Core KVM mode. Output 0 means refusal, 1 the single Desktop path and 2 the ordinary Core path. The fixture does not perform an installation. Exercise the ISO in QEMU separately.
 
-[os.install.gui-wait.v1](install-gui-wait.blastospec) revision 1 exercises the [guest wait loop](../tests/install-gui-guest.py) with a simulated clock and GTK controls. It checks the meter and copy deadlines, error and pause handling, the host reply and the independent boot deadline. It does not start a VM.
+[os.install.gui-wait.v1](install-gui-wait.blastospec) revision 2 exercises the [guest wait loop](../tests/install-gui-guest.py) with a simulated clock and GTK controls. Cases 0–43 check the meter and copy deadlines, error and pause handling and the host reply. Cases 44–47 check the independent boot deadline. Cases 48–63 use the installer’s partition labels and exercise the handoff from boot to system, stale readings and visibility changes. The fixture does not start a VM.
 
 [os.install.first-use.v1](install-first-use.blastospec) revision 1 checks the [test launcher](../tests/install-vm.py), media rechecks, Linux block counters, the report and installer preview, and guest command selection. Result 0 means refusal, 1 a console or shared path and 2 a Desktop path. The [fixture](../tests/first_use_fixture.py) uses temporary files, simulated counters and serial responses. Record a [real QEMU run](../INSTALL.md#check-cancellation-and-two-sign-ins) separately.
 

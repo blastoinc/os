@@ -955,7 +955,7 @@ RUNNERS = {
         "scenario": span("desktop-recovery-case", 46),
     }, span("desktop-recovery-result", 2), lambda run, v: run("desktop-recovery", v["scenario"])),
     "install-gui-wait": ("os.install.gui-wait.v1", {
-        "scenario": span("gui-wait-case", 47),
+        "scenario": span("gui-wait-case", 63),
     }, span("gui-wait-result", 4), lambda run, v: run("gui-wait", v["scenario"])),
     "install-first-use": ("os.install.first-use.v1", {
         "scenario": span("first-use-case", 63),

@@ -4,11 +4,14 @@ from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import os
 from pathlib import Path
+import runpy
 import time
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from desktop_restore_fixture import VM
+
+CLIENT = runpy.run_path(str(Path(__file__).resolve().parents[1] / "installer/client.py"))
 
 
 def guest_wait(scope):
@@ -21,7 +24,7 @@ def guest_wait(scope):
     return scope["show"]
 
 
-def exercise(frames, stage="complete", reply=None, cancelling=False):
+def exercise(frames, stage="complete", reply=None, cancelling=False, windows=False):
     frames = iter(frames)
     window = Mock()
     button = Mock()
@@ -40,8 +43,14 @@ def exercise(frames, stage="complete", reply=None, cancelling=False):
         copy = mode.endswith("copy")
         active = copy or mode == "other"
         window.busy = (percent is not None or active) and mode not in ("idle", "idle-copy")
-        window.activity.get_text.return_value = ("Copying Debian and the Blasto tools from the read-only image"
-                                                 if copy else f"Copy {mode} {percent}%")
+        if copy:
+            activity = "Copying Debian and the Blasto tools from the read-only image"
+        elif percent is None or mode == "unknown" or not 0 <= percent <= 100:
+            activity = f"Other activity {percent}%"
+        else:
+            region = options[1] if len(options) > 1 else ("system" if windows else "disk")
+            activity, _ = CLIENT["progress_details"]({"region": region, "percent": percent})
+        window.activity.get_text.return_value = activity
         window.meter.get_mapped.return_value = mode != "unmapped"
         window.meter.get_visible.return_value = not active and mode != "hidden"
         window.meter.get_fraction.return_value = -1 if mode == "wrong" else (percent or 0) / 100
@@ -58,7 +67,7 @@ def exercise(frames, stage="complete", reply=None, cancelling=False):
     button.get_mapped.return_value = False
     clock = SimpleNamespace(monotonic=lambda: screen.seconds + 10, sleep=advance)
     show = guest_wait(dict(time=clock, Gtk=gtk, window=window, widgets=lambda _: [button],
-                           labels=lambda: screen.labels, windows=False, cancelling=cancelling, open=terminal))
+                           labels=lambda: screen.labels, windows=windows, cancelling=cancelling, ui=CLIENT, open=terminal))
     out = StringIO()
     with redirect_stdout(out):
         try:
@@ -90,7 +99,7 @@ CASES = [
     ([(100, 30), (2950, None, "ready")],),  # stalled
     ([(200, 0), (2850, None, "ready")],),  # zero
     ([(100, 30), (2400, 30), (2950, None, "ready")],),  # same
-    ([(100, 30), (2400, 30, "other"), (2950, None, "ready")],),  # same-count
+    ([(100, 30), (2400, 30, "unknown"), (2950, None, "ready")],),  # same-count
     ([(100, 70), (2400, 30), (2950, None, "ready")],),  # backwards
     ([(100, 70), (2300, 30), (2400, 70), (2950, None, "ready")],),  # replayed
     ([(400, 50, "unmapped"), (2850, None, "ready")],),  # unmapped
@@ -126,6 +135,26 @@ CASES = [
     ([(5, None, "copy"), (200, None, "ready"), (204, None, "ready")],),  # copy-normal
 ]
 HOST_TIMES = [3000, 4099, 4100, 4101]
+# Frames contain seconds, percent and optional display mode and region.
+# A Windows scan defaults to the system partition after the boot partition.
+WINDOWS_CASES = [
+    [(100, 100, "", "boot"), (2700, 1), (5400, 90), (5900, None, "ready"), (5903, None, "ready")],  # next-scan
+    [(100, 70, "", "boot"), (2700, 70), (4500, None, "ready"), (4503, None, "ready")],  # tied-scan
+    [(2800, 1), (3800, None, "ready"), (3803, None, "ready")],  # missed-boot
+    [(2800, 7, "", "boot"), (3800, None, "ready"), (3803, None, "ready")],  # boot-only
+    [(100, 100, "", "boot"), (2700, 0), (2950, None, "ready")],  # system-zero
+    [(100, 100, "", "boot"), (2700, 70), (5200, 70), (5550, None, "ready")],  # system-same
+    [(100, 100, "", "boot"), (2700, 70), (5200, 50), (5550, None, "ready")],  # system-regression
+    [(100, 100, "", "boot"), (2700, 70), (4800, 50), (5200, 70), (5550, None, "ready")],  # system-replay
+    [(100, 1, "", "boot"), (2700, 10), (5200, 100, "", "boot"), (5550, None, "ready")],  # boot-replay
+    [(100, 1, "", "boot"), (2700, 30, "", "disk"), (2950, None, "ready")],  # wrong-region
+    [(100, 1), (2700, 30, "unknown"), (2950, None, "ready")],  # unknown-region
+    [(100, 100, "", "boot"), (2700, 30, "unmapped"), (2950, None, "ready")],  # unmapped-system
+    [(100, 100, "", "boot"), (2950, 1)],  # late-system
+    [(100, 10, "", "boot"), (200, None, "copy"), (5100, 95), (5900, None, "ready")],  # copy-fixed
+    [(100, 100, "", "boot"), (2700, 30, "wrong")],  # bad-system
+    [(100, 100, "", "boot"), (2600, 10, "unmapped"), (2700, 10), (4200, None, "ready"), (4203, None, "ready")],  # remapped-system
+]
 
 
 def host_wait(elapsed):
@@ -148,8 +177,11 @@ def host_wait(elapsed):
 
 
 def measure(arch, case):
-    if arch not in ("amd64", "arm64") or not 0 <= case < len(CASES) + len(HOST_TIMES):
+    windows_start = len(CASES) + len(HOST_TIMES)
+    if arch not in ("amd64", "arm64") or not 0 <= case < windows_start + len(WINDOWS_CASES):
         raise ValueError("Unknown installer wait case")
-    if case >= len(CASES):
+    if case < len(CASES):
+        return exercise(*CASES[case])
+    if case < windows_start:
         return host_wait(HOST_TIMES[case - len(CASES)])
-    return exercise(*CASES[case])
+    return exercise(WINDOWS_CASES[case - windows_start], windows=True)

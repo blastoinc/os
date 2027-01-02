@@ -1,10 +1,10 @@
 {
   "version": 2,
   "operation": "os.install.gui-wait.v1",
-  "revision": 1,
+  "revision": 2,
   "purpose": "Check how the graphical VM test waits for installation. Report a refusal (0), ordinary completion (1), a stall (2), extended completion (3) or an inconsistent meter (4).",
   "inputs": {
-    "scenario": {"min":0,"max":47,"unit":"gui-wait-case"}
+    "scenario": {"min":0,"max":63,"unit":"gui-wait-case"}
   },
   "output": {"min":0,"max":4,"unit":"gui-wait-result"},
   "examples": [
@@ -55,6 +55,22 @@
     {"id":"host-active","rule":"Allow a completion marker after 2,850 seconds but inside the host limit.","inputs":{"scenario":44},"expected":1},
     {"id":"host-last-second","rule":"Read a completion marker in the last second of the boot.","inputs":{"scenario":45},"expected":1},
     {"id":"host-deadline","rule":"A progress marker cannot extend the host deadline.","inputs":{"scenario":46},"expected":2},
-    {"id":"host-late","rule":"Refuse a late screen after an earlier progress marker.","inputs":{"scenario":47},"expected":2}
+    {"id":"host-late","rule":"Refuse a late screen after an earlier progress marker.","inputs":{"scenario":47},"expected":2},
+    {"id":"next-scan","rule":"Continue through a long system scan after the boot meter reaches 100 percent.","inputs":{"scenario":48},"expected":3},
+    {"id":"tied-scan","rule":"Equal percentages on different partitions can both advance the scan.","inputs":{"scenario":49},"expected":3},
+    {"id":"missed-boot","rule":"A visible system scan can be the first observed progress.","inputs":{"scenario":50},"expected":3},
+    {"id":"boot-only","rule":"Allow visible boot progress before the system scan.","inputs":{"scenario":51},"expected":3},
+    {"id":"system-zero","rule":"Starting a different partition at zero does not renew the wait.","inputs":{"scenario":52},"expected":2},
+    {"id":"system-same","rule":"Ignore a repeated system percentage.","inputs":{"scenario":53},"expected":2},
+    {"id":"system-regression","rule":"Lower system percentages do not renew the wait.","inputs":{"scenario":54},"expected":2},
+    {"id":"system-replay","rule":"Replaying the system maximum cannot restart the timer.","inputs":{"scenario":55},"expected":2},
+    {"id":"boot-replay","rule":"An old boot frame cannot resume the boot scan after system progress.","inputs":{"scenario":56},"expected":2},
+    {"id":"wrong-region","rule":"Whole-disk progress cannot renew a Windows partition scan.","inputs":{"scenario":57},"expected":2},
+    {"id":"unknown-region","rule":"A changed label with a higher percentage cannot invent a partition.","inputs":{"scenario":58},"expected":2},
+    {"id":"unmapped-system","rule":"An unmapped system meter cannot advance the wait.","inputs":{"scenario":59},"expected":2},
+    {"id":"late-system","rule":"A new partition cannot rescue an expired scan.","inputs":{"scenario":60},"expected":2},
+    {"id":"copy-fixed","rule":"A late scan frame cannot extend the one copy interval.","inputs":{"scenario":61},"expected":2},
+    {"id":"bad-system","rule":"Reject a system percentage that disagrees with the visible meter.","inputs":{"scenario":62},"expected":4},
+    {"id":"remapped-system","rule":"Count a system reading once it becomes mapped even when its text stays the same.","inputs":{"scenario":63},"expected":3}
   ]
 }
