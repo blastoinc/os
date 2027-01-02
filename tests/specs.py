@@ -164,6 +164,7 @@ import hyperv_dvd_fixture
 import preview_host_fixture
 import preview_transfer_fixture
 import secure_live_fixture
+import live_serial_fixture
 import live_volume_fixture
 import secure_stage_fixture
 import secure_install_fixture
@@ -1025,6 +1026,9 @@ RUNNERS = {
     "live-kvm": ("os.live.kvm.v1", {
         "scenario": span("kvm-case", 63),
     }, span("kvm-result", 2), lambda run, v: run("kvm", v["scenario"])),
+    "live-serial-device": ("os.live.serial-device.v1", {
+        "scenario": span("live-serial-case", 58),
+    }, span("live-serial-result", 2), lambda run, v: run("live-serial-device", v["scenario"])),
     "live-volume-id": ("os.live.volume-id.v1", {
         "scenario": span("live-volume-case", 57),
     }, span("live-volume-match", 1), lambda run, v: run("live-volume", v["scenario"])),
@@ -1441,6 +1445,8 @@ def measure(path, target, *, launches=None):
             return kvm_fixture.timeout(target, *args)
         if tool == "kvm":
             return kvm_fixture.measure(target, *args)
+        if tool == "live-serial-device":
+            return live_serial_fixture.measure(*args)
         if tool == "live-volume":
             return live_volume_fixture.measure(target, *args)
         if tool == "efi-media":

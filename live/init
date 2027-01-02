@@ -76,6 +76,30 @@ if [ ! -e /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf ]; then
     printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/sbin/agetty --autologin blasto --noclear %I linux' > /newroot/etc/systemd/system/getty@tty1.service.d/preview.conf
 fi
 cp -a /install/. /newroot/ || fail "installer overlay"
+# Register only an active kernel console selected by systemd's getty
+# generator. A late udev event can arrive after the initial job timed out.
+live_serial_retry() (
+    port=$4
+    case "$port" in
+        ttyAMA0) name=90-blasto-serial.rules ;;
+        ttyS0) name=90-blasto-serial-ttyS0.rules ;;
+        *) exit 0 ;;
+    esac
+    [ -c "$1" ] && [ -r "$2" ] || exit 0
+    read -r active <"$2" || exit 0
+    case " $active " in
+        *" $port "*) ;;
+        *) exit 0 ;;
+    esac
+    dir="$3/udev/rules.d"
+    mkdir -p "$dir" &&
+        printf 'ACTION=="add|change", SUBSYSTEM=="tty", KERNEL=="%s", TEST=="/run/systemd/generator/getty.target.wants/serial-getty@%s.service", ENV{SYSTEMD_WANTS}+="serial-getty@%s.service"\n' \
+            "$port" "$port" "$port" >"$dir/$name"
+)
+live_serial_retry /dev/ttyAMA0 /sys/class/tty/console/active /run ttyAMA0 ||
+    echo "Could not set up the live ttyAMA0 login retry" >/dev/console
+live_serial_retry /dev/ttyS0 /sys/class/tty/console/active /run ttyS0 ||
+    echo "Could not set up the live ttyS0 login retry" >/dev/console
 echo BLASTO_LIVE_OVERLAY
 for item in run sys proc dev; do
     mount -o move "/$item" "/newroot/$item" || fail "$item"

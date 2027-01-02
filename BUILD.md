@@ -213,6 +213,14 @@ The build requires locked accounts and an empty sudo group. It creates a new hom
 
 Inspect signed build inputs, additional files, package scripts and the release inventory separately. The ID scan checks the literal machine ID bytes. It cannot certify that every identifier or credential is absent. The original build VM, seed and logs remain private. Direct VM exports still require separate preparation.
 
+### Live serial login
+
+The live system can use `ttyAMA0` (common on ARM64) and `ttyS0` (common on x86-64). Check the VM's serial port if you see kernel output and then a timeout for `dev-ttyS0.device` or `dev-ttyAMA0.device`. A working desktop alone cannot confirm a serial test. Require a fresh console prompt and repeat the complete check.
+
+A busy VM can deliver a device event after systemd has stopped waiting for it. For each character device that the kernel reports as an active console, the live system writes a separate rule under `/run/udev/rules.d`. When the terminal becomes ready, udev asks systemd to start the serial login only if the getty generator requested that login for this boot. An error writing one rule leaves the other port available.
+
+The rules leave other devices and the systemd timeout unchanged. They disappear on shutdown. The installer does not copy them to disk.
+
 ### Keep the live system on the selected image
 
 Attach one Blasto image at a time. We reproduced a mix-up on the private 0.6.4-1 previews. When QEMU selected a Core USB copy with a Desktop DVD also present, the Core loader ran but Linux mounted Desktop from the optical drive. It happened on both CPUs. Eject old media before starting or recovering a VM.
