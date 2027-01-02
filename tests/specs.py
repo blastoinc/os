@@ -20,6 +20,7 @@ import firmware_fixture
 import cypress_fixture
 import brcm_board_fixture
 import firmware_aliases_fixture
+import firmware_links_fixture
 import guest_display_fixture
 import wifi_observation_fixture
 import guest_physical_fixture
@@ -614,6 +615,27 @@ RUNNERS = {
     "hardware-aliases": ("os.hardware.aliases.v1", {
         "scenario": span("firmware-alias-case", 63),
     }, span("firmware-action", 5), lambda run, v: run("firmware-alias", v["scenario"])),
+    "hardware-links-iwlwifi": ("os.hardware.links-iwlwifi.v1", {
+        "scenario": span("links-iwlwifi-case", 63),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "iwlwifi", v["scenario"])),
+    "hardware-links-atheros": ("os.hardware.links-atheros.v1", {
+        "scenario": span("links-atheros-case", 49),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "atheros", v["scenario"])),
+    "hardware-links-brcm80211": ("os.hardware.links-brcm80211.v1", {
+        "scenario": span("links-brcm80211-case", 2),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "brcm80211", v["scenario"])),
+    "hardware-links-mediatek": ("os.hardware.links-mediatek.v1", {
+        "scenario": span("links-mediatek-case", 12),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "mediatek", v["scenario"])),
+    "hardware-links-realtek": ("os.hardware.links-realtek.v1", {
+        "scenario": span("links-realtek-case", 16),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "realtek", v["scenario"])),
+    "hardware-links-checks": ("os.hardware.links-checks.v1", {
+        "scenario": span("links-checks-case", 36),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "checks", v["scenario"])),
+    "hardware-links-policy": ("os.hardware.links-policy.v1", {
+        "scenario": span("links-policy-case", 29),
+    }, span("firmware-action", 5), lambda run, v: run("links-pair", "policy", v["scenario"])),
     "hardware-brcm-board": ("os.hardware.brcm-board.v1", {
         "scenario": span("brcm-board-case", 47),
     }, span("firmware-action", 5), lambda run, v: run("brcm-board", v["scenario"])),
@@ -1161,6 +1183,9 @@ def measure(path, target, *, launches=None):
         if tool == "firmware-alias":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return firmware_aliases_fixture.measure(target, policy, *args)
+        if tool == "links-pair":
+            policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
+            return firmware_links_fixture.measure(target, policy, *args)
         if tool == "brcm-board":
             policy = [*TARGETS[target], OUT / f"firmware-action-{target}"]
             return brcm_board_fixture.measure(target, policy, *args)

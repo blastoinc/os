@@ -44,6 +44,13 @@ Run `scripts/check` on the [Linux build host](../BUILD.md). It builds fresh exec
 | [Windows ARM64 job](windows-arm-dispatch.blastospec) | Select the Windows 11 ARM64 setup test | Manual workflow, checkout and CPU |
 | [Windows setup](windows-setup.blastospec) | Reserve two new Blasto partitions in unallocated space | AnyCPU planner outcomes by kit architecture with an in-memory provider under Mono |
 | [Atheros USB firmware](hardware-ath9k.blastospec) | Check two firmware names against Debian main | Candidate, prepared folder or offline check |
+| [Firmware iwlwifi links](hardware-links-iwlwifi.blastospec) | Check recorded firmware-iwlwifi requests | Signed package fixture and native Blasto decision |
+| [Firmware atheros links](hardware-links-atheros.blastospec) | Check recorded firmware-atheros requests | Signed package fixture and native Blasto decision |
+| [Firmware brcm80211 links](hardware-links-brcm80211.blastospec) | Check recorded firmware-brcm80211 requests | Signed package fixture and native Blasto decision |
+| [Firmware mediatek links](hardware-links-mediatek.blastospec) | Check recorded firmware-mediatek requests | Signed package fixture and native Blasto decision |
+| [Firmware realtek links](hardware-links-realtek.blastospec) | Check recorded firmware-realtek requests | Signed package fixture and native Blasto decision |
+| [Firmware link checks](hardware-links-checks.blastospec) | Refuse unexpected owners, paths and targets | Signed package fixture and native Blasto decision |
+| [Firmware link policy](hardware-links-policy.blastospec) | Require the correct package for each Blasto decision | Signed package fixture and native Blasto decision |
 | [Wireless firmware links](hardware-aliases.blastospec) | Check exact WCN6855 and Broadcom aliases | Signed fixtures for both packages and the native policy |
 | [Broadcom board files](hardware-brcm-board.blastospec) | Check board names with spaces and two same-directory links | Signed test archives and the native firmware policy |
 | [Broadcom and Cypress firmware](hardware-cypress.blastospec) | Match both names to the same authenticated package | Prepared folder, offline verification or refusal |
@@ -379,6 +386,8 @@ Outputs 1–15 mean run the separate preview, check CPU, require UEFI, physical 
 ### Wi-Fi firmware
 
 [os.hardware.firmware.v1](hardware-firmware.blastospec) revision 3 tests the [policy](../src/firmware-action.blasto) and [file checker](../scripts/blasto-firmware). The [tests](../tests/firmware_fixture.py) use real Debian package tools, a synthetic package, disposable signing keys and an isolated file source. Results 0–5 mean refusal, a catalog or input match, permission to download, local inspection only, a prepared folder and successful offline verification. The test harness refuses unexpected network requests. Physical radio tests remain separate.
+
+The [firmware link tests](../tests/firmware_links_fixture.py) exercise [os.hardware.links-iwlwifi.v1](hardware-links-iwlwifi.blastospec), [os.hardware.links-atheros.v1](hardware-links-atheros.blastospec), [os.hardware.links-brcm80211.v1](hardware-links-brcm80211.blastospec), [os.hardware.links-mediatek.v1](hardware-links-mediatek.blastospec), [os.hardware.links-realtek.v1](hardware-links-realtek.blastospec) with every [recorded request](../evidence/drivers/firmware-links.csv) for each package and one unlisted variation per package. Each positive example must use the correct Blasto pair decision during preparation and offline verification. [os.hardware.links-checks.v1](hardware-links-checks.blastospec) tests altered archive records, ownership and offline verification. [os.hardware.links-policy.v1](hardware-links-policy.blastospec) checks package-specific policy decisions. The results use the same 0–5 scale as the firmware operation.
 
 [os.hardware.aliases.v1](hardware-aliases.blastospec) checks [39 recorded links](../evidence/drivers/firmware-aliases.csv) using the [firmware fixture](../tests/firmware_aliases_fixture.py). Cases 0–38 use the recorded requests. The rest exercise ordinary files, changed links, owner and archive checks and the `ath11k-pair` decision in [Blasto](../src/firmware-action.blasto). Result 0 means refusal, 4 means save and 5 means verified. The package must match the pair even after the initial lookup.
 

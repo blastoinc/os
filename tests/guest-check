@@ -161,6 +161,20 @@ if dpkg --compare-versions "$tools" ge 0.6.6-1; then
     if diagnostic=$(blasto-firmware "$arch" 'ath11k/WCN6855/*/amss.bin' --verify /dev/null 2>&1); then exit 1; fi
     grep -Fq 'Use one relative firmware name' <<<"$diagnostic"
 fi
+if dpkg --compare-versions "$tools" ge 0.6.7-1; then
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-iwlwifi iwlwifi-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros iwlwifi-pair)" = refuse
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-atheros atheros-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 atheros-pair)" = refuse
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-brcm80211 brcm80211-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-mediatek brcm80211-pair)" = refuse
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-mediatek mediatek-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-realtek mediatek-pair)" = refuse
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-realtek realtek-pair)" = verified
+    test "$(/usr/lib/blasto/firmware-action "$arch" verify 1 firmware-iwlwifi realtek-pair)" = refuse
+    if diagnostic=$(blasto-firmware "$arch" 'intel/../intel/ibt-0040-1020.ddc' --verify /dev/null 2>&1); then exit 1; fi
+    grep -Fq 'Use one relative firmware name' <<<"$diagnostic"
+fi
 test -r /usr/share/doc/blasto-hw/copyright
 test -r /usr/share/doc/blasto-hw/NOTICE
 if dpkg --compare-versions "$tools" ge 0.6.1-1; then

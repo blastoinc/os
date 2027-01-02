@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "operation": "os.hardware.links-mediatek.v1",
+  "revision": 1,
+  "purpose": "Check every listed firmware-mediatek firmware link in the signed Debian package fixture and refuse an unlisted variation.",
+  "inputs": {
+    "scenario": {"min":0,"max":12,"unit":"links-mediatek-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"firmware-action"},
+  "examples": [
+    {"id":"mediatek-mt7988-wo-0-bin","rule":"Verify mediatek/mt7988_wo_0.bin with the exact link text and its regular target.","inputs":{"scenario":0},"expected":5},
+    {"id":"mediatek-mt7988-wo-1-bin","rule":"Verify mediatek/mt7988_wo_1.bin with the exact link text and its regular target.","inputs":{"scenario":1},"expected":5},
+    {"id":"mediatek-mt7996-mt7996-eeprom-233-2i5i6i-bin","rule":"Verify mediatek/mt7996/mt7996_eeprom_233_2i5i6i.bin with the exact link text and its regular target.","inputs":{"scenario":2},"expected":5},
+    {"id":"mediatek-sof-tplg-sof-mt8195-tplg","rule":"Verify mediatek/sof-tplg/sof-mt8195.tplg with the exact link text and its regular target.","inputs":{"scenario":3},"expected":5},
+    {"id":"mt7601u-bin","rule":"Verify mt7601u.bin with the exact link text and its regular target.","inputs":{"scenario":4},"expected":5},
+    {"id":"mt7650-bin","rule":"Verify mt7650.bin with the exact link text and its regular target.","inputs":{"scenario":5},"expected":5},
+    {"id":"mt7662-bin","rule":"Verify mt7662.bin with the exact link text and its regular target.","inputs":{"scenario":6},"expected":5},
+    {"id":"mt7662-rom-patch-bin","rule":"Verify mt7662_rom_patch.bin with the exact link text and its regular target.","inputs":{"scenario":7},"expected":5},
+    {"id":"rt3070-bin","rule":"Verify rt3070.bin with the exact link text and its regular target.","inputs":{"scenario":8},"expected":5},
+    {"id":"rt3090-bin","rule":"Verify rt3090.bin with the exact link text and its regular target.","inputs":{"scenario":9},"expected":5},
+    {"id":"vpu-d-bin","rule":"Verify vpu_d.bin with the exact link text and its regular target.","inputs":{"scenario":10},"expected":5},
+    {"id":"vpu-p-bin","rule":"Verify vpu_p.bin with the exact link text and its regular target.","inputs":{"scenario":11},"expected":5},
+    {"id":"unlisted","rule":"Do not guess another name from a similar model.","inputs":{"scenario":12},"expected":0}
+  ]
+}

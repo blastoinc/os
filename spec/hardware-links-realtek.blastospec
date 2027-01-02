@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "operation": "os.hardware.links-realtek.v1",
+  "revision": 1,
+  "purpose": "Check every listed firmware-realtek firmware link in the signed Debian package fixture and refuse an unlisted variation.",
+  "inputs": {
+    "scenario": {"min":0,"max":16,"unit":"links-realtek-case"}
+  },
+  "output": {"min":0,"max":5,"unit":"firmware-action"},
+  "examples": [
+    {"id":"rtl-bt-rtl8723bs-config-obda0623-bin","rule":"Verify rtl_bt/rtl8723bs_config-OBDA0623.bin with the exact link text and its regular target.","inputs":{"scenario":0},"expected":5},
+    {"id":"rtl-bt-rtl8723bs-config-obda8723-bin","rule":"Verify rtl_bt/rtl8723bs_config-OBDA8723.bin with the exact link text and its regular target.","inputs":{"scenario":1},"expected":5},
+    {"id":"rtl-bt-rtl8723d-config-bin","rule":"Verify rtl_bt/rtl8723d_config.bin with the exact link text and its regular target.","inputs":{"scenario":2},"expected":5},
+    {"id":"rtl-bt-rtl8821a-config-bin","rule":"Verify rtl_bt/rtl8821a_config.bin with the exact link text and its regular target.","inputs":{"scenario":3},"expected":5},
+    {"id":"rtl-bt-rtl8821cs-config-bin","rule":"Verify rtl_bt/rtl8821cs_config.bin with the exact link text and its regular target.","inputs":{"scenario":4},"expected":5},
+    {"id":"rtl-bt-rtl8822cu-config-bin","rule":"Verify rtl_bt/rtl8822cu_config.bin with the exact link text and its regular target.","inputs":{"scenario":5},"expected":5},
+    {"id":"rtl-bt-rtl8851bu-config-bin","rule":"Verify rtl_bt/rtl8851bu_config.bin with the exact link text and its regular target.","inputs":{"scenario":6},"expected":5},
+    {"id":"rtl-bt-rtl8852au-config-bin","rule":"Verify rtl_bt/rtl8852au_config.bin with the exact link text and its regular target.","inputs":{"scenario":7},"expected":5},
+    {"id":"rtl-bt-rtl8852btu-config-bin","rule":"Verify rtl_bt/rtl8852btu_config.bin with the exact link text and its regular target.","inputs":{"scenario":8},"expected":5},
+    {"id":"rtl-bt-rtl8852bu-config-bin","rule":"Verify rtl_bt/rtl8852bu_config.bin with the exact link text and its regular target.","inputs":{"scenario":9},"expected":5},
+    {"id":"rtl-bt-rtl8852cu-config-bin","rule":"Verify rtl_bt/rtl8852cu_config.bin with the exact link text and its regular target.","inputs":{"scenario":10},"expected":5},
+    {"id":"rtl-bt-rtl8922au-config-bin","rule":"Verify rtl_bt/rtl8922au_config.bin with the exact link text and its regular target.","inputs":{"scenario":11},"expected":5},
+    {"id":"rtlwifi-rtl8192eefw-bin","rule":"Verify rtlwifi/rtl8192eefw.bin with the exact link text and its regular target.","inputs":{"scenario":12},"expected":5},
+    {"id":"rtlwifi-rtl8723bs-ap-wowlan-bin","rule":"Verify rtlwifi/rtl8723bs_ap_wowlan.bin with the exact link text and its regular target.","inputs":{"scenario":13},"expected":5},
+    {"id":"rtlwifi-rtl8723bs-nic-bin","rule":"Verify rtlwifi/rtl8723bs_nic.bin with the exact link text and its regular target.","inputs":{"scenario":14},"expected":5},
+    {"id":"rtlwifi-rtl8723bs-wowlan-bin","rule":"Verify rtlwifi/rtl8723bs_wowlan.bin with the exact link text and its regular target.","inputs":{"scenario":15},"expected":5},
+    {"id":"unlisted","rule":"Do not guess another name from a similar model.","inputs":{"scenario":16},"expected":0}
+  ]
+}

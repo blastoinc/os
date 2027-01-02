@@ -27,7 +27,12 @@ function action(cpu: string, mode: string, matches: u64, pkg: string, payload: s
         return "local";
     }
     if (payload !== "checked" && !(payload === "brcm-pair" && pkg === "firmware-brcm80211") &&
-        !(payload === "ath11k-pair" && pkg === "firmware-atheros")) {
+        !(payload === "ath11k-pair" && pkg === "firmware-atheros") &&
+        !(payload === "iwlwifi-pair" && pkg === "firmware-iwlwifi") &&
+        !(payload === "atheros-pair" && pkg === "firmware-atheros") &&
+        !(payload === "brcm80211-pair" && pkg === "firmware-brcm80211") &&
+        !(payload === "mediatek-pair" && pkg === "firmware-mediatek") &&
+        !(payload === "realtek-pair" && pkg === "firmware-realtek")) {
         return "refuse";
     }
     if (mode === "prepare") {
@@ -51,6 +56,31 @@ test(action("arm64", "prepare", 1, "firmware-atheros", "ath11k-pair") === "save"
 test(action("arm64", "verify", 1, "firmware-brcm80211", "ath11k-pair") === "refuse");
 test(action("amd64", "verify", 2, "firmware-atheros", "ath11k-pair") === "refuse");
 test(action("arm64", "lookup", 1, "firmware-atheros", "ath11k-pair") === "refuse");
+test(action("amd64", "verify", 1, "firmware-iwlwifi", "iwlwifi-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-iwlwifi", "iwlwifi-pair") === "save");
+test(action("arm64", "verify", 1, "firmware-atheros", "iwlwifi-pair") === "refuse");
+test(action("amd64", "lookup", 1, "firmware-iwlwifi", "iwlwifi-pair") === "refuse");
+test(action("arm64", "verify", 2, "firmware-iwlwifi", "iwlwifi-pair") === "refuse");
+test(action("amd64", "verify", 1, "firmware-atheros", "atheros-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-atheros", "atheros-pair") === "save");
+test(action("arm64", "verify", 1, "firmware-brcm80211", "atheros-pair") === "refuse");
+test(action("amd64", "lookup", 1, "firmware-atheros", "atheros-pair") === "refuse");
+test(action("arm64", "verify", 2, "firmware-atheros", "atheros-pair") === "refuse");
+test(action("amd64", "verify", 1, "firmware-brcm80211", "brcm80211-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-brcm80211", "brcm80211-pair") === "save");
+test(action("arm64", "verify", 1, "firmware-mediatek", "brcm80211-pair") === "refuse");
+test(action("amd64", "lookup", 1, "firmware-brcm80211", "brcm80211-pair") === "refuse");
+test(action("arm64", "verify", 2, "firmware-brcm80211", "brcm80211-pair") === "refuse");
+test(action("amd64", "verify", 1, "firmware-mediatek", "mediatek-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-mediatek", "mediatek-pair") === "save");
+test(action("arm64", "verify", 1, "firmware-realtek", "mediatek-pair") === "refuse");
+test(action("amd64", "lookup", 1, "firmware-mediatek", "mediatek-pair") === "refuse");
+test(action("arm64", "verify", 2, "firmware-mediatek", "mediatek-pair") === "refuse");
+test(action("amd64", "verify", 1, "firmware-realtek", "realtek-pair") === "verified");
+test(action("arm64", "prepare", 1, "firmware-realtek", "realtek-pair") === "save");
+test(action("arm64", "verify", 1, "firmware-iwlwifi", "realtek-pair") === "refuse");
+test(action("amd64", "lookup", 1, "firmware-realtek", "realtek-pair") === "refuse");
+test(action("arm64", "verify", 2, "firmware-realtek", "realtek-pair") === "refuse");
 test(action("arm64", "verify", 1, "firmware-ath9k-htc", "checked") === "verified");
 test(action("amd64", "verify", 0, "firmware-ath9k-htc", "checked") === "refuse");
 test(action("arm64", "install", 1, "firmware-ath9k-htc", "checked") === "refuse");
